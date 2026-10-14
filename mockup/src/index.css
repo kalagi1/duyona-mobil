@@ -1,0 +1,204 @@
+/* Fonts are loaded via index.html <link> for faster paint */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "DM Sans", sans-serif;
+  --font-serif: "DM Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  /* Crisp white base – Glimo-style */
+  --color-background: 0 0% 100%;
+  --color-surface: 0 0% 99%;
+  --color-foreground: 220 13% 13%;
+  --color-card: 0 0% 100%;
+  --color-card-foreground: 220 13% 13%;
+  --color-popover: 0 0% 100%;
+  --color-popover-foreground: 220 13% 13%;
+
+  /* Terracotta primary */
+  --color-primary: 17 68% 52%;
+  --color-primary-foreground: 0 0% 100%;
+  --color-primary-hover: 17 68% 46%;
+  --color-primary-active: 17 72% 40%;
+
+  --color-secondary: 17 45% 72%;
+  --color-secondary-foreground: 17 40% 15%;
+
+  --color-accent: 36 55% 92%;
+  --color-accent-foreground: 25 40% 20%;
+
+  --color-border: 220 13% 92%;
+  --color-input: 220 13% 90%;
+  --color-ring: 17 68% 52%;
+  --color-muted: 220 10% 97%;
+  --color-muted-foreground: 220 8% 52%;
+
+  --color-success: 152 38% 44%;
+  --color-success-foreground: 152 60% 97%;
+  --color-warning: 38 72% 52%;
+  --color-warning-foreground: 38 40% 98%;
+  --color-error: 0 68% 52%;
+  --color-error-foreground: 0 40% 98%;
+  --color-info: 215 75% 55%;
+  --color-info-foreground: 215 40% 98%;
+
+  --color-neutral-50: 220 14% 98%;
+  --color-neutral-100: 220 12% 95%;
+  --color-neutral-200: 220 10% 90%;
+  --color-neutral-300: 220 8% 80%;
+  --color-neutral-400: 220 6% 62%;
+  --color-neutral-500: 220 5% 48%;
+  --color-neutral-600: 220 5% 36%;
+  --color-neutral-700: 220 6% 24%;
+  --color-neutral-800: 220 8% 16%;
+  --color-neutral-900: 220 12% 9%;
+
+  --gradient-primary: linear-gradient(
+    135deg,
+    hsl(17 68% 52%) 0%,
+    hsl(24 78% 54%) 100%
+  );
+  --gradient-accent: linear-gradient(
+    120deg,
+    hsl(36 55% 94%) 0%,
+    hsl(17 55% 88%) 100%
+  );
+  --gradient-ghost: linear-gradient(
+    135deg,
+    hsl(240 10% 14%) 0%,
+    hsl(250 12% 20%) 100%
+  );
+}
+
+@layer base {
+  html {
+    @apply bg-background text-foreground scroll-smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    font-feature-settings:
+      "kern" 1,
+      "liga" 1,
+      "calt" 1;
+    overscroll-behavior: none;
+  }
+  * {
+    @apply border-border box-border;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply text-foreground;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  button {
+    font-family: var(--font-sans);
+  }
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  /* ── Clean card – pure white, subtle shadow, thin border ── */
+  .post-card {
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid hsl(220 13% 92%);
+    box-shadow:
+      0 1px 8px rgba(0, 0, 0, 0.04),
+      0 0.5px 2px rgba(0, 0, 0, 0.03);
+    overflow: hidden;
+  }
+
+  /* ── Story ring ── */
+  .story-ring {
+    background: var(--gradient-primary);
+    border-radius: 9999px;
+    padding: 2.5px;
+  }
+  .story-ring-inner {
+    background: #ffffff;
+    border-radius: 9999px;
+    padding: 2px;
+  }
+
+  /* ── Segment track ── */
+  .segment-track {
+    background: hsl(220 12% 95%);
+    border-radius: 9999px;
+    padding: 4px;
+  }
+
+  /* ── Nav bar ── */
+  .nav-bar {
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid hsl(220 13% 92%);
+  }
+
+  /* ── Chip ── */
+  .chip {
+    background: hsl(220 12% 96%);
+    border: 1px solid hsl(220 13% 91%);
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 14px;
+    white-space: nowrap;
+    color: hsl(220 8% 32%);
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .chip:hover {
+    background: hsl(17 68% 52% / 0.08);
+    border-color: hsl(17 68% 52% / 0.3);
+    color: hsl(17 68% 46%);
+  }
+
+  /* ── Safe areas ── */
+  .safe-bottom {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .safe-top {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+
+  /* ── App max width ── */
+  .app-frame {
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100svh;
+    background: #ffffff;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── Status bar ── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: hsl(220 12% 10%);
+    letter-spacing: -0.01em;
+  }
+}

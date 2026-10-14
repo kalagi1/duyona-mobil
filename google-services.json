@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "834494844851",
+    "project_id": "duyona-7e45f",
+    "storage_bucket": "duyona-7e45f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:834494844851:android:0ecb96ced24037a5b705c6",
+        "android_client_info": {
+          "package_name": "com.duyonaPsyApp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "834494844851-4c2udphsuadhng10108kcjjufn4ph9pe.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.duyonaPsyApp",
+            "certificate_hash": "d6719423d22319bb5afe113f11682d7bd4dc4352"
+          }
+        },
+        {
+          "client_id": "834494844851-jn8fd675e65cmk4klflkdehuvglfap6t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuM75JmlYoAABU5jSpFFYsH79nev2M7t8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "834494844851-jn8fd675e65cmk4klflkdehuvglfap6t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

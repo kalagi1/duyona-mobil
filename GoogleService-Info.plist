@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>834494844851-ifc0i2l4jfau45jvi2dijgt8h8a92r45.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.834494844851-ifc0i2l4jfau45jvi2dijgt8h8a92r45</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>834494844851-4c2udphsuadhng10108kcjjufn4ph9pe.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyCrEKt5Zt8JCPyrdtF1EzPCTHM2D_hn6dE</string>
+	<key>GCM_SENDER_ID</key>
+	<string>834494844851</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.duyonaPsyApp</string>
+	<key>PROJECT_ID</key>
+	<string>duyona-7e45f</string>
+	<key>STORAGE_BUCKET</key>
+	<string>duyona-7e45f.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:834494844851:ios:cca17bb822f36481b705c6</string>
+</dict>
+</plist>

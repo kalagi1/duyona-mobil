@@ -1,0 +1,264 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import apiClient from "../lib/apiClient";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+import Purchases, { LOG_LEVEL } from "react-native-purchases";
+
+const extra = Constants.expoConfig?.extra || {};
+const REVENUECAT_PREMIUM_CACHE_KEY = "@duyona_revenuecat_premium_v1";
+
+let configurePromise = null;
+let configuredUserId = null;
+let listenerAttached = false;
+
+const normalizeString = (value) => String(value || "").trim();
+
+const getRevenueCatAppleApiKey = () =>
+  normalizeString(
+    process.env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY || extra.revenueCatAppleApiKey
+  );
+
+const getRevenueCatOfferingId = () =>
+  normalizeString(
+    process.env.EXPO_PUBLIC_REVENUECAT_OFFERING_ID || extra.revenueCatOfferingId
+  );
+
+const getApplePremiumProductIdForPlan = (plan = "yearly") =>
+  normalizeString(
+    plan === "monthly"
+      ? process.env.EXPO_PUBLIC_APPLE_PREMIUM_MONTHLY_PRODUCT_ID ||
+          extra.applePremiumMonthlyProductId
+      : process.env.EXPO_PUBLIC_APPLE_PREMIUM_YEARLY_PRODUCT_ID ||
+          extra.applePremiumYearlyProductId
+  );
+
+export const isRevenueCatSupported = () =>
+  Platform.OS === "ios" && Boolean(getRevenueCatAppleApiKey());
+
+export const hasActiveRevenueCatEntitlement = (customerInfo) =>
+  Boolean(
+    customerInfo?.entitlements?.active &&
+      Object.keys(customerInfo.entitlements.active).length > 0
+  );
+
+const persistRevenueCatPremiumState = async (isActive) => {
+  try {
+    await AsyncStorage.setItem(REVENUECAT_PREMIUM_CACHE_KEY, isActive ? "1" : "0");
+  } catch {
+    // ignore persistence issues
+  }
+};
+
+const syncPremiumStateFromCustomerInfo = async (customerInfo) => {
+  const isActive = hasActiveRevenueCatEntitlement(customerInfo);
+  await persistRevenueCatPremiumState(isActive);
+  return isActive;
+};
+
+const attachCustomerInfoListener = () => {
+  if (listenerAttached || !isRevenueCatSupported()) return;
+  listenerAttached = true;
+
+  Purchases.addCustomerInfoUpdateListener((customerInfo) => {
+    syncPremiumStateFromCustomerInfo(customerInfo).catch(() => {});
+  });
+};
+
+const configurePurchases = async (appUserId) => {
+  if (!isRevenueCatSupported()) return false;
+
+  const apiKey = getRevenueCatAppleApiKey();
+  const nextUserId = normalizeString(appUserId) || null;
+
+  if (!configurePromise) {
+    configurePromise = (async () => {
+      Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN);
+      await Purchases.configure({
+        apiKey,
+        appUserID: nextUserId || undefined,
+      });
+      configuredUserId = nextUserId;
+      attachCustomerInfoListener();
+      const info = await Purchases.getCustomerInfo();
+      await syncPremiumStateFromCustomerInfo(info);
+      return true;
+    })().catch((error) => {
+      configurePromise = null;
+      throw error;
+    });
+  }
+
+  await configurePromise;
+
+  if (nextUserId && configuredUserId !== nextUserId) {
+    await Purchases.logIn(nextUserId);
+    configuredUserId = nextUserId;
+  }
+
+  return true;
+};
+
+export const initializeRevenueCat = async (appUserId) => configurePurchases(appUserId);
+
+export const syncRevenueCatUser = async (appUserId) => {
+  if (!isRevenueCatSupported()) return false;
+  await configurePurchases(appUserId);
+  return true;
+};
+
+export const getCachedRevenueCatPremiumState = async () => {
+  try {
+    return (await AsyncStorage.getItem(REVENUECAT_PREMIUM_CACHE_KEY)) === "1";
+  } catch {
+    return false;
+  }
+};
+
+export const setCachedRevenueCatPremiumState = async (isActive) => {
+  await persistRevenueCatPremiumState(Boolean(isActive));
+};
+
+export const getRevenueCatCustomerInfo = async () => {
+  if (!isRevenueCatSupported()) return null;
+  await configurePurchases();
+  const info = await Purchases.getCustomerInfo();
+  await syncPremiumStateFromCustomerInfo(info);
+  return info;
+};
+
+export const getRevenueCatOfferings = async () => {
+  if (!isRevenueCatSupported()) return null;
+  await configurePurchases();
+  return Purchases.getOfferings();
+};
+
+const getPreferredRevenueCatOffering = (offerings) => {
+  const preferredOfferingId = getRevenueCatOfferingId();
+  if (!preferredOfferingId) {
+    return offerings?.current || null;
+  }
+
+  return (
+    offerings?.all?.[preferredOfferingId] ||
+    offerings?.current ||
+    null
+  );
+};
+
+export const findRevenueCatPackageForPlan = (offerings, plan = "yearly") => {
+  const current = getPreferredRevenueCatOffering(offerings);
+  if (!current) return null;
+
+  const packages = Array.isArray(current.availablePackages)
+    ? current.availablePackages
+    : [];
+
+  const expectedProductId = getApplePremiumProductIdForPlan(plan);
+
+  if (expectedProductId) {
+    const matchedPackage = packages.find((pkg) => {
+      const productId =
+        normalizeString(pkg?.product?.identifier) ||
+        normalizeString(pkg?.product?.productIdentifier);
+      return productId === expectedProductId;
+    });
+
+    if (matchedPackage) {
+      return matchedPackage;
+    }
+  }
+
+  const normalizedPlan = normalizeString(plan).toLowerCase();
+  const fallbackPackage = packages.find((pkg) => {
+    const packageType = normalizeString(pkg?.packageType).toLowerCase();
+    const identifier = normalizeString(pkg?.identifier).toLowerCase();
+    const productId =
+      normalizeString(pkg?.product?.identifier) ||
+      normalizeString(pkg?.product?.productIdentifier);
+    const normalizedProductId = productId.toLowerCase();
+
+    if (normalizedPlan === "monthly") {
+      return (
+        packageType.includes("monthly") ||
+        identifier.includes("monthly") ||
+        normalizedProductId.includes("monthly")
+      );
+    }
+
+    return (
+      packageType.includes("annual") ||
+      packageType.includes("year") ||
+      identifier.includes("annual") ||
+      identifier.includes("year") ||
+      normalizedProductId.includes("year") ||
+      normalizedProductId.includes("annual")
+    );
+  });
+
+  return fallbackPackage || packages[0] || null;
+};
+
+export const isRevenueCatPurchaseCancelled = (error) => {
+  const message = normalizeString(error?.message).toLowerCase();
+  const code = normalizeString(error?.code).toUpperCase();
+  const cancelledCode = normalizeString(
+    Purchases?.PURCHASES_ERROR_CODE?.PURCHASE_CANCELLED_ERROR
+  ).toUpperCase();
+
+  return Boolean(
+    error?.userCancelled ||
+      (cancelledCode && code === cancelledCode) ||
+      code === "PURCHASE_CANCELLED_ERROR" ||
+      message.includes("purchase was canceled") ||
+      message.includes("purchase was cancelled") ||
+      message.includes("purchase cancelled") ||
+      message.includes("user cancelled") ||
+      message.includes("user canceled") ||
+      message.includes("request canceled") ||
+      message.includes("request cancelled")
+  );
+};
+
+export const purchaseRevenueCatPackageForPlan = async (plan = "yearly") => {
+  if (!isRevenueCatSupported()) {
+    throw new Error("RevenueCat yalnızca iPhone tarafında yapılandırıldı.");
+  }
+
+  await configurePurchases();
+  const offerings = await getRevenueCatOfferings();
+  const pkg = findRevenueCatPackageForPlan(offerings, plan);
+
+  if (!pkg) {
+    throw new Error("App Store abonelik paketi bulunamadı.");
+  }
+
+  const result = await Purchases.purchasePackage(pkg);
+  await syncPremiumStateFromCustomerInfo(result?.customerInfo);
+
+  return {
+    ...result,
+    packageToPurchase: pkg,
+  };
+};
+
+export const restoreRevenueCatPurchases = async () => {
+  if (!isRevenueCatSupported()) {
+    throw new Error("RevenueCat yalnızca iPhone tarafında yapılandırıldı.");
+  }
+
+  await configurePurchases();
+  const customerInfo = await Purchases.restorePurchases();
+  await syncPremiumStateFromCustomerInfo(customerInfo);
+  return customerInfo;
+};
+
+// iOS aboneligi sunucuya yansit: sunucu RevenueCat'ten dogrular ve users.is_premium'u gunceller
+// (web panelde Abone gorunmesi ve sunucu tarafli premium ozellikler icin gerekli).
+export const syncPremiumWithServer = async () => {
+  try {
+    const { data } = await apiClient.post("/premium/revenuecat/sync");
+    return data || null;
+  } catch {
+    return null;
+  }
+};
