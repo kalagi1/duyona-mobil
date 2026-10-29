@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Duyona — Ruh Sağlığın İçin Yanındayız</title>
+    <meta name="description" content="Duyona ile uzman psikologlarla güvenli görüşmeler yap, grup sohbetlerine katıl, ruh halini takip et. Anonim ve ücretsiz psikolojik destek platformu." />
+    <meta name="keywords" content="psikolojik destek, online terapi, psikolog, ruh sağlığı, anonim görüşme, grup terapisi, duyona" />
+    <meta name="author" content="Duyona" />
+    <meta name="theme-color" content="#b55340" />
+    <meta name="robots" content="index, follow" />
+    <meta name="language" content="tr" />
+    <link rel="canonical" href="https://duyona.com/" />
+
+    <!-- Open Graph — WhatsApp, Facebook, LinkedIn paylaşımları -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Duyona — Ruh Sağlığın İçin Yanındayız" />
+    <meta property="og:description" content="Uzman psikologlar, grup sohbetleri, anonim görüşmeler ve ücretsiz destek. Psikolojik desteğin bir lüks değil, ihtiyaç olduğuna inanıyoruz." />
+    <meta property="og:image" content="/app-icon.png" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content="https://duyona.com/" />
+    <meta property="og:site_name" content="Duyona" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Duyona — Ruh Sağlığın İçin Yanındayız" />
+    <meta name="twitter:description" content="Uzman psikologlar, grup sohbetleri, anonim görüşmeler ve ücretsiz destek." />
+    <meta name="twitter:image" content="/app-icon.png" />
+
+    <!-- Apple -->
+    <meta name="apple-mobile-web-app-title" content="Duyona" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Duyona",
+      "description": "Ruh sağlığın için yanındayız. Uzman psikologlar, grup sohbetleri, anonim görüşmeler ve ücretsiz psikolojik destek.",
+      "url": "https://duyona.com"
+    }
+    </script>
+
+    <!-- Teşhis modu: sadece duyona.com/?debug ile açılır; normal ziyaretçiyi etkilemez -->
+    <script>
+    (function () {
+      try {
+        if (!/[?&]debug(=|&|$)/.test(location.search)) return
+        var t0 = Date.now(), box = document.createElement('pre')
+        box.style.cssText = 'position:fixed;left:0;right:0;top:0;max-height:55vh;overflow:auto;z-index:2147483647;margin:0;padding:8px;font:11px/1.35 monospace;background:rgba(0,0,0,.9);color:#9f9;white-space:pre-wrap;word-break:break-all'
+        function show() { if (!box.parentNode) (document.body || document.documentElement).appendChild(box) }
+        function log(m) { box.textContent += (Date.now() - t0) + 'ms  ' + m + '\n'; show() }
+        window.__dbg = log
+        var n = 0; try { n = (+sessionStorage.getItem('dbg_n') || 0) + 1; sessionStorage.setItem('dbg_n', n) } catch (e) {}
+        log('UA: ' + navigator.userAgent)
+        log('sayfa yüklenme sayısı bu oturumda: ' + n + (n > 1 ? '  <-- SAYFA YENİDEN YÜKLENMİŞ' : ''))
+        var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]
+        if (nav) log('navigation type=' + nav.type + ' transferSize=' + nav.transferSize)
+        window.addEventListener('error', function (e) {
+          var t = e.target
+          if (t && t !== window && (t.src || t.href)) log('KAYNAK HATASI: ' + (t.src || t.href))
+          else log('JS HATASI: ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno)
+        }, true)
+        window.addEventListener('unhandledrejection', function (e) { log('PROMISE HATASI: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)) })
+        document.addEventListener('DOMContentLoaded', function () { log('DOMContentLoaded') })
+        window.addEventListener('load', function () { log('load') })
+        window.addEventListener('pageshow', function (e) { log('pageshow persisted=' + e.persisted) })
+        window.addEventListener('pagehide', function () { log('pagehide') })
+        document.addEventListener('visibilitychange', function () { log('visibility=' + document.visibilityState) })
+        try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { log('paint ' + x.name + ' @' + Math.round(x.startTime) + 'ms') }) }).observe({ type: 'paint', buffered: true }) } catch (e) {}
+        try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { log('UZUN GÖREV ' + Math.round(x.duration) + 'ms') }) }).observe({ entryTypes: ['longtask'] }) } catch (e) {}
+        // main thread tıkanması: 100ms aralıklı zamanlayıcıdaki gecikmeler
+        var last = Date.now()
+        setInterval(function () { var d = Date.now() - last - 100; last = Date.now(); if (d > 400) log('ANA İŞ PARÇACIĞI ' + d + 'ms DONDU') }, 100)
+        ;[2000, 5000, 10000, 20000].forEach(function (s) {
+          setTimeout(function () {
+            var r = document.getElementById('root')
+            log(s / 1000 + 'sn: #root çocuk=' + (r ? r.children.length : 'yok') + ' görünen metin=' + (document.body ? document.body.innerText.length : 0) + ' karakter')
+          }, s)
+        })
+        document.addEventListener('DOMContentLoaded', show)
+      } catch (e) {}
+    })()
+    </script>
+    <!-- Fonts — preconnect + preload for faster LCP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

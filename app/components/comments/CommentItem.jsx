@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import AvatarWithFallback from "../AvatarWithFallback";
 import {
   formatCommentRelativeTime,
@@ -13,6 +13,9 @@ const PRIMARY = "#A34A38";
 
 function CommentItemComponent({
   comment,
+  targetCommentId,
+  onTargetRef,
+  onOpenImage,
   currentUserId,
   onReply,
   onToggleLike,
@@ -35,7 +38,12 @@ function CommentItemComponent({
   const segments = String(comment?.body || "").split(/([@#][\p{L}\p{N}_.]+)/gu);
 
   return (
-    <View style={[styles.outer, level > 0 ? styles.replyOuter : null]}>
+    <View
+      ref={String(comment?.id) === String(targetCommentId) ? onTargetRef : undefined}
+      collapsable={false}
+      style={[styles.outer, level > 0 ? styles.replyOuter : null,
+        String(comment?.id) === String(targetCommentId) ? styles.targetComment : null]}
+    >
       <View style={styles.row}>
         <Pressable onPress={() => onOpenUserProfile?.(comment?.user)} style={styles.avatarPress}>
           <AvatarWithFallback
@@ -61,7 +69,7 @@ function CommentItemComponent({
             </Pressable>
           </View>
 
-          <Text style={styles.body}>
+          {comment?.body ? <Text style={styles.body}>
             {segments.map((segment, index) => {
               const isMention = /^@/.test(segment);
               const isHashtag = /^#/.test(segment);
@@ -85,7 +93,15 @@ function CommentItemComponent({
                 </Text>
               );
             })}
-          </Text>
+          </Text> : null}
+
+          {comment?.image_url ? (
+            <Pressable onPress={() => onOpenImage?.(comment.image_url)} accessibilityRole="button" accessibilityLabel="Yorum fotoğrafını büyüt"
+              style={[styles.photoWrap, level > 0 ? styles.replyPhotoWrap : null]}>
+              <Image source={{ uri: comment.image_url }} style={styles.photo} resizeMode="cover" />
+              <View style={styles.photoExpand}><Ionicons name="expand-outline" size={13} color="#FFFFFF" /></View>
+            </Pressable>
+          ) : null}
 
           <View style={styles.actionsRow}>
             <Pressable
@@ -131,6 +147,9 @@ function CommentItemComponent({
                 <CommentItem
                   key={`reply-${reply.id}`}
                   comment={reply}
+                  onOpenImage={onOpenImage}
+                  targetCommentId={targetCommentId}
+                  onTargetRef={onTargetRef}
                   currentUserId={currentUserId}
                   onReply={onReply}
                   onToggleLike={onToggleLike}
@@ -150,6 +169,8 @@ function CommentItemComponent({
 }
 
 const CommentItem = memo(CommentItemComponent, (prev, next) => {
+  if (prev.targetCommentId !== next.targetCommentId || prev.onTargetRef !== next.onTargetRef) return false;
+  if (prev.onOpenImage !== next.onOpenImage) return false;
   if (prev.repliesExpanded !== next.repliesExpanded) return false;
   if (prev.currentUserId !== next.currentUserId) return false;
   if (prev.level !== next.level) return false;
@@ -159,6 +180,11 @@ const CommentItem = memo(CommentItemComponent, (prev, next) => {
 export default CommentItem;
 
 const styles = StyleSheet.create({
+  targetComment: { backgroundColor: "#F7ECE8", borderRadius: 12 },
+  photoWrap: { width: 112, height: 112, borderRadius: 14, overflow: "hidden", marginTop: 8, backgroundColor: "#F3F0ED", borderWidth: 1, borderColor: "#E8E2DD" },
+  replyPhotoWrap: { width: 88, height: 88, borderRadius: 12 },
+  photo: { width: "100%", height: "100%" },
+  photoExpand: { position: "absolute", right: 5, bottom: 5, width: 22, height: 22, borderRadius: 7, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   outer: {
     paddingVertical: 12,
   },

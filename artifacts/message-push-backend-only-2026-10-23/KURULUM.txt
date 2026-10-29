@@ -1,0 +1,24 @@
+MESAJ PUSH — SADECE BACKEND
+
+Yeni mobil build, migration, .env değişikliği veya SSH gerekmez.
+Plesk dosya yöneticisinde api.duyona.com/app/Http/Controllers/Api/DirectMessageController.php dosyasının yedeğini alıp paketteki dosyayla değiştirin.
+Bu controller yerel backend kopyasından hazırlanmıştır. Canlı controller üzerinde ayrıca yaptığınız değişiklikler varsa tüm dosyayı değiştirmek yerine aşağıdaki küçük sorgu değişikliğini uygulayın.
+
+sendPushToUser içindeki:
+$tokens = UserDeviceToken::where('user_id', $userId)
+    ->pluck('expo_push_token')
+
+şu hale gelir:
+$tokens = UserDeviceToken::where('user_id', $userId)
+    ->where(function ($query) {
+        $query->whereNull('app_state')->orWhere('app_state', '!=', 'active');
+    })
+    ->pluck('expo_push_token')
+
+Diğer satırlar aynı kalır.
+
+Aktif cihaza mesaj push gönderilmez; böylece mevcut build'in push alındığında açtığı uygulama içi üst bant da tetiklenmez. Arka plan/inaktif/bilinmeyen durumdaki cihazlara push devam eder. Ably canlı mesaj yayını ve .env değişmez. Diğer bildirim türlerine dokunulmaz.
+Mevcut build /devices/presence ile aktiflik ve arka plan geçişlerini bildirir. Aktiflik için süre aşımı yoktur; uzun sohbetlerde bildirim tekrar açılmaz. Uygulama kapanış durumunu ağa iletemeden zorla kapanırsa sunucudaki aktif durum eski kalabilir; backend tek başına bu durumda gerçek uygulama durumunu kesin bilemez.
+
+Kontrol: Alıcı sohbet açıkken mesaj gönderin: mesaj sohbet içinde görünmeli, üst bildirim çıkmamalı. Alıcı uygulamayı arka plana aldıktan sonra tekrar gönderin: push gelmeli.
+3 test, 12 doğrulama geçti. Canlıya yükleme yapılmadı.

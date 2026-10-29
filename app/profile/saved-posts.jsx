@@ -100,7 +100,7 @@ export default function SavedPostsScreen() {
       if (data?.saved) {
         setItems((prev) =>
           prev.map((item) =>
-            item.id === postId ? { ...item, saved_by_me: true } : item
+            item.id === postId ? { ...item, saved_by_me: true, saves_count: Number(data?.saves_count ?? item.saves_count ?? 0) } : item
           )
         );
         return;

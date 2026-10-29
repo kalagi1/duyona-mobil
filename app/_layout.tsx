@@ -419,13 +419,7 @@ function RootLayoutContent() {
 
     const openNotificationRoute = async (response) => {
       const actionHandled = await handleNotificationResponseAction(response);
-      if (
-        actionHandled &&
-        response?.actionIdentifier &&
-        response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
-      ) {
-        return;
-      }
+      if (actionHandled) return;
       const route = getRouteFromNotification(response);
       if (!route?.pathname) return;
       router.push(route);

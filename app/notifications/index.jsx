@@ -1,3 +1,4 @@
+import { getPostNotificationRoute } from "../src/lib/postNotification";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "../src/lib/safeNavigation";
@@ -9,6 +10,7 @@ import {
   Alert,
   Dimensions,
   Image,
+  Linking,
   Modal,
   ScrollView,
   SectionList,
@@ -632,6 +634,16 @@ export default function NotificationsScreen() {
       }
     }
 
+    if (item?.data?.campaign_id) {
+      apiClient.post("/notifications/track-open", { campaign_id: item.data.campaign_id }).catch(() => {});
+    }
+
+    const webUrl = String(item?.data?.web_url || "").trim();
+    if (webUrl && /^https:\/\/(www\.)?duyona\.com(?:\/|$)/i.test(webUrl)) {
+      await Linking.openURL(webUrl);
+      return;
+    }
+
     if (item?.data?.type === "education_approved") {
       await openEducationModal(item?.data?.education_id);
       return;
@@ -681,10 +693,7 @@ export default function NotificationsScreen() {
         item?.data?.type === "post_comment_reply") &&
       item?.data?.post_id
     ) {
-      router.push({
-        pathname: "/post/detail",
-        params: { id: String(item.data.post_id) },
-      });
+      router.push(getPostNotificationRoute(item.data));
       return;
     }
 
@@ -736,10 +745,7 @@ export default function NotificationsScreen() {
     }
 
     if (item?.data?.post_id) {
-      router.push({
-        pathname: "/post/detail",
-        params: { id: String(item.data.post_id) },
-      });
+      router.push(getPostNotificationRoute(item.data));
       return;
     }
 

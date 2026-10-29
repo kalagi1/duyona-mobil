@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -15,7 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
-  NOTIFICATION_SETTINGS_KEY,
+  fetchNotificationSettings,
+  syncNotificationSettings,
 } from "../src/services/pushNotifications";
 import { PRIMARY, SectionCard } from "./_settingsShared";
 
@@ -37,47 +37,78 @@ const NOTIFICATION_ITEMS = [
     bg: "#EAF7FF",
   },
   {
-    key: "reminders",
-    title: "Hatırlatıcılar",
-    sub: "Ödevlerini ve randevularını zamanında takip et.",
+    key: "social",
+    title: "Sosyal Etkileşimler",
+    sub: "Takip, beğeni, yorum, yanıt ve bahsetmeler.",
+    icon: "favorite-border",
+    tone: "#E11D48",
+    bg: "#FFF1F4",
+  },
+  {
+    key: "rooms",
+    title: "Yeni Grup Sohbetleri",
+    sub: "Yeni ve ilgi alanına uygun ücretsiz sohbetler.",
+    icon: "groups",
+    tone: "#16A34A",
+    bg: "#EAF8EE",
+  },
+  {
+    key: "roomReminders",
+    title: "Rezervasyon Hatırlatmaları",
+    sub: "Katıldığın sohbetlerin saat ve durum güncellemeleri.",
     icon: "alarm",
     tone: "#8B5CF6",
     bg: "#F3EEFF",
   },
   {
-    key: "heart",
-    title: "Destek Mesajları",
-    sub: "2-3 günde bir, sana iyi gelecek kısa bir destek mesajı.",
-    icon: "favorite",
-    tone: "#E11D48",
-    bg: "#FFF1F4",
+    key: "psychology",
+    title: "Günlük Psikoloji İçerikleri",
+    sub: "Uygulamadaki içeriklerden kısa ve merak uyandıran öneriler.",
+    icon: "psychology",
+    tone: "#C2410C",
+    bg: "#FFF7ED",
   },
   {
-    key: "campaigns",
-    title: "Kampanyalar",
-    sub: "Teklifler, duyurular ve yeni özellikler senden uzak kalmasın.",
+    key: "marketing",
+    title: "Yenilikler ve Tanıtımlar",
+    sub: "Yeni sürümler, özellikler ve Duyona duyuruları.",
     icon: "local-offer",
-    tone: "#16A34A",
-    bg: "#EAF8EE",
+    tone: "#0F766E",
+    bg: "#ECFDF5",
   },
+  {
+    key: "webInfo",
+    title: "Web Bilgilendirmeleri",
+    sub: "Hukuki onaylı, nötr duyona.com bilgilendirmeleri. Varsayılan kapalıdır.",
+    icon: "language",
+    tone: "#475569",
+    bg: "#F1F5F9",
+  },
+];
+
+const FREQUENCIES = [
+  { key: "low", label: "Az", detail: "Haftada en fazla 2" },
+  { key: "balanced", label: "Dengeli", detail: "Haftada en fazla 5" },
+  { key: "frequent", label: "Sık", detail: "Haftada en fazla 7" },
+  { key: "off", label: "Kapalı", detail: "Tanıtım gönderilmez" },
 ];
 
 export default function NotificationSettingsScreen() {
   const [state, setState] = useState(DEFAULT_NOTIFICATION_SETTINGS);
 
   useEffect(() => {
-    AsyncStorage.getItem(NOTIFICATION_SETTINGS_KEY)
-      .then((raw) => {
-        if (raw) setState((prev) => ({ ...prev, ...JSON.parse(raw) }));
-      })
+    fetchNotificationSettings()
+      .then((settings) => setState(settings))
       .catch(() => {});
   }, []);
 
   const setField = async (key, value) => {
     const next = { ...state, [key]: value };
+    if (key === "marketing" && !value) next.marketingFrequency = "off";
+    if (key === "marketing" && value && next.marketingFrequency === "off") next.marketingFrequency = "balanced";
     setState(next);
-    await AsyncStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(next));
-    if (key === "heart" || key === "push") {
+    await syncNotificationSettings(next);
+    if (key === "psychology" || key === "push") {
       import("../src/services/heartReminders")
         .then((mod) => mod.scheduleHeartNotifications())
         .catch(() => {});
@@ -118,6 +149,29 @@ export default function NotificationSettingsScreen() {
               onChange={(nextValue) => setField(item.key, nextValue)}
             />
           ))}
+          <SectionCard style={styles.frequencyCard}>
+            <Text style={styles.frequencyTitle}>Tanıtım sıklığı</Text>
+            <Text style={styles.frequencySub}>Hizmet mesajları ve rezervasyon hatırlatmaları bu sınırdan etkilenmez.</Text>
+            <View style={styles.frequencyGrid}>
+              {FREQUENCIES.map((item) => {
+                const active = state.marketingFrequency === item.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.frequencyOption, active && styles.frequencyOptionActive]}
+                    onPress={async () => {
+                      const next = { ...state, marketingFrequency: item.key, marketing: item.key !== "off" };
+                      setState(next);
+                      await syncNotificationSettings(next);
+                    }}
+                  >
+                    <Text style={[styles.frequencyLabel, active && styles.frequencyLabelActive]}>{item.label}</Text>
+                    <Text style={styles.frequencyDetail}>{item.detail}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </SectionCard>
         </View>
         {__DEV__ ? (
           <TouchableOpacity
@@ -141,8 +195,7 @@ export default function NotificationSettingsScreen() {
           </TouchableOpacity>
         ) : null}
         <Text style={styles.helperText}>
-          Buradaki seçimler cihazında saklanır. İstediğin zaman yalnızca önemli bildirimleri açık bırakıp
-          diğerlerini sessize alabilirsin.
+          Seçimlerin hesabına ve bu cihaza kaydedilir. Telefonun bildirim izni ile bu tercihlerin ayrı çalışır.
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -184,6 +237,15 @@ function NotificationCard({ title, sub, icon, tone, bg, value, onChange }) {
 }
 
 const styles = StyleSheet.create({
+  frequencyCard: { padding: 16, gap: 10 },
+  frequencyTitle: { fontSize: 15, fontWeight: "800", color: "#172033" },
+  frequencySub: { fontSize: 12, lineHeight: 17, color: "#64748B" },
+  frequencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  frequencyOption: { width: "48%", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 12, padding: 10 },
+  frequencyOptionActive: { borderColor: PRIMARY, backgroundColor: "#FFF7F4" },
+  frequencyLabel: { fontSize: 13, fontWeight: "800", color: "#334155" },
+  frequencyLabelActive: { color: PRIMARY },
+  frequencyDetail: { marginTop: 3, fontSize: 10, color: "#64748B" },
   testBtn: {
     marginTop: 14,
     marginHorizontal: 16,

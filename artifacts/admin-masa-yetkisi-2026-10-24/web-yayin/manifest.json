@@ -1,0 +1,34 @@
+{
+  "name": "Duyona",
+  "short_name": "Duyona",
+  "description": "Ruh sağlığın için yanındayız. Uzman psikologlar, grup sohbetleri, anonim görüşmeler ve ücretsiz psikolojik destek.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#b55340",
+  "background_color": "#fdf8f4",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    }
+  ]
+}

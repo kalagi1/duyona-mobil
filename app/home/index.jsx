@@ -1,3 +1,6 @@
+import { subscribeReposts } from "../src/services/reposts";
+import RepostAction, { RepostBanner } from "../components/RepostAction";
+import PremiumBadge from "../components/PremiumBadge";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useNavigation } from "../src/lib/safeNavigation";
@@ -480,78 +483,9 @@ function getTimeGreeting() {
   return "İyi geceler";
 }
 
-// Ust bar: cogu zaman logo + "Duyona", belli araliklarla kisa sureligine
-// "Gunaydin, Berk" gibi kisisel bir selamlamaya doner.
-function CyclingBrandGreeting({ firstName, logoStyle, brandTextStyle, rowStyle }) {
-  const [showGreeting, setShowGreeting] = useState(false);
-  const fade = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (!firstName) return undefined;
-    let cancelled = false;
-    let timer = null;
-
-    const swap = (toGreeting) =>
-      new Promise((resolve) => {
-        Animated.timing(fade, {
-          toValue: 0,
-          duration: 350,
-          useNativeDriver: true,
-        }).start(() => {
-          if (cancelled) return;
-          setShowGreeting(toGreeting);
-          Animated.timing(fade, {
-            toValue: 1,
-            duration: 350,
-            useNativeDriver: true,
-          }).start(resolve);
-        });
-      });
-
-    const loop = async () => {
-      timer = setTimeout(async () => {
-        if (cancelled) return;
-        await swap(true);
-        if (cancelled) return;
-        timer = setTimeout(async () => {
-          if (cancelled) return;
-          await swap(false);
-          if (!cancelled) loop();
-        }, 3800);
-      }, 12000);
-    };
-
-    loop();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [fade, firstName]);
-
-  return (
-    <Animated.View style={[rowStyle, { opacity: fade, flexShrink: 1 }]}>
-      {showGreeting && firstName ? (
-        <Text
-          style={[
-            brandTextStyle,
-            { color: "#1F2937", fontSize: 16, flexShrink: 1 },
-          ]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-        >
-          {getTimeGreeting()}, <Text style={{ color: PRIMARY }}>{firstName}</Text>
-        </Text>
-      ) : (
-        <>
-          <Image source={HEADER_LOGO} style={logoStyle} resizeMode="contain" />
-          <Text style={brandTextStyle} numberOfLines={1} allowFontScaling={false}>
-            Duyona
-          </Text>
-        </>
-      )}
-    </Animated.View>
-  );
+// Marka sabit kalır; selamlama ile yer değiştirmez.
+function CyclingBrandGreeting({ logoStyle, brandTextStyle, rowStyle }) {
+  return <View style={rowStyle}><Image source={HEADER_LOGO} style={logoStyle} resizeMode="contain" /><Text style={brandTextStyle} allowFontScaling={false}>Duyona</Text></View>;
 }
 
 function AvatarFallback({
@@ -892,6 +826,8 @@ const extractTrailingHashtagInfo = (captionText = "") => {
 export default function HomeTasksScreen() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
+  const lastHeaderY = useRef(0);
+  const [showFloatingHeader, setShowFloatingHeader] = useState(false);
   const navigation = useNavigation();
   const [activeTab, setActiveTab] = useState("daily");
   const [homeTab, setHomeTab] = useState("discover");
@@ -904,6 +840,10 @@ export default function HomeTasksScreen() {
   const [offers, setOffers] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [posts, setPosts] = useState([]);
+  useEffect(() => subscribeReposts((event) => {
+    if (!event.data) return;
+    setPosts((prev) => prev.map((item) => String(item.id) === String(event.postId) ? { ...item, ...event.data } : item));
+  }), []);
   const [postsPage, setPostsPage] = useState(1);
   const [postsHasMore, setPostsHasMore] = useState(true);
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
@@ -1908,6 +1848,11 @@ export default function HomeTasksScreen() {
     const { layoutMeasurement, contentOffset, contentSize } =
       event?.nativeEvent || {};
     if (!layoutMeasurement || !contentOffset || !contentSize) return;
+    const y = Math.max(0, contentOffset.y);
+    const delta = y - lastHeaderY.current;
+    if (y < 140) setShowFloatingHeader(false);
+    else if (Math.abs(delta) > 4) setShowFloatingHeader(delta < 0);
+    lastHeaderY.current = y;
     postsViewportHeightRef.current = Number(layoutMeasurement.height || 0);
     maybeStopHiddenPostAudio(contentOffset.y, layoutMeasurement.height).catch(
       () => {},
@@ -2956,7 +2901,7 @@ export default function HomeTasksScreen() {
       const { data } = await apiClient.post(`/posts/${postId}/save`);
       setPosts((prev) =>
         prev.map((p) =>
-          p.id === postId ? { ...p, saved_by_me: !!data?.saved } : p,
+          p.id === postId ? { ...p, saved_by_me: !!data?.saved, saves_count: Number(data?.saves_count ?? nextSavesCount) } : p,
         ),
       );
       if (activePost?.id === postId) {
@@ -3562,6 +3507,21 @@ export default function HomeTasksScreen() {
     };
     return (
       <View key={`post-${post.id}`} style={styles.postCard}>
+        <RepostBanner post={post} />
+        <View
+          style={
+            post?.reposted_by
+              ? {
+                  marginHorizontal: 14,
+                  padding: 10,
+                  borderWidth: 1,
+                  borderColor: "#E2E8F0",
+                  borderRadius: 16,
+                  backgroundColor: "#FAFAFA",
+                }
+              : undefined
+          }
+        >
         <View style={styles.postHeader}>
           <View style={styles.postUserRow}>
             <TouchableOpacity
@@ -3591,6 +3551,7 @@ export default function HomeTasksScreen() {
                 >
                   {name}
                 </Text>
+                <PremiumBadge user={post?.user} />
               </TouchableOpacity>
               <View style={styles.postMetaLine}>
                 {usernameLabel ? (
@@ -4122,6 +4083,7 @@ export default function HomeTasksScreen() {
                 </>
               ) : null}
             </>
+            <RepostAction post={post} countStyle={styles.likeCountInline} />
           </View>
           <View style={styles.saveActionWrap}>
             <TouchableOpacity
@@ -4143,6 +4105,7 @@ export default function HomeTasksScreen() {
               {Number(post.saves_count || 0)}
             </Text>
           </View>
+        </View>
         </View>
         <View style={styles.postSeparator} />
       </View>
@@ -5031,6 +4994,7 @@ export default function HomeTasksScreen() {
         translucent={false}
         animated
       />
+      {showFloatingHeader && homeTab === "discover" && <View style={{position:"absolute",top:0,left:0,right:0,zIndex:100,elevation:10,backgroundColor:"white"}}>{renderHeaderHero()}</View>}
       {user?.role !== "psychologist" && homeTab === "discover" ? (
         <ScrollView
           ref={discoverScrollRef}

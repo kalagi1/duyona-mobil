@@ -1,3 +1,4 @@
+import { VoiceMessage, VoiceRecorderButton } from "../components/VoiceMessage";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -43,6 +44,7 @@ import {
   markConversationRead,
   openOrCreateConversation,
   sendMessage,
+  toAbsoluteMedia,
   updateMessagePresence,
 } from "../src/services/directMessages";
 
@@ -272,6 +274,7 @@ export default function MessageChatScreen() {
           if (m?.status === "sending" || m?.status === "failed") return true;
           if (serverIds.has(String(m.id))) return false;
           const n = Number(m.id);
+          if (n <= page.clearedBeforeId) return false;
           return minServerId !== null && Number.isFinite(n) && n < minServerId;
         });
         return [...kept, ...server];
@@ -336,6 +339,11 @@ export default function MessageChatScreen() {
       let onReadEvent = null;
       let onDeletedEvent = null;
 
+      let polling = false;
+      const refreshTimer = setInterval(async () => {
+        if (polling || AppState.currentState !== "active") return;
+        polling = true; try { await loadMessages(); } finally { polling = false; }
+      }, 6000);
       loadMessages();
       loadPresence();
       updateMessagePresence(true).catch(() => {});
@@ -387,7 +395,7 @@ export default function MessageChatScreen() {
               mine: String(data?.user_id || "") === myUserId,
               createdAt: data?.created_at || new Date().toISOString(),
               attachmentType: data?.attachment_type || null,
-              attachmentUrl: data?.attachment_url || null,
+              attachmentUrl: toAbsoluteMedia(data?.attachment_url || data?.attachment_path) || null,
               attachmentName: data?.attachment_name || null,
               isDeleted: false,
               replyToId: data?.reply_to_id ? String(data.reply_to_id) : null,
@@ -404,6 +412,7 @@ export default function MessageChatScreen() {
                 const hasSameMineMessage = prev.some((m) => {
                   const mine = Boolean(m?.mine || String(m?.senderId || "") === myUserId);
                   if (!mine) return false;
+                  if ((incoming.attachmentUrl || m?.attachmentUrl) && incoming.attachmentUrl !== m?.attachmentUrl) return false;
                   if (String(m?.text || "").trim() !== String(incoming.text || "").trim()) return false;
                   const existingTime = m?.createdAt ? new Date(m.createdAt).getTime() : 0;
                   return Math.abs(incomingTime - existingTime) <= SELF_MESSAGE_DEDUPE_WINDOW_MS;
@@ -464,6 +473,7 @@ export default function MessageChatScreen() {
       })();
 
       return () => {
+        clearInterval(refreshTimer);
         setOtherUserTyping(false);
         if (otherTypingClearRef.current) {
           clearTimeout(otherTypingClearRef.current);
@@ -667,7 +677,7 @@ export default function MessageChatScreen() {
         senderId: String(myUserId || ""),
         mine: true,
         createdAt: new Date().toISOString(),
-        attachmentType: attachment ? "image" : null,
+        attachmentType: attachment ? (attachment.type || "image") : null,
         attachmentUrl: attachment?.uri || null,
         replyToId: draft.replyToId,
         replyText: draft.replyText,
@@ -704,7 +714,7 @@ export default function MessageChatScreen() {
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         quality: 1,
         allowsEditing: false,
       });
@@ -871,7 +881,7 @@ export default function MessageChatScreen() {
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
+      keyboardVerticalOffset={0}
     >
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <View style={styles.container}>
@@ -1039,6 +1049,7 @@ export default function MessageChatScreen() {
                     mine &&
                     peerReadAt &&
                     new Date(message?.createdAt).getTime() <= new Date(peerReadAt).getTime();
+                  const hasAudio = Boolean(message?.attachmentUrl) && message?.attachmentType === "audio";
                   const hasImage = Boolean(message?.attachmentUrl) && message?.attachmentType === "image";
                   const failed = message?.status === "failed";
                   const sending = message?.status === "sending";
@@ -1101,6 +1112,7 @@ export default function MessageChatScreen() {
                           </View>
                         ) : (
                           <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther, hasImage && styles.bubbleImage]}>
+                            {hasAudio ? <VoiceMessage uri={message.attachmentUrl} /> : null}
                             {hasImage ? (
                               <TouchableOpacity activeOpacity={0.9} onPress={() => setViewerImage(message.attachmentUrl)}>
                                 <Image
@@ -1271,9 +1283,9 @@ export default function MessageChatScreen() {
             ) : null}
             {pendingAttachment ? (
               <View style={styles.attachPreviewRow}>
-                <Image source={{ uri: pendingAttachment.uri }} style={styles.attachPreviewImage} />
+                {pendingAttachment.type === "audio" ? <VoiceMessage uri={pendingAttachment.uri} /> : <Image source={{ uri: pendingAttachment.uri }} style={styles.attachPreviewImage} />}
                 <Text style={styles.attachPreviewText} numberOfLines={1}>
-                  Fotoğraf gönderilecek
+                  {pendingAttachment.type === "audio" ? "Ses kaydı hazır" : "Fotoğraf gönderilecek"}
                 </Text>
                 <TouchableOpacity onPress={() => setPendingAttachment(null)} style={{ padding: 4 }}>
                   <MaterialIcons name="close" size={18} color="#9CA3AF" />
@@ -1281,8 +1293,9 @@ export default function MessageChatScreen() {
               </View>
             ) : null}
             <View style={styles.inputRow}>
-              <TouchableOpacity onPress={pickPhoto} style={styles.attachBtn} activeOpacity={0.8}>
-                <MaterialIcons name="photo-camera" size={22} color="#6B7280" />
+              <VoiceRecorderButton onRecorded={setPendingAttachment} disabled={!conversationReady} />
+              <TouchableOpacity onPress={pickPhoto} accessibilityLabel="Fotoğraf gönder" style={styles.attachBtn} activeOpacity={0.8}>
+                <MaterialIcons name="photo-library" size={22} color="#6B7280" />
               </TouchableOpacity>
               <View style={styles.inputField}>
                 <TextInput
@@ -1440,7 +1453,7 @@ const styles = StyleSheet.create({
   linkText: { color: "#2563EB", textDecorationLine: "underline" },
   linkTextMine: { color: "#FFFFFF", textDecorationLine: "underline" },
   tickSent: { color: "#9CA3AF" },
-  tickRead: { color: "#2563EB", fontWeight: "800" },
+  tickRead: { color: "#258CF4", fontWeight: "800" },
   tickSending: { color: "#9CA3AF" },
   tickFailed: { color: "#DC2626", fontWeight: "700" },
   attachBtn: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginRight: 6, marginBottom: 14 },

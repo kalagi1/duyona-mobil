@@ -1,0 +1,43 @@
+DUYONA PUSH SISTEMI - SSH OLMADAN PLESK KURULUMU
+================================================
+
+1. Plesk > Dosyalar icinde Laravel ana klasorunu acin. Bu klasorde app,
+   database, public, resources ve routes klasorleri yan yana gorunmelidir.
+
+2. Zip icindeki backend klasorunun ICINDEKI app, database, resources ve
+   routes klasorlerini Laravel ana klasorune yukleyin. Dosyalari degistirmeyi
+   onaylayin. backend klasorunu public klasorunun icine koymayin.
+
+3. Plesk > Veritabanlari > phpMyAdmin > SQL sekmesinde phpmyadmin.sql
+   dosyasini bir kez calistirin. Laravel migration calistirabiliyorsaniz SQL
+   yerine 2026_10_29_180000 migration dosyasini kullanabilirsiniz; ikisini
+   birlikte calistirmayin.
+
+4. Plesk > Zamanlanmis Gorevler > Gorev Ekle:
+   Gorev turu: PHP script calistir
+   Script yolu: api.duyona.com Laravel klasorundeki artisan
+   Argumanlar: schedule:run
+   Calisma: Her dakika (* * * * *)
+
+   Plesk PHP script secenegi yoksa "Komut calistir" ile su kalibi kullanin:
+   /opt/plesk/php/8.3/bin/php /var/www/vhosts/duyona.com/api.duyona.com/artisan schedule:run
+
+   Gercek PHP surumu veya proje yolu farkliysa Plesk'te gorunen degeri secin.
+   Bu islem SSH baglantisi gerektirmez; Plesk panelinden yapilir.
+
+5. Admin bildirim paneli:
+   https://api.duyona.com/public/cms/push
+
+6. Mobil tercih ekrani ve yeni bildirim yonlendirmeleri icin yeni uygulama
+   build'i alinip iOS/Android magazalarina gonderilmelidir.
+
+VARSAYILAN GUVENLIK
+-------------------
+- Tanitim, psikoloji ve web bilgilendirmeleri varsayilan kapali.
+- Web bilgilendirmesi hem hukuk onayi kutusunu hem kullanici iznini gerektirir.
+- Yalnizca https://duyona.com baglantilarina izin verilir.
+- Sessiz saat: 22.00-09.00 (kullanicinin saat dilimi).
+- Iki tanitim arasinda en az 6 saat; gunde en fazla 2.
+- Haftalik limit: Az 2, Dengeli 5, Sik 7.
+- Mesaj ve kritik grup hatirlatmalari tanitim limitinden etkilenmez.
+- Mobil psikolog randevu push'u uretilmez; mevcut web randevu SMS'i korunur.

@@ -328,7 +328,7 @@ export default function CallRooms() {
     const value = String(raw).trim().replace(/\\/g, "/");
     if (!value) return null;
     if (value.startsWith("http://") || value.startsWith("https://")) return encodeURI(value);
-    const base = API_CONFIG.FRONT_URL || "https://test.gumrukapp.com.tr/duyona/public/";
+    const base = API_CONFIG.FRONT_URL || "https://api.duyona.com/public/";
     return encodeURI(`${base}${value.replace(/^\/+/, "")}`);
   }, []);
   const selectedNotifyGroup = useMemo(

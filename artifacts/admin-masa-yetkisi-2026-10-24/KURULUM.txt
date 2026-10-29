@@ -1,0 +1,43 @@
+DUYONA — ADMIN MASA YÖNETİCİSİ YETKİSİ (24 EKİM 2026)
+
+KULLANIM
+Admin > Kullanıcılar > kullanıcı detayını aç > Otomatik masa yöneticisi olma hakkı ver.
+Eğitim videoları tamamlandı, final admin tarafından onaylandı olarak kaydedilir.
+Masa yöneticisi sertifikası oluşturulur, can_create_room ve is_room_manager_candidate açılır.
+İşlemi yapan admin reviewed_by alanına kaydedilir. Sınav cevapları uydurulmaz.
+Psikolog hesabının mevcut rolü korunur. Banlı/askıdaki hesaba işlem yapılmaz.
+Tekrar istek geldiğinde mükerrer sertifika/final kaydı oluşmaz.
+Sistemde en az bir masa yöneticisi eğitimi tanımlı olmalıdır.
+Mobil uygulama aynı API'yi kullandığından yeni build gerekmez; yetki henüz
+eski görünüyorsa kullanıcı uygulamadan çıkıp yeniden giriş yapsın.
+
+ÖNCE BACKEND (PLESK / SSH GEREKMEZ)
+1. Canlı app/Http/Controllers/Api/AdminCourseController.php dosyasını yedekle.
+   backend/ içindeki aynı dosyayı backend köküne klasör yapısını koruyarak yükle.
+2. routes/api.php dosyasını yedekle. PHP kodunun sonuna aşağıdaki rotayı bir kez ekle.
+   Bu satır bağımsızdır; auth middleware'i kendi üzerinde tanımlıdır.
+
+Route::post('/admin/users/{user}/room-manager-grant', [\App\Http\Controllers\Api\AdminCourseController::class, 'grantRoomManager'])->middleware('auth:sanctum');
+
+3. Varsa bootstrap/cache/routes-v7.php (veya routes-v*.php) route cache dosyasını sil.
+   Klasörü veya diğer önbellek dosyalarını silme.
+4. Mevcut eğitim/sertifika/final sınavı tabloları kullanılır; yeni migration gerekmez.
+   Yetki verme PDF üretmez; sertifika kaydı oluşturur. PDF indirmek için sunucuda DomPDF gerekir.
+
+SONRA WEB PANEL
+web-yayin.zip içeriğini duyona.com sitesinin document root'una yükle.
+Önce assets ve diğer statik dosyalar, en son index.html yüklenmeli.
+Eski assets dosyalarını hemen silme; açık sekmeler onları kullanıyor olabilir.
+Kaynak değişiklikleri kaynak/src/App.jsx ve kaynak/src/Panels.jsx içindedir.
+API: https://api.duyona.com/public/api
+Bu adres web derlemesine işlendi. Mobilin mevcut API ayarı da aynı adresi kullanıyor.
+
+DOĞRULAMA
+5 backend testi / 45 doğrulama geçti (admin erişimi, kısıtlı kullanıcı,
+sertifika ve eğitim tamamlama, mükerrer istek, mobil /me yetkisi,
+masa oluşturma yetki kontrolü, PDF kütüphanesi çağrılmadan yetki verme).
+Web production build ve PHP sözdizimi kontrolleri geçti.
+Yetki verme işleminde PDF veya harici QR servisi çağrılmadığı doğrulandı.
+Canlıya deploy yapılmadı; gerçek kullanıcıların yetkisi değiştirilmedi.
+
+Son düzeltme: otomatik yetki verme room_manager_approved_at sütununu gerektirmez. Bu sütun olmadan 5 test / 45 doğrulama geçti.

@@ -1,0 +1,56 @@
+DUYONA — TOPLU PUSH BİLDİRİM PANELİ
+
+Bu paket yalnızca backend içindir. Yeni mobil build, migration veya queue worker gerekmez.
+Canlıya yüklenmedi ve kullanıcılara bildirim gönderilmedi.
+
+PLESK İLE KURULUM (SSH GEREKMEZ)
+1. Plesk > Dosyalar bölümünde api.duyona.com backend klasörünü aç.
+   Doğru klasör artisan, app, routes, resources, public klasörlerini içerir.
+   ZIP içindeki app, routes, resources klasörlerini buraya birleştirerek yükle.
+   public klasörünün içine yükleme. Mevcut klasörleri silme/değiştirme.
+2. Mevcut routes/web.php dosyasının yedeğini al. Dosyanın sonuna,
+   PHP kodunun içine aşağıdaki satırı BİR KEZ ekle:
+
+   require __DIR__.'/push-panel.php';
+
+   Yeni bir <?php etiketi ekleme. Dosyada kapanış ?> varsa satırı onun önüne ekle.
+   Paket mevcut web.php dosyasını değiştirmez; böylece canlıdaki diğer rotalar korunur.
+3. Route önbelleği varsa bootstrap/cache/routes-v7.php dosyasını sil.
+   Başka sürüm numarası varsa sadece routes-v*.php route önbelleği dosyasını sil.
+   bootstrap/cache klasörünün kendisini veya config.php gibi diğer dosyaları silme.
+4. Mevcut uygulamanın kullandığı /public tabanına göre açılacak adres:
+   https://api.duyona.com/public/cms/push
+   Sunucunun document root'u doğrudan public klasörüyse adres:
+   https://api.duyona.com/cms/push
+5. Mevcut admin hesabının e-posta ve şifresiyle giriş yap (role=admin).
+
+KULLANIM
+- Başlık ve mesajı yaz. Önce Kendime test gönder düğmesini kullan.
+- Test için mobil uygulamaya AYNI admin hesabıyla girip bildirim izni vermelisin.
+- Tüm kayıtlı cihazlar kutusunu işaretle, Herkese gönder düğmesine bas,
+  açılan içerik onayını kontrol ederek onayla.
+- Gönderim bitene kadar sayfayı açık tut. Her istek en fazla 100 cihaz işler.
+- Sayfa kapanırsa aynı tarayıcı ve admin hesabıyla yeniden aç; son gönderim
+  yüklenecek. Kalanlara devam et düğmesi yalnızca bekleyen cihazları işler.
+- Teslim raporunu yaklaşık 15 dakika sonra kontrol et. Her tıklama en fazla
+  1.000 cihazı sorgular; büyük gönderilerde tekrar kontrol edebilirsin.
+- Expo kabulü veya Apple/Google kabulü, telefonda bildirimin görüldüğünü kanıtlamaz.
+- Ağ hatasında sonucu belirsiz cihazlara otomatik tekrar gönderim yapılmaz.
+  Aynı duyuruyu yeni gönderim olarak açarsan daha önce alanlar tekrar alabilir.
+- Cihaz sayısı kullanıcı sayısı değildir. Bildirim izni/kayıtlı token gerekir.
+- Duyurular açık uygulamalara da gider. Mesaj bildirimlerinin sessize alınması
+  bundan bağımsızdır. Bu pakette mesaj bildirimi değişiklikleri bulunmaz.
+- Bildirime mağaza yönlendirmesi eklenmedi; metin mağazadan güncellemeyi söyler.
+
+SUNUCU NOTLARI
+- Mevcut Expo push altyapısı ve dışarıya HTTPS erişimi kullanılır.
+- storage/app/private/push-campaigns dizini otomatik oluşur ve yazılabilir olmalı.
+  Gönderim kayıtlarını işlem devam ederken silme.
+- 419 hatası: sayfayı yenileyip yeniden giriş yap; session/cookie ayarlarını kontrol et.
+- 403 hatası: hesabın admin rolünü ve engellenme/askıya alınma durumunu kontrol et.
+- 404 hatası: web.php ek satırını, route önbelleğini ve /public adres farkını kontrol et.
+
+DOĞRULAMA
+Yeni panel testleri ve mevcut mesaj push testleri: 10 test, 61 doğrulama geçti.
+PHP sözdizimi, Blade sayfa render ve JavaScript sözdizimi kontrol edildi.
+Testler sahte Expo yanıtlarıyla çalıştı; gerçek bildirim gönderilmedi.

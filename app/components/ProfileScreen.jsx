@@ -1,3 +1,4 @@
+import { subscribeReposts } from "../src/services/reposts";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "../src/lib/safeNavigation";
@@ -369,6 +370,10 @@ export default function PsychologistDetailScreen({
   );
   const [storedRole, setStoredRole] = useState(null);
   const [userPosts, setUserPosts] = useState([]);
+  useEffect(() => subscribeReposts((event) => {
+    if (!event.data) return;
+    setUserPosts((prev) => prev.map((item) => String(item.id) === String(event.postId) ? { ...item, ...event.data } : item));
+  }), []);
   const [postsLocked, setPostsLocked] = useState(false);
   const [postsLockedMessage, setPostsLockedMessage] = useState("");
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
@@ -603,6 +608,10 @@ export default function PsychologistDetailScreen({
     },
     [isExternalPsychologist, profileId],
   );
+
+  useEffect(() => subscribeReposts((event) => {
+    if (event.data) loadUserPosts(profile?.id || profileId || initialProfile?.id);
+  }), [loadUserPosts, profile?.id, profileId, initialProfile?.id]);
 
   const loadReviews = useCallback(async (targetPsychologistId) => {
     if (!targetPsychologistId) {
@@ -1266,7 +1275,7 @@ export default function PsychologistDetailScreen({
       const { data } = await apiClient.post(`/posts/${postId}/save`);
       setUserPosts((prev) =>
         prev.map((item) =>
-          item.id === postId ? { ...item, saved_by_me: !!data?.saved } : item,
+          item.id === postId ? { ...item, saved_by_me: !!data?.saved, saves_count: Number(data?.saves_count ?? item.saves_count ?? 0) } : item,
         ),
       );
     } catch {

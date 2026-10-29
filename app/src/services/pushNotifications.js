@@ -1,6 +1,7 @@
+import { getPostNotificationRoute } from "../lib/postNotification";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import apiClient from "../lib/apiClient";
 
@@ -10,9 +11,14 @@ export const ROOM_REMINDER_ACTION_ID = "CREATE_ROOM_REMINDER";
 export const DEFAULT_NOTIFICATION_SETTINGS = {
   push: true,
   messages: true,
-  reminders: true,
-  heart: true,
-  campaigns: false,
+  social: true,
+  rooms: true,
+  roomReminders: true,
+  psychology: false,
+  marketing: false,
+  webInfo: false,
+  marketingFrequency: "balanced",
+  timezone: "Europe/Istanbul",
 };
 
 const readNotificationSettings = async () => {
@@ -24,6 +30,7 @@ const readNotificationSettings = async () => {
     return DEFAULT_NOTIFICATION_SETTINGS;
   }
 };
+
 
 const notificationLooksLikeMessage = (data) => {
   const type = String(data?.type || data?.notification_type || data?.push_type || "").toLowerCase();
@@ -39,11 +46,24 @@ const notificationLooksLikeMessage = (data) => {
   );
 };
 
+const notificationCategory = (data) => {
+  const type = String(data?.type || data?.notification_type || "").toLowerCase();
+  if (notificationLooksLikeMessage(data)) return "messages";
+  if (type.includes("room") && type.includes("reminder")) return "roomReminders";
+  if (type.includes("room")) return "rooms";
+  if (type.includes("psychology") || type.includes("daily_content") || type === "heart_message") return "psychology";
+  if (type.includes("web_info")) return "webInfo";
+  if (type.includes("campaign") || type.includes("announcement") || type.includes("reengagement")) return "marketing";
+  if (type.includes("like") || type.includes("comment") || type.includes("follow") || type.includes("mention")) return "social";
+  return null;
+};
+
 export const shouldPresentInAppNotification = async (notification) => {
   const settings = await readNotificationSettings();
   const data = notification?.request?.content?.data || {};
   const isMessage = notificationLooksLikeMessage(data);
-  return Boolean(settings.push && (!isMessage || settings.messages));
+  const category = notificationCategory(data);
+  return Boolean(settings.push && (!isMessage || settings.messages) && (!category || settings[category] !== false));
 };
 
 Notifications.setNotificationHandler({
@@ -194,6 +214,52 @@ export async function getNotificationSettings() {
   return readNotificationSettings();
 }
 
+export async function syncNotificationSettings(settings) {
+  const next = { ...DEFAULT_NOTIFICATION_SETTINGS, ...settings };
+  await AsyncStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(next));
+  try {
+    const { data } = await apiClient.put("/notification-preferences", {
+      push_enabled: Boolean(next.push),
+      messages_enabled: Boolean(next.messages),
+      social_enabled: Boolean(next.social),
+      rooms_enabled: Boolean(next.rooms),
+      room_reminders_enabled: Boolean(next.roomReminders),
+      psychology_content_enabled: Boolean(next.psychology),
+      marketing_enabled: Boolean(next.marketing),
+      web_info_enabled: Boolean(next.webInfo),
+      marketing_frequency: next.marketing ? next.marketingFrequency : "off",
+      timezone: next.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul",
+    });
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchNotificationSettings() {
+  const local = await readNotificationSettings();
+  try {
+    const { data } = await apiClient.get("/notification-preferences");
+    const next = {
+      ...local,
+      push: Boolean(data?.push_enabled),
+      messages: Boolean(data?.messages_enabled),
+      social: Boolean(data?.social_enabled),
+      rooms: Boolean(data?.rooms_enabled),
+      roomReminders: Boolean(data?.room_reminders_enabled),
+      psychology: Boolean(data?.psychology_content_enabled),
+      marketing: Boolean(data?.marketing_enabled),
+      webInfo: Boolean(data?.web_info_enabled),
+      marketingFrequency: data?.marketing_frequency || "balanced",
+      timezone: data?.timezone || local.timezone,
+    };
+    await AsyncStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return local;
+  }
+}
+
 export const getRouteFromNotification = (notificationResponse) => {
   const data =
     notificationResponse?.notification?.request?.content?.data ||
@@ -316,6 +382,9 @@ export const getRouteFromNotification = (notificationResponse) => {
     };
   }
 
+  const postRoute = getPostNotificationRoute(data);
+  if (postRoute) return postRoute;
+
   // Eşleşen bir hedef yoksa: bildirimi tetikleyen kişinin profilini aç
   // (takip, takip kabul, bahsetme vb. — "boşa açılan" bildirim olmasın).
   const actorId = String(
@@ -342,15 +411,30 @@ export const getRouteFromNotification = (notificationResponse) => {
 };
 
 export async function handleNotificationResponseAction(response) {
+  const responseData =
+    response?.notification?.request?.content?.data ||
+    response?.request?.content?.data ||
+    {};
+  const webUrl = String(responseData?.web_url || "").trim();
+  if (responseData?.campaign_id) {
+    apiClient.post("/notifications/track-open", { campaign_id: responseData.campaign_id }).catch(() => {});
+  }
+  if (webUrl && /^https:\/\/(www\.)?duyona\.com(?:\/|$)/i.test(webUrl)) {
+    await Linking.openURL(webUrl);
+    return true;
+  }
+
+  const screenPath = String(data?.screen_path || "").trim();
+  if (/^\/(home|rooms|notifications|discover\/updates)$/.test(screenPath)) {
+    return { pathname: screenPath };
+  }
+
   const actionId = String(response?.actionIdentifier || "");
   if (actionId !== ROOM_REMINDER_ACTION_ID) {
     return false;
   }
 
-  const data =
-    response?.notification?.request?.content?.data ||
-    response?.request?.content?.data ||
-    {};
+  const data = responseData;
   const roomId = String(data?.room_id || data?.roomId || data?.target_room_id || "");
   if (!roomId) {
     return true;
@@ -394,6 +478,10 @@ export async function sendPushTokenToBackend(token) {
           platform: Platform.OS,
           device_id: deviceId,
           app_state: "active",
+        });
+        await syncNotificationSettings({
+          ...(await readNotificationSettings()),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul",
         });
         await AsyncStorage.setItem(PUSH_TOKEN_SYNCED_KEY, token);
         console.log("Push token backend'e kaydedildi.");

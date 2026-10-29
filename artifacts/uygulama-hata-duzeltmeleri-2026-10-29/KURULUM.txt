@@ -1,0 +1,36 @@
+DUYONA 29 EKIM HATA DUZELTMELERI - PLESK KURULUMU
+=================================================
+
+Bu paket sadece backend tarafinda degisen dosyalari icerir. SSH gerekmez.
+
+1. Plesk > Dosyalar bolumunde api.duyona.com alan adinin Laravel proje
+   klasorunu acin.
+
+2. backend klasorunun ICINDEKI app ve database klasorlerini Laravel proje
+   kokune yukleyin. Var olan dosyalar soruldugunda degistirmeyi onaylayin.
+   public klasorunun icine yuklemeyin; app, database, public ve routes
+   klasorlerinin yan yana durdugu ana klasore yukleyin.
+
+3. Plesk > Veritabanlari > phpMyAdmin > SQL sekmesini acin ve
+   migration.sql dosyasinin icindeki sorguyu bir kez calistirin.
+
+4. Plesk'te PHP ayarlarina girip video yukleme icin su degerleri kontrol edin:
+   upload_max_filesize = 64M
+   post_max_size = 64M
+   max_execution_time = 120
+
+5. Uygulama API adresi su sekilde ayarlandi:
+   https://api.duyona.com/public/api
+
+6. Mobil arayuz duzeltmeleri icin yeni iOS/Android build alip magazaya
+   gondermek gerekir. Backend zipini yuklemek mobil arayuzu tek basina
+   guncellemez.
+
+NOTLAR
+-----
+- migration.sql ikinci kez calistirilirsa "Duplicate column" hatasi verir.
+  Sorgu ilk calismada basarili olduysa tekrar calistirmayin.
+- Mesaj silme siniri bu kolonda tutulur; kolon eklenmeden yeni controller
+  yuklenirse mesaj endpointleri SQL hatasi verir.
+- Uygulama acikken mesaj push'u, cihaz presence kaydi active oldugu surece
+  backend tarafinda gonderilmez.

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Duyona",
     "slug": "duyona-expo2",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/duyona-universal-app-icon.png",
     "scheme": "duyonaexpo2",
@@ -55,7 +55,7 @@
         },
         "ITSAppUsesNonExemptEncryption": false
       },
-      "bundleIdentifier": "com.duyonaApp",
+      "bundleIdentifier": "com.duyonaPsyApp",
       "bitcode": false,
       "appleTeamId": "GD5K6TJS7A",
       "buildNumber": "15"
@@ -152,8 +152,8 @@
     },
     "extra": {
       "router": {},
-      "apiOrigin": "https://test.gumrukapp.com.tr/duyona/public",
-      "socketOrigin": "https://test.gumrukapp.com.tr/duyona/public",
+      "apiOrigin": "https://api.duyona.com/public",
+      "socketOrigin": "https://api.duyona.com",
       "ablyApiKey": "GmtsIw.lpVnfw:viXmphlJrsAenwwoyJsJ1B0qtDdkDI_5B4j9lkfcPsQ",
       "enableAblyRealtime": true,
       "googlePlayPackageName": "com.duyonaPsyApp",

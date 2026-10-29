@@ -17,7 +17,7 @@ export const postCommentsQueryOptions = (postId, overrides = {}) => ({
 
 export default function usePostComments(postId, options = {}) {
   return useQuery({
-    ...postCommentsQueryOptions(postId, options),
     placeholderData: (previousData) => previousData,
+    ...postCommentsQueryOptions(postId, options),
   });
 }

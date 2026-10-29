@@ -1,0 +1,30 @@
+MESAJ VE YORUM FOTOĞRAFLARI — 22 EKİM 2026
+
+Mobil kaynak kodu güncellendi. Bu paket canlı sunucuya yüklenmedi.
+Kaynak: artifacts/backend-merged-2026-10-19/duyona-panel.
+Paketteki controller dosyaları bu yerel backend sürümünden gelir; canlı sürüm farklıysa değişiklikleri karşılaştırarak birleştirin. Önceki repost değişikliklerini koruyun.
+
+Kurulum:
+1. Yeni migration dosyasını backend database/migrations dizinine aktarın.
+2. Backend dizininde çalıştırın:
+php artisan migrate --force --path=database/migrations/2026_10_22_150000_add_image_path_to_post_comments_table.php
+3. Paketteki app/ dosyalarını aynı konumlara aktarın.
+4. Çalıştırın:
+composer dump-autoload --no-dev --optimize
+php artisan optimize:clear
+5. public/storage bağlantısı yoksa: php artisan storage:link
+6. Güncel mobil sürümü kullanın. Yorum fotoğrafları için backend ve migration birlikte gereklidir.
+
+Değişiklikler:
+- Mesajlarda mevcut JSON/base64 fotoğraf yüklemesinin eksik Base64Media yardımcısı ve Laravel dosya önbelleği düzeltildi.
+- Yorum ve yanıtlar image_base64 veya multipart image kabul eder. Metin isteğe bağlıdır; metin ve fotoğraf birlikte boş olamaz.
+- Yorum fotoğrafı: JPEG, PNG, WebP veya GIF; en fazla 5 MB. MIME dosya içeriğinden doğrulanır.
+- Yanıtta aynı gönderiye ait parent_id kontrol edilir. Kapalı yorumlar korunur.
+- image_url yorum ve yanıt yanıtlarında döner; dosyalar public/comment-images altında tutulur.
+- Yorum silindiğinde alt yorumların fotoğrafları da kaldırılır.
+- Mobilde yorum fotoğrafı 112×112, yanıt fotoğrafı 88×88; dokununca tam ekran.
+- Fotoğraf seçimi sonrası önizleme/kaldırma, yükleme göstergesi ve hata halinde taslağı koruma eklendi.
+
+Doğrulama:
+PHPUnit CommentPhotoTest: 4 test, 44 doğrulama geçti. İki yönlü fotoğraflı mesaj, fotoğraflı yorum/yanıt, yeniden yükleme, silme, geçersiz/çok büyük dosya, boş yorum, yetkisiz istek ve kapalı yorumlar kontrol edildi.
+7 JS/JSX dosyasının sözdizimi kontrolü geçti. Cihazda uçtan uca görsel test ve canlı deploy yapılmadı.

@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import * as MediaLibrary from "expo-media-library";
+import * as MediaLibrary from "expo-media-library/legacy";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {

@@ -1,3 +1,6 @@
+import { unwrapPostResponse } from "../src/lib/postNotification";
+import { subscribeReposts } from "../src/services/reposts";
+import RepostAction, { RepostBanner } from "../components/RepostAction";
 import { Ionicons } from "@expo/vector-icons";
 import PostVideo from "../components/PostVideo";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
@@ -110,9 +113,15 @@ const extractSpecialPostParts = (post, fallbackCaption) => {
 };
 
 export default function PostDetailScreen() {
-  const { id } = useLocalSearchParams();
+  const { id, open_comments, comment_id } = useLocalSearchParams();
   const [post, setPost] = useState(null);
+  useEffect(() => subscribeReposts((event) => {
+    if (!event.data) return;
+    setPost((prev) => prev && String(prev.id) === String(event.postId) ? { ...prev, ...event.data } : prev);
+  }), []);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const soundRef = useRef(null);
   const [soundOn, setSoundOn] = useState(false);
@@ -141,25 +150,24 @@ export default function PostDetailScreen() {
         return;
       }
       setLoading(true);
+      setPost(null);
+      setLoadError("");
+      setCommentsOpen(false);
       try {
-        let found = null;
-
-        try {
-          const { data } = await apiClient.get(`/posts/${postId}`);
-          found = data || null;
-        } catch {
-          const { data } = await apiClient.get("/posts");
-          const list = Array.isArray(data)
-            ? data
-            : Array.isArray(data?.items)
-              ? data.items
-              : [];
-          found = list.find((p) => String(p?.id) === postId) || null;
+        const { data } = await apiClient.get(`/posts/${postId}`);
+        const found = unwrapPostResponse(data, postId);
+        if (!found) throw new Error("Invalid post response");
+        if (active) {
+          setPost(found);
+          setCommentsOpen(open_comments === "1" || Boolean(comment_id));
         }
-
-        if (active) setPost(found);
-      } catch {
-        if (active) setPost(null);
+      } catch (error) {
+        if (active) {
+          setPost(null);
+          setLoadError([403, 404].includes(error?.response?.status)
+            ? "Gönderi silinmiş veya artık erişilemiyor."
+            : "Gönderi yüklenemedi. Lütfen tekrar dene.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -169,7 +177,7 @@ export default function PostDetailScreen() {
     return () => {
       active = false;
     };
-  }, [postId]);
+  }, [postId, loadAttempt, open_comments, comment_id]);
 
   useEffect(() => {
     setAudioModeAsync({
@@ -343,11 +351,17 @@ export default function PostDetailScreen() {
       {loading ? (
         <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
       ) : !post ? (
-        <Text style={styles.empty}>Gönderi bulunamadı.</Text>
+        <View>
+          <Text style={styles.empty}>{loadError || "Gönderi bulunamadı."}</Text>
+          <TouchableOpacity onPress={() => setLoadAttempt((value) => value + 1)}>
+            <Text style={[styles.empty, { color: PRIMARY }]}>Tekrar dene</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.postCard}>
-            <View style={styles.postHeader}>
+            <RepostBanner post={post} />
+        <View style={styles.postHeader}>
               <View style={styles.postUserRow}>
                 <View style={styles.postAvatar}>
                   <AvatarWithFallback uri={avatar} label={userName} style={styles.postAvatarImg} />
@@ -585,6 +599,7 @@ export default function PostDetailScreen() {
                     </TouchableOpacity>
                   </>
                 ) : null}
+                <RepostAction post={post} countStyle={styles.likeCountInline} iconSize={20} iconColor="#111827" />
               </View>
               <Ionicons name="bookmark-outline" size={20} color="#111827" />
             </View>
@@ -625,8 +640,10 @@ export default function PostDetailScreen() {
         onClose={() => setLikesOpen(false)}
       />
       <CommentsSheet
+        key={`${postId}:${comment_id || ""}`}
         visible={commentsOpen}
         postId={postId}
+        targetCommentId={comment_id ? String(comment_id) : null}
         onClose={() => setCommentsOpen(false)}
         onCommentCountChange={handleCommentCountChange}
         onOpenUserProfile={openCommentUserProfile}

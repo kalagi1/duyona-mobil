@@ -30,3 +30,6 @@ yarn-error.*
 *.tsbuildinfo
 
 app-example
+
+# Local backend exports and simulator backups must never enter app builds.
+/artifacts/

@@ -9,22 +9,22 @@ const formatDuration = (seconds) => {
 };
 
 // Oynatici yalnizca basilinca olusturulur: akista onlarca video ayni anda yuklenmez.
-function ActivePlayer({ uri }) {
+function ActivePlayer({ uri, autoPlay = true }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
-    p.play();
+    if (autoPlay) p.play();
   });
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }
 
-export default function PostVideo({ uri, durationSeconds, style }) {
+export default function PostVideo({ uri, durationSeconds, style, autoPreview = false }) {
   const [active, setActive] = useState(false);
   if (!uri) return null;
 
   return (
     <View style={[styles.frame, style]}>
-      {active ? (
-        <ActivePlayer uri={uri} />
+      {active || autoPreview ? (
+        <ActivePlayer uri={uri} autoPlay={active} />
       ) : (
         <TouchableOpacity activeOpacity={0.9} style={styles.poster} onPress={() => setActive(true)}>
           <View style={styles.playCircle}>

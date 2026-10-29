@@ -1,0 +1,12 @@
+CANLI VERİTABANI UYUMLULUK DÜZELTMESİ
+Plesk Dosyalar bölümünde backend klasörünü aç.
+app/Http/Controllers/Api/AdminCourseController.php dosyasını yedekleyip
+bu paketteki aynı dosyayla değiştir. Yetki verme butonuna yeniden bas.
+SQL, migration, route değişikliği veya yeni build gerekmez.
+
+Bu sürüm önceki PDF düzeltmesini de içerir.
+Otomatik yetki verme room_manager_approved_at sütununa artık yazmaz.
+Onayı yapan admin ve tarih, mevcut final sınav kaydındaki reviewed_by ve
+reviewed_at alanlarında korunur. Eğitim, sertifika kaydı ve masa yetkisi tanımlanır.
+Eksik sütun OLMADAN kurulan test veritabanında 5 test / 45 doğrulama geçti.
+Canlıya yüklenmedi. Sertifika PDF indirme için DomPDF ayrıca gerekir.

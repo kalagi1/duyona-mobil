@@ -55,7 +55,7 @@ export async function cancelHeartNotifications() {
 export async function scheduleHeartNotifications() {
   try {
     const settings = await getNotificationSettings();
-    if (!settings.push || settings.heart === false) {
+    if (!settings.push || settings.psychology === false) {
       await cancelHeartNotifications();
       return;
     }

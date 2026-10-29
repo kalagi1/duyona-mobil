@@ -134,6 +134,7 @@ export default function MessagesListScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,6 +146,7 @@ export default function MessagesListScreen() {
   const [longPressConversation, setLongPressConversation] = useState(null);
   const loadingRef = useRef(false);
   const searchRef = useRef(null);
+  const listRef = useRef(null);
 
   const toggleSearch = useCallback(() => {
     setSearchOpen((prev) => {
@@ -299,6 +301,27 @@ export default function MessagesListScreen() {
     [requests, requestsSeenAt]
   );
 
+  const visibleRequests = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("tr-TR");
+    if (!query) return requests;
+    return requests.filter((item) =>
+      [item?.participant?.name, item?.participant?.username, item?.lastMessage]
+        .some((value) => String(value || "").toLocaleLowerCase("tr-TR").includes(query))
+    );
+  }, [requests, search]);
+
+  const showRequests = useCallback(() => {
+    setRequestsOpen(true);
+    setMenuOpen(false);
+    const now = Date.now();
+    setRequestsSeenAt(now);
+    AsyncStorage.setItem(REQUESTS_SEEN_KEY, String(now)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (requestsOpen) listRef.current?.scrollTo({ y: 0, animated: true });
+  }, [requestsOpen]);
+
   const togglePinned = useCallback(
     (conversationId) => {
       const key = String(conversationId || "");
@@ -448,10 +471,7 @@ export default function MessagesListScreen() {
                   icon: "mail",
                   label: `İstekler${newRequestCount > 0 ? ` (${newRequestCount} yeni)` : ""}`,
                   active: false,
-                  onPress: () => {
-                    setMenuOpen(false);
-                    router.push("/messages/requests");
-                  },
+                  onPress: showRequests,
                 },
                 {
                   icon: "edit",
@@ -485,6 +505,31 @@ export default function MessagesListScreen() {
           </>
         ) : null}
 
+        {requests.length > 0 || requestsOpen ? (
+          <TouchableOpacity
+            style={styles.requestsBanner}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={`${requests.length} mesaj isteği`}
+            accessibilityState={{ expanded: requestsOpen }}
+            onPress={() => requestsOpen ? setRequestsOpen(false) : showRequests()}
+          >
+            <View style={styles.requestsIcon}>
+              <MaterialIcons name="mark-email-unread" size={22} color={PRIMARY} />
+            </View>
+            <View style={styles.requestsBannerBody}>
+              <Text style={styles.requestsTitle}>Mesaj istekleri</Text>
+              <Text style={styles.requestsSubtitle}>
+                {requestsOpen ? "Listeyi gizlemek için dokun" : `${requests.length} mesaj isteği seni bekliyor`}
+              </Text>
+            </View>
+            <View style={styles.requestsBadge}>
+              <Text style={styles.requestsBadgeText}>{requests.length}</Text>
+            </View>
+            <MaterialIcons name={requestsOpen ? "keyboard-arrow-up" : "keyboard-arrow-down"} size={22} color={PRIMARY} />
+          </TouchableOpacity>
+        ) : null}
+
         {searchOpen ? (
           <View style={styles.searchWrap}>
             <SearchInput
@@ -505,6 +550,7 @@ export default function MessagesListScreen() {
           <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
         ) : (
           <ScrollView
+            ref={listRef}
             style={styles.list}
             alwaysBounceVertical
             contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
@@ -517,6 +563,32 @@ export default function MessagesListScreen() {
               />
             }
           >
+            {requestsOpen ? (
+              <View style={styles.requestsList}>
+                <Text style={styles.requestsInfo}>
+                  Yanıt yazdığında mesaj isteği sohbetlerine taşınır.
+                </Text>
+                {visibleRequests.length ? visibleRequests.map((item, index) => (
+                  <MessageRow
+                    key={`request-${item.id}`}
+                    item={item}
+                    index={index}
+                    pinned={false}
+                    onPress={() => openChat(item)}
+                  />
+                )) : (
+                  <Text style={styles.requestsInfo}>
+                    {search.trim() ? "Aramana uygun mesaj isteği bulunamadı." : "Bekleyen mesaj isteğin yok."}
+                  </Text>
+                )}
+                <View style={styles.sectionDivider} />
+                <View style={styles.sectionHeader}>
+                  <MaterialIcons name="chat" size={13} color="#9CA3AF" />
+                  <Text style={styles.sectionHeaderText}>Sohbetler</Text>
+                </View>
+              </View>
+            ) : null}
+
             {!search.trim() ? (
               <>
                 <TouchableOpacity
@@ -734,6 +806,15 @@ export default function MessagesListScreen() {
 }
 
 const styles = StyleSheet.create({
+  requestsBanner: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 4, marginBottom: 12, padding: 12, borderRadius: 16, backgroundColor: "#FBF2EE", borderWidth: 1, borderColor: "#F1DDD4" },
+  requestsIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "#F4E1D8", alignItems: "center", justifyContent: "center" },
+  requestsBannerBody: { flex: 1 },
+  requestsTitle: { fontSize: 14, fontWeight: "700", color: PRIMARY },
+  requestsSubtitle: { fontSize: 12, color: "#92736A", marginTop: 3 },
+  requestsBadge: { minWidth: 25, height: 25, paddingHorizontal: 7, borderRadius: 13, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center" },
+  requestsBadgeText: { fontSize: 12, fontWeight: "700", color: "#FFFFFF" },
+  requestsList: { paddingTop: 4 },
+  requestsInfo: { paddingHorizontal: 20, paddingVertical: 12, fontSize: 12, lineHeight: 18, color: "#8B909B" },
   safe: { flex: 1, backgroundColor: BG },
   container: { flex: 1, backgroundColor: BG },
   headerShell: {

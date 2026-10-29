@@ -1,3 +1,5 @@
+import PremiumBadge from "./PremiumBadge";
+import RepostAction, { RepostBanner } from "./RepostAction";
 import { Ionicons } from "@expo/vector-icons";
 import { createAudioPlayer } from "expo-audio";
 import { onPlaybackStatus } from "../src/lib/audioCompat";
@@ -919,7 +921,9 @@ export default function FeedPostCard({
   return (
     <>
     <View style={styles.postCard}>
-      <View style={styles.postHeader}>
+      <RepostBanner post={post} />
+      <View style={post?.reposted_by ? {marginHorizontal:14,padding:10,borderWidth:1,borderColor:"#E2E8F0",borderRadius:16,backgroundColor:"#FAFAFA"} : undefined}>
+        <View style={styles.postHeader}>
         <View style={styles.postUserRow}>
           <TouchableOpacity
             style={styles.postAvatar}
@@ -955,6 +959,7 @@ export default function FeedPostCard({
               <Text style={styles.postName} numberOfLines={1} ellipsizeMode="tail">
                 {postDisplayName}
               </Text>
+              {!isAnonymousPost && <PremiumBadge user={post?.user} />}
             </TouchableOpacity>
             <View style={styles.postMetaLine}>
               {!isAnonymousPost && postUsername ? (
@@ -1366,6 +1371,7 @@ export default function FeedPostCard({
               ) : null}
             </>
           ) : null}
+          <RepostAction post={post} countStyle={styles.likeCountInline} />
         </View>
         <View style={styles.saveActionWrap}>
           <TouchableOpacity style={styles.postActionButton} onPress={() => onSavePress?.(post?.id)} disabled={!onSavePress}>
@@ -1379,6 +1385,7 @@ export default function FeedPostCard({
             {Number(post?.saves_count || 0)}
           </Text>
         </View>
+      </View>
       </View>
       <View style={styles.postSeparator} />
     </View>

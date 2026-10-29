@@ -1,0 +1,10 @@
+Plesk Dosyalar üzerinden backend klasörüne gir.
+app/Http/Controllers/Api/AdminCourseController.php dosyasını yedekleyip
+bu paketteki aynı dosyayla değiştir. Ardından yetki verme butonunu tekrar dene.
+Route, veritabanı, web veya mobil build değişikliği gerekmez.
+
+Düzeltme: Yetki verme artık DomPDF veya QR servisini çağırmaz.
+Eğitim tamamlama, final onayı, sertifika kaydı ve masa açma yetkisi tanımlanır.
+PDF dosyası bu işlemde üretilmez. Sertifika PDF indirme özelliği için
+sunucuda DomPDF kütüphanesinin ayrıca kurulu olması gerekir.
+5 test / 45 doğrulama ve PHP sözdizimi kontrolü geçti.

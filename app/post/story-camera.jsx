@@ -328,6 +328,7 @@ export default function StoryCameraScreen() {
                     height: `${activeCell.h * 100}%`,
                   },
                 ]}
+                responsiveOrientationWhenOrientationLocked
                 facing={facing}
                 mirror={facing === "front"}
               />
@@ -336,7 +337,8 @@ export default function StoryCameraScreen() {
             <CameraView
               ref={cameraRef}
               style={styles.camera}
-              facing={facing}
+              responsiveOrientationWhenOrientationLocked
+                facing={facing}
               mirror={facing === "front"}
             />
           )}
@@ -446,13 +448,14 @@ export default function StoryCameraScreen() {
                     return (
                       <TouchableOpacity
                         key={item.key}
+                        accessibilityLabel={item.label}
                         style={[styles.gridMenuItem, active && styles.gridMenuItemActive]}
                         onPress={() => selectGrid(item.key)}
                         activeOpacity={0.88}
                       >
-                        <Text style={[styles.gridMenuItemText, active && styles.gridMenuItemTextActive]}>
-                          {item.label}
-                        </Text>
+                        <View accessibilityLabel={item.label} style={{ width: 36, height: 48, borderWidth: 1, borderColor: active ? "#fff" : "#aaa", borderRadius: 4, overflow: "hidden" }}>
+                          {(item.cells.length ? item.cells : [{x:0,y:0,w:1,h:1}]).map((cell, i) => <View key={i} style={{position:"absolute",left:`${cell.x*100}%`,top:`${cell.y*100}%`,width:`${cell.w*100}%`,height:`${cell.h*100}%`,borderWidth:1,borderColor:"#222",backgroundColor:active ? "#fff" : "#aaa"}} />)}
+                        </View>
                       </TouchableOpacity>
                     );
                   })}

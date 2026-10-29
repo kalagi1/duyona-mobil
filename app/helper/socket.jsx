@@ -7,10 +7,10 @@ const configuredOrigin = normalizeOrigin(
   process.env.EXPO_PUBLIC_SOCKET_ORIGIN ||
     Constants.expoConfig?.extra?.socketOrigin ||
     Constants.expoConfig?.extra?.apiOrigin ||
-    "https://test.gumrukapp.com.tr/duyona/public"
+    "https://api.duyona.com"
 );
 
-const socketBaseUrl = configuredOrigin.replace(/\/duyona\/public$/i, "");
+const socketBaseUrl = configuredOrigin;
 const socketPath = "/public/socket.io";
 
 const socket = io(socketBaseUrl, {

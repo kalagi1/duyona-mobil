@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarWithFallback from "../AvatarWithFallback";
 import { mediaUrl } from "../../src/services/commentsService";
@@ -15,9 +15,14 @@ export default function CommentInput({
   replyTarget,
   onCancelReply,
   isSubmitting = false,
+  attachment,
+  onPickPhoto,
+  onRemovePhoto,
+  isPickingPhoto = false,
 }) {
   const insets = useSafeAreaInsets();
   const trimmedValue = String(value || "").trim();
+  const canSend = Boolean(trimmedValue || attachment?.uri) && !isSubmitting && !isPickingPhoto;
   const avatarUri = mediaUrl(
     currentUser?.avatar ||
     currentUser?.profile_image ||
@@ -40,6 +45,18 @@ export default function CommentInput({
 
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      {attachment?.uri ? (
+        <View style={styles.photoPreviewRow}>
+          <Image source={{ uri: attachment.uri }} style={styles.photoPreview} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.photoPreviewTitle}>Fotoğraf eklendi</Text>
+            <Text style={styles.photoPreviewHint}>Yorumda küçük görünecek</Text>
+          </View>
+          <Pressable disabled={isSubmitting} onPress={onRemovePhoto} accessibilityLabel="Fotoğrafı kaldır" hitSlop={8} style={styles.cancelReplyButton}>
+            <Ionicons name="close" size={16} color="#7B8190" />
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.row}>
         <AvatarWithFallback
           uri={avatarUri}
@@ -49,6 +66,10 @@ export default function CommentInput({
           textStyle={styles.avatarText}
         />
         <View style={styles.inputShell}>
+          <Pressable onPress={onPickPhoto} disabled={isSubmitting || isPickingPhoto}
+            accessibilityLabel="Yoruma fotoğraf ekle" hitSlop={6} style={styles.photoButton}>
+            {isPickingPhoto ? <ActivityIndicator size="small" color={PRIMARY} /> : <Ionicons name="image-outline" size={22} color={PRIMARY} />}
+          </Pressable>
           <TextInput
             value={value}
             onChangeText={onChangeText}
@@ -66,14 +87,14 @@ export default function CommentInput({
           ) : null}
           <Pressable
             onPress={onSubmit}
-            disabled={!trimmedValue || isSubmitting}
+            disabled={!canSend}
             style={({ pressed }) => [
               styles.sendButton,
-              !trimmedValue || isSubmitting ? styles.sendButtonDisabled : null,
-              pressed && trimmedValue && !isSubmitting ? styles.sendButtonPressed : null,
+              !canSend ? styles.sendButtonDisabled : null,
+              pressed && canSend ? styles.sendButtonPressed : null,
             ]}
           >
-            <Ionicons name="send" size={17} color="#FFFFFF" />
+            {isSubmitting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="send" size={17} color="#FFFFFF" />}
           </Pressable>
         </View>
       </View>
@@ -82,6 +103,11 @@ export default function CommentInput({
 }
 
 const styles = StyleSheet.create({
+  photoPreviewRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 14, backgroundColor: "#FBF4F0" },
+  photoPreview: { width: 48, height: 48, borderRadius: 10 },
+  photoPreviewTitle: { fontSize: 12, fontWeight: "600", color: "#54413A" },
+  photoPreviewHint: { fontSize: 11, color: "#92736A", marginTop: 3 },
+  photoButton: { width: 30, height: 32, alignItems: "center", justifyContent: "center" },
   wrap: {
     gap: 8,
     paddingTop: 8,

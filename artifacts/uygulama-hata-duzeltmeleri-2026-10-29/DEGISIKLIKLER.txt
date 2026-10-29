@@ -1,0 +1,13 @@
+- Kaydedilen gonderi sayisi profil ve kaydedilenler ekraninda gercek degeri gosterir.
+- Mesaj okundu bilgisi mavi cift tik olarak gosterilir ve backend okundu olayini yayinlar.
+- Silinen sohbetin eski mesajlari yeni mesaj geldiginde geri gelmez.
+- Mesajlarda ses kaydi gonderme ve oynatma eklendi.
+- Video gonderisi secme, onizleme ve backend yukleme akisi duzeltildi.
+- Uygulama acikken mesaj push bildirimi backend tarafinda filtrelenir.
+- Repost kartinda repost eden kisinin adi ve fotografi daha belirgin gosterilir.
+- Premium kullanicilarin adinda rozet gosterilir.
+- Yakin arkadaslar ekraninda yakinlar ustte, diger takip edilenler altta listelenir.
+- Story kamera yonu ve story yerlesim secici duzeltildi.
+- Ana sayfa mesaj/bildirim dugmeleri yukari kaydirinca tekrar gorunur.
+- Fotograf secici yeni Expo MediaLibrary uyumluluguna alindi.
+- Abonelik penceresindeki geri dugmesi guvenli alana tasindi.

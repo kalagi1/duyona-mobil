@@ -1,0 +1,4 @@
+@extends('cms.push-layout')
+@section('content')<main class="login"><div class="card"><span class="brand">DUYONA</span><h1>Toplu bildirim</h1><p class="muted">Yönetici hesabınla giriş yap.</p>
+@if($errors->any())<p class="error" role="alert">{{ $errors->first() }}</p>@endif
+<form method="POST" action="{{ route('push-panel.login') }}">@csrf<label for="email">E-posta</label><input id="email" name="email" type="email" autocomplete="username" required value="{{ old('email') }}"><label for="password">Şifre</label><input id="password" name="password" type="password" autocomplete="current-password" required><div class="actions"><button>Giriş yap</button></div></form></div></main>@endsection

@@ -32,16 +32,19 @@ export default function VideoShareScreen() {
   const agendaId = params?.agenda_id ? String(params.agenda_id) : "";
   const agendaTitle = params?.agenda_title ? String(params.agenda_title) : "";
 
+  const [picking, setPicking] = useState(false);
   const [video, setVideo] = useState(null); // { uri, name, mimeType, size, durationSeconds }
   const [caption, setCaption] = useState("");
   const [uploading, setUploading] = useState(false);
 
   const pickVideo = async () => {
+    if (picking) return;
+    setPicking(true);
     try {
       // Not: sistem fotograf secicisi (Android Photo Picker / iOS PHPicker) izin istemez;
       // READ_MEDIA_VIDEO manifestte tanimli olmadigi icin acik izin kapisi koymuyoruz.
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        mediaTypes: ["videos"],
         allowsEditing: false,
         videoMaxDuration: MAX_SECONDS,
         // iOS'ta dosya boyutunu kucultmek icin orta kalite aktarimi
@@ -76,16 +79,19 @@ export default function VideoShareScreen() {
       }
 
       const name = asset.fileName || `video-${Date.now()}.mp4`;
+      const ext = name.toLowerCase().endsWith(".mov") ? ".mov" : ".mp4";
+      const localUri = `${FileSystem.cacheDirectory}post-video-${Date.now()}${ext}`;
+      await FileSystem.copyAsync({ from: asset.uri, to: localUri });
       setVideo({
-        uri: asset.uri,
+        uri: localUri,
         name,
         mimeType: asset.mimeType || (name.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4"),
         size,
         durationSeconds,
       });
     } catch {
-      Alert.alert("Hata", "Video seçilemedi.");
-    }
+      Alert.alert("Hata", "Video alınamadı. iCloud videosunun indirilmesini bekleyip tekrar dene.");
+    } finally { setPicking(false); }
   };
 
   const submit = async () => {
@@ -160,7 +166,7 @@ export default function VideoShareScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {video ? (
             <>
-              <PostVideo uri={video.uri} durationSeconds={video.durationSeconds} />
+              <PostVideo uri={video.uri} durationSeconds={video.durationSeconds} autoPreview />
               <TouchableOpacity onPress={pickVideo} disabled={uploading} style={styles.changeBtn}>
                 <Ionicons name="swap-horizontal" size={16} color={PRIMARY} />
                 <Text style={styles.changeText}>Videoyu değiştir</Text>
@@ -171,7 +177,7 @@ export default function VideoShareScreen() {
               <View style={styles.pickIcon}>
                 <Ionicons name="videocam" size={30} color="#FFFFFF" />
               </View>
-              <Text style={styles.pickTitle}>Video seç</Text>
+              <Text style={styles.pickTitle}>{picking ? "Video hazırlanıyor…" : "Video seç"}</Text>
               <Text style={styles.pickSub}>En fazla {MAX_SECONDS} saniye, {Math.round(MAX_BYTES / 1024 / 1024)} MB</Text>
             </TouchableOpacity>
           )}

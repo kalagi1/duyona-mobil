@@ -68,7 +68,7 @@ const normalizeList = (raw) => {
   return [];
 };
 
-const toAbsoluteMedia = (raw) => {
+export const toAbsoluteMedia = (raw) => {
   if (!raw) return null;
   const value = String(raw);
   if (value.startsWith("http://") || value.startsWith("https://")) return value;
@@ -157,7 +157,7 @@ const normalizeMessage = (msg, fallbackMeId) => {
     mine: senderId && String(senderId) === String(fallbackMeId),
     createdAt: msg?.created_at || msg?.timestamp || msg?.createdAt || new Date().toISOString(),
     attachmentType: msg?.attachment_type || null,
-    attachmentUrl: msg?.attachment_url || null,
+    attachmentUrl: toAbsoluteMedia(msg?.attachment_url || msg?.attachment_path) || null,
     attachmentName: msg?.attachment_name || null,
     isDeleted: Boolean(msg?.is_deleted),
     replyToId: msg?.reply_to_id ? String(msg.reply_to_id) : replyTo?.id ? String(replyTo.id) : null,
@@ -545,6 +545,7 @@ export const fetchMessagesPage = async ({ conversationId, myUserId, beforeId }) 
     items: list.map((m) => normalizeMessage(m, myUserId)),
     hasMore: Boolean(data?.has_more),
     nextBeforeId: data?.next_before_id ? String(data.next_before_id) : null,
+    clearedBeforeId: Number(data?.cleared_before_message_id || 0),
     peerLastReadAt: data?.peer_last_read_at || null,
     myLastReadAt: data?.my_last_read_at || null,
   };
@@ -576,6 +577,7 @@ export const sendMessage = async ({
   if (!conversationId || (!trimmed && !attachment?.uri)) return null;
 
   if (String(conversationId).startsWith("local-")) {
+    if (attachment?.uri) throw new Error("Fotoğraf göndermek için sunucu bağlantısı gerekli.");
     const localMessage = {
       id: `${Date.now()}-${Math.random()}`,
       text: trimmed,

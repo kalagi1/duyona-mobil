@@ -537,8 +537,8 @@ export default function SettingsScreen() {
         onRequestClose={() => setShowPremiumModal(false)}
       >
         <SafeAreaView
-          style={styles.premiumScreen}
-          edges={["top", "left", "right", "bottom"]}
+          style={[styles.premiumScreen, { paddingTop: Math.max(insets.top, 24) }]}
+          edges={["left", "right", "bottom"]}
         >
           <View style={styles.premiumHeaderShell}>
             <AppHeader

@@ -1,8 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { optimizeImageForUpload } from "../../src/lib/optimizeImageUpload";
+import { findCommentTarget } from "../../src/lib/postNotification";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
   FlatList,
+  Image,
   Keyboard,
   Modal,
   Platform,
@@ -43,15 +48,24 @@ const buildReplyMention = (comment) => {
 export default function CommentsSheet({
   visible,
   postId,
+  targetCommentId,
   onClose,
   currentUser,
   onCommentCountChange,
   onOpenUserProfile,
   title = "Yorumlar",
 }) {
+  const listRef = useRef(null);
+  const targetNodeRef = useRef(null);
+  const scrollOffsetRef = useRef(0);
+  const registerTarget = useCallback((node) => { targetNodeRef.current = node; }, []);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [commentText, setCommentText] = useState("");
+  const [attachment, setAttachment] = useState(null);
+  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const [viewerImage, setViewerImage] = useState(null);
+  const photoPickVersion = useRef(0);
   const [replyTo, setReplyTo] = useState(null);
   const [expandedReplyIds, setExpandedReplyIds] = useState({});
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -91,6 +105,8 @@ export default function CommentsSheet({
 
   const commentsQuery = usePostComments(postId, {
     enabled: visible && Boolean(postId),
+    placeholderData: undefined,
+    ...(targetCommentId ? { staleTime: 0, refetchOnMount: "always" } : {}),
   });
 
   const createComment = useCreateComment(postId, {
@@ -139,6 +155,9 @@ export default function CommentsSheet({
 
   useEffect(() => {
     if (visible) return;
+    photoPickVersion.current += 1;
+    setAttachment(null);
+    setViewerImage(null);
     setCommentText("");
     setReplyTo(null);
     setKeyboardHeight(0);
@@ -170,25 +189,85 @@ export default function CommentsSheet({
   }, []);
 
   const comments = commentsQuery.data || [];
+  const target = findCommentTarget(comments, targetCommentId);
+  const isTargetReply = Boolean(target?.isReply);
+  const targetRootId = target?.rootId;
+
+  useEffect(() => {
+    if (!visible || target?.index == null) return;
+    let cancelled = false;
+    let finished = false;
+    let attempts = 0;
+    let timer;
+    const focusTarget = () => {
+      if (cancelled || finished || attempts++ >= 24) return;
+      const node = targetNodeRef.current;
+      const scroll = listRef.current?.getNativeScrollRef();
+      if (node && scroll) {
+        scroll.measureInWindow((x, listY, width, height) => {
+          if (cancelled || height <= 0) return;
+          node.measureInWindow((targetX, targetY, targetWidth, targetHeight) => {
+            if (cancelled || targetHeight <= 0) return;
+            listRef.current?.scrollToOffset({
+              offset: Math.max(0, scrollOffsetRef.current + targetY - listY - 16),
+              animated: false,
+            });
+            finished = true;
+          });
+        });
+      } else {
+        listRef.current?.scrollToIndex({ index: target.index, animated: false, viewPosition: 0 });
+      }
+      timer = setTimeout(focusTarget, 150);
+    };
+    // Wait for the modal and expanded reply rows to finish their first layout.
+    timer = setTimeout(focusTarget, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [visible, postId, targetCommentId, target?.index]);
   const currentUserId = resolveUserId(resolvedCurrentUser);
+
+  const pickPhoto = async () => {
+    if (isPickingPhoto || createComment.isPending) return;
+    const version = ++photoPickVersion.current;
+    setIsPickingPhoto(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        openFeedbackAlert("İzin gerekli", "Fotoğraf eklemek için galeri erişimine izin ver.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, allowsMultipleSelection: false });
+      if (result.canceled || !result.assets?.[0]) return;
+      const photo = await optimizeImageForUpload(result.assets[0], "comment");
+      if (version !== photoPickVersion.current) return;
+      if (photo.size > 5 * 1024 * 1024) throw new Error("Fotoğraf en fazla 5 MB olabilir.");
+      setAttachment({ uri: photo.uri, name: photo.name, mimeType: photo.type });
+    } catch (error) {
+      openFeedbackAlert("Fotoğraf eklenemedi", error?.message || "Lütfen tekrar dene.");
+    } finally {
+      setIsPickingPhoto(false);
+    }
+  };
 
   const handleSubmit = useCallback(async () => {
     const body = String(commentText || "").trim();
-    if (!body || !postId || createComment.isPending) return;
-    await createComment.mutateAsync({
-      body,
-      parentId: replyTo?.id || null,
-    });
-    setCommentText("");
-    setReplyTo(null);
-  }, [commentText, createComment, postId, replyTo?.id]);
+    if ((!body && !attachment) || !postId || createComment.isPending || isPickingPhoto) return;
+    try {
+      await createComment.mutateAsync({ body, parentId: replyTo?.id || null, attachment });
+      setCommentText("");
+      setAttachment(null);
+      setReplyTo(null);
+    } catch {
+      // The mutation displays the error; keep text and photo available for retry.
+    }
+  }, [commentText, attachment, isPickingPhoto, createComment, postId, replyTo]);
 
   const handleToggleReplies = useCallback((commentId) => {
     setExpandedReplyIds((prev) => ({
       ...prev,
-      [String(commentId)]: !prev[String(commentId)],
+      [String(commentId)]: !(prev[String(commentId)] ?? (isTargetReply && String(targetRootId) === String(commentId))),
     }));
-  }, []);
+  }, [isTargetReply, targetRootId]);
 
   const handleReply = useCallback((comment) => {
     const mention = buildReplyMention(comment);
@@ -311,6 +390,9 @@ export default function CommentsSheet({
     ({ item }) => (
       <CommentItem
         comment={item}
+        onOpenImage={setViewerImage}
+        targetCommentId={targetCommentId}
+        onTargetRef={registerTarget}
         currentUserId={currentUserId}
         onReply={handleReply}
         onToggleLike={handleToggleLike}
@@ -318,16 +400,22 @@ export default function CommentsSheet({
         onMentionPress={handleMentionPress}
         onHashtagPress={handleHashtagPress}
         onOpenActions={handleOpenActions}
-        repliesExpanded={Boolean(expandedReplyIds[String(item.id)])}
+        repliesExpanded={expandedReplyIds[String(item.id)] ?? Boolean(isTargetReply && String(targetRootId) === String(item.id))}
         onToggleReplies={handleToggleReplies}
       />
     ),
-    [currentUserId, expandedReplyIds, handleHashtagPress, handleMentionPress, handleOpenActions, handleReply, handleToggleLike, handleToggleReplies, onOpenUserProfile]
+    [targetCommentId, isTargetReply, targetRootId, registerTarget, currentUserId, expandedReplyIds, handleHashtagPress, handleMentionPress, handleOpenActions, handleReply, handleToggleLike, handleToggleReplies, onOpenUserProfile]
   );
 
   const keyExtractor = useCallback((item) => String(item.id), []);
 
   const emptyState = useMemo(() => {
+    if (commentsQuery.isError) {
+      return <Pressable onPress={() => commentsQuery.refetch()} style={styles.emptyWrap}>
+        <Text style={styles.emptyTitle}>Yorumlar yüklenemedi.</Text>
+        <Text style={styles.emptyText}>Tekrar denemek için dokun.</Text>
+      </Pressable>;
+    }
     if (commentsQuery.isLoading) {
       return <ActivityIndicator color={PRIMARY} style={styles.loader} />;
     }
@@ -337,10 +425,11 @@ export default function CommentsSheet({
         <Text style={styles.emptyText}>İlk yorumu yazarak konuşmayı başlatabilirsin.</Text>
       </View>
     );
-  }, [commentsQuery.isLoading]);
+  }, [commentsQuery]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent
+      onShow={() => { setExpandedReplyIds({}); scrollOffsetRef.current = 0; }}>
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { height: SHEET_HEIGHT, paddingBottom: keyboardHeight }]}>
@@ -360,6 +449,15 @@ export default function CommentsSheet({
           />
 
           <FlatList
+            ref={listRef}
+            onScroll={(event) => { scrollOffsetRef.current = event.nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={16}
+            onScrollToIndexFailed={({ index, averageItemLength }) => {
+              listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+            }}
+            ListHeaderComponent={targetCommentId && !commentsQuery.isFetching && commentsQuery.isSuccess && !target
+              ? <Text style={styles.emptyText}>Bu yorum silinmiş veya artık görüntülenemiyor.</Text>
+              : null}
             data={comments}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
@@ -370,11 +468,15 @@ export default function CommentsSheet({
             maxToRenderPerBatch={8}
             windowSize={8}
             showsVerticalScrollIndicator={false}
-            removeClippedSubviews={Platform.OS === "android"}
+            removeClippedSubviews={!targetCommentId && Platform.OS === "android"}
             ListEmptyComponent={emptyState}
           />
 
           <CommentInput
+            attachment={attachment}
+            onPickPhoto={pickPhoto}
+            onRemovePhoto={() => setAttachment(null)}
+            isPickingPhoto={isPickingPhoto}
             value={commentText}
             onChangeText={setCommentText}
             onSubmit={handleSubmit}
@@ -384,6 +486,16 @@ export default function CommentsSheet({
             isSubmitting={createComment.isPending}
           />
         </View>
+
+        <Modal visible={Boolean(viewerImage)} transparent animationType="fade" onRequestClose={() => setViewerImage(null)}>
+          <View style={styles.imageViewer}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setViewerImage(null)} accessibilityLabel="Fotoğrafı kapat" />
+            {viewerImage ? <Image pointerEvents="none" source={{ uri: viewerImage }} style={styles.viewerPhoto} resizeMode="contain" /> : null}
+            <Pressable onPress={() => setViewerImage(null)} accessibilityLabel="Kapat" style={[styles.viewerClose, { top: insets.top + 12 }]}>
+              <Ionicons name="close" size={26} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </Modal>
 
         <Modal
           visible={actionSheet.visible}
@@ -440,6 +552,9 @@ export default function CommentsSheet({
 }
 
 const styles = StyleSheet.create({
+  imageViewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.96)", justifyContent: "center", alignItems: "center" },
+  viewerPhoto: { width: "100%", height: "82%" },
+  viewerClose: { position: "absolute", right: 18, width: 42, height: 42, borderRadius: 21, backgroundColor: "#333333", justifyContent: "center", alignItems: "center" },
   overlay: {
     flex: 1,
     justifyContent: "flex-end",

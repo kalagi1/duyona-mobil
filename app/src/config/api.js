@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 const normalizeOrigin = (value) => String(value || "").trim().replace(/\/+$/, "");
-const DEV_REMOTE_FALLBACK_ORIGIN = "https://test.gumrukapp.com.tr/duyona/public";
+const DEV_REMOTE_FALLBACK_ORIGIN = "https://api.duyona.com/public";
 const isProductionLike = !__DEV__;
 
 const getExpoHost = () => {
@@ -29,25 +29,25 @@ const buildBaseOrigin = () => {
 
 
   if (Platform.OS === "android") {
-    return "https://test.gumrukapp.com.tr/duyona/public";
+    return "https://api.duyona.com/public";
   }
 
   if (Platform.OS === "ios") {
-    return "https://test.gumrukapp.com.tr/duyona/public";
+    return "https://api.duyona.com/public";
   }
 
   if (!isProductionLike && DEV_REMOTE_FALLBACK_ORIGIN) {
     return DEV_REMOTE_FALLBACK_ORIGIN;
   }
 
-  return "https://test.gumrukapp.com.tr/duyona/public";
+  return "https://api.duyona.com/public";
 };
 
 const RESOLVED_ENV_ORIGIN = normalizeOrigin(
   process.env.EXPO_PUBLIC_API_ORIGIN || Constants.expoConfig?.extra?.apiOrigin
 );
 const DEV_IOS_SIMULATOR_ORIGIN =
-  __DEV__ && Platform.OS === "ios" ? "https://test.gumrukapp.com.tr/duyona/public" : "";
+  __DEV__ && Platform.OS === "ios" ? "https://api.duyona.com/public" : "";
 const BASE_ORIGIN =
   DEV_IOS_SIMULATOR_ORIGIN || RESOLVED_ENV_ORIGIN || buildBaseOrigin();
 const API_CONFIG_SOURCE = DEV_IOS_SIMULATOR_ORIGIN

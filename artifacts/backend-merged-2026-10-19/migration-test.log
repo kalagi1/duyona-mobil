@@ -1,0 +1,38 @@
+
+   INFO  Preparing database.  
+
+  Creating migration table ....................................... 2.20ms DONE
+
+   INFO  Running migrations.  
+
+  0001_01_01_000000_create_users_table ........................... 1.34ms DONE
+  0001_01_01_000001_create_cache_table ........................... 0.16ms DONE
+  0001_01_01_000002_create_jobs_table ............................ 0.62ms DONE
+  2026_02_03_112149_add_role_to_users_table ...................... 0.12ms DONE
+  2026_02_03_112259_create_personal_access_tokens_table .......... 0.20ms DONE
+  2026_02_03_120000_create_courses_table ......................... 0.09ms DONE
+  2026_02_03_120010_create_lessons_table ......................... 4.88ms DONE
+  2026_02_03_120020_create_lesson_completions_table .............. 0.15ms DONE
+  2026_02_03_120030_create_certificates_table .................... 0.12ms DONE
+  2026_02_03_130000_create_lesson_videos_table ................... 0.11ms DONE
+  2026_02_03_130010_create_video_completions_table ............... 0.12ms DONE
+  2026_02_03_131000_remove_video_url_from_lessons_table .......... 0.54ms DONE
+  2026_02_03_132000_create_video_progress_table .................. 0.13ms DONE
+  2026_02_03_170000_add_certificate_fields_to_courses_table ...... 0.21ms DONE
+  2026_02_03_170010_add_file_path_to_certificates_table .......... 0.12ms DONE
+  2026_02_03_180000_add_working_hours_to_users_table ............. 0.23ms DONE
+  2026_02_03_180010_create_calendar_slots_table .................. 0.18ms DONE
+  2026_02_03_190000_add_room_flags_to_rooms_table ................ 0.88ms FAIL
+
+In Connection.php line 838:
+                                                                               
+  SQLSTATE[HY000]: General error: 1 no such table: rooms (Connection: sqlite,  
+   Database: :memory:, SQL: alter table "rooms" add column "allow_mic" tinyin  
+  t(1) not null default '1')                                                   
+                                                                               
+
+In Connection.php line 578:
+                                                          
+  SQLSTATE[HY000]: General error: 1 no such table: rooms  
+                                                          
+

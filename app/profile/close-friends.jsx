@@ -18,7 +18,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { API_CONFIG } from "../src/config/api";
-import { fetchCloseFriends, removeCloseFriend } from "../src/services/closeFriends";
+import { fetchCloseFriends, removeCloseFriend, addCloseFriend } from "../src/services/closeFriends";
+
+import { useFollowingUsersQuery, useProfileQuery } from "../src/hooks/useAppQueries";
 
 const PRIMARY = "#A34A38";
 const GREEN = "#16A34A";
@@ -40,6 +42,8 @@ function getInitials(name = "", username = "") {
 }
 
 export default function CloseFriendsScreen() {
+  const { data: me } = useProfileQuery();
+  const { data: following = [] } = useFollowingUsersQuery(me?.id);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -66,20 +70,22 @@ export default function CloseFriendsScreen() {
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("tr-TR");
-    if (!term) return items;
-    return items.filter((item) => {
+    const ids = new Set(items.map(u => String(u.id)));
+    const combined = [...items.map(u => ({...u, close:true})), ...following.filter(u => !ids.has(String(u.id))).map(u => ({...u, close:false}))];
+    if (!term) return combined;
+    return combined.filter((item) => {
       const name = String(item?.name || "").toLocaleLowerCase("tr-TR");
       const username = String(item?.username || "").toLocaleLowerCase("tr-TR");
       return name.includes(term) || username.includes(term);
     });
-  }, [items, query]);
+  }, [items, following, query]);
 
-  const removeItem = async (targetId) => {
+  const removeItem = async (targetId, close = true) => {
     if (!targetId || busyId) return;
     setBusyId(targetId);
-    const ok = await removeCloseFriend(targetId);
+    const ok = await (close ? removeCloseFriend(targetId) : addCloseFriend(targetId));
     if (ok) {
-      setItems((prev) => prev.filter((item) => String(item.id) !== String(targetId)));
+      setItems((prev) => close ? prev.filter((item) => String(item.id) !== String(targetId)) : [...prev, following.find(u => String(u.id) === String(targetId))].filter(Boolean));
     } else {
       Alert.alert("Hata", "Yakın arkadaşlardan çıkarılamadı.");
     }
@@ -164,6 +170,7 @@ export default function CloseFriendsScreen() {
               const busy = busyId === item.id;
               return (
                 <View key={String(item.id)} style={styles.itemWrap}>
+                  {(index === 0 || item.close !== filtered[index - 1]?.close) && <Text style={{fontSize:14,fontWeight:"700",paddingVertical:12}}>{item.close ? "Yakın arkadaşlarım" : "Takip ettiklerim"}</Text>}
                   <TouchableOpacity style={styles.userRow} onPress={() => openProfile(item)} activeOpacity={0.86}>
                     {avatar ? (
                       <Image source={{ uri: avatar }} style={styles.avatar} />
@@ -178,10 +185,10 @@ export default function CloseFriendsScreen() {
                         <Text style={styles.name} numberOfLines={1}>
                           {item?.name || "Kullanıcı"}
                         </Text>
-                        <View style={styles.friendChip}>
+                        {item.close && <View style={styles.friendChip}>
                           <Ionicons name="star" size={11} color={GREEN} />
                           <Text style={styles.friendChipText}>Yakın</Text>
-                        </View>
+                        </View>}
                       </View>
                       <Text style={styles.meta} numberOfLines={1}>
                         @{item?.username || `user${item?.id}`}
@@ -192,13 +199,13 @@ export default function CloseFriendsScreen() {
                     <TouchableOpacity
                       disabled={busy}
                       style={[styles.removeBtn, busy && styles.removeBtnBusy]}
-                      onPress={() => removeItem(item.id)}
+                      onPress={() => removeItem(item.id, item.close)}
                       activeOpacity={0.86}
                     >
                       {busy ? (
                         <ActivityIndicator size="small" color={GREEN} />
                       ) : (
-                        <Text style={styles.removeText}>Çıkar</Text>
+                        <Text style={styles.removeText}>{item.close ? "Çıkar" : "Ekle"}</Text>
                       )}
                     </TouchableOpacity>
                   </TouchableOpacity>

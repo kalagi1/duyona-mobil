@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\UserDeviceToken;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+class PushCampaignService
+{
+    public function __construct(private ?string $campaignDirectory = null) {}
+
+    private function directory(): string
+    {
+        $path = $this->campaignDirectory ?? storage_path('app/private/push-campaigns');
+        if (!is_dir($path) && !mkdir($path, 0700, true) && !is_dir($path)) {
+            throw new \RuntimeException('Bildirim kayıt dizini oluşturulamadı.');
+        }
+        return $path;
+    }
+
+    public function tokens(?int $userId = null): array
+    {
+        return UserDeviceToken::query()->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
+            ->whereNotNull('expo_push_token')->distinct()->pluck('expo_push_token')
+            ->filter(fn ($token) => preg_match('/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/D', $token))
+            ->values()->all();
+    }
+
+    private function locked(string $id, callable $callback): array
+    {
+        abort_unless(Str::isUuid($id), 404);
+        $path = $this->directory().'/'.$id.'.json';
+        $lock = fopen($this->directory().'/'.$id.'.lock', 'c');
+        if (!$lock) throw new \RuntimeException('Gönderim kilidi oluşturulamadı.');
+        if (!flock($lock, LOCK_EX | LOCK_NB)) { fclose($lock); abort(409, 'Bu gönderim şu anda işleniyor.'); }
+        try {
+            $state = is_file($path) ? json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR) : null;
+            $save = function (array $value) use ($path) {
+                $temporary = $path.'.tmp';
+                if (file_put_contents($temporary, json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) === false || !rename($temporary, $path)) {
+                    throw new \RuntimeException('Gönderim kaydı yazılamadı.');
+                }
+                chmod($path, 0600);
+            };
+            return $callback($state, $save);
+        } finally { flock($lock, LOCK_UN); fclose($lock); }
+    }
+
+    public function create(int $adminId, string $id, string $title, string $body, bool $test): array
+    {
+        return $this->locked($id, function ($state, $save) use ($adminId, $id, $title, $body, $test) {
+            if ($state) {
+                abort_unless($state['admin_id'] === $adminId, 403);
+                abort_unless($state['title'] === $title && $state['body'] === $body && $state['test'] === $test, 409, 'Bu gönderim kimliği daha önce kullanıldı.');
+                return $this->summary($state);
+            }
+            $tokens = $this->tokens($test ? $adminId : null);
+            abort_if(!$tokens, 422, $test ? 'Admin hesabının kayıtlı telefonu yok. Aynı hesapla mobil uygulamaya girip bildirim izni ver.' : 'Gönderilebilecek kayıtlı cihaz yok.');
+            $state = ['id'=>$id, 'admin_id'=>$adminId, 'title'=>$title, 'body'=>$body, 'test'=>$test,
+                'created_at'=>now()->toIso8601String(), 'devices'=>array_map(fn ($token) => ['token'=>$token, 'status'=>'pending'], $tokens)];
+            $save($state);
+            return $this->summary($state);
+        });
+    }
+
+    public function status(int $adminId, string $id): array
+    {
+        return $this->locked($id, function ($state) use ($adminId) {
+            abort_unless($state, 404); abort_unless($state['admin_id'] === $adminId, 403);
+            return $this->summary($state);
+        });
+    }
+
+    public function sendBatch(int $adminId, string $id): array
+    {
+        return $this->locked($id, function ($state, $save) use ($adminId) {
+            abort_unless($state, 404); abort_unless($state['admin_id'] === $adminId, 403);
+            $indexes = [];
+            foreach ($state['devices'] as $index => $device) {
+                if ($device['status'] === 'pending') $indexes[] = $index;
+                if (count($indexes) === 100) break;
+            }
+            if (!$indexes) return $this->summary($state);
+            // Persist before the network call. A crash/timeout must not resend the same batch.
+            foreach ($indexes as $i) $state['devices'][$i]['status'] = 'uncertain';
+            $save($state);
+            $messages = array_map(fn ($i) => [
+                'to'=>$state['devices'][$i]['token'], 'title'=>$state['title'], 'body'=>$state['body'],
+                'sound'=>'default', 'priority'=>'high', 'ttl'=>86400,
+                'data'=>['type'=>'app_announcement', 'campaign_id'=>$state['id']],
+            ], $indexes);
+            try {
+                $response = Http::acceptJson()->asJson()->connectTimeout(5)->timeout(15)
+                    ->post('https://exp.host/--/api/v2/push/send', $messages);
+                $tickets = $response->json('data');
+                foreach ($indexes as $position => $i) {
+                    $ticket = is_array($tickets) ? ($tickets[$position] ?? null) : null;
+                    if ($response->successful() && ($ticket['status'] ?? null) === 'ok' && !empty($ticket['id'])) {
+                        $state['devices'][$i]['status'] = 'accepted';
+                        $state['devices'][$i]['ticket'] = $ticket['id'];
+                    } elseif ($response->successful() && ($ticket['status'] ?? null) === 'error') {
+                        $state['devices'][$i]['status'] = 'failed';
+                        $state['devices'][$i]['error'] = $ticket['details']['error'] ?? 'ExpoRejected';
+                        if (($ticket['details']['error'] ?? null) === 'DeviceNotRegistered') {
+                            UserDeviceToken::where('expo_push_token', $state['devices'][$i]['token'])->delete();
+                        }
+                    } elseif (in_array($response->status(), [400, 401, 403, 413, 422, 429])) {
+                        $state['devices'][$i]['status'] = 'failed';
+                        $state['devices'][$i]['error'] = 'HTTP '.$response->status();
+                    }
+                }
+            } catch (\Illuminate\Http\Client\ConnectionException $error) {
+                // Delivery is uncertain. Do not automatically duplicate the announcement.
+            }
+            $save($state);
+            return $this->summary($state);
+        });
+    }
+
+    public function receipts(int $adminId, string $id): array
+    {
+        return $this->locked($id, function ($state, $save) use ($adminId) {
+            abort_unless($state, 404); abort_unless($state['admin_id'] === $adminId, 403);
+            $indexes = [];
+            foreach ($state['devices'] as $i => $device) {
+                if ($device['status'] === 'accepted' && isset($device['ticket'])) $indexes[] = $i;
+            }
+            usort($indexes, fn ($a, $b) => ($state['devices'][$a]['checked_at'] ?? 0) <=> ($state['devices'][$b]['checked_at'] ?? 0));
+            $indexes = array_slice($indexes, 0, 1000);
+            if (!$indexes) return $this->summary($state);
+            $response = Http::acceptJson()->asJson()->connectTimeout(5)->timeout(15)->post('https://exp.host/--/api/v2/push/getReceipts', [
+                'ids'=>array_map(fn ($i) => $state['devices'][$i]['ticket'], $indexes),
+            ]);
+            abort_unless($response->successful(), 502, 'Teslim raporu alınamadı. Daha sonra tekrar deneyin.');
+            $receipts = $response->json('data') ?? [];
+            foreach ($indexes as $i) {
+                $state['devices'][$i]['checked_at'] = microtime(true);
+                $receipt = $receipts[$state['devices'][$i]['ticket']] ?? [];
+                if (($receipt['status'] ?? null) === 'ok') $state['devices'][$i]['status'] = 'provider';
+                if (($receipt['status'] ?? null) === 'error') {
+                    $state['devices'][$i]['status'] = 'failed';
+                    $state['devices'][$i]['error'] = $receipt['details']['error'] ?? 'ReceiptError';
+                    if (($receipt['details']['error'] ?? null) === 'DeviceNotRegistered') {
+                        UserDeviceToken::where('expo_push_token', $state['devices'][$i]['token'])->delete();
+                    }
+                }
+            }
+            $save($state);
+            return $this->summary($state);
+        });
+    }
+
+    private function summary(array $state): array
+    {
+        $counts = array_fill_keys(['pending','accepted','provider','failed','uncertain'], 0);
+        $errors = [];
+        foreach ($state['devices'] as $device) {
+            $counts[$device['status']]++;
+            if (isset($device['error'])) $errors[$device['error']] = ($errors[$device['error']] ?? 0) + 1;
+        }
+        return array_merge(array_intersect_key($state, array_flip(['id','title','body','test','created_at'])),
+            ['total'=>count($state['devices']), 'counts'=>$counts, 'errors'=>$errors]);
+    }
+}

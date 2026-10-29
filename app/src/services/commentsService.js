@@ -168,6 +168,7 @@ export const normalizeComment = (comment) => {
     user_id: Number(comment?.user_id ?? comment?.user?.id ?? comment?.user?.user_id ?? 0),
     parent_id: comment?.parent_id ?? comment?.parentId ?? null,
     body: String(comment?.body || ""),
+    image_url: mediaUrl(comment?.image_url || comment?.image_path),
     created_at: comment?.created_at || comment?.createdAt || null,
     updated_at: comment?.updated_at || comment?.updatedAt || null,
     likes_count: Number.isFinite(likesCount) ? likesCount : 0,
@@ -402,8 +403,12 @@ export const fetchPostComments = async (postId) => {
   return normalizeCommentThread(data);
 };
 
-export const createPostComment = async ({ postId, body, parentId = null }) => {
+export const createPostComment = async ({ postId, body, parentId = null, attachment = null }) => {
   const payload = { body };
+  if (attachment?.uri) {
+    const { fileToBase64DataUri } = await import("../lib/mediaUpload");
+    payload.image_base64 = await fileToBase64DataUri(attachment.uri, attachment.name, attachment.mimeType);
+  }
   if (parentId) payload.parent_id = parentId;
   const { data } = await apiClient.post(`/posts/${postId}/comments`, payload);
   return normalizeComment(data);

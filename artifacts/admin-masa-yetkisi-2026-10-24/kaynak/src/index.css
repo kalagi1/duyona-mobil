@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'TAN Pearl';
+  font-display: swap;
+  src: url('/TAN-PEARL-Regular.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@theme {
+  --color-primary: #b55340;
+  --color-primary-light: #d4765f;
+  --color-primary-dark: #8a3d2e;
+  --color-warm: #f5ebe0;
+  --color-warm-dark: #e8d5c4;
+  --color-cream: #fdf8f4;
+  --font-heading: 'Playfair Display', serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: var(--font-body);
+    background: var(--color-cream);
+    color: #333;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Below-fold sections: skip rendering until near viewport */
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
+  }
+}
+
+@layer base {
+  .dark {
+    --color-cream: #0f0f14;
+    --color-warm: #1a1a24;
+    --color-warm-dark: #252530;
+  }
+  .dark body,
+  .dark {
+    background: #0f0f14;
+    color: #e2e2e2;
+  }
+  .dark .bg-white { background: #1a1a24 !important; }
+  .dark .bg-cream { background: #0f0f14 !important; }
+  .dark .bg-gray-50 { background: #1e1e28 !important; }
+  .dark .bg-gray-100 { background: #252530 !important; }
+  .dark .bg-white\/95 { background: rgba(26,26,36,0.95) !important; }
+  .dark .bg-white\/80 { background: rgba(26,26,36,0.8) !important; }
+  .dark .bg-white\/75 { background: rgba(26,26,36,0.75) !important; }
+  .dark .text-gray-900 { color: #f0f0f0 !important; }
+  .dark .text-gray-800 { color: #e0e0e0 !important; }
+  .dark .text-gray-700 { color: #d0d0d0 !important; }
+  .dark .text-gray-600 { color: #b0b0b0 !important; }
+  .dark .text-gray-500 { color: #999 !important; }
+  .dark .text-gray-400 { color: #777 !important; }
+  .dark .border-gray-100 { border-color: #2a2a35 !important; }
+  .dark .border-gray-200 { border-color: #333340 !important; }
+  .dark .border-gray-300 { border-color: #3d3d4a !important; }
+  .dark .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,0.3) !important; }
+  .dark .shadow-lg { box-shadow: 0 10px 15px rgba(0,0,0,0.4) !important; }
+  .dark .shadow-xl { box-shadow: 0 20px 25px rgba(0,0,0,0.4) !important; }
+  .dark .hover\:bg-gray-50:hover { background: #252530 !important; }
+  .dark .hover\:bg-gray-100:hover { background: #2a2a35 !important; }
+
+  /* Phone mockup screens */
+  .dark .phone-screen { background: #22222e !important; }
+  .dark .phone-screen * { border-color: #363645 !important; }
+  .dark .phone-screen .bg-white,
+  .dark .phone-screen [class*="bg-white"] { background: #2a2a38 !important; }
+  .dark .phone-screen .bg-gray-100 { background: #32323f !important; }
+  .dark .phone-screen .bg-gray-50 { background: #2a2a38 !important; }
+  .dark .phone-screen .text-gray-800,
+  .dark .phone-screen .text-gray-900 { color: #ececec !important; }
+  .dark .phone-screen .text-gray-600,
+  .dark .phone-screen .text-gray-700 { color: #bbb !important; }
+  .dark .phone-screen .text-gray-400,
+  .dark .phone-screen .text-gray-500 { color: #888 !important; }
+  .dark .phone-screen .shadow-sm,
+  .dark .phone-screen .shadow-md { box-shadow: 0 2px 8px rgba(0,0,0,0.25) !important; }
+  .dark .phone-screen .bg-green-50 { background: #253828 !important; }
+  .dark .phone-screen .bg-red-50 { background: #382525 !important; }
+  .dark .phone-screen .bg-purple-50 { background: #302538 !important; }
+  .dark .phone-screen .bg-amber-50 { background: #383225 !important; }
+  .dark .phone-screen .bg-pink-50 { background: #38252e !important; }
+  .dark .phone-screen .bg-cyan-50 { background: #253038 !important; }
+  .dark .phone-screen .bg-blue-50 { background: #252838 !important; }
+
+  /* Phone screen gradient overrides */
+  .dark .phone-screen.from-cream,
+  .dark .phone-screen [class*="from-cream"] { --tw-gradient-from: #16161e !important; }
+  .dark .phone-screen [class*="to-white"] { --tw-gradient-to: #1a1a24 !important; }
+  .dark .phone-screen [class*="from-orange-50"] { --tw-gradient-from: #1e1a16 !important; }
+  .dark .phone-screen [class*="to-amber-50"] { --tw-gradient-to: #1e1c16 !important; }
+  .dark .phone-screen [class*="from-blue-50"] { --tw-gradient-from: #161a1e !important; }
+  .dark .phone-screen [class*="to-indigo-50"] { --tw-gradient-to: #1a181e !important; }
+  .dark .phone-screen [class*="from-pink-50"] { --tw-gradient-from: #1e161a !important; }
+  .dark .phone-screen [class*="to-rose-50"] { --tw-gradient-to: #1e161a !important; }
+  .dark .phone-screen [class*="from-emerald-50"] { --tw-gradient-from: #161e1a !important; }
+  .dark .phone-screen [class*="to-green-50"] { --tw-gradient-to: #161e18 !important; }
+  .dark .phone-screen [class*="from-violet-50"] { --tw-gradient-from: #1a161e !important; }
+  .dark .phone-screen [class*="to-purple-50"] { --tw-gradient-to: #1c161e !important; }
+
+  /* Inline style background overrides for light grays */
+  .dark .phone-screen [style*="f1f5f9"] { background: #252530 !important; }
+  .dark .phone-screen [style*="7c6aff18"] { background: rgba(124,106,255,0.15) !important; }
+  .dark .phone-screen [style*="b5534012"] { background: rgba(181,83,64,0.12) !important; }
+  .dark .phone-screen [style*="7c6aff10"] { background: rgba(124,106,255,0.1) !important; }
+  .dark .phone-screen [style*="1e1a3a"] { background: #1e1a3a !important; }
+  .dark .phone-screen .border-white { border-color: #2a2a35 !important; }
+}
+
+/* ───── Sertifika yazdırma / PDF ───── */
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+
+  /* Sadece sertifika kartını göster */
+  body * { visibility: hidden !important; }
+  #sertifika-print, #sertifika-print * { visibility: visible !important; }
+
+  /* Sertifika kartını üstten hizala + büyüt. transform sayfa bölmesini
+     etkilemediği için layout kutusu top:0'da kalmalı → tek sayfa. */
+  #sertifika-print {
+    position: absolute !important;
+    left: 50% !important;
+    top: 4% !important;
+    transform: translateX(-50%) scale(1.2) !important;
+    transform-origin: top center !important;
+    width: 672px !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #sertifika-print > div { break-inside: avoid !important; }
+
+  /* Arka plan renkleri / gradyanlar baskıda korunsun */
+  #sertifika-print * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Sabit konumlu widget'lar (mesaj butonu vb.) baskıda çıkmasın */
+  .fixed { display: none !important; }
+}
+
+/* Telefonlarda çok büyük bulanık dekor daireleri ekranı yavaşlatıp donduruyor (Safari) — mobilde gizle */
+@media (max-width: 768px) {
+  .blur-\[80px\], .blur-\[100px\], .blur-\[120px\], .blur-\[140px\], .blur-\[150px\] { display: none !important; }
+}
+
+/* Preserve the hero's soft color without large blur/compositing surfaces. */
+.hero-backdrop {
+  background:
+    radial-gradient(ellipse at 90% 0%, rgb(181 83 64 / 0.03), transparent 65%),
+    radial-gradient(ellipse at 0% 100%, rgb(232 213 196 / 0.1), transparent 65%);
+}
