@@ -1,14 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_BRAND_COLOR } from '../config';
-import type { MediaAsset } from '../core/media';
-import { inspectVideo, latestCapture, persistCapture, photoDimensions } from '../storage/captures';
+import { inspectVideo, latestCapture, persistCapture } from '../storage/captures';
 import { createCaptureController, type CaptureSnapshot } from './captureController';
 import { pinchZoom } from './zoom';
 import type { CameraSettings } from './contracts';
@@ -16,8 +14,8 @@ import type { CameraSettings } from './contracts';
 export default function StoryCameraScreen() {
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraView>(null);
-  const [permission, requestPermission] = useCameraPermissions();
-  const [microphone, requestMicrophone] = useMicrophonePermissions();
+  const [permission, requestPermission, refreshPermission] = useCameraPermissions();
+  const [microphone, requestMicrophone, refreshMicrophone] = useMicrophonePermissions();
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [facing, setFacing] = useState<CameraSettings['facing']>('back');
@@ -33,12 +31,11 @@ export default function StoryCameraScreen() {
   const [capture, setCapture] = useState<CaptureSnapshot>({ status: 'idle', error: null, hasPendingMedia: false });
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const held = useRef(false), longPress = useRef(false), permissionRequested = useRef(false);
   const controller = useRef<ReturnType<typeof createCaptureController> | null>(null);
   const active = focused && foreground;
-  const busy = !['idle', 'error'].includes(capture.status) || picking || preparing;
+  const busy = !['idle', 'error'].includes(capture.status) || preparing;
   const prepareMode = useCallback(async (requested: 'picture' | 'video') => {
     // iOS keeps both native outputs attached. Android binds only the selected
     // use case, so wait for its camera-ready event before calling native APIs.
@@ -79,14 +76,14 @@ export default function StoryCameraScreen() {
   }, [prepareMode]);
   useFocusEffect(useCallback(() => { setFocused(true); return () => { held.current = false; controller.current?.stop(); setFocused(false); setReady(false); }; }, []));
   useEffect(() => {
-    const listener = AppState.addEventListener('change', state => { if (state !== 'active') { held.current = false; controller.current?.stop(); setReady(false); } setForeground(state === 'active'); });
+    const listener = AppState.addEventListener('change', state => { if (state !== 'active') { held.current = false; controller.current?.stop(); setReady(false); } setForeground(state === 'active'); if (state === 'active') { void refreshPermission().catch(() => setCameraError('Kamera izni kontrol edilemedi.')); void refreshMicrophone().catch(() => {}); } });
     return () => listener.remove();
-  }, []);
+  }, [refreshPermission, refreshMicrophone]);
   useEffect(() => {
     if (!permission || permission.granted || !permission.canAskAgain || permissionRequested.current) return;
     permissionRequested.current = true;
     requestPermission().catch(() => setCameraError('Kamera izni alınamadı.'));
-  }, [permission, requestPermission]);
+  }, [permission, requestPermission, refreshPermission]);
   useEffect(() => { let alive = true; latestCapture().then(id => { if (alive) setSavedId(id); }); return () => { alive = false; }; }, []);
   useEffect(() => { if (active && sessionId) router.replace({ pathname: '/story/editor', params: { sessionId } }); }, [active, sessionId]);
   useEffect(() => {
@@ -122,19 +119,8 @@ export default function StoryCameraScreen() {
       if (held.current) { setElapsed(0); void controller.current?.capture('video'); }
     } catch { setCameraError('Video kamerası hazırlanamadı. Yeniden dene.'); }
   };
-  const pickMedia = async () => {
-    if (busy || controller.current?.hasPendingMedia) return;
-    setPicking(true); setCameraError(null);
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: false, quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough });
-      if (result.canceled || !result.assets[0]) return;
-      const item = result.assets[0];
-      const asset: MediaAsset = item.type === 'video'
-        ? { id: `gallery-${Date.now()}`, ...(await inspectVideo(item.uri)) }
-        : { id: `gallery-${Date.now()}`, kind: 'photo', uri: item.uri, ...(item.width > 0 && item.height > 0 ? { width: item.width, height: item.height } : await photoDimensions(item.uri)) };
-      setSessionId(await persistCapture(asset));
-    } catch { setCameraError('Galeri medyası alınamadı. Yeniden dene.'); }
-    finally { setPicking(false); }
+  const pickMedia = () => {
+    if (!busy && !controller.current?.hasPendingMedia) router.push('/story/gallery');
   };
   const close = () => { if (!busy) { if (router.canGoBack()) router.back(); else router.replace('/home'); } };
   const message = capture.error || cameraError;
@@ -145,7 +131,7 @@ export default function StoryCameraScreen() {
     {!permission?.granted && <View style={styles.permission}>
       <Ionicons name="camera-outline" color="white" size={36} />
       <Text style={styles.permissionText}>Kamera erişimine izin ver</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Kamera izni ver" onPress={() => permission?.canAskAgain ? void requestPermission() : void Linking.openSettings()} style={styles.permissionButton}><Text style={styles.white}> {permission?.canAskAgain ? 'İzin ver' : 'Ayarları aç'} </Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Kamera izni ver" onPress={() => permission?.canAskAgain ? void requestPermission().catch(() => setCameraError('Kamera izni alınamadı.')) : void Linking.openSettings()} style={styles.permissionButton}><Text style={styles.white}> {permission?.canAskAgain ? 'İzin ver' : 'Ayarları aç'} </Text></Pressable>
     </View>}
     <View style={[styles.top, { top: Math.max(insets.top, 18) }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı kapat" onPress={close} disabled={busy} style={styles.icon}><Ionicons name="close" size={31} color={busy ? '#777' : '#fff'} /></Pressable>
@@ -159,8 +145,8 @@ export default function StoryCameraScreen() {
     </View>}
     <View style={[styles.bottom, { bottom: Math.max(insets.bottom + 22, 36) }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Galeriyi aç" onPress={() => void pickMedia()} disabled={busy} style={styles.icon}><Ionicons name="images-outline" size={28} color="white" /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Fotoğraf çek; video için basılı tut" onPressIn={() => { held.current = true; longPress.current = false; }} onLongPress={() => void beginVideo()} delayLongPress={280} onPressOut={() => { held.current = false; if (longPress.current) controller.current?.stop(); }} onPress={() => { if (!longPress.current && ready && !busy) { setCameraError(null); void controller.current?.capture('photo'); } }} style={[styles.shutter, capture.status === 'recording' && styles.shutterRecording, (!ready || picking) && { opacity: 0.45 }]}>
-        {capture.status === 'photo' || capture.status === 'saving' || picking ? <ActivityIndicator color="white" /> : <View style={[styles.shutterFill, capture.status === 'recording' && styles.stopFill]} />}
+      <Pressable accessibilityRole="button" accessibilityLabel="Fotoğraf çek; video için basılı tut" onPressIn={() => { held.current = true; longPress.current = false; }} onLongPress={() => void beginVideo()} delayLongPress={280} onPressOut={() => { held.current = false; if (longPress.current) controller.current?.stop(); }} onPress={() => { if (!longPress.current && ready && !busy) { setCameraError(null); void controller.current?.capture('photo'); } }} style={[styles.shutter, capture.status === 'recording' && styles.shutterRecording, (!ready || preparing) && { opacity: 0.45 }]}>
+        {capture.status === 'photo' || capture.status === 'saving' || preparing ? <ActivityIndicator color="white" /> : <View style={[styles.shutterFill, capture.status === 'recording' && styles.stopFill]} />}
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı değiştir" disabled={busy || !ready} onPress={() => { setReady(false); setFacing(v => v === 'back' ? 'front' : 'back'); setZoom(0); zoomValue.current = 0; }} style={styles.icon}><Ionicons name="camera-reverse-outline" size={31} color="white" /></Pressable>
     </View>

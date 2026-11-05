@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { readCapture, type CaptureSession } from '../storage/captures';
 import { STORY_BRAND_COLOR } from '../config';
+import CollageWorkspace from '../collage/CollageWorkspace';
 // Expo Video exposes mutable native player properties as its supported API.
 /* eslint-disable react-hooks/immutability */
 function RecordedVideo({ uri }: { uri: string }) {
@@ -16,7 +17,10 @@ function RecordedVideo({ uri }: { uri: string }) {
   const [error, setError] = useState(false);
   useEffect(() => { const sub = player.addListener('statusChange', value => setError(value.status === 'error')); return () => sub.remove(); }, [player]);
   useEffect(() => { const sub = AppState.addEventListener('change', state => { if (state !== 'active') { player.pause(); setPlaying(false); } }); return () => sub.remove(); }, [player]);
-  useFocusEffect(useCallback(() => () => player.pause(), [player]));
+  useFocusEffect(useCallback(() => () => {
+    // useVideoPlayer may already have released its native object on unmount.
+    try { player.pause(); } catch { /* No player remains to pause. */ }
+  }, [player]));
   return <>
     <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
     {error && <Text style={styles.videoError}>Video oynatılamadı. Dosya cihazında korunuyor.</Text>}
@@ -34,6 +38,7 @@ export default function TemporaryEditorScreen() {
   const insets = useSafeAreaInsets();
   const frameWidth = Math.min(width, Math.max(0, height - insets.top - insets.bottom - 116) * 9 / 16);
   useEffect(() => { let alive = true; readCapture(sessionId || '').then(value => { if (alive) setSession(value); }).catch(() => { if (alive) setError(true); }); return () => { alive = false; }; }, [sessionId]);
+  if (session?.composition.background.kind === 'collage') return <CollageWorkspace session={session} />;
   const asset = session?.composition.background.kind === 'single' ? session.composition.background.asset : null;
   return <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
     <StatusBar hidden />

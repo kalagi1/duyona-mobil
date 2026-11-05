@@ -2,7 +2,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Image } from 'react-native';
 import { createVideoPlayer } from 'expo-video';
 import { centeredTransform, createComposition, validateComposition, type Composition } from '../core/composition';
-import { validateMedia, type MediaAsset } from '../core/media';
+import { validateMedia, type MediaAsset, type PhotoAsset } from '../core/media';
+import { makeCollage } from '../collage/templates';
 
 export type CaptureSession = Readonly<{ id: string; createdAt: number; composition: Composition }>;
 const directory = () => {
@@ -57,11 +58,19 @@ export async function persistCapture(asset: MediaAsset): Promise<string> {
 }
 export async function readCapture(id: string): Promise<CaptureSession> {
   if (!validId(id)) throw new Error('Geçersiz çekim.');
-  const value: CaptureSession = JSON.parse(await FileSystem.readAsStringAsync(`${directory()}${id}/session.json`));
+  let value: CaptureSession = JSON.parse(await FileSystem.readAsStringAsync(`${directory()}${id}/session.json`));
+  try {
+    const edited: CaptureSession = JSON.parse(await FileSystem.readAsStringAsync(`${directory()}${id}/edits.json`));
+    validateComposition(edited.composition);
+    if (edited.id === id && edited.composition.id === id && edited.composition.revision > value.composition.revision) value = edited;
+  } catch { /* The original manifest remains a recovery point. */ }
   validateComposition(value.composition);
-  if (value.id !== id || value.composition.background.kind !== 'single') throw new Error('Çekim açılamadı.');
-  const info = await FileSystem.getInfoAsync(value.composition.background.asset.uri);
-  if (!info.exists) throw new Error('Çekim dosyası bulunamadı.');
+  if (value.id !== id || value.composition.id !== id) throw new Error('Çekim açılamadı.');
+  const assets = value.composition.background.kind === 'single' ? [value.composition.background.asset] : value.composition.background.cells.map(cell => cell.photo);
+  for (const asset of assets) {
+    const info = await FileSystem.getInfoAsync(asset.uri);
+    if (!info.exists || info.isDirectory || !info.size) throw new Error('Çekim dosyası bulunamadı.');
+  }
   return value;
 }
 export async function latestCapture(): Promise<string | null> {
@@ -69,4 +78,35 @@ export async function latestCapture(): Promise<string | null> {
 }
 export async function photoDimensions(uri: string): Promise<{ width: number; height: number }> {
   return Image.getSize(uri);
+}
+
+// Gallery collages use the same durable session and canonical composition as captures.
+export async function persistCollage(photos: readonly PhotoAsset[]): Promise<string> {
+  const background = makeCollage(photos);
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const dir = `${directory()}${id}/`;
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  const cells = [];
+  for (const [index, cell] of background.cells.entries()) {
+    const uri = `${dir}photo-${index}.jpg`;
+    await FileSystem.copyAsync({ from: cell.photo.uri, to: uri });
+    const info = await FileSystem.getInfoAsync(uri);
+    if (!info.exists || info.isDirectory || !info.size) throw new Error('Kolaj kaydedilemedi. Depolama alanını kontrol et.');
+    cells.push({ ...cell, photo: { ...cell.photo, uri } });
+  }
+  const session: CaptureSession = { id, createdAt: Date.now(), composition: createComposition(id, { ...background, cells }) };
+  await FileSystem.writeAsStringAsync(`${dir}session.json`, JSON.stringify(session));
+  await FileSystem.writeAsStringAsync(`${directory()}latest.json`, JSON.stringify({ id }));
+  return id;
+}
+export async function saveCaptureComposition(id: string, composition: Composition): Promise<void> {
+  validateComposition(composition);
+  const current = await readCapture(id);
+  if (composition.id !== id || composition.revision <= current.composition.revision) throw new Error('Geçersiz düzenleme sürümü.');
+  // This phase may change placement/template only, never switch the stored media.
+  const assets = (value: Composition) => value.background.kind === 'single' ? [value.background.asset.uri] : value.background.cells.map(cell => cell.photo.uri);
+  if (JSON.stringify(assets(current.composition)) !== JSON.stringify(assets(composition))) throw new Error('Kayıtlı medya değiştirilemez.');
+  // Expo's iOS UTF-8 writer replaces atomically. Keep the original manifest for
+  // recovery if another platform is interrupted during a write.
+  await FileSystem.writeAsStringAsync(`${directory()}${id}/edits.json`, JSON.stringify({ ...current, composition }));
 }

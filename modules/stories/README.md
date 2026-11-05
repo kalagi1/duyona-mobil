@@ -143,3 +143,37 @@ No old Story implementation or backend endpoint is imported.
 The SDK API reference is https://docs.expo.dev/versions/v57.0.0/sdk/camera/.
 Implementation was also checked against the installed native source and types.
 See `docs/qa/stories-phase02-camera.md` for checks and device limitations.
+
+## Phase 03 gallery and collage preparation
+
+The camera's gallery shortcut now pushes `/story/gallery`. Camera capture,
+recording, flash and zoom behavior remains in its existing controller. Permission
+state is refreshed when returning from Settings; video teardown tolerates a
+player that Expo has already released.
+
+- `gallery/library` uses the SDK 57 class-based MediaLibrary API, lightweight
+  metadata pages of 60 and native photo/video thumbnails. Full-size resolution
+  runs only after selection; HEIC/EXIF photos are normalized to real local JPEGs.
+- `gallery/pager` rejects stale album results, serializes page requests, retries
+  failures and deduplicates results. The three-column FlatList virtualizes 4:5 cells.
+- `gallery/model` owns ordered selection, six-photo limit and access mapping.
+  Limited access has a system management action; denied access has a retry/settings
+  path. Changes to library access refresh the displayed assets.
+- One item enters the same editor directly. Two to six photos become one durable
+  collage composition, preserving selection order.
+- `collage/templates` supplies two tiling templates per photo count.
+  `CollageWorkspace` renders them inside the same 9:16 editor route and supports
+  cell-local drag/pinch, clipped to the cell. Scale is bounded to 1–4× and panning
+  cannot reveal empty cell edges. Template changes reset placement for the new layout.
+- `storage/compositionWriter` serializes/coalesces placement saves and exposes
+  failure/retry. The original capture manifest and all original media remain intact.
+- No detailed Phase 04 tools, export, upload, backend mutations or new packages.
+
+Device QA: `node scripts/qa/stories-gallery-device-smoke.cjs` reads native
+metadata/albums. Explicit `--prepare-collage` copies six accessible photos to a
+new local test session and restores the previous latest pointer if unchanged by
+the user. `--prepare-video` resolves and decodes a real library video locally.
+Neither command simulates user gestures or publishes anything.
+
+See `docs/qa/stories-phase03-gallery.md` for physical-device evidence and
+unverified gesture/permission/cloud scenarios.

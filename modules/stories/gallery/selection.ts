@@ -12,5 +12,5 @@ export function validateSelection(items: readonly MediaAsset[]): void {
     if (item.kind === 'video' && items.length !== 1) throw new Error('Video cannot be combined with other media.');
   }
 }
-// The next phase resolves iCloud/ph:// assets into app-owned local files before
+// The gallery adapter resolves iCloud/ph:// assets into app-owned local files before
 // the editor opens. Selection goes directly to the editor, without a preview route.

@@ -37,7 +37,7 @@ test('mobile source has no retired imports, routes, endpoints or local native mo
     const ast = parser.parse(fs.readFileSync(path.join(root, file), 'utf8'), { sourceType: 'module', plugins: ['jsx', 'typescript'] });
     traverse(ast, {
       ImportDeclaration(p) { if (p.node.source.value.includes('modules/stories/')) { assert.doesNotMatch(p.node.source.value, /\/next\//); return; } assert.equal(retired.test(p.node.source.value), false, `${file}: ${p.node.source.value}`); },
-      StringLiteral(p) { if (p.node.value.startsWith('/') && !['/story', '/story/editor'].includes(p.node.value)) assert.equal(retired.test(p.node.value), false, `${file}: ${p.node.value}`); },
+      StringLiteral(p) { if (p.node.value.startsWith('/') && !['/story', '/story/editor', '/story/gallery'].includes(p.node.value)) assert.equal(retired.test(p.node.value), false, `${file}: ${p.node.value}`); },
       TemplateLiteral(p) { for (const q of p.node.quasis) assert.equal(/^\/stories(?:\/|$)/.test(q.value.raw), false, file); },
     });
   }
@@ -61,6 +61,7 @@ test('share menu preserves all six remaining creation actions and hides itself o
   assert.equal(render('/login'), '');
   assert.equal(render('/story'), '');
   assert.equal(render('/story/editor'), '');
+  assert.equal(render('/story/gallery'), '');
 });
 test('photo picker still sends selected photos and agenda context to the post composer', async () => {
   const interactions = [], routes = [], selections = [];

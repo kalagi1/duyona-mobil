@@ -24,7 +24,7 @@ async function fixture(t, emptyCopy = false) {
   };
   const module = { exports: {} };
   const code = ts.transpileModule(await fs.readFile(path.join(__dirname, '../storage/captures.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  const deps = { 'expo-file-system/legacy': native, 'react-native': { Image: {} }, 'expo-video': {}, '../core/composition': load('core/composition.ts'), '../core/media': load('core/media.ts') };
+  const deps = { 'expo-file-system/legacy': native, 'react-native': { Image: {} }, 'expo-video': {}, '../core/composition': load('core/composition.ts'), '../core/media': load('core/media.ts'), '../collage/templates': load('collage/templates.ts') };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name => { if (!(name in deps)) throw new Error(name); return deps[name]; }, module, module.exports);
   const source = `file://${dir}/camera.jpg`;
   await fs.writeFile(uri(source), 'camera-file-fixture');
@@ -65,4 +65,33 @@ test('missing saved media is reported and never advertised as a recoverable capt
   await fs.unlink(new URL(session.composition.background.asset.uri));
   await assert.rejects(() => f.readCapture(id), /bulunamadı/);
   assert.equal(await f.latestCapture(), null);
+});
+
+test('collage persists all sources in order and restores placement edits without touching camera sessions', async t => {
+  const f = await fixture(t);
+  const cameraId = await f.persistCapture(f.asset);
+  const id = await f.persistCollage([f.asset, { ...f.asset, id: 'second' }]);
+  const session = await f.readCapture(id);
+  assert.equal(session.composition.background.kind, 'collage');
+  assert.deepEqual(session.composition.background.cells.map(cell => cell.photo.id), ['photo','second']);
+  const next = { ...session.composition, revision: 1, background: { ...session.composition.background, cells: session.composition.background.cells.map(cell => ({ ...cell, transform: { ...cell.transform, scale: 2 } })) } };
+  await f.saveCaptureComposition(id, next);
+  assert.equal((await f.readCapture(id)).composition.background.cells[0].transform.scale, 2);
+  assert.equal((await f.readCapture(cameraId)).composition.background.kind, 'single');
+  assert.equal(await f.latestCapture(), id);
+  assert.equal(await fs.readFile(new URL(f.source), 'utf8'), 'camera-file-fixture');
+});
+test('corrupt edit metadata falls back to the preserved original collage manifest', async t => {
+  const f = await fixture(t);
+  const id = await f.persistCollage([f.asset, { ...f.asset, id: 'second' }]);
+  await fs.writeFile(path.join(f.dir, 'duyona-stories-v1/captures', id, 'edits.json'), '{interrupted');
+  assert.equal((await f.readCapture(id)).composition.revision, 0);
+});
+test('collage updates reject stale revisions and swapping stored sources', async t => {
+  const f = await fixture(t);
+  const id = await f.persistCollage([f.asset, { ...f.asset, id: 'second' }]);
+  const { composition } = await f.readCapture(id);
+  await assert.rejects(() => f.saveCaptureComposition(id, composition), /sürümü/);
+  const changed = { ...composition, revision: 1, background: { ...composition.background, cells: composition.background.cells.map(cell => ({ ...cell, photo: { ...cell.photo, uri: 'file:///outside.jpg' } })) } };
+  await assert.rejects(() => f.saveCaptureComposition(id, changed), /medya/);
 });

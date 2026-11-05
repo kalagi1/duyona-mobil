@@ -1,0 +1,71 @@
+{
+  "date": "2026-11-05",
+  "device": "iPhone 13 (Xcode/devicectl target)",
+  "collage": {
+    "device": "iPhone",
+    "hermes": true,
+    "checks": [
+      "native metadata and thumbnail URIs",
+      "native second page",
+      "native album query",
+      "real native photo normalization",
+      "durable collage sources and composition",
+      "placement write and recovery"
+    ],
+    "access": "all",
+    "firstPageCount": 60,
+    "secondPageCount": 60,
+    "albumCount": 25,
+    "photoCount": 6,
+    "dimensions": [
+      [
+        2160,
+        3840
+      ],
+      [
+        2160,
+        3840
+      ],
+      [
+        2160,
+        3840
+      ],
+      [
+        3024,
+        4032
+      ],
+      [
+        3024,
+        4032
+      ],
+      [
+        3024,
+        4032
+      ]
+    ],
+    "sessionId": "mw3dyhj1-o8tnnx0t",
+    "previousLatestRestored": true,
+    "passed": true
+  },
+  "video": {
+    "device": "iPhone",
+    "hermes": true,
+    "checks": [
+      "native metadata and thumbnail URIs",
+      "native second page",
+      "native album query",
+      "real gallery video resolution and decoded thumbnail"
+    ],
+    "access": "all",
+    "firstPageCount": 60,
+    "secondPageCount": 60,
+    "albumCount": 25,
+    "video": {
+      "width": 1080,
+      "height": 1920,
+      "durationMs": 32534,
+      "hasAudio": true
+    },
+    "passed": true
+  }
+}
