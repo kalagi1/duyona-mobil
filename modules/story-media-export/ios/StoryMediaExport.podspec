@@ -11,6 +11,7 @@ Pod::Spec.new do |s|
   s.source = { :path => '.' }
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
+  s.dependency 'ExpoCamera'
   s.source_files = '**/*.swift'
-  s.frameworks = 'AVFoundation', 'CoreImage', 'ImageIO', 'Photos'
+  s.frameworks = 'AVFoundation', 'CoreImage', 'ImageIO', 'Photos', 'Speech', 'NaturalLanguage', 'Vision'
 end

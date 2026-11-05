@@ -1,60 +1,88 @@
-import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import WidgetForm from './WidgetForm';
+import { isWidget } from '../stickers/widgets';
 import type { StickerContent } from './model';
-import { safeLink } from './tools';
-import { gifConfigured, searchStickers, type SearchItem } from '../stickers/search';
-import { storeGif } from '../stickers/storage';
-type Mode = 'emoji' | 'mention' | 'location' | 'link' | 'gif';
-const EMOJI = ['❤️', '✨', '😍', '🔥', '🥰', '😂', '🫶', '👏', '🤍', '🌸', '🌿', '☀️', '🌙', '🦋', '🎉', '🎂', '☕️', '🌈', '💫', '🙏', '😊', '💜', '🥹', '💐'];
-export default function StickerTool({ sessionId, initial, onDone, onCancel }: { sessionId: string; initial?: StickerContent; onDone: (content: StickerContent, aspect?: number) => void; onCancel: () => void }) {
-  const [mode, setMode] = useState<Mode>(initial?.kind || 'emoji');
-  const [query, setQuery] = useState(''), [url, setUrl] = useState(initial?.kind === 'link' ? initial.url : ''), [label, setLabel] = useState(initial?.kind === 'link' ? initial.label : '');
-  const [items, setItems] = useState<SearchItem[]>([]), [loading, setLoading] = useState(false), [error, setError] = useState(''), [adding, setAdding] = useState(false);
-  const [offset, setOffset] = useState(0), [more, setMore] = useState(false), [retry, setRetry] = useState(0);
-  const alive = useRef(true), addingRef = useRef(false);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+import { emojiValue, safeLink } from './tools';
+import { searchStickers, type SearchItem } from '../stickers/search';
+type Mode = 'home' | 'emoji' | 'mention' | 'location' | 'link' | 'poll' | 'question' | 'slider' | 'countdown' | 'chain';
+const TITLES = { home: 'Çıkartmalar', emoji: 'Emoji', mention: 'Kişi etiketle', location: 'Konum', link: 'Bağlantı', poll:'Anket', question:'Soru kutusu', slider:'Emoji kaydırıcısı', countdown:'Geri sayım', chain:'Sen de Ekle' };
+export default function StickerTool({ initial, onDone, onCancel, personalStickers }: { initial?: StickerContent; onDone: (content: StickerContent, aspect?: number) => void; onCancel: () => void; personalStickers?: React.ReactNode }) {
+  const initialMode: Mode = initial?.kind === 'gif' || initial?.kind === 'music' || initial?.kind === 'photo' ? 'home' : initial?.kind || 'home';
+  const [mode, setMode] = useState<Mode>(initialMode), [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState(initial?.kind === 'mention' || initial?.kind === 'location' ? initial.label : '');
+  const [url, setUrl] = useState(initial?.kind === 'link' ? initial.url : ''), [label, setLabel] = useState(initial?.kind === 'link' ? initial.label : '');
+  const [prompt, setPrompt] = useState(initial?.kind === 'chain' ? initial.label : '');
+  const [emoji, setEmoji] = useState(initial?.kind === 'emoji' ? initial.value : '');
+  const [items, setItems] = useState<SearchItem[]>([]), [loading, setLoading] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0);
+  const insets = useSafeAreaInsets(), callbacks = useRef({ onCancel });
+  const [translate] = useState(() => new Animated.Value(120));
+  useEffect(() => { Animated.spring(translate,{ toValue: 0, damping: 24, stiffness: 230, useNativeDriver: true }).start(); },[translate]);
+  useEffect(() => { callbacks.current = { onCancel }; }, [onCancel]);
+  // The handle stores callbacks; ref reads happen only during a drag.
+  // eslint-disable-next-line react-hooks/refs
+  const [handle] = useState(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderMove: (_, gesture) => translate.setValue(Math.max(0,gesture.dy)),
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy > 65 || (gesture.dy > 25 && gesture.vy > .8)) callbacks.current.onCancel();
+      else { if (gesture.dy < -30) setExpanded(true); Animated.spring(translate,{ toValue: 0, useNativeDriver: true }).start(); }
+    },
+    onPanResponderTerminate: () => Animated.spring(translate,{ toValue: 0, useNativeDriver: true }).start(),
+  }));
   useEffect(() => {
-    if (mode !== 'gif' && mode !== 'mention' && mode !== 'location') return;
-    const controller = new AbortController(); let active = true;
+    if (mode !== 'mention' && mode !== 'location') return;
+    const controller = new AbortController(); let active = true, deadline: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
-      setLoading(true); setError('');
-      const timeout = setTimeout(() => controller.abort(), 12000);
-      searchStickers(mode, query, controller.signal, offset).then(page => {
-        if (!active) return;
-        setItems(current => offset ? [...current, ...page.items].filter((item, i, all) => all.findIndex(v => v.id === item.id) === i) : page.items); setMore(page.more);
-      }).catch(err => { if (active) setError(controller.signal.aborted ? 'Arama zaman aşımına uğradı. Tekrar dene.' : err.message || 'Arama yapılamadı.'); })
-        .finally(() => { clearTimeout(timeout); if (active) setLoading(false); });
-    }, 350);
-    return () => { active = false; clearTimeout(timer); controller.abort(); };
-  }, [mode, query, offset, retry]);
-  const switchMode = (value: Mode) => { setMode(value); setQuery(''); setItems([]); setError(''); setOffset(0); setMore(false); setLoading(false); };
-  const changeQuery = (value: string) => { setQuery(value); setItems([]); setOffset(0); setMore(false); };
-  async function choose(item: SearchItem) {
-    if (addingRef.current) return;
-    if (item.content) { onDone(item.content); return; }
-    if (!item.gif) return;
-    addingRef.current = true; setAdding(true); setError('');
-    try { const result = await storeGif(sessionId, item.gif.id, item.gif.uri); if (alive.current) onDone(result.content, result.aspect); }
-    catch (err) { if (alive.current) setError(err instanceof Error ? err.message : 'GIF indirilemedi.'); }
-    finally { addingRef.current = false; if (alive.current) setAdding(false); }
-  }
-  return <Modal transparent animationType="slide" onRequestClose={() => { if (!adding) onCancel(); }}>
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006' }}>
-      <View style={s.sheet}>
-        <View style={s.header}><Text style={s.title}>Sticker</Text><Pressable disabled={adding} onPress={onCancel} accessibilityLabel="Sticker seçimini kapat"><Text style={s.label}>Bitti</Text></Pressable></View>
-        <View style={s.tabs}>{(['emoji', 'mention', 'location', 'link', 'gif'] as const).map((value, i) => <Pressable key={value} disabled={adding} onPress={() => switchMode(value)} accessibilityState={{ selected: value === mode }} style={[s.tab, value === mode && { backgroundColor: '#B55239' }]}><Text style={s.label}>{['😊', '@Kişi', 'Konum', 'Bağlantı', 'GIF'][i]}</Text></Pressable>)}</View>
-        {mode === 'emoji' ? <FlatList key="emoji" numColumns={6} data={EMOJI} keyExtractor={v => v} renderItem={({ item }) => <Pressable accessibilityLabel={`${item} ekle`} style={s.emoji} onPress={() => onDone({ kind: 'emoji', value: item })}><Text style={{ fontSize: 34 }}>{item}</Text></Pressable>} />
-          : mode === 'link' ? <View style={{ gap: 12, padding: 10 }}><TextInput accessibilityLabel="Bağlantı adresi" autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://…" placeholderTextColor="#aaa" value={url} onChangeText={setUrl} style={s.input} /><TextInput accessibilityLabel="Bağlantı yazısı" placeholder="Sticker yazısı" placeholderTextColor="#aaa" value={label} maxLength={70} onChangeText={setLabel} style={s.input} /><Pressable style={s.add} onPress={() => { try { const normalized = safeLink(url); onDone({ kind: 'link', url: normalized, label: label.trim() || new URL(normalized).hostname }); } catch (err) { setError((err as Error).message); } }}><Text style={s.label}>Ekle</Text></Pressable></View>
-          : <>
-            <TextInput accessibilityLabel={mode === 'gif' ? 'GIF ara' : mode === 'mention' ? 'Kullanıcı ara' : 'Şehir veya bölge ara'} autoCapitalize="none" autoCorrect={false} editable={!adding && (mode !== 'gif' || gifConfigured())} placeholder={mode === 'gif' ? 'GIPHY’de ara' : mode === 'mention' ? 'Kullanıcı ara' : 'Şehir veya bölge ara'} placeholderTextColor="#aaa" value={query} onChangeText={changeQuery} maxLength={50} style={s.input} />
-            {mode === 'gif' && <Text style={s.credit}>Powered by GIPHY</Text>}{mode === 'location' && <Text style={s.credit}>Konumlar: GeoNames · Open-Meteo</Text>}
-            <FlatList key={mode} keyboardShouldPersistTaps="handled" data={items} numColumns={mode === 'gif' ? 3 : 1} keyExtractor={item => item.id} renderItem={({ item }) => <Pressable accessibilityLabel={item.label} disabled={adding} onPress={() => void choose(item)} style={mode === 'gif' ? s.gif : s.result}>{item.gif ? <Image source={{ uri: item.gif.uri }} autoplay style={{ width: '100%', height: 100 }} contentFit="contain" /> : <><Text style={s.label}>{mode === 'mention' ? '@' : '⌖ '}{item.label}</Text><Text style={s.credit}>{item.subtitle}</Text></>}</Pressable>} ListEmptyComponent={!loading && !error ? <Text style={s.empty}>{query.trim().length < 2 && mode !== 'gif' ? 'Aramak için en az iki harf yaz.' : 'Sonuç bulunamadı.'}</Text> : null} ListFooterComponent={more && !loading ? <Pressable style={s.add} disabled={adding} onPress={() => setOffset(value => value + 24)}><Text style={s.label}>Daha fazla</Text></Pressable> : null} />
-          </>}
-        {(loading || adding) && <ActivityIndicator color="#B55239" style={{ padding: 12 }} />}
-        {!!error && <View style={{ padding: 12, gap: 10 }}><Text style={s.empty}>{error}</Text>{(mode === 'mention' || mode === 'location' || mode === 'gif' && gifConfigured()) && <Pressable onPress={() => setRetry(v => v + 1)}><Text style={[s.label, { textAlign: 'center' }]}>Yeniden dene</Text></Pressable>}</View>}
-      </View>
-    </KeyboardAvoidingView>
-  </Modal>;
+      setLoading(true); setError(''); deadline = setTimeout(() => controller.abort(),12000);
+      searchStickers(mode,query,controller.signal).then(page => {
+        if (active) setItems(page.items.filter(item => item.content?.kind === mode));
+      }).catch(error => { if (active) setError(controller.signal.aborted ? 'Arama zaman aşımına uğradı. Tekrar dene.' : error.message || 'Arama yapılamadı.'); })
+        .finally(() => { clearTimeout(deadline); if (active) setLoading(false); });
+    },300);
+    return () => { active = false; clearTimeout(timer); clearTimeout(deadline); controller.abort(); };
+  },[mode,query,retry]);
+  function switchMode(value: Mode) { Keyboard.dismiss(); setMode(value); setQuery(''); setItems([]); setError(''); setLoading(false); }
+  function done(content: StickerContent) { Keyboard.dismiss(); onDone(content); }
+  function commitEmoji() { try { done({ kind: 'emoji', value: emojiValue(emoji) }); } catch (error) { setError((error as Error).message); } }
+  function commitLink() { try { const normalized = safeLink(url); done({ kind: 'link', url: normalized, label: label.trim() || new URL(normalized).hostname }); } catch (error) { setError((error as Error).message); } }
+  return <KeyboardAvoidingView accessibilityViewIsModal behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[StyleSheet.absoluteFill,s.backdrop]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Çıkartmaları kapat" onPress={onCancel} style={{ flex: 1 }} />
+      <Animated.View style={[s.sheet,{ height: expanded ? '88%' : mode === 'home' ? '54%' : '70%', paddingBottom: Math.max(18,insets.bottom), transform: [{ translateY: translate }] }]}>
+        <View {...handle.panHandlers} style={s.grabArea}><View style={s.grab} /></View>
+        <View style={s.header}>
+          {mode !== 'home' ? <Pressable accessibilityRole="button" accessibilityLabel="Çıkartmalara dön" onPress={() => switchMode('home')} style={s.icon}><Ionicons name="chevron-back" size={24} color="white" /></Pressable> : <View style={s.icon} />}
+          <Text style={s.title}>{TITLES[mode]}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Çıkartmaları kapat" onPress={onCancel} style={s.icon}><Ionicons name="close" size={24} color="white" /></Pressable>
+        </View>
+        {mode === 'home' ? <ScrollView contentContainerStyle={s.grid}>
+          {personalStickers}
+          {(['poll','question','slider','countdown'] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={`${TITLES[kind]} ekle`} onPress={()=>switchMode(kind)} style={s.tile}><View style={s.preview}><Text style={s.previewText}>{TITLES[kind]}</Text></View></Pressable>)}
+          <Pressable accessibilityRole="button" onPress={() => switchMode('chain')} style={s.tile}><View style={s.preview}><Text style={s.previewText}>Sen de Ekle</Text></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Konum ekle" onPress={() => switchMode('location')} style={s.tile}><View style={s.preview}><Ionicons name="location-sharp" size={20} color="#B55239" /><Text style={s.previewText}>KONUM</Text></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Kişi etiketle" onPress={() => switchMode('mention')} style={s.tile}><View style={s.preview}><Text style={s.previewText}>@BAHSET</Text></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Bağlantı ekle" onPress={() => switchMode('link')} style={s.tile}><View style={s.preview}><Ionicons name="link" size={21} color="#B55239" /><Text style={s.previewText}>BAĞLANTI</Text></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Klavyeden emoji ekle" onPress={() => switchMode('emoji')} style={s.tile}><Text style={s.emojiPreview}>🫶</Text><Text style={s.tileLabel}>Emoji</Text></Pressable>
+        </ScrollView> : ['poll','question','slider','countdown'].includes(mode) ? <WidgetForm key={mode} kind={mode as 'poll'|'question'|'slider'|'countdown'} initial={initial&&isWidget(initial)?initial:undefined} onDone={done}/> : mode === 'chain' ? <View style={s.form}>
+          {!(initial?.kind === 'chain' && initial.sourceStoryId) && <TextInput accessibilityLabel="Zincir konusu" placeholder="Zincir konusu" placeholderTextColor="#999" value={prompt} onChangeText={setPrompt} maxLength={80} style={s.input} />}
+          <Pressable accessibilityRole="button" disabled={!prompt.trim()} onPress={() => done(initial?.kind === 'chain' && initial.sourceStoryId ? initial : { kind: 'chain', label: prompt.trim() })} style={s.add}><Text style={s.label}>Ekle</Text></Pressable>
+        </View> : mode === 'emoji' ? <View style={s.form}>
+          <TextInput key="emoji" autoFocus accessibilityLabel="Emoji klavyesi" keyboardAppearance="dark" autoCapitalize="none" autoCorrect={false} value={emoji} onChangeText={value => { setEmoji(value); setError(''); }} placeholder="😊" placeholderTextColor="#888" maxLength={32} returnKeyType="done" onSubmitEditing={commitEmoji} style={s.emojiInput} />
+          <Text style={s.hint}>Klavyendeki 🌐 tuşundan Emoji’yi seç.</Text>
+          <Pressable accessibilityRole="button" disabled={!emoji.trim()} onPress={commitEmoji} style={[s.add,!emoji.trim() && { opacity: .4 }]}><Text style={s.label}>Ekle</Text></Pressable>
+        </View> : mode === 'link' ? <View style={s.form}>
+          <TextInput autoFocus accessibilityLabel="Bağlantı adresi" autoCapitalize="none" autoCorrect={false} keyboardType="url" keyboardAppearance="dark" placeholder="https://…" placeholderTextColor="#999" value={url} onChangeText={setUrl} style={s.input} />
+          <TextInput accessibilityLabel="Bağlantı yazısı" keyboardAppearance="dark" placeholder="Görünen yazı" placeholderTextColor="#999" value={label} onChangeText={setLabel} maxLength={70} style={s.input} />
+          <Pressable accessibilityRole="button" onPress={commitLink} style={s.add}><Text style={s.label}>Ekle</Text></Pressable>
+        </View> : <>
+          <View style={s.search}><Ionicons name="search" size={19} color="#aaa" /><TextInput autoFocus accessibilityLabel={mode === 'mention' ? 'Kullanıcı ara' : 'Şehir veya bölge ara'} keyboardAppearance="dark" autoCapitalize="none" autoCorrect={false} placeholder={mode === 'mention' ? 'Kullanıcı ara' : 'Şehir veya bölge ara'} placeholderTextColor="#999" value={query} onChangeText={value => { setQuery(value); setItems([]); }} maxLength={50} style={s.searchInput} /></View>
+          <FlatList keyboardShouldPersistTaps="handled" data={items} keyExtractor={item => item.id} renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => { if (item.content) done(item.content); }} style={s.result}><View style={s.resultIcon}><Ionicons name={mode === 'location' ? 'location-outline' : 'at'} size={23} color="#B55239" /></View><View style={{ flex: 1 }}><Text style={s.label}>{item.label}</Text><Text style={s.hint}>{item.subtitle}</Text></View></Pressable>} ListEmptyComponent={!loading && !error ? <Text style={s.empty}>{query.trim().length < 2 ? 'Aramak için en az iki harf yaz.' : 'Sonuç bulunamadı.'}</Text> : null} />
+        </>}
+        {loading && <ActivityIndicator color="#B55239" style={{ padding: 12 }} />}
+        {!!error && <View style={s.error}><Text accessibilityLiveRegion="polite" style={s.hint}>{error}</Text>{(mode === 'mention' || mode === 'location') && <Pressable accessibilityRole="button" onPress={() => setRetry(value => value+1)}><Text style={s.retry}>Tekrar dene</Text></Pressable>}</View>}
+      </Animated.View>
+    </KeyboardAvoidingView>;
 }
-const s = StyleSheet.create({ sheet: { height: '72%', minHeight: 280, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#171717', padding: 14, paddingBottom: 30 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10 }, title: { color: '#fff', fontSize: 18, fontWeight: '600' }, label: { color: '#fff', fontSize: 14 }, tabs: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 12, gap: 3 }, tab: { borderRadius: 10, padding: 9, backgroundColor: '#ffffff12' }, input: { borderRadius: 12, backgroundColor: '#ffffff12', padding: 14, color: 'white' }, emoji: { width: '16.66%', alignItems: 'center', justifyContent: 'center', height: 64 }, add: { padding: 14, borderRadius: 20, backgroundColor: '#B55239', alignItems: 'center' }, credit: { color: '#aaa', fontSize: 11, marginVertical: 8 }, gif: { width: '33.33%', padding: 6 }, result: { padding: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#ffffff22' }, empty: { color: '#bbb', fontSize: 13, textAlign: 'center', paddingVertical: 10 } });
+const s = StyleSheet.create({ backdrop: { flex: 1, backgroundColor: '#0006', justifyContent: 'flex-end' }, sheet: { backgroundColor: '#191919', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18 }, grabArea: { height: 25, alignItems: 'center', justifyContent: 'center' }, grab: { width: 35, height: 4, borderRadius: 3, backgroundColor: '#777' }, header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 }, title: { flex: 1, color: 'white', fontSize: 16, fontWeight: '700', textAlign: 'center' }, icon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }, grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 8 }, tile: { width: '50%', minHeight: 105, alignItems: 'center', justifyContent: 'center', gap: 7 }, preview: { flexDirection: 'row', gap: 5, alignItems: 'center', borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 13, paddingVertical: 10, transform: [{ rotate: '-3deg' }] }, previewText: { fontSize: 16, fontWeight: '900', color: '#B55239' }, emojiPreview: { fontSize: 43 }, tileLabel: { color: '#ddd', fontSize: 12 }, form: { paddingHorizontal: 6, gap: 14 }, input: { backgroundColor: '#ffffff0d', borderRadius: 14, paddingHorizontal: 15, paddingVertical: 16, color: 'white', fontSize: 16 }, search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#ffffff0d', borderRadius: 13, paddingHorizontal: 12, marginBottom: 14 }, searchInput: { flex: 1, color: 'white', fontSize: 16, paddingVertical: 14 }, emojiInput: { color: 'white', fontSize: 50, minHeight: 90, textAlign: 'center' }, add: { padding: 14, backgroundColor: '#B55239', borderRadius: 24, alignItems: 'center' }, label: { color: 'white', fontSize: 15, fontWeight: '600' }, hint: { color: '#aaa', fontSize: 12, lineHeight: 18 }, result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 }, resultIcon: { width: 44, height: 44, backgroundColor: '#ffffff0b', borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, empty: { color: '#999', textAlign: 'center', paddingVertical: 20, fontSize: 13 }, error: { paddingVertical: 12, gap: 8 }, retry: { color: '#efb19e', fontSize: 13, textAlign: 'center' } });

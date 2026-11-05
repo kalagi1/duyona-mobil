@@ -1,5 +1,7 @@
 import { centeredTransform } from '../core/composition';
 import type { Layer, StickerContent, Transform } from './model';
+import { stickerSize } from './stickerPresentation';
+export { stickerSize, stickerLook, isSemanticSticker, cycleStickerAppearance, emojiValue } from './stickerPresentation';
 export type TextLayer = Extract<Layer, { kind: 'text' }>;
 export type ObjectLayer = Exclude<Layer, { kind: 'stroke' }>;
 export const FONT_IDS = ['classic', 'modern', 'serif', 'typewriter', 'handwritten'] as const;
@@ -9,8 +11,7 @@ export function newText(): TextLayer {
   return { id: newLayerId(), kind: 'text', text: '', fontId: 'classic', color: '#FFFFFF', background: null, alignment: 'center', fontSize: .055, width: .84, transform: centeredTransform() };
 }
 export function newSticker(content: StickerContent, aspect = 1): ObjectLayer {
-  const width = content.kind === 'emoji' || content.kind === 'gif' ? .32 : Math.max(.25, Math.min(.78, Array.from(content.label).length * .032 + .16));
-  return { id: newLayerId(), kind: 'sticker', content, transform: centeredTransform(), width, height: content.kind === 'emoji' || content.kind === 'gif' ? width * 9 / 16 / Math.max(.2, Math.min(5, aspect)) : .07 };
+  return { id: newLayerId(), kind: 'sticker', content, transform: centeredTransform(), ...stickerSize(content,'paper',aspect), appearance: 'paper' };
 }
 export function safeLink(input: string): string {
   const url = new URL(input.includes('://') ? input.trim() : `https://${input.trim()}`);

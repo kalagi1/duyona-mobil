@@ -100,6 +100,12 @@ Route::post('/agreements/psychologist/preview', [AgreementController::class, 'ps
 Route::get('/site-content', [PublicSiteContentController::class, 'index']);
 Route::get('/agendas', [PostController::class, 'agendas']);
 Route::get('/daily-quotes/published', [DailyQuoteController::class, 'published']);
+// duyona.com: herkese açık, salt okunur uzman uç noktaları (yalnızca web onayı veren psikologlar)
+Route::middleware('throttle:60,1')->prefix('public')->group(function () {
+    Route::get('/experts', [\App\Http\Controllers\Api\PublicExpertController::class, 'index']);
+    Route::get('/experts/{username}', [\App\Http\Controllers\Api\PublicExpertController::class, 'show'])->where('username', '[^/]{1,80}');
+    Route::get('/experts/{username}/posts', [\App\Http\Controllers\Api\PublicExpertController::class, 'posts'])->where('username', '[^/]{1,80}');
+});
 Route::post('/paytr/callback', [PaytrPaymentController::class, 'callback']);
 Route::post('/paytr/platform-transfer/callback', [MarketplacePayoutController::class, 'callback']);
 
@@ -128,10 +134,17 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/videos/{video}/progress', [CourseController::class, 'saveProgress']);
     Route::get('/certificates', [CertificateController::class, 'index']);
     Route::get('/earnings/summary', [EarningsController::class, 'summary']);
+    Route::get('/room-managers', [\App\Http\Controllers\Api\FavoriteRoomManagerController::class, 'index']);
+    Route::put('/room-managers/{manager}/favorite', [\App\Http\Controllers\Api\FavoriteRoomManagerController::class, 'store'])->whereNumber('manager');
+    Route::delete('/room-managers/{manager}/favorite', [\App\Http\Controllers\Api\FavoriteRoomManagerController::class, 'destroy'])->whereNumber('manager');
     Route::get('/profile', [ProfileController::class, 'show']);
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::post('/profile', [ProfileController::class, 'update']);
-    Route::post('/profile/change-password', [ProfileController::class, 'changePassword']);
+    Route::get('/profile/web-visibility', [\App\Http\Controllers\Api\PublicExpertController::class, 'myVisibility']);
+    Route::put('/profile/web-visibility', [\App\Http\Controllers\Api\PublicExpertController::class, 'updateMyVisibility']);
+    Route::post('/profile/security-code', [\App\Http\Controllers\Api\AccountSecurityController::class, 'requestCode'])->middleware('throttle:6,1');
+    Route::post('/profile/change-password', [\App\Http\Controllers\Api\AccountSecurityController::class, 'changePassword'])->middleware('throttle:10,1');
+    Route::post('/profile/change-email', [\App\Http\Controllers\Api\AccountSecurityController::class, 'changeEmail'])->middleware('throttle:10,1');
     Route::post('/profile/apply-room-manager', [ProfileController::class, 'applyRoomManager']);
     Route::get('/educations', [EducationController::class, 'index']);
     Route::get('/educations/{education}', [EducationController::class, 'show']);
@@ -176,11 +189,19 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/appointments/{appointment}/messages', [AppointmentMessageController::class, 'store']);
     Route::get('/daily-quotes', [DailyQuoteController::class, 'index']);
     Route::post('/daily-quotes', [DailyQuoteController::class, 'store']);
+    Route::put('/messages/conversations/{conversation}/notifications', [DirectMessageController::class, 'updateNotificationPreference']);
     Route::get('/messages/conversations', [DirectMessageController::class, 'conversations']);
     Route::get('/messages/requests', [DirectMessageController::class, 'requests']);
+    Route::put('/messages/groups/{conversation}/photo', [DirectMessageController::class, 'updateGroupPhoto']);
+    Route::get('/messages/groups/{conversation}', [DirectMessageController::class, 'groupDetails']);
+    Route::patch('/messages/groups/{conversation}', [DirectMessageController::class, 'updateGroup']);
+    Route::post('/messages/groups/{conversation}/members', [DirectMessageController::class, 'addGroupMembers']);
+    Route::delete('/messages/groups/{conversation}/members/{userId}', [DirectMessageController::class, 'removeGroupMember']);
+    Route::post('/messages/groups', [DirectMessageController::class, 'createGroup']);
     Route::post('/messages/conversations', [DirectMessageController::class, 'createConversation']);
     Route::get('/messages/conversations/{conversation}/messages', [DirectMessageController::class, 'messages']);
     Route::post('/messages/conversations/{conversation}/messages', [DirectMessageController::class, 'send']);
+    Route::delete('/messages/conversations/{conversation}/messages/{message}', [DirectMessageController::class, 'deleteMessage']);
     Route::delete('/messages/conversations/{conversation}', [DirectMessageController::class, 'destroy']);
     Route::post('/messages/conversations/{conversation}/read', [DirectMessageController::class, 'markRead']);
     Route::post('/messages/read-all', [DirectMessageController::class, 'markAllRead']);
@@ -233,6 +254,7 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::get('/is_room_admin', [RoomController::class, 'isRoomAdmin']);
     Route::get('/rooms', [RoomController::class, 'index']);
     Route::post('/rooms', [RoomController::class, 'store']);
+    Route::get('/rooms/mine/planned', [RoomController::class, 'plannedMine']);
     Route::get('/rooms/mine', [RoomController::class, 'mine']);
     Route::get('/rooms/{roomId}', [RoomController::class, 'show']);
     Route::put('/rooms/{roomId}', [RoomController::class, 'update']);
@@ -261,6 +283,8 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/devices/presence', [DeviceTokenController::class, 'presence']);
     Route::post('/devices/unregister', [DeviceTokenController::class, 'destroy']);
 
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::get('/notifications/{notification}', [NotificationController::class, 'show']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
@@ -272,11 +296,13 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/follows/{follow}/accept', [UserFollowController::class, 'acceptRequest']);
     Route::post('/follows/{follow}/reject', [UserFollowController::class, 'rejectRequest']);
 
+    Route::get('/hashtags', [PostController::class, 'hashtags']);
     Route::get('/posts', [PostController::class, 'index']);
     Route::post('/posts', [PostController::class, 'store']);
     Route::get('/posts/saved', [PostController::class, 'saved']);
     Route::get('/posts/{post}', [PostController::class, 'show']);
     Route::get('/posts/{post}/likes', [PostController::class, 'likers']);
+    Route::post('/posts/{post}/quote', [\App\Http\Controllers\Api\PostRepostController::class, 'quote']);
     Route::put('/posts/{post}/repost', [\App\Http\Controllers\Api\PostRepostController::class, 'store']);
     Route::delete('/posts/{post}/repost', [\App\Http\Controllers\Api\PostRepostController::class, 'destroy']);
     Route::post('/posts/{post}/like', [PostController::class, 'toggleLike']);
@@ -286,17 +312,45 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/posts/{post}/archive', [PostController::class, 'toggleArchive']);
     Route::patch('/posts/{post}/settings', [PostController::class, 'updateSettings']);
     Route::delete('/posts/{post}', [PostController::class, 'destroy']);
+    require __DIR__.'/story_widgets.php';
+    Route::get('/stories/{story}/chain', [\App\Http\Controllers\Api\StoryChainController::class, 'show'])->middleware('throttle:60,1');
+    Route::get('/users/{user}/story-controls', [\App\Http\Controllers\Api\StorySafetyController::class,'show']);
+    Route::put('/users/{user}/story-controls', [\App\Http\Controllers\Api\StorySafetyController::class,'update'])->middleware('throttle:30,1');
+    Route::get('/admin/reports/stories', [AdminReportController::class,'storyReports']);
+    Route::get('/admin/reports/stories/{storyReport}/media', [AdminReportController::class, 'storyReportMedia'])->middleware('throttle:30,1');
+    Route::post('/admin/reports/stories/{storyReport}/resolve', [AdminReportController::class,'resolveStoryReport'])->middleware('throttle:30,1');
+    Route::prefix('stories/archive')->controller(\App\Http\Controllers\Api\StoryArchiveController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/delete', 'destroy')->middleware('throttle:30,1');
+        Route::get('/{story}/{kind}', 'media')->whereIn('kind', ['media', 'cover']);
+        Route::post('/{story}/reshare', 'reshare')->middleware('throttle:20,1');
+    });
+    Route::get('/stories/archive-stats', [\App\Http\Controllers\Api\StoryAnalyticsController::class,'archive']);
+    Route::get('/stories/{story}/statistics', [\App\Http\Controllers\Api\StoryAnalyticsController::class,'summary']);
+    Route::get('/stories/{story}/statistics/viewers', [\App\Http\Controllers\Api\StoryAnalyticsController::class,'viewers']);
+    Route::post('/stories/{story}/events', [\App\Http\Controllers\Api\StoryAnalyticsController::class,'record']);
+    Route::get('/stories/publishing-capabilities', [\App\Http\Controllers\Api\StoryPublishingController::class, 'capabilities']);
+    Route::post('/stories/uploads', [\App\Http\Controllers\Api\StoryPublishingController::class, 'upload'])->middleware('throttle:20,1');
+    Route::get('/stories/uploads/{key}', [\App\Http\Controllers\Api\StoryPublishingController::class, 'uploaded']);
+    Route::post('/stories/publish', [\App\Http\Controllers\Api\StoryPublishingController::class, 'publish'])->middleware('throttle:60,1');
+    Route::get('/stories/publications/{key}', [\App\Http\Controllers\Api\StoryPublishingController::class, 'receipt']);
+    Route::get('/stories/{story}/media', [\App\Http\Controllers\Api\StoryPublishingController::class, 'media']);
+    Route::get('/stories/{story}/cover', fn(\Illuminate\Http\Request $r,\App\Models\Story $story)=>app(\App\Http\Controllers\Api\StoryPublishingController::class)->media($r,$story,'cover'));
     Route::get('/stories', [StoryController::class, 'index']);
     Route::post('/stories', [StoryController::class, 'store']);
-    Route::post('/stories/{story}/seen', [StoryController::class, 'seen']);
+    Route::post('/stories/{story}/seen', [StoryController::class, 'seen'])->middleware('throttle:60,1');
     Route::get('/stories/{story}/viewers', [StoryController::class, 'viewers']);
-    Route::post('/stories/{story}/like', [StoryController::class, 'toggleLike']);
+    Route::post('/stories/{story}/like', [StoryController::class, 'toggleLike'])->middleware('throttle:60,1');
     Route::get('/stories/{story}/comments', [StoryCommentController::class, 'index']);
-    Route::post('/stories/{story}/comments', [StoryCommentController::class, 'store']);
-    Route::post('/stories/{story}/report', [StoryReportController::class, 'store']);
+    Route::post('/stories/{story}/comments', [StoryCommentController::class, 'store'])->middleware('throttle:60,1');
+    Route::post('/stories/{story}/report', [StoryReportController::class, 'store'])->middleware('throttle:10,1');
+    Route::get('/stories/{story}/reshare-source', [\App\Http\Controllers\Api\StoryReshareController::class, 'source']);
+    Route::patch('/stories/{story}/reshare-permission', [\App\Http\Controllers\Api\StoryReshareController::class, 'permission'])->middleware('throttle:30,1');
+    Route::patch('/stories/{story}/audience', [StoryController::class, 'audience']);
     Route::delete('/stories/{story}', [StoryController::class, 'destroy']);
     Route::get('/posts/{post}/comments', [PostCommentController::class, 'index']);
     Route::post('/posts/{post}/comments', [PostCommentController::class, 'store']);
+    Route::patch('/comments/{comment}', [PostCommentController::class, 'update']);
     Route::delete('/comments/{comment}', [PostCommentController::class, 'destroy']);
     Route::post('/comments/{comment}/like', [PostCommentController::class, 'toggleLike']);
     Route::post('/comments/{comment}/report', [PostCommentController::class, 'report']);
@@ -366,6 +420,15 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/admin/paytr', [PaytrSettingsController::class, 'update']);
     Route::post('/admin/netgsm/test', [NetgsmSettingsController::class, 'test']);
     Route::post('/admin/netgsm/bulk', [NetgsmSettingsController::class, 'sendBulk']);
+    // Toplu bildirim (Admin web paneli)
+    Route::post('/admin/push/test-user', [\App\Http\Controllers\Api\AdminPushController::class, 'testUser'])->middleware('throttle:10,1');
+    Route::post('/admin/push/campaigns', [\App\Http\Controllers\Api\AdminPushController::class, 'create'])->middleware('throttle:10,1');
+    Route::get('/admin/push/campaigns/{id}', [\App\Http\Controllers\Api\AdminPushController::class, 'status'])->whereUuid('id');
+    Route::post('/admin/push/campaigns/{id}/batch', [\App\Http\Controllers\Api\AdminPushController::class, 'batch'])->whereUuid('id')->middleware('throttle:60,1');
+    Route::post('/admin/push/campaigns/{id}/receipts', [\App\Http\Controllers\Api\AdminPushController::class, 'receipts'])->whereUuid('id')->middleware('throttle:10,1');
+    Route::get('/admin/push/managed-campaigns', [\App\Http\Controllers\Api\AdminPushController::class, 'campaigns']);
+    Route::post('/admin/push/managed-campaigns', [\App\Http\Controllers\Api\AdminPushController::class, 'schedule'])->middleware('throttle:20,1');
+    Route::post('/admin/push/managed-campaigns/{campaign}/cancel', [\App\Http\Controllers\Api\AdminPushController::class, 'cancelCampaign']);
     // Duyurular (Admin)
     Route::get('/admin/announcements', [AnnouncementController::class, 'index']);
     Route::post('/admin/announcements', [AnnouncementController::class, 'store']);
@@ -436,6 +499,7 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
 
     Route::get('/admin/psychologists', [AdminPsychologistController::class, 'index']);
     Route::get('/admin/psychologists/{psychologist}/appointments', [AdminPsychologistController::class, 'appointments']);
+    Route::put('/admin/psychologists/{psychologist}/web-visibility', [\App\Http\Controllers\Api\PublicExpertController::class, 'adminUpdateVisibility']);
     Route::get('/admin/psychologists/{psychologist}/price-history', [AdminPsychologistController::class, 'priceHistory']);
     Route::put('/admin/psychologists/{psychologist}/room-permission', [AdminPsychologistController::class, 'updateRoomPermission']);
     Route::post('/admin/psychologists/{psychologist}/approve', [AdminPsychologistController::class, 'approvePsychologist']);

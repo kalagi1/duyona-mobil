@@ -1,5 +1,63 @@
 # Duyona Stories V1
 
+## Phase 11 interactive stickers
+
+Polls (2–4 options), private question responses, emoji sliders and countdowns
+extend the existing sticker layer and interaction payload. WidgetCard is shared
+by ObjectContent/export and the Viewer overlay. Responses use authenticated
+Laravel endpoints and a unique (story, sticker, user) database key. Owner result
+pages and per-request audience/expiry checks are backend enforced. Publication
+requires `widgets_version: 1`; production support remains unverified until
+deployment. The original Phase 01 exclusion of polls/questions is superseded by
+this phase. See [Phase 11 QA](../../docs/qa/stories-phase11.md).
+
+## Phase 13 advanced camera
+
+The existing Expo Camera now supports Normal, hands-free, 3/10-second photo
+countdown and horizontal mode gestures. Native-capable iOS builds expose real
+Boomerang and 0.5x/1x/2x video processing through the same StoryEncoder. Video
+speed changes preserve pitch and output 30 fps. Boomerang is a silent forward/back
+MP4 cycle. Capture locks navigation and retains the camera until a background stop
+returns. Raw processing drafts are durable and resume when opened in the editor.
+
+Advanced controls are hidden without native capabilities; Android processing is
+not implemented. A new iOS build is required. See the
+[Phase 13 camera report and device checklist](../../docs/qa/stories-phase13-camera.md).
+
+## Phase 12 music and audio
+
+The editor imports device audio into private draft storage, searches imported
+tracks, displays decoded PCM waveforms, trims 1–60 second music sections, and
+previews music against the native video clock. Music stickers reuse object
+transforms and four appearances. Original-video gain/mute and music gain are
+independent; optional composition fields preserve existing drafts.
+
+The iOS encoder mixes audio into the existing H.264/AAC MP4 pipeline; photo and
+collage music compositions become videos. Save/upload/viewer use that same mixed
+file. `audioVersion: 1` is required, so older native builds cannot silently drop
+music. A fresh iOS development build is required. Android export is still absent.
+
+There is no licensed online catalog or lyrics provider configured. Search is
+limited to imported tracks. DRM-protected media is rejected; the user must attest
+ownership of the recording/work or permission to combine and share it. This
+attestation is not independent legal verification.
+
+See [Phase 12 audio QA and device checklist](../../docs/qa/stories-phase12-audio.md).
+Run `python3 scripts/story-audio-native-qa.py` on macOS for real encoder tests using
+generated tones; it requires Xcode CLI tools and ffmpeg and writes only to `/tmp`.
+
+## Phase 10.2 camera Layout and editor controls
+
+Camera Layout reuses the existing collage templates, per-cell placement and shared
+export scene. It supports camera/gallery photos in 2/3/4/6 tiles, two layouts per
+count, durable local drafts and retained hidden photos/crops when changing counts.
+Tap a tile to replace/remove its photo; use two fingers to position/zoom/rotate it.
+The completed Layout enters the existing editor as one 9:16 composition.
+Camera/editor tool icons use the right edge. Visible undo/redo and the unavailable
+music control are removed; history remains intact. Backend and Android export
+capability gates are unchanged. Device evidence and test scope:
+[Phase 10.2 QA](../../docs/qa/stories-phase102.md).
+
 This module is written from scratch after cleanup commit `9ce7fa3`. It does not
 import the former Story, looklive or next implementations. The retirement tests
 continue to forbid old screens, routes, API calls and native modules in the app.
@@ -274,3 +332,69 @@ path. Export control tests cover failed capture, permission retry without
 rerendering, revision invalidation, duplicate taps and background cancellation.
 See `docs/qa/stories-phase061-export-fixes.md` for the latest acceptance evidence
 and the Android implementation plan; the Phase 06 report is historical.
+
+## Phase 07 publishing
+
+`publish/api.ts` uses the existing authenticated API client and capability-gated
+upload/publication/receipt endpoints. `publisher.ts` reconciles server state before
+retrying and retains one persisted identity per account/scene/revision/audience.
+`ShareControls.tsx` connects the editor's real exporter to those operations; the
+home entry refreshes its active Story count. Android remains disabled. No Viewer
+screen is added in this phase.
+
+For hosts without ffprobe, the existing getID3 Composer dependency validates MP4
+metadata without transcoding or launching a process. This is container validation,
+not full frame decoding. See `docs/qa/stories-phase07-publishing.md` for automated
+results, the two-file server patch and the physical acceptance checks explicitly
+reserved for the user.
+
+
+## Phase 08 — common full-screen Viewer
+
+`/story/viewer` is shared by the home Story strip and profile avatars. It reads
+only the authenticated live feed and canonical authorized media endpoints, with
+uncached credentialed photo/video sources. A server clock offset and the earlier
+of server expiry / creation +24h bound the client lifetime. Existing legacy
+caption metadata is not interpreted as executable layers or UI.
+
+Photo clocks wait for media readiness and pause with hold, keyboard, viewer list,
+background and loss of focus. Video uses Expo Video's actual duration/timeUpdate,
+first-frame readiness, buffering and end events. Taps cross Story/user boundaries;
+downward drag/flick closes. Feed/viewer queries are scoped to the current account.
+A successful server seen receipt refreshes watched rings. Owner-only viewer lists
+and confirmed like toggles use the real Story endpoints.
+
+Replies use the existing direct-message send service after a strict server
+conversation lookup/create and visibility check. There is no local-success
+fallback or Story-comment call. The deployed DM API has no structured Story quote
+field: the real message contains textual `Hikâyene yanıt · #ID` context. Ambiguous
+send/toggle failures do not automatically repeat POST requests. Rich Story cards
+inside chats are not implemented or represented as supported.
+
+See `docs/qa/stories-phase08-viewer.md` for current device screenshots, checks and
+explicit acceptance limits. Camera/editor/export remain in their existing
+modules. Android publication stays disabled. Phase 09 is outside this change.
+
+
+## Phase 08.2 — Viewer actions and interactive metadata
+
+Viewer options now use an owner-aware compact sheet, two-stage delete confirmation,
+real authorized-media saving through the existing native Photos adapter, and real
+reports. Confirmed deletion updates the shared home/profile feed and the current
+playlist. A network-lost DELETE requires actual media-route 404 reconciliation;
+feed absence from expiry alone is insufficient. Close races are guarded, missing
+requested Story IDs fail closed, and paused video completion resumes correctly.
+
+Versioned interactive sticker targets travel with publishing and participate in
+server idempotency. Geometry and mention/location/HTTP(S) targets are validated on
+both sides. Transparent hit areas route to existing profiles, maps and browser;
+long holds suppress activation and vertical drags can dismiss over a sticker.
+There is no target reconstruction from old baked pixels or caption metadata.
+
+The deployed API must advertise interactions_version=1 / audience_update=true
+before the new metadata/publication and per-Story audience controls activate.
+Until then regular media publishing and real account/close-friends settings stay
+available. Backend deployment is prepared in artifacts/releases/story-viewer-082-
+2026-11-05.zip; the user deferred installation. See docs/qa/stories-phase082-
+viewer-fixes.md for checks, on-device callback evidence and explicit outstanding
+live/physical acceptance. Phase 09 is not included.

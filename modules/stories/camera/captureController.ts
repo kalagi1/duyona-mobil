@@ -15,7 +15,7 @@ export function createCaptureController(deps: {
   let status: CaptureStatus = 'idle';
   let disposed = false;
   let pending: MediaAsset | null = null;
-  let startedAt = 0;
+  let startedAt = 0, stopRequested = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const now = deps.now ?? Date.now;
   const notify = (next: CaptureStatus, error: string | null = null) => {
@@ -33,14 +33,15 @@ export function createCaptureController(deps: {
   const fail = (error: unknown) => notify('error', error instanceof Error ? error.message : 'Çekim tamamlanamadı. Yeniden dene.');
   const capture = async (kind: 'photo' | 'video') => {
     if (disposed || !['idle', 'error'].includes(status) || pending) return;
+    startedAt = now(); stopRequested = false;
     notify(kind === 'photo' ? 'photo' : 'recording');
-    startedAt = now();
     try { await save(await (kind === 'photo' ? deps.photo() : deps.video())); }
     catch (error) { fail(error); }
-    finally { if (timer) (deps.cancel ?? clearTimeout)(timer); timer = undefined; }
+    finally { if (timer !== undefined) (deps.cancel ?? clearTimeout)(timer); timer = undefined; }
   };
   const stop = () => {
-    if (status !== 'recording' || timer) return;
+    if (status !== 'recording' || stopRequested) return;
+    stopRequested = true;
     // AVCapture may ignore stop while startRecording is being scheduled. Keep a
     // minimum clip interval; maxDuration on the native recorder is the backstop.
     const delay = Math.max(0, 400 - (now() - startedAt));

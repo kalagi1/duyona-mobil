@@ -101,3 +101,10 @@ test('failed restore blocks exit until retry succeeds', async () => {
   await assert.rejects(writer.whenSaved(), /kaydedilemedi/);
   fail = false; writer.retry(); await writer.whenSaved();
 });
+
+test('autosave coalesces rapid text edits and flushes latest state on background/exit', async () => {
+ const saved=[],writer=createCompositionWriter(async value=>{saved.push(value.revision);},()=>{},1000);
+ writer.write({revision:1});writer.write({revision:2});writer.write({revision:3});assert.deepEqual(saved,[]);
+ writer.retry();await writer.whenSaved();assert.deepEqual(saved,[3]);
+ writer.write({revision:4});writer.dispose();await writer.whenSaved();assert.deepEqual(saved,[3,4]);
+});

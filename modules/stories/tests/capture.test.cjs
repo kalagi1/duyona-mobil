@@ -38,3 +38,8 @@ test('capture errors release the lock and pinch zoom clamps native values',async
   assert.equal(s.controller.status,'error');assert.equal(s.changes.at(-1).error,'camera failed');
   assert.equal(pinchZoom(0,100,50),0);assert.equal(pinchZoom(.5,100,150),.5+50/700);assert.equal(pinchZoom(.5,100,5000),1);
 });
+test('repeated release/stop/background events stop the native recorder only once before metadata/save finishes',async()=>{
+ let scheduled;const s=setup({schedule:fn=>{scheduled=fn;return 0;},cancel:()=>{}});const run=s.controller.capture('video');
+ s.controller.stop();s.controller.stop();scheduled();s.controller.stop();assert.equal(s.stopCount,1);
+ s.pending.resolve({...photo,kind:'video',durationMs:500,hasAudio:true});await run;assert.deepEqual(s.saved,['session']);
+});

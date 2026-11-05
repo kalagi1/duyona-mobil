@@ -8,6 +8,10 @@ export type StoryExport = ExportedFile & { coverUri?: string; hasAudio?: boolean
 export async function renderExport(composition: Composition, capture: (part: SnapshotPart) => Promise<string>, signal: AbortSignal, progress: (fraction: number) => void): Promise<StoryExport> {
   checkAbort(signal);
   const native = exportNative(), { parts, ...plan } = exportPlan(composition), jobId = `export-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  if ('coverTimeMs' in plan && native.clipEditingVersion !== 1) throw new Error('Kapak seçimi için güncel iOS derlemesi gerekli.');
+  if ((composition.music || composition.originalVolume !== undefined && composition.originalVolume !== 1) && native.audioVersion !== 1) throw new Error('Müzik ve ses düzenleme için güncel iOS uygulama derlemesini yükle.');
+  if (composition.captions?.burnIn && native.captionsVersion !== 1)throw new Error('Altyazı export için güncel iOS derlemesi gerekli.');
+  if (parts.some(part => part.animation) && native.layerAnimationVersion !== 1) throw new Error('Katman animasyonları için güncel iOS derlemesi gerekli.');
   const temporary: string[] = [], layers = [];
   const subscription = native.addListener('progress', event => { if (event.jobId === jobId) { if (signal.aborted) native.cancel(jobId); else progress(.2 + event.fraction * .8); } });
   const cancel = () => native.cancel(jobId);
@@ -20,7 +24,7 @@ export async function renderExport(composition: Composition, capture: (part: Sna
         // iOS view-shot returns an absolute path; its releaseCapture also needs
         // that original path. The encoder contract requires a file:// URL.
         const localUri = uri.startsWith('/') ? `file://${uri.split('/').map(encodeURIComponent).join('/')}` : uri;
-        layers.push({ kind: 'image', uri: localUri }); }
+        layers.push({ kind: 'image', uri: localUri, startMs:part.startMs, endMs:part.endMs, animation: part.animation }); }
       else layers.push(part);
       progress(.2 * (index + 1) / parts.length);
     }

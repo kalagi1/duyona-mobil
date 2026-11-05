@@ -1,7 +1,10 @@
+import type { ReshareSource } from '../core/composition';
+import { useProfileQuery } from '../../../app/src/hooks/useAppQueries';
+import { DraftsLink } from '../drafts/DraftsScreen';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as MediaLibrary from 'expo-media-library';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -9,12 +12,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_BRAND_COLOR } from '../config';
 import type { MediaAsset, PhotoAsset } from '../core/media';
 import { persistCapture, persistCollage } from '../storage/captures';
+import { addLayoutPhoto } from '../storage/layoutDraft';
 import { loadLibraryAlbums, loadLibraryPage, resolveLibraryItem } from './library';
 import { formatDuration, galleryAccess, photoSelectionReducer, type LibraryAlbum, type LibraryItem } from './model';
 import { createGalleryPager, type GallerySnapshot } from './pager';
 import type { GalleryAccess } from './selection';
 
 export default function GalleryScreen() {
+  const profile = useProfileQuery({ placeholderData: undefined }), ownerId = Number((profile.data as any)?.id);
+  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ color: 'white' }}>{profile.isError ? 'Hesap yüklenemedi.' : 'Hesabın yükleniyor…'}</Text><Pressable accessibilityRole="button" onPress={() => void profile.refetch()}><Text style={{ color: '#efb19e' }}>Yeniden dene</Text></Pressable></View>;
+  return <AccountWorkspace key={String(ownerId)} draftOwner={ownerId} />;
+}
+function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
+  const { layoutCell, chainStoryId, reshareKind, reshareId } = useLocalSearchParams<{layoutCell?:string; chainStoryId?:string; reshareKind?:string; reshareId?:string}>();
+  const targetCell = layoutCell !== undefined && /^[0-5]$/.test(layoutCell) ? Number(layoutCell) : null;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cellWidth = (width - 4) / 3, cellHeight = cellWidth * 5 / 4;
@@ -115,20 +126,29 @@ export default function GalleryScreen() {
       }
       if (job.signal.aborted) throw new Error('İptal edildi.');
       if (assets.length > 1 && assets.some(asset => asset.kind !== 'photo')) throw new Error('Kolaj için yalnızca fotoğraf seç.');
-      const sessionId = assets.length === 1 ? await persistCapture(assets[0]) : await persistCollage(assets as PhotoAsset[]);
-      if (!job.signal.aborted && active.current) router.replace({ pathname: '/story/editor', params: { sessionId } });
-    } catch {
-      if (!job.signal.aborted && mounted.current) setMessage('Medya hazırlanamadı. iCloud bağlantısını ve erişim iznini kontrol edip yeniden dene.');
+      if(targetCell!==null){
+        if(assets.length!==1||assets[0].kind!=='photo')throw new Error('Layout için fotoğraf seç.');
+        await addLayoutPhoto(targetCell,assets[0],draftOwner);
+        if(!job.signal.aborted&&active.current)router.back();
+        return;
+      }
+      const sourceId = Number(reshareId);
+      const reshareSource: { kind: 'story' | 'post'; id: number } | undefined = (reshareKind === 'story' || reshareKind === 'post') && Number.isSafeInteger(sourceId) && sourceId > 0 ? { kind: reshareKind, id: sourceId } : undefined;
+      const sessionId = assets.length === 1 ? await persistCapture(assets[0], draftOwner, reshareSource) : await persistCollage(assets as PhotoAsset[], undefined, draftOwner, reshareSource);
+      if (!job.signal.aborted && active.current) router.replace({ pathname: '/story/editor', params: { sessionId, ...(chainStoryId ? { chainStoryId } : {}) } });
+    } catch (error) {
+      if (!job.signal.aborted && mounted.current) setMessage(error instanceof Error && /depolama/i.test(error.message) ? error.message : 'Medya hazırlanamadı. Depolama alanını, iCloud bağlantısını ve erişim iznini kontrol edip yeniden dene.');
     } finally {
       if (importJob.current === job) { importJob.current = null; if (mounted.current) setPreparing(null); }
     }
-  }, []);
+  }, [targetCell, draftOwner, chainStoryId, reshareKind, reshareId]);
   const select = useCallback((item: LibraryItem, forceMultiple = false) => {
     if (importJob.current) return;
+    if(targetCell!==null){if(item.kind==='photo')void openEditor([item]);else setMessage('Layout için yalnızca fotoğraf seç.');return;}
     if (!multiple && !forceMultiple) { void openEditor([item]); return; }
     if (forceMultiple && item.kind === 'photo') setMultiple(true);
     dispatchSelection({ type: 'toggle', item }); setMessage(null);
-  }, [multiple, openEditor]);
+  }, [multiple, openEditor, targetCell]);
   const order = useMemo(() => new Map(selected.map((item, index) => [item.id, index + 1])), [selected]);
   const chooseAlbum = (value: LibraryAlbum | null) => {
     albumRef.current = value?.id ?? null; setAlbum(value); setAlbumList(false); setMessage(null);
@@ -147,10 +167,11 @@ export default function GalleryScreen() {
       <Pressable disabled={!allowed} accessibilityRole="button" accessibilityLabel="Albüm seç" onPress={() => setAlbumList(!albumList)} style={styles.albumTitle}>
         <Text numberOfLines={1} style={styles.title}>{albumList ? 'Albümler' : album?.title ?? 'Son eklenenler'}</Text><Ionicons name={albumList ? 'chevron-up' : 'chevron-down'} size={16} color="white" />
       </Pressable>
-      <Pressable disabled={!allowed || albumList} accessibilityRole="button" accessibilityLabel={multiple ? 'Çoklu seçimi kapat' : 'Birden fazla fotoğraf seç'} accessibilityState={{ selected: multiple }} onPress={() => { setMultiple(!multiple); dispatchSelection({ type: 'reset' }); setMessage(null); }} style={[styles.selectButton, multiple && styles.selectedButton]}>
+      <Pressable disabled={targetCell!==null || !allowed || albumList} accessibilityElementsHidden={targetCell!==null} importantForAccessibility={targetCell!==null?'no-hide-descendants':'auto'} accessibilityRole="button" accessibilityLabel={multiple ? 'Çoklu seçimi kapat' : 'Birden fazla fotoğraf seç'} accessibilityState={{ selected: multiple }} onPress={() => { setMultiple(!multiple); dispatchSelection({ type: 'reset' }); setMessage(null); }} style={[styles.selectButton, multiple && styles.selectedButton,targetCell!==null&&{opacity:0}]}>
         <Ionicons name="copy-outline" size={17} color="white" /><Text style={styles.selectLabel}>{multiple ? 'İptal' : 'Seç'}</Text>
       </Pressable>
     </View>
+    {targetCell === null && !preparing && <DraftsLink ownerId={draftOwner} />}
     {access === 'limited' && <Pressable accessibilityRole="button" onPress={() => void manageAccess()} style={styles.limited}><Text style={styles.muted}>Seçili fotoğraflara erişim</Text><Text style={styles.manage}>Yönet</Text></Pressable>}
     {!allowed ? <View style={styles.empty}>
       {access === 'unknown' ? <ActivityIndicator color="white" /> : <>
@@ -166,7 +187,7 @@ export default function GalleryScreen() {
       onEndReached={() => { if (!page.error) void pager.current?.next(); }} onEndReachedThreshold={0.7}
       refreshing={page.loading && page.items.length > 0} onRefresh={() => void pager.current?.reset(albumRef.current)}
       renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`${item.kind === 'video' ? 'Video' : 'Fotoğraf'}${order.has(item.id) ? `, seçim ${order.get(item.id)}` : ''}`} accessibilityState={{ selected: order.has(item.id), disabled: multiple && item.kind === 'video' }} onPress={() => select(item)} onLongPress={() => select(item, true)} delayLongPress={300} style={{ width: cellWidth, height: cellHeight, marginBottom: 2, backgroundColor: '#1d1d1d' }}>
-        <Image source={{ uri: item.thumbnailUri }} style={[StyleSheet.absoluteFill, multiple && item.kind === 'video' && { opacity: .35 }]} contentFit="cover" recyclingKey={item.id} cachePolicy="memory-disk" transition={100} />
+        <Image source={{ uri: item.thumbnailUri }} style={[StyleSheet.absoluteFill, multiple && item.kind === 'video' && { opacity: .35 }]} contentFit="cover" recyclingKey={item.id} cachePolicy="memory" enforceEarlyResizing transition={0} />
         {order.has(item.id) && <View pointerEvents="none" style={styles.selectedBorder} />}
         {multiple && item.kind === 'photo' && <View style={[styles.number, order.has(item.id) && styles.numberSelected]}><Text style={styles.numberText}>{order.get(item.id) ?? ''}</Text></View>}
         {item.kind === 'video' && <View style={styles.duration}><Ionicons name="play" size={10} color="white" /><Text style={styles.durationText}>{formatDuration(item.durationMs)}</Text></View>}

@@ -22,15 +22,15 @@ type Point = NonNullable<ReturnType<typeof point>>;
 export default function TransformSurface(props: Props) {
   const [preview, setPreview] = useState<{ source: Transform; value: Transform } | null>(null);
   const input = useRef(props);
-  const gesture = useRef<{ point: Point; start: Transform; latest: Transform; source: Transform; moved: boolean; multiple: boolean } | null>(null);
+  const gesture = useRef<{ point: Point; start: Transform; latest: Transform; source: Transform; moved: boolean; multiple: boolean; tapCancelled: boolean } | null>(null);
   useLayoutEffect(() => { input.current = props; }, [props]);
   const finish = useRef((tap: boolean) => {
     const active = gesture.current;
     if (!active) return;
     gesture.current = null;
     if (active.moved) input.current.onCommit(active.latest);
-    else if (tap && !active.multiple) input.current.onTap?.();
-    input.current.onBusy(false); setPreview(null);
+    else if (tap && !active.multiple && !active.tapCancelled) input.current.onTap?.();
+    if (active.moved) input.current.onBusy(false); setPreview(null);
   });
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => { if (state !== 'active') finish.current(false); });
@@ -46,8 +46,8 @@ export default function TransformSurface(props: Props) {
       const sample = point(event), p = input.current;
       if (!sample || p.disabled) return;
       const initial = p.cell ? constrainPlacement(p.asset, p.width, p.height, p.value) : constrainMedia(p.value);
-      gesture.current = { point: sample, start: initial, latest: initial, source: p.value, moved: false, multiple: sample.count > 1 };
-      p.onSelect(); p.onBusy(true);
+      gesture.current = { point: sample, start: initial, latest: initial, source: p.value, moved: false, multiple: sample.count > 1, tapCancelled: false };
+
     },
     onPanResponderMove: event => {
       const sample = point(event), active = gesture.current, p = input.current;
@@ -55,9 +55,13 @@ export default function TransformSurface(props: Props) {
       active.multiple ||= sample.count > 1;
       if (sample.count !== active.point.count) { active.point = sample; active.start = active.latest; return; }
       const dx = sample.x - active.point.x, dy = sample.y - active.point.y;
+      if (Math.hypot(dx, dy) > 5) active.tapCancelled = true;
+      // Single-finger contact can tap video, but can never reposition media.
+      // Rebase above when a second finger joins/leaves to avoid jumps.
+      if (sample.count !== 2) return;
       const ratio = sample.count === 2 && active.point.distance > 0 ? sample.distance / active.point.distance : 1;
       const angle = sample.count === 2 ? normalizeAngle(sample.angle - active.point.angle) : 0;
-      if (Math.hypot(dx, dy) > 2 || Math.abs(ratio - 1) > .005 || Math.abs(angle) > .005) active.moved = true;
+      if (!active.moved && (Math.hypot(dx, dy) > 2 || Math.abs(ratio - 1) > .005 || Math.abs(angle) > .005)) { active.moved = true; p.onSelect(); p.onBusy(true); }
       if (!active.moved) return;
       const value = transformGesture(active.start, p.width, p.height, dx, dy, ratio, angle, active.point.localX, active.point.localY, p.cell ? 1 : .25, p.cell ? 4 : 6);
       active.latest = p.cell ? constrainPlacement(p.asset, p.width, p.height, value) : constrainMedia(value);
@@ -69,7 +73,7 @@ export default function TransformSurface(props: Props) {
   const raw = preview?.source === props.value ? preview.value : props.value;
   const value = props.cell ? constrainPlacement(props.asset, props.width, props.height, raw) : constrainMedia(raw);
   const rect = mediaRect(props.asset, props.width, props.height, value);
-  return <View accessibilityLabel={props.cell ? 'Kolaj fotoğrafı. Sürükle, yakınlaştır ve döndür.' : 'Story medyası. Sürükle, yakınlaştır ve döndür.'} style={{ width: props.width, height: props.height, overflow: 'hidden' }} {...responder.panHandlers}>
+  return <View accessibilityLabel={props.cell ? 'Kolaj fotoğrafı. İki parmakla taşı, yakınlaştır ve döndür.' : 'Story medyası. İki parmakla taşı, yakınlaştır ve döndür.'} style={{ width: props.width, height: props.height, overflow: 'hidden' }} {...responder.panHandlers}>
     <View pointerEvents="none" style={[{ position: 'absolute' }, rect, { transform: [{ rotate: `${value.rotation}rad` }] }]}>
       {props.children}
       {props.selected && !props.cell && <View style={[StyleSheet.absoluteFill, { borderWidth: 1, borderColor: '#ffffff99' }]} />}
