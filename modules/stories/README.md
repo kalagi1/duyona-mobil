@@ -247,3 +247,20 @@ is visible. Real GIF search/animation still needs verification with Duyona's key
 
 QA: `docs/qa/stories-phase05-tools.md` and
 `scripts/qa/stories-tools-device-smoke.cjs`. No export/publishing or Phase 06 work.
+
+## Phase 06 — real media export (iOS)
+
+Download now renders the current immutable composition to 1080×1920 JPEG or
+H.264/AAC MP4 and commits it to Photos. `export/SnapshotRenderer` shares the
+editor's ObjectContent/ObjectFrame, Drawing, fonts and placement functions;
+existing view-shot captures static segments. `modules/story-media-export` is a
+local Expo module using AVFoundation/CoreImage/ImageIO/Photos. GIFs are decoded
+frame by frame between static segments, never silently flattened. No new npm
+dependency, upload implementation or second text renderer is introduced.
+
+The exporter owns progress, cancellation, validated output descriptors, temporary
+snapshot cleanup and retryable gallery saving. Originals stay untouched. Video
+requires iOS 18+ for the sRGB transfer configuration; unsupported native builds
+fail explicitly. Physical native exports and Photos saving passed; full editor
+UI export, collage fidelity and touch gestures still await device acceptance.
+See `docs/qa/stories-phase06-export.md` for evidence, examples and limitations.

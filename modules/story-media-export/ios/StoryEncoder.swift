@@ -1,0 +1,205 @@
+import AVFoundation
+import CoreImage
+import ImageIO
+import UniformTypeIdentifiers
+
+private let canvas = CGRect(x: 0, y: 0, width: 1080, height: 1920)
+private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+private final class AnimatedImage {
+  let source: CGImageSource
+  let ends: [Double]
+  let duration: Double
+  let size: CGSize
+  private var cachedIndex = -1
+  private var cachedImage: CIImage?
+  init(url: URL) throws {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary), CGImageSourceGetType(source) as String? == UTType.gif.identifier else { throw StoryExportError("GIF çözümlenemedi; sabit görsele dönüştürülmedi.") }
+    self.source = source
+    let count = CGImageSourceGetCount(source)
+    guard count > 1 && count <= 3000 else { throw StoryExportError("Hareketli GIF gerekli.") }
+    var ends: [Double] = []; var duration = 0.0
+    for index in 0..<count {
+      let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+      let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+      let raw = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? gif?[kCGImagePropertyGIFDelayTime] as? Double ?? 0.1
+      duration += raw < 0.02 ? 0.1 : raw; ends.append(duration)
+    }
+    guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.width * image.height <= 4_194_304 else { throw StoryExportError("GIF çözünürlüğü çok büyük.") }
+    size = CGSize(width: image.width, height: image.height); self.ends = ends; self.duration = duration
+  }
+  func image(at time: Double) throws -> CIImage {
+    let local = time.truncatingRemainder(dividingBy: duration)
+    let index = ends.firstIndex(where: { $0 > local }) ?? ends.count - 1
+    if index == cachedIndex, let cachedImage { return cachedImage }
+    guard let frame = CGImageSourceCreateImageAtIndex(source, index, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { throw StoryExportError("GIF karesi çözümlenemedi.") }
+    let image = CIImage(cgImage: frame); cachedIndex = index; cachedImage = image; return image
+  }
+}
+private struct RenderLayer { let plan: StoryExportLayer; let still: CIImage?; let gif: AnimatedImage? }
+final class StoryEncoder {
+  let plan: StoryExportPlan
+  let token: ExportCancellation
+  let progress: (Double) -> Void
+  let context = CIContext(options: [.cacheIntermediates: false, .workingColorSpace: colorSpace, .outputColorSpace: colorSpace])
+  static var outputDirectory: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("duyona-stories-v1/exports", isDirectory: true) }
+  init(plan: StoryExportPlan, token: ExportCancellation, progress: @escaping (Double) -> Void) { self.plan = plan; self.token = token; self.progress = progress }
+  static func localURL(_ value: String) throws -> URL {
+    guard let url = URL(string: value), url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw StoryExportError("Yerel medya dosyası bulunamadı.") }; return url
+  }
+  private func placed(_ image: CIImage, size: CGSize, transform: StoryPlacement, contain: Bool) -> CIImage {
+    let rect = image.extent
+    let scale = (contain ? min(size.width / rect.width, size.height / rect.height) : max(size.width / rect.width, size.height / rect.height)) * transform.scale
+    return image.transformed(by: CGAffineTransform(translationX: -rect.midX, y: -rect.midY)).transformed(by: CGAffineTransform(scaleX: scale, y: scale)).transformed(by: CGAffineTransform(rotationAngle: -transform.rotation)).transformed(by: CGAffineTransform(translationX: transform.x * 1080, y: (1 - transform.y) * 1920))
+  }
+  private func composed(_ background: CIImage?, layers: [RenderLayer], time: Double) throws -> CIImage {
+    var result = CIImage(color: CIColor(red: 18.0 / 255, green: 18.0 / 255, blue: 18.0 / 255)).cropped(to: canvas)
+    if let background { result = background.composited(over: result) }
+    for layer in layers {
+      if let still = layer.still { result = still.composited(over: result) }
+      if let gif = layer.gif, let t = layer.plan.transform, let w = layer.plan.width, let h = layer.plan.height {
+        result = placed(try gif.image(at: time), size: CGSize(width: w * 1080, height: h * 1920), transform: t, contain: true).composited(over: result)
+      }
+    }
+    return result.cropped(to: canvas)
+  }
+  private func jpeg(_ image: CIImage, to url: URL) throws {
+    try context.writeJPEGRepresentation(of: image, to: url, colorSpace: colorSpace, options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.94])
+  }
+  func run() async throws -> [String: Any] {
+    try token.check(); progress(0)
+    guard !plan.layers.isEmpty, plan.layers.count <= 13, plan.maxBytes > 0, plan.maxBytes <= 31_457_280, ["image/jpeg", "video/mp4"].contains(plan.mime) else { throw StoryExportError("Export planı geçersiz.") }
+    var layers: [RenderLayer] = []; var gifPixels = 0.0; var gifCount = 0
+    for layer in plan.layers {
+      try token.check(); let url = try Self.localURL(layer.uri)
+      if layer.kind == "image" {
+        guard let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]), image.extent.size == canvas.size else { throw StoryExportError("Sahne görüntüsü 1080×1920 olmalı.") }
+        layers.append(RenderLayer(plan: layer, still: image, gif: nil))
+      } else if layer.kind == "gif" {
+        guard let t = layer.transform, let w = layer.width, let h = layer.height, [t.x,t.y,t.scale,t.rotation,w,h].allSatisfy({ $0.isFinite }), t.scale > 0, w > 0, h > 0 else { throw StoryExportError("GIF konumu geçersiz.") }
+        let gif = try AnimatedImage(url: url); gifCount += 1; gifPixels += gif.size.width * gif.size.height
+        guard gifCount <= 6 && gifPixels <= 8_388_608 else { throw StoryExportError("Bu sahnede çok fazla büyük GIF var. GIF sayısını veya boyutunu azalt.") }
+        layers.append(RenderLayer(plan: layer, still: nil, gif: gif))
+      } else { throw StoryExportError("Desteklenmeyen export katmanı.") }
+    }
+    if gifCount > 0 && plan.mime != "video/mp4" { throw StoryExportError("GIF animasyonu yalnızca video olarak korunabilir.") }
+    try FileManager.default.createDirectory(at: Self.outputDirectory, withIntermediateDirectories: true)
+    let output = Self.outputDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(plan.mime == "video/mp4" ? "mp4" : "jpg")
+    let cover = output.deletingPathExtension().appendingPathExtension("cover.jpg")
+    do {
+      if plan.mime == "image/jpeg" {
+        guard plan.sourceUri == nil else { throw StoryExportError("Video sabit görsele dönüştürülemez.") }
+        try jpeg(composed(nil, layers: layers, time: 0), to: output); progress(0.9)
+      } else { try await encodeVideo(to: output, cover: cover, layers: layers) }
+      try token.check(); var result = try await Self.inspect(output)
+      guard let bytes = result["bytes"] as? Int, bytes <= plan.maxBytes else { throw StoryExportError("Çıktı backend dosya sınırını aşıyor. Daha kısa bir video seç.") }
+      guard result["width"] as? Int == 1080, result["height"] as? Int == 1920 else { throw StoryExportError("Çıktı çözünürlüğü doğrulanamadı.") }
+      if plan.mime == "video/mp4" { result["coverUri"] = cover.absoluteString }; progress(1); return result
+    } catch { try? FileManager.default.removeItem(at: output); try? FileManager.default.removeItem(at: cover); throw error }
+  }
+  private func encodeVideo(to output: URL, cover: URL, layers: [RenderLayer]) async throws {
+    let asset: AVURLAsset? = try plan.sourceUri.map { AVURLAsset(url: try Self.localURL($0)) }
+    let sourceVideo = try await asset?.loadTracks(withMediaType: .video).first
+    if asset != nil && sourceVideo == nil { throw StoryExportError("Video izi bulunamadı.") }
+    let duration = try await asset?.load(.duration) ?? CMTime(seconds: plan.durationMs / 1000, preferredTimescale: 600)
+    let seconds = duration.seconds
+    guard seconds.isFinite, seconds > 0 else { throw StoryExportError("Video süresi geçersiz.") }
+    let preferred = try await sourceVideo?.load(.preferredTransform) ?? .identity
+    let naturalSize = try await sourceVideo?.load(.naturalSize) ?? canvas.size
+    let bounds = CGRect(origin: .zero, size: naturalSize).applying(preferred)
+    let sourceAudio = plan.muted ? nil : try await asset?.loadTracks(withMediaType: .audio).first
+    let bitrate = min(8_000_000, Int((Double(plan.maxBytes) * 8 * 0.87 / seconds) - (sourceAudio == nil ? 0 : 128_000)))
+    guard bitrate >= 1_200_000 else { throw StoryExportError("Video, 30 MB sınırında kaliteli dışa aktarma için çok uzun. Daha kısa bir video seç.") }
+    // The RN snapshots and compositor output are sRGB. Tagging that data as
+    // Rec.709 applies a second transfer conversion during Apple playback.
+    guard #available(iOS 18.0, macOS 15.0, *) else { throw StoryExportError("Renkleri koruyan video export için iOS 18 veya üzeri gerekiyor.") }
+    let writer = try AVAssetWriter(outputURL: output, fileType: .mp4); writer.shouldOptimizeForNetworkUse = true
+    let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 1080, AVVideoHeightKey: 1920,
+      AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_IEC_sRGB, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
+      AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitrate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel, AVVideoMaxKeyFrameIntervalKey: 60]])
+    videoIn.expectsMediaDataInRealTime = false
+    guard writer.canAdd(videoIn) else { throw StoryExportError("H.264 kodlayıcı kullanılamıyor.") }; writer.add(videoIn)
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoIn, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 1080, kCVPixelBufferHeightKey as String: 1920, kCVPixelBufferIOSurfacePropertiesKey as String: [:]])
+    var reader: AVAssetReader?; var videoOut: AVAssetReaderTrackOutput?; var audioOut: AVAssetReaderTrackOutput?; var audioIn: AVAssetWriterInput?
+    if let asset, let sourceVideo {
+      let r = try AVAssetReader(asset: asset); reader = r
+      let v = AVAssetReaderTrackOutput(track: sourceVideo, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); v.alwaysCopiesSampleData = false
+      guard r.canAdd(v) else { throw StoryExportError("Video çözücü kullanılamıyor.") }; r.add(v); videoOut = v
+      if let sourceAudio {
+        let a = AVAssetReaderTrackOutput(track: sourceAudio, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMIsFloatKey: false, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsNonInterleaved: false]); a.alwaysCopiesSampleData = false
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128000]); input.expectsMediaDataInRealTime = false
+        guard r.canAdd(a), writer.canAdd(input) else { throw StoryExportError("Ses kodlayıcı kullanılamıyor.") }; r.add(a); writer.add(input); audioOut = a; audioIn = input
+      }
+    }
+    guard writer.startWriting() else { throw writer.error ?? StoryExportError("MP4 başlatılamadı.") }; writer.startSession(atSourceTime: .zero)
+    if let reader, !reader.startReading() { writer.cancelWriting(); throw reader.error ?? StoryExportError("Kaynak video okunamadı.") }
+    var videoDone = false, audioDone = audioIn == nil, frame = 0, lastProgress = -1.0, madeCover = false
+    do {
+      while !videoDone || !audioDone {
+        try token.check()
+        if writer.status == .failed { throw writer.error ?? StoryExportError("MP4 yazılamadı.") }
+        if reader?.status == .failed { throw reader?.error ?? StoryExportError("Kaynak video çözümlenemedi.") }
+        var didWork = false
+        try autoreleasepool {
+          if !videoDone && videoIn.isReadyForMoreMediaData {
+            var background: CIImage?; let time: CMTime
+            if let videoOut {
+              guard let sample = videoOut.copyNextSampleBuffer() else { videoDone = true; videoIn.markAsFinished(); return }
+              time = CMSampleBufferGetPresentationTimeStamp(sample)
+              guard let buffer = CMSampleBufferGetImageBuffer(sample), let placement = plan.transform else { throw StoryExportError("Video karesi veya konumu eksik.") }
+              // Track transforms use top-left coordinates, CI uses bottom-left.
+              let image = CIImage(cvPixelBuffer: buffer).transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: naturalSize.height)).transformed(by: preferred).transformed(by: CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY)).transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height))
+              background = placed(image, size: canvas.size, transform: placement, contain: false)
+            } else {
+              time = CMTime(value: Int64(frame), timescale: 30)
+              if time >= duration { videoDone = true; videoIn.markAsFinished(); return }
+            }
+            if time < .zero || time >= duration { didWork = true; return }
+            let image = try composed(background, layers: layers, time: time.seconds)
+            if !madeCover { try jpeg(image, to: cover); madeCover = true }
+            guard let pool = adaptor.pixelBufferPool else { throw StoryExportError("Video tamponu oluşturulamadı.") }
+            var target: CVPixelBuffer?
+            guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &target) == kCVReturnSuccess, let target else { throw StoryExportError("Video için yeterli bellek yok.") }
+            context.render(image, to: target, bounds: canvas, colorSpace: colorSpace)
+            guard adaptor.append(target, withPresentationTime: time) else { throw writer.error ?? StoryExportError("Video karesi yazılamadı.") }
+            frame += 1; didWork = true
+            let fraction = min(0.94, time.seconds / seconds * 0.94)
+            if fraction - lastProgress > 0.01 { progress(fraction); lastProgress = fraction }
+          }
+          if !audioDone, let audioIn, audioIn.isReadyForMoreMediaData, let audioOut {
+            if let sample = audioOut.copyNextSampleBuffer() {
+              let time = CMSampleBufferGetPresentationTimeStamp(sample)
+              // Preserve original presentation timestamps for BOTH tracks.
+              if time >= .zero && time < duration && !audioIn.append(sample) { throw writer.error ?? StoryExportError("Ses yazılamadı.") }
+            } else { audioDone = true; audioIn.markAsFinished() }
+            didWork = true
+          }
+        }
+        if !didWork { try await Task.sleep(nanoseconds: 2_000_000) }
+      }
+      guard frame > 0, madeCover else { throw StoryExportError("Export boş; video üretilmedi.") }
+      writer.endSession(atSourceTime: duration)
+      await withCheckedContinuation { continuation in writer.finishWriting { continuation.resume() } }
+      try token.check()
+      guard writer.status == .completed else { throw writer.error ?? StoryExportError("Video tamamlanamadı.") }
+      let metadata = try await Self.inspect(output)
+      guard abs((metadata["durationMs"] as? Double ?? 0) / 1000 - seconds) < 0.25, metadata["hasAudio"] as? Bool == (sourceAudio != nil) else { throw StoryExportError("Çıktı süresi veya ses izi kaynakla eşleşmiyor.") }
+    } catch { reader?.cancelReading(); writer.cancelWriting(); throw error }
+  }
+  static func inspect(_ url: URL) async throws -> [String: Any] {
+    let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+    guard bytes > 0 else { throw StoryExportError("Çıktı dosyası boş.") }
+    if url.pathExtension.lowercased() != "mp4" {
+      guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary), CGImageSourceGetType(source) as String? == UTType.jpeg.identifier else { throw StoryExportError("JPEG çıktısı çözümlenemedi.") }
+      return ["uri": url.absoluteString, "mime": "image/jpeg", "width": image.width, "height": image.height, "bytes": bytes, "durationMs": NSNull()]
+    }
+    let asset = AVURLAsset(url: url); let video = try await asset.loadTracks(withMediaType: .video); let audio = try await asset.loadTracks(withMediaType: .audio)
+    guard video.count == 1, audio.count <= 1 else { throw StoryExportError("MP4 izleri geçersiz.") }
+    let size = try await video[0].load(.naturalSize), formats = try await video[0].load(.formatDescriptions)
+    guard let format = formats.first, CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264 else { throw StoryExportError("Çıktı H.264 değil.") }
+    if let a = audio.first { let formats = try await a.load(.formatDescriptions); guard let format = formats.first, CMFormatDescriptionGetMediaSubType(format) == kAudioFormatMPEG4AAC else { throw StoryExportError("Çıktı sesi AAC değil.") } }
+    let duration = try await asset.load(.duration).seconds
+    let generator = AVAssetImageGenerator(asset: asset); generator.appliesPreferredTrackTransform = true; _ = try await generator.image(at: .zero)
+    let videoRange = try await video[0].load(.timeRange), audioRange = try await audio.first?.load(.timeRange)
+    return ["uri": url.absoluteString, "mime": "video/mp4", "width": Int(size.width), "height": Int(size.height), "bytes": bytes, "durationMs": duration * 1000, "hasAudio": !audio.isEmpty, "codec": "h264", "audioCodec": audio.isEmpty ? "none" : "aac", "videoStartMs": videoRange.start.seconds * 1000, "audioStartMs": (audioRange?.start.seconds ?? 0) * 1000]
+  }
+}

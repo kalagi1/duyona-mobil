@@ -18,6 +18,8 @@ import TextTool, { Swatches } from './TextTool';
 import StickerTool from './StickerTool';
 import { newText, newSticker, type ObjectLayer, type TextLayer } from './tools';
 import type { Layer } from './model';
+import SnapshotRenderer, { type SnapshotControl } from '../export/SnapshotRenderer';
+import ExportControl, { useStoryExport } from '../export/ExportControl';
 import EditorVideo, { type VideoControl, type VideoState } from './EditorVideo';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -38,6 +40,8 @@ function SharePlaceholders() {
   </View>;
 }
 function EditorWorkspace({ session }: { session: CaptureSession }) {
+  const exportRenderer = useRef<SnapshotControl>(null);
+  const mediaExport = useStoryExport(exportRenderer);
   const [history, setHistory] = useState(() => createEditorHistory(session.composition));
   const current = useRef(history);
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -91,7 +95,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     finally { exitPending.current = false; if (mounted.current) setClosing(false); }
   }, [act]);
   const close = useCallback(() => {
-    if (gestureBusy || exitPending.current) return;
+    if (gestureBusy || mediaExport.busy || exitPending.current) return;
     if (textDraft) { setTextDraft(null); return; }
     if (stickerDraft) { setStickerDraft(null); return; }
     if (drawing) { setDrawing(false); return; }
@@ -101,9 +105,9 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
       { text: 'Değişiklikleri iptal et', style: 'destructive', onPress: () => void leave(true) },
       { text: 'Koru ve çık', onPress: () => void leave(false) },
     ]);
-  }, [gestureBusy, leave, textDraft, stickerDraft, drawing]);
+  }, [gestureBusy, mediaExport.busy, leave, textDraft, stickerDraft, drawing]);
   useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; }); return () => sub.remove(); }, [close]);
-  const busy = closing || gestureBusy;
+  const busy = closing || gestureBusy || mediaExport.busy;
   const toolOpen = !!textDraft || !!stickerDraft || drawing;
   const editObject = (layer: ObjectLayer) => { if (layer.kind === 'text') setTextDraft(layer); else setStickerDraft(layer); };
   const drag = (active: boolean, trash: boolean) => { setGestureBusy(active); setDragging(active); setDeleting(trash); };
@@ -111,16 +115,16 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
   return <View style={styles.root}>
     <StatusBar hidden />
     <View testID="story-editor-canvas" style={{ position: 'absolute', top: canvasTop, left: (width - canvasWidth) / 2, width: canvasWidth, height: canvasHeight, overflow: 'hidden', backgroundColor: '#121212', borderRadius: 14 }}>
-      {background.kind === 'single' ? <TransformSurface asset={background.asset} width={canvasWidth} height={canvasHeight} value={background.transform} cell={false} selected={selected === 'media'} disabled={closing || toolOpen} onSelect={() => setSelected('media')} onBusy={setGestureBusy} onCommit={transform => act({ type: 'transform', transform })} onTap={isVideo && videoState.ready ? () => video.current?.toggle() : undefined}>
+      {background.kind === 'single' ? <TransformSurface asset={background.asset} width={canvasWidth} height={canvasHeight} value={background.transform} cell={false} selected={selected === 'media'} disabled={closing || toolOpen || mediaExport.busy} onSelect={() => setSelected('media')} onBusy={setGestureBusy} onCommit={transform => act({ type: 'transform', transform })} onTap={isVideo && videoState.ready ? () => video.current?.toggle() : undefined}>
         {background.asset.kind === 'photo' ? <Image source={{ uri: background.asset.uri }} contentFit="fill" style={StyleSheet.absoluteFill} onError={() => setImageError(true)} /> : <EditorVideo uri={background.asset.uri} muted={background.muted} controlRef={video} onState={reportVideo} />}
       </TransformSurface> : background.cells.map(cell => <View key={cell.id} style={{ position: 'absolute', left: cell.frame.x * canvasWidth, top: cell.frame.y * canvasHeight }}>
-        <TransformSurface asset={cell.photo} width={cell.frame.width * canvasWidth} height={cell.frame.height * canvasHeight} value={cell.transform} cell selected={selected === cell.id} disabled={closing || toolOpen} onSelect={() => setSelected(cell.id)} onBusy={setGestureBusy} onCommit={transform => act({ type: 'transform', cellId: cell.id, transform })}>
+        <TransformSurface asset={cell.photo} width={cell.frame.width * canvasWidth} height={cell.frame.height * canvasHeight} value={cell.transform} cell selected={selected === cell.id} disabled={closing || toolOpen || mediaExport.busy} onSelect={() => setSelected(cell.id)} onBusy={setGestureBusy} onCommit={transform => act({ type: 'transform', cellId: cell.id, transform })}>
           <Image source={{ uri: cell.photo.uri }} contentFit="fill" style={StyleSheet.absoluteFill} onError={() => setImageError(true)} />
         </TransformSurface>
       </View>)}
       <DrawingPlane strokes={composition.layers.filter((layer): layer is Extract<Layer, { kind: 'stroke' }> => layer.kind === 'stroke')} width={canvasWidth} height={canvasHeight} active={drawing && !closing} tool={brush} color={ink} thickness={thickness} onBusy={setGestureBusy} onCommit={layer => act({ type: 'put-layer', layer })} />
       <View pointerEvents={toolOpen ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>
-        {composition.layers.filter((layer): layer is ObjectLayer => layer.kind !== 'stroke' && layer.id !== textDraft?.id).map(layer => <SceneObject key={layer.id} layer={layer} width={canvasWidth} height={canvasHeight} canvasTop={canvasTop} disabled={closing || toolOpen} selected={selected === layer.id} onSelect={() => setSelected(layer.id)} onEdit={() => editObject(layer)} onCommit={value => act({ type: 'put-layer', layer: value })} onDelete={() => { act({ type: 'delete-layer', id: layer.id }); setSelected(null); }} onDrag={drag} onError={() => setToolError('Sticker görüntülenemedi. Yeniden seçebilirsin.')} />)}
+        {composition.layers.filter((layer): layer is ObjectLayer => layer.kind !== 'stroke' && layer.id !== textDraft?.id).map(layer => <SceneObject key={layer.id} layer={layer} width={canvasWidth} height={canvasHeight} canvasTop={canvasTop} disabled={closing || toolOpen || mediaExport.busy} selected={selected === layer.id} onSelect={() => setSelected(layer.id)} onEdit={() => editObject(layer)} onCommit={value => act({ type: 'put-layer', layer: value })} onDelete={() => { act({ type: 'delete-layer', id: layer.id }); setSelected(null); }} onDrag={drag} onError={() => setToolError('Sticker görüntülenemedi. Yeniden seçebilirsin.')} />)}
       </View>
       <LinearGradient pointerEvents="none" colors={['#0008', '#0000']} style={styles.topShade} />
       <LinearGradient pointerEvents="none" colors={['#0000', '#0006']} style={styles.bottomShade} />
@@ -132,7 +136,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
         <IconButton name="happy-outline" label="Sticker ve GIF ekle" disabled={busy} onPress={() => setStickerDraft('new')} />
         <IconButton name="musical-notes-outline" label="Müzik — henüz kullanılamıyor" disabled />
         <IconButton name="brush-outline" label="Çizim yap" disabled={busy} onPress={() => { setSelected(null); setDrawing(true); }} />
-        <IconButton name="download-outline" label="Medya dışa aktarma — yakında" disabled />
+        <IconButton name="download-outline" label="Galeriye kaydet" disabled={busy || imageError || videoState.error} onPress={() => { setSelected(null); video.current?.pause(); void mediaExport.start(current.current.present); }} />
       </View>
     </View>
     <View pointerEvents={textDraft || stickerDraft || dragging ? 'none' : 'auto'} style={[styles.actions, { top: toolbarTop + 52, opacity: textDraft || stickerDraft || dragging ? 0 : 1 }]}>
@@ -166,6 +170,8 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     {textDraft && <TextTool key={textDraft.id} initial={textDraft} width={canvasWidth} top={toolbarTop} onCancel={() => setTextDraft(null)} onDone={layer => { act({ type: 'put-layer', layer }); setSelected(layer.id); setTextDraft(null); }} />}
     {stickerDraft && <StickerTool sessionId={session.id} initial={stickerDraft === 'new' ? undefined : stickerDraft.content} onCancel={() => setStickerDraft(null)} onDone={(content, aspect) => { const fresh = newSticker(content, aspect); const layer = stickerDraft === 'new' ? fresh : { ...fresh, id: stickerDraft.id, transform: stickerDraft.transform }; act({ type: 'put-layer', layer }); setSelected(layer.id); setStickerDraft(null); }} />}
 
+    <SnapshotRenderer ref={exportRenderer} width={canvasWidth} height={canvasHeight} top={canvasTop} left={(width - canvasWidth) / 2} />
+    <ExportControl state={mediaExport.state} cancel={mediaExport.cancel} dismiss={mediaExport.dismiss} retry={() => void mediaExport.start(current.current.present)} />
   </View>;
 }
 export default function EditorScreen() {

@@ -114,3 +114,24 @@ test('all overlay metadata survives disk reload; GIF references must belong to t
   await f.saveCaptureComposition(id, { ...initial, revision: 2, layers: [] });
   assert.equal((await fs.stat(new URL(owned))).isFile(), true, 'undo/deletion retains GIF for redo');
 });
+
+
+test('iOS container relocation recovers original media and edits without rewriting originals', async t => {
+  const f = await fixture(t), id = await f.persistCapture(f.asset);
+  const original = (await f.readCapture(id)).composition;
+  await f.saveCaptureComposition(id, { ...original, revision: 1, background: { ...original.background, transform: { ...original.background.transform, scale: 1.5 } } });
+  const root = path.join(f.dir, 'duyona-stories-v1/captures', id);
+  for (const name of ['session.json', 'edits.json']) {
+    const file = path.join(root, name);
+    await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replaceAll(`file://${f.dir}/`, 'file:///var/mobile/Containers/Data/Application/OLD/Documents/'));
+  }
+  const oldManifest = await fs.readFile(path.join(root, 'session.json'), 'utf8');
+  const restored = (await f.readCapture(id)).composition;
+  assert.equal(restored.background.asset.uri, original.background.asset.uri);
+  assert.equal(restored.background.transform.scale, 1.5);
+  assert.equal(restored.revision, 1);
+  await f.saveCaptureComposition(id, { ...restored, revision: 2 });
+  assert.equal(await fs.readFile(path.join(root, 'session.json'), 'utf8'), oldManifest);
+  assert.equal(await fs.readFile(new URL(original.background.asset.uri), 'utf8'), 'camera-file-fixture');
+  assert.throws(() => f.rebaseSessionComposition({ ...original, background: { ...original.background, asset: { ...original.background.asset, uri: `file:///old/duyona-stories-v1/captures/${id}/../outside.jpg` } } }), /Geçersiz/);
+});

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { fontStyle } from './fonts';
+import ObjectFrame from './ObjectFrame';
 import { layerTransform, type ObjectLayer } from './tools';
 import type { Transform } from './model';
 function sample(event: GestureResponderEvent) {
@@ -52,7 +53,7 @@ export default function SceneObject(props: { layer: ObjectLayer; width: number; 
     onPanResponderRelease: () => finish.current(true), onPanResponderTerminate: () => finish.current(false),
   }));
   const t = preview || props.layer.transform, objectWidth = props.layer.width * props.width;
-  return <View accessibilityLabel={props.layer.kind === 'text' ? props.layer.text : 'Story sticker'} accessibilityHint="Düzenlemek için dokun. Taşımak için sürükle. İki parmakla büyüt ve döndür. Silmek için aşağı sürükle." accessibilityActions={[{ name: 'activate', label: 'Düzenle' }, { name: 'delete', label: 'Sil' }]} onAccessibilityAction={event => { if (!props.disabled) { if (event.nativeEvent.actionName === 'delete') props.onDelete(); else props.onEdit(); } }} {...responder.panHandlers} style={{ position: 'absolute', left: t.x * props.width - objectWidth / 2, top: t.y * props.height, width: objectWidth, transform: [{ translateY: '-50%' }, { scale: t.scale }, { rotate: `${t.rotation}rad` }], opacity: preview && t.y > .9 ? .65 : 1 }}>
+  return <ObjectFrame transform={t} objectWidth={objectWidth} width={props.width} height={props.height} accessibilityLabel={props.layer.kind === 'text' ? props.layer.text : 'Story sticker'} accessibilityHint="Düzenlemek için dokun. Taşımak için sürükle. İki parmakla büyüt ve döndür. Silmek için aşağı sürükle." accessibilityActions={[{ name: 'activate', label: 'Düzenle' }, { name: 'delete', label: 'Sil' }]} onAccessibilityAction={event => { if (!props.disabled) { if (event.nativeEvent.actionName === 'delete') props.onDelete(); else props.onEdit(); } }} {...responder.panHandlers} style={{ opacity: preview && t.y > .9 ? .65 : 1 }}>
     <View pointerEvents="none"><ObjectContent layer={props.layer} width={props.width} height={props.height} onError={props.onError} />{props.selected && <View style={[StyleSheet.absoluteFill, { borderWidth: 1, borderColor: '#ffffff88', borderRadius: 7 }]} />}</View>
-  </View>;
+  </ObjectFrame>;
 }

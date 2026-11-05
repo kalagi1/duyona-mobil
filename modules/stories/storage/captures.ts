@@ -56,6 +56,24 @@ export async function persistCapture(asset: MediaAsset): Promise<string> {
   await FileSystem.writeAsStringAsync(`${directory()}latest.json`, JSON.stringify({ id }));
   return id;
 }
+// iOS can relocate the app data container during a development update. Only
+// rebase files owned by this session; never rewrite or move source media.
+export function rebaseSessionComposition(value: Composition): Composition {
+  const marker = `/duyona-stories-v1/captures/${value.id}/`;
+  const uri = (stored: string) => {
+    if (!stored.startsWith('file://')) return stored;
+    const index = stored.indexOf(marker);
+    if (index < 0) return stored;
+    const suffix = stored.slice(index + marker.length);
+    if (!suffix || suffix.split('/').some(part => !part || part === '.' || part === '..') || /[%\\]/.test(suffix)) throw new Error('Geçersiz oturum dosyası.');
+    return `${directory()}${value.id}/${suffix}`;
+  };
+  const background = value.background.kind === 'single'
+    ? { ...value.background, asset: { ...value.background.asset, uri: uri(value.background.asset.uri) } }
+    : { ...value.background, cells: value.background.cells.map(cell => ({ ...cell, photo: { ...cell.photo, uri: uri(cell.photo.uri) } })) };
+  const layers = value.layers.map(layer => layer.kind === 'sticker' && layer.content.kind === 'gif' ? { ...layer, content: { ...layer.content, localUri: uri(layer.content.localUri) } } : layer);
+  return { ...value, background, layers };
+}
 export async function readCapture(id: string): Promise<CaptureSession> {
   if (!validId(id)) throw new Error('Geçersiz çekim.');
   let value: CaptureSession = JSON.parse(await FileSystem.readAsStringAsync(`${directory()}${id}/session.json`));
@@ -65,6 +83,7 @@ export async function readCapture(id: string): Promise<CaptureSession> {
     if (edited.id === id && edited.composition.id === id && edited.composition.revision > value.composition.revision) value = edited;
   } catch { /* The original manifest remains a recovery point. */ }
   validateComposition(value.composition);
+  value = { ...value, composition: rebaseSessionComposition(value.composition) };
   if (value.id !== id || value.composition.id !== id) throw new Error('Çekim açılamadı.');
   const assets = value.composition.background.kind === 'single' ? [value.composition.background.asset] : value.composition.background.cells.map(cell => cell.photo);
   for (const asset of assets) {

@@ -1,0 +1,108 @@
+{
+  "device": "iPhone",
+  "running": false,
+  "passed": true,
+  "result": {
+    "physical": true,
+    "fixtureBased": true,
+    "files": {
+      "photo": {
+        "width": 1080,
+        "height": 1920,
+        "mime": "image/jpeg",
+        "durationMs": null,
+        "bytes": 64120,
+        "uri": "Documents/duyona-stories-v1/exports/1126474B-E48F-459A-B6BC-6FD774097D6D.jpg"
+      },
+      "video": {
+        "coverUri": "Documents/duyona-stories-v1/exports/AE517CE1-28F3-4CC5-9588-D86FBFC6885D.cover.jpg",
+        "codec": "h264",
+        "videoStartMs": 0,
+        "audioCodec": "aac",
+        "uri": "Documents/duyona-stories-v1/exports/AE517CE1-28F3-4CC5-9588-D86FBFC6885D.mp4",
+        "audioStartMs": 0,
+        "height": 1920,
+        "durationMs": 3000,
+        "mime": "video/mp4",
+        "hasAudio": true,
+        "width": 1080,
+        "bytes": 49717
+      },
+      "rotated": {
+        "mime": "video/mp4",
+        "hasAudio": false,
+        "codec": "h264",
+        "audioCodec": "none",
+        "videoStartMs": 0,
+        "audioStartMs": 0,
+        "width": 1080,
+        "uri": "Documents/duyona-stories-v1/exports/4DB87F99-08D1-4F65-B9B1-C8CE55B04827.mp4",
+        "height": 1920,
+        "bytes": 16290,
+        "coverUri": "Documents/duyona-stories-v1/exports/4DB87F99-08D1-4F65-B9B1-C8CE55B04827.cover.jpg",
+        "durationMs": 3000
+      },
+      "gif": {
+        "uri": "Documents/duyona-stories-v1/exports/DF81FBAE-341D-4E77-B98B-F324DBA36F6F.mp4",
+        "width": 1080,
+        "height": 1920,
+        "videoStartMs": 0,
+        "audioCodec": "none",
+        "coverUri": "Documents/duyona-stories-v1/exports/DF81FBAE-341D-4E77-B98B-F324DBA36F6F.cover.jpg",
+        "bytes": 48726,
+        "codec": "h264",
+        "mime": "video/mp4",
+        "durationMs": 3000,
+        "audioStartMs": 0,
+        "hasAudio": false
+      }
+    },
+    "checks": [
+      "JPEG decoded; MP4 decoded as H.264 1080x1920; audio AAC; silent output omits audio",
+      "source and output duration 3000ms; both video/audio presentation start at zero",
+      "cancel rejects and removes partial MP4/cover",
+      "actual output byte limit enforced",
+      "all source hashes unchanged"
+    ],
+    "progressEvents": 283,
+    "cancellation": {
+      "timerFired": true,
+      "error": "StoryModuleException: EXPORT_CANCELLED (at StoryMediaExport/StoryMediaExportModule.swift:24)"
+    },
+    "gifDecodedCenterPixels": {
+      "frame1": [
+        255,
+        0,
+        0
+      ],
+      "frame2": [
+        1,
+        0,
+        255
+      ]
+    },
+    "photosSaved": [
+      {
+        "duration": null,
+        "filename": "IMG_4055.JPG",
+        "height": 1920,
+        "width": 1080,
+        "mediaType": "image"
+      },
+      {
+        "duration": 3000,
+        "filename": "IMG_4056.MP4",
+        "height": 1920,
+        "width": 1080,
+        "mediaType": "video"
+      },
+      {
+        "duration": 3000,
+        "filename": "IMG_4057.MP4",
+        "height": 1920,
+        "width": 1080,
+        "mediaType": "video"
+      }
+    ]
+  }
+}
