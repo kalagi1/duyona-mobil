@@ -259,8 +259,18 @@ frame by frame between static segments, never silently flattened. No new npm
 dependency, upload implementation or second text renderer is introduced.
 
 The exporter owns progress, cancellation, validated output descriptors, temporary
-snapshot cleanup and retryable gallery saving. Originals stay untouched. Video
-requires iOS 18+ for the sRGB transfer configuration; unsupported native builds
-fail explicitly. Physical native exports and Photos saving passed; full editor
-UI export, collage fidelity and touch gestures still await device acceptance.
+snapshot cleanup and retryable gallery saving. Originals stay untouched. Phase 06.1 tags input pixel buffers as sRGB and encodes standard Rec.709 MP4;
+the former iOS 18-only AVFoundation constant is no longer used. The native
+implementation targets iOS 16.4; iOS 16/17 runtime acceptance is still pending.
+Physical photo/collage/video Save and Photos file identity are verified. Device
+transforms persist into export; the user confirmed sticker deletion and undo.
+Live GIPHY search still awaits the project API key.
 See `docs/qa/stories-phase06-export.md` for evidence, examples and limitations.
+
+
+Phase 06.1 also normalizes iOS view-shot's bare snapshot paths to file URLs only
+when passing them to the encoder. Temporary-file cleanup retains the original
+path. Export control tests cover failed capture, permission retry without
+rerendering, revision invalidation, duplicate taps and background cancellation.
+See `docs/qa/stories-phase061-export-fixes.md` for the latest acceptance evidence
+and the Android implementation plan; the Phase 06 report is historical.

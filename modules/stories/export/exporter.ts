@@ -16,7 +16,11 @@ export async function renderExport(composition: Composition, capture: (part: Sna
   try {
     for (const [index, part] of parts.entries()) {
       checkAbort(signal);
-      if (part.kind === 'snapshot') { const uri = await capture(part.snapshot); temporary.push(uri); layers.push({ kind: 'image', uri }); }
+      if (part.kind === 'snapshot') { const uri = await capture(part.snapshot); temporary.push(uri);
+        // iOS view-shot returns an absolute path; its releaseCapture also needs
+        // that original path. The encoder contract requires a file:// URL.
+        const localUri = uri.startsWith('/') ? `file://${uri.split('/').map(encodeURIComponent).join('/')}` : uri;
+        layers.push({ kind: 'image', uri: localUri }); }
       else layers.push(part);
       progress(.2 * (index + 1) / parts.length);
     }

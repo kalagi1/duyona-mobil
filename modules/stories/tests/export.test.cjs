@@ -57,3 +57,13 @@ test('snapshot failure prevents encoding; incompatible native format and oversiz
   await assert.rejects(f.renderExport(photo(),async()=>{throw Error('image failed');},new AbortController().signal,()=>{}),/image failed/); assert.equal(encoded,false);
   await assert.rejects(f.renderExport(photo(),async()=> 'file:///snapshot.png',new AbortController().signal,()=>{}),/30 MB/);assert.deepEqual(f.deleted,['file:///generated.jpg','file:///generated.jpg.json']);
 });
+
+
+test('iOS view-shot bare paths are encoded as file URLs while cleanup keeps the original path', async () => {
+  let plan;
+  const f=exporter({exportAsync:async json=>{plan=JSON.parse(json);return result;},cancel(){},addListener(){return{remove(){}};}});
+  const path='/var/mobile/tmp/ReactNative/a frame#1.png';
+  await f.renderExport(photo(),async()=>path,new AbortController().signal,()=>{});
+  assert.equal(plan.layers[0].uri,'file:///var/mobile/tmp/ReactNative/a%20frame%231.png');
+  assert.deepEqual(f.released,[path]);
+});

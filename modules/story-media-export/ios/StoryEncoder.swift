@@ -109,12 +109,12 @@ final class StoryEncoder {
     let sourceAudio = plan.muted ? nil : try await asset?.loadTracks(withMediaType: .audio).first
     let bitrate = min(8_000_000, Int((Double(plan.maxBytes) * 8 * 0.87 / seconds) - (sourceAudio == nil ? 0 : 128_000)))
     guard bitrate >= 1_200_000 else { throw StoryExportError("Video, 30 MB sınırında kaliteli dışa aktarma için çok uzun. Daha kısa bir video seç.") }
-    // The RN snapshots and compositor output are sRGB. Tagging that data as
-    // Rec.709 applies a second transfer conversion during Apple playback.
-    guard #available(iOS 18.0, macOS 15.0, *) else { throw StoryExportError("Renkleri koruyan video export için iOS 18 veya üzeri gerekiyor.") }
+    // Feed explicitly tagged sRGB pixel buffers to the encoder; AVFoundation
+    // converts them to standard Rec.709 output. All keys exist on iOS 16.4.
+    // Merely tagging unlabelled sRGB pixels as Rec.709 changes their appearance.
     let writer = try AVAssetWriter(outputURL: output, fileType: .mp4); writer.shouldOptimizeForNetworkUse = true
     let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 1080, AVVideoHeightKey: 1920,
-      AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_IEC_sRGB, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
+      AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
       AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitrate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel, AVVideoMaxKeyFrameIntervalKey: 60]])
     videoIn.expectsMediaDataInRealTime = false
     guard writer.canAdd(videoIn) else { throw StoryExportError("H.264 kodlayıcı kullanılamıyor.") }; writer.add(videoIn)
@@ -160,6 +160,9 @@ final class StoryEncoder {
             var target: CVPixelBuffer?
             guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &target) == kCVReturnSuccess, let target else { throw StoryExportError("Video için yeterli bellek yok.") }
             context.render(image, to: target, bounds: canvas, colorSpace: colorSpace)
+            CVBufferSetAttachment(target, kCVImageBufferCGColorSpaceKey, colorSpace, .shouldPropagate)
+            CVBufferSetAttachment(target, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
+            CVBufferSetAttachment(target, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
             guard adaptor.append(target, withPresentationTime: time) else { throw writer.error ?? StoryExportError("Video karesi yazılamadı.") }
             frame += 1; didWork = true
             let fraction = min(0.94, time.seconds / seconds * 0.94)

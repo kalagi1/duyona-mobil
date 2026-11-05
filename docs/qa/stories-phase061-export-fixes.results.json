@@ -1,0 +1,167 @@
+{
+  "device": "iPhone 13",
+  "os": "iOS 26.6.2",
+  "date": "2026-11-05",
+  "tests": {
+    "stories": 63,
+    "general": 277,
+    "failed": 0,
+    "typecheck": true,
+    "lint": true,
+    "xcodeBuild": true,
+    "ios164Compile": true,
+    "iosBundle": true
+  },
+  "realEditorExports": {
+    "photo": {
+      "filename": "IMG_4058.JPG",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 451917,
+      "exportMatchesPhotos": true
+    },
+    "collage": {
+      "filename": "IMG_4060.JPG",
+      "width": 1080,
+      "height": 1920,
+      "exportMatchesPhotos": true
+    },
+    "mutedVideo": {
+      "decoded": {
+        "width": 1080,
+        "videoStartMs": 0,
+        "codec": "h264",
+        "hasAudio": false,
+        "height": 1920,
+        "bytes": 12905770,
+        "audioCodec": "none",
+        "audioStartMs": 0,
+        "durationMs": 32533.333333333332,
+        "mime": "video/mp4"
+      },
+      "photos": {
+        "filename": "IMG_4061.MP4",
+        "width": 1080,
+        "height": 1920,
+        "duration": 32533,
+        "exportMatchesPhotos": true
+      },
+      "revision": 12
+    },
+    "audioVideo": {
+      "decoded": {
+        "mime": "video/mp4",
+        "height": 1920,
+        "codec": "h264",
+        "bytes": 21387284,
+        "durationMs": 32533.333333333332,
+        "hasAudio": true,
+        "audioStartMs": 0,
+        "audioCodec": "aac",
+        "width": 1080,
+        "videoStartMs": 0
+      },
+      "photos": {
+        "filename": "IMG_4062.MP4",
+        "width": 1080,
+        "height": 1920,
+        "duration": 32533,
+        "exportMatchesPhotos": true
+      },
+      "revision": 18
+    }
+  },
+  "visual": {
+    "photo": {
+      "canvasPixels": [
+        0,
+        58,
+        1170,
+        2138
+      ],
+      "comparisonRegion": "x20..1060, y420..1650; dev overlay x900..1080 y1320..1500 excluded; toolbar/shades excluded",
+      "meanAbsoluteRGBError": 1.395149818724675,
+      "p95AbsoluteRGBError": 4.0
+    },
+    "collage": {
+      "canvasPixels": [
+        0,
+        58,
+        1170,
+        2138
+      ],
+      "comparisonRegion": "x20..1060,y420..1650; dev overlay x900..1080,y1320..1500 excluded; toolbar/shades/templates excluded",
+      "meanAbsoluteRGBError": 2.8409580934101086,
+      "p95AbsoluteRGBError": 8.0
+    },
+    "videoTransform": {
+      "sourceFrameTime": 0.1,
+      "exportFrameTime": 0.1,
+      "transform": {
+        "x": 0.5043451042736782,
+        "y": 0.4946011277203311,
+        "scale": 1.2851153478465667,
+        "rotation": 0.02900028888712907
+      },
+      "region": "x20..1060 and y20..400,1110..1180,1740..1900 (no editor overlays)",
+      "meanAbsoluteRGBError": 0.12840269020596887,
+      "p95AbsoluteRGBError": 1.0
+    },
+    "nativeFixture": {
+      "physicalVideoSourceComparison": {
+        "region": "y>=500, excluding intentional overlay",
+        "meanAbsoluteRGBError": 0.04469961745783342
+      },
+      "gifCenterPixels": {
+        "frame1": [
+          255,
+          0,
+          0
+        ],
+        "frame2": [
+          1,
+          0,
+          255
+        ]
+      }
+    }
+  },
+  "audioSync": [
+    {
+      "startSeconds": 0,
+      "lagSamples": 0,
+      "lagMs": 0.0,
+      "correlationAtZero": 0.9995386517196957
+    },
+    {
+      "startSeconds": 12,
+      "lagSamples": 0,
+      "lagMs": 0.0,
+      "correlationAtZero": 0.9998619888017768
+    },
+    {
+      "startSeconds": 24,
+      "lagSamples": 0,
+      "lagMs": 0.0,
+      "correlationAtZero": 0.9997475781929109
+    }
+  ],
+  "gestureEvidence": {
+    "mediaTransformBefore": {
+      "x": 0.5,
+      "y": 0.5,
+      "scale": 1,
+      "rotation": 0
+    },
+    "mediaTransformAfter": {
+      "x": 0.5043451042736782,
+      "y": 0.4946011277203311,
+      "scale": 1.2851153478465667,
+      "rotation": 0.02900028888712907
+    },
+    "userConfirmedStickerDeleteAndUndo": true
+  },
+  "giphySearchVerified": false,
+  "ios16And17RuntimeVerified": false,
+  "androidExportImplemented": false
+}
