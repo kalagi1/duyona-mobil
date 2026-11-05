@@ -1,0 +1,68 @@
+/* global __dirname */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const vm = require('node:vm');
+const ts = require('typescript');
+const { load } = require('./runtime.cjs');
+
+// Exercise real file copies and session recovery with Expo's filesystem boundary
+// adapted to Node. This is not native camera/codec validation.
+async function fixture(t, emptyCopy = false) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'duyona-camera-storage-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const uri = file => new URL(file).pathname;
+  const native = {
+    documentDirectory: `file://${dir}/`,
+    makeDirectoryAsync: p => fs.mkdir(uri(p), { recursive: true }),
+    copyAsync: ({ from, to }) => emptyCopy ? fs.writeFile(uri(to), '') : fs.copyFile(uri(from), uri(to)),
+    getInfoAsync: async p => { try { const stat = await fs.stat(uri(p)); return { exists: true, isDirectory: stat.isDirectory(), size: stat.size }; } catch { return { exists: false }; } },
+    writeAsStringAsync: (p, value) => fs.writeFile(uri(p), value),
+    readAsStringAsync: p => fs.readFile(uri(p), 'utf8'),
+  };
+  const module = { exports: {} };
+  const code = ts.transpileModule(await fs.readFile(path.join(__dirname, '../storage/captures.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const deps = { 'expo-file-system/legacy': native, 'react-native': { Image: {} }, 'expo-video': {}, '../core/composition': load('core/composition.ts'), '../core/media': load('core/media.ts') };
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name => { if (!(name in deps)) throw new Error(name); return deps[name]; }, module, module.exports);
+  const source = `file://${dir}/camera.jpg`;
+  await fs.writeFile(uri(source), 'camera-file-fixture');
+  return { ...module.exports, dir, source, asset: { id: 'photo', kind: 'photo', uri: source, width: 1080, height: 1920 } };
+}
+
+test('capture copies source, persists composition and recovers the latest session', async t => {
+  const f = await fixture(t);
+  const id = await f.persistCapture(f.asset);
+  const session = await f.readCapture(id);
+  assert.equal(await f.latestCapture(), id);
+  assert.equal(session.composition.background.asset.width, 1080);
+  assert.notEqual(session.composition.background.asset.uri, f.source);
+  assert.equal(await fs.readFile(new URL(f.source), 'utf8'), 'camera-file-fixture');
+  // Session survives loss of the original camera cache file.
+  await fs.unlink(new URL(f.source));
+  assert.equal((await f.readCapture(id)).id, id);
+});
+
+test('zero-byte copies never create a recoverable session', async t => {
+  const f = await fixture(t, true);
+  await assert.rejects(() => f.persistCapture(f.asset), /Medya kaydedilemedi/);
+  assert.equal(await f.latestCapture(), null);
+  assert.equal(await fs.readFile(new URL(f.source), 'utf8'), 'camera-file-fixture');
+});
+
+test('invalid media and traversal ids are rejected without reading outside storage', async t => {
+  const f = await fixture(t);
+  await assert.rejects(() => f.persistCapture({ ...f.asset, width: 0 }));
+  await assert.rejects(() => f.readCapture('../camera.jpg'), /Geçersiz/);
+  assert.equal(await f.latestCapture(), null);
+});
+
+test('missing saved media is reported and never advertised as a recoverable capture', async t => {
+  const f = await fixture(t);
+  const id = await f.persistCapture(f.asset);
+  const session = await f.readCapture(id);
+  await fs.unlink(new URL(session.composition.background.asset.uri));
+  await assert.rejects(() => f.readCapture(id), /bulunamadı/);
+  assert.equal(await f.latestCapture(), null);
+});

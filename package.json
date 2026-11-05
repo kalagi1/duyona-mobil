@@ -14,7 +14,7 @@
     "ios:open": "node scripts/open-ios-simulator.cjs",
     "test:stories": "node --test modules/stories/tests/*.test.cjs",
     "typecheck:stories": "tsc -p modules/stories/tsconfig.json",
-    "lint:stories": "eslint modules/stories --ext .ts"
+    "lint:stories": "eslint modules/stories app/story --ext .ts,.tsx"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",

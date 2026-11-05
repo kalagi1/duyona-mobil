@@ -767,6 +767,7 @@ function RootLayoutContent() {
           <Stack.Screen name="register" options={{ headerShown: false }} />
           <Stack.Screen name="psychologist" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{ headerShown: false }} />
+          <Stack.Screen name="story" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="post" options={{ headerShown: false }} />
           <Stack.Screen name="messages" options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }} />
           <Stack.Screen name="report" options={{ headerShown: false, presentation: "card" }} />

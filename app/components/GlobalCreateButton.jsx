@@ -90,7 +90,7 @@ export default function GlobalCreateButton({
     setOpen(false);
     if (route) router.push(route);
   };
-  if (!authenticated || keyboardVisible || /^\/(login|register)(\/|$)/.test(pathname)) return null;
+  if (!authenticated || keyboardVisible || /^\/(login|register|story)(\/|$)/.test(pathname)) return null;
 
   return <>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Paylaşım oluştur" activeOpacity={0.8} style={[styles.button, {

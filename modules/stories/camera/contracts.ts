@@ -1,14 +1,13 @@
 import type { PhotoAsset, VideoAsset } from '../core/media';
 export type CameraAccess = 'unknown' | 'granted' | 'denied' | 'blocked';
 export type CameraSettings = Readonly<{ facing: 'front' | 'back'; flash: 'off' | 'on' | 'auto' }>;
-export type CaptureState =
-  | { status: 'idle' }
-  | { status: 'taking-photo'; operationId: string }
-  | { status: 'recording'; operationId: string; startedAtMs: number }
-  | { status: 'stopping'; operationId: string }
-  | { status: 'failed'; message: string };
+export type CaptureState = Readonly<{
+  status: 'idle' | 'photo' | 'recording' | 'saving' | 'error';
+  error: string | null;
+  hasPendingMedia: boolean;
+}>;
 export type CaptureResult = PhotoAsset | VideoAsset;
-// Future Expo Camera controller owns the mounted ref and operationId. Only one
-// capture can run at a time; late completion after blur/unmount is discarded.
+// The Expo Camera controller permits one capture at a time. Late completion
+// after unmount still preserves media, but must never navigate or update UI.
 // Tap takes a photo; hold begins real recording. Release stops it. Microphone
 // permission is requested for video, never preemptively on app startup.

@@ -1,3 +1,4 @@
+import StoryEntryButton from "../../modules/stories/navigation/StoryEntryButton";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { applyRepostFeedEvent } from "../src/lib/repostFeedUpdate";
 import AgendaListItem, { AgendaListSkeleton } from "../components/feed/AgendaListItem";
@@ -1776,6 +1777,7 @@ export default function HomeTasksScreen() {
         </View> : null}
       {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView ref={discoverScrollRef} contentContainerStyle={styles.discoverWrap} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
+          <StoryEntryButton />
           {renderUpcomingAppointmentCard()}
 
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
@@ -1854,6 +1856,7 @@ export default function HomeTasksScreen() {
           {homeTab === "offers" ? renderOfferSkeleton() : renderTaskSkeleton()}
         </ScrollView> : user?.role === "psychologist" ? <ScrollView ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
+          <StoryEntryButton />
           {renderUpcomingAppointmentCard()}
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
           {postsLoadingMore ? <ActivityIndicator style={{

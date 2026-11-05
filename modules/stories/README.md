@@ -1,10 +1,10 @@
-# Duyona Stories V1 — Phase 01
+# Duyona Stories V1
 
 This module is written from scratch after cleanup commit `9ce7fa3`. It does not
 import the former Story, looklive or next implementations. The retirement tests
 continue to forbid old screens, routes, API calls and native modules in the app.
 
-## Phase boundary
+## Phase 01 foundation boundary
 
 Implemented: typed composition model, selection/composition/export-metadata
 validation, revision tracking, activity calculation, isolated tests and a pure
@@ -27,7 +27,8 @@ change existing application state.
 | publish | Audience, request identity, progress/error states | Authenticated backend adapter; confirmed server receipt |
 | viewer | Published items, active lifetime, playback state, reply intent | Expo Video, server likes and existing DM services |
 
-Only `index.ts` is the application-facing entry. Modules import domain files
+`index.ts` remains the pure domain entry. Phase 02 route adapters import their
+feature screen directly; the home imports the dedicated navigation entry. Modules import domain files
 directly rather than importing their own barrel. There is no global provider,
 service locator, event bus, duplicate API client or persistence framework.
 
@@ -53,9 +54,10 @@ file, verify output dimensions, duration/audio and baked overlays. Animated GIFs
 require video output even over a photo. Their duration policy and provider will be
 settled in the sticker/export phases, without silently flattening an animation.
 
-Temporary local files will belong to a per-session directory. Cancellation,
-unmount and retry must clean up only that session's files, never original camera
-roll assets or existing user data. No draft migration/deletion runs in Phase 01.
+Local captures belong to a per-session directory. Phase 02 preserves completed
+captures across cancellation/unmount and app restarts. No automatic deletion or
+migration touches original camera-roll assets or existing user data. Future
+explicit discard/cleanup must remain confined to this namespace.
 
 ## Backend integration gate
 
@@ -112,3 +114,32 @@ camera, gallery, export, publishing and viewer device tests remain future work.
   the probe confirmed Hermes and passed all six pure foundation checks.
 - No production routes/screens, package dependencies, native modules, backend
   writes, storage migrations or user-data mutations were added.
+
+## Phase 02 camera
+
+`/story` mounts the new `camera/CameraScreen`; `/story/editor` is the future
+editor route with a temporary 9:16 media surface. Home exposes `Hikâyen +`.
+No old Story implementation or backend endpoint is imported.
+
+- Tap captures a photo; hold starts video, release stops (60-second native cap).
+- Camera/flash/zoom use Expo Camera 57. iOS keeps photo and movie outputs on
+  one session; Android switches native modes and waits for camera readiness.
+- Camera permission is requested on entry; microphone permission only for video.
+  After first granting microphone access, press and hold again.
+- The system gallery picker selects one real photo/video. The custom gallery,
+  collage, editor tools, export, upload and Viewer are outside this phase.
+- `captureController` implements the shared camera contract, serializes capture,
+  retains media on save failure and retries without another capture. Leaving
+  the app stops recording; late completions save without navigating after unmount.
+- `storage/captures` copies to Documents/duyona-stories-v1/captures, validates
+  nonempty files, writes the Phase 01 composition and keeps a latest-session
+  pointer. `Son çekim` recovers it after restart. Originals are never moved.
+- Video is copied before native metadata inspection; oriented dimensions come
+  from a decoded thumbnail. Decoder failures leave that incoming file on disk.
+  Raw incoming-file recovery UI and storage cleanup are not implemented.
+- Temporary video playback has actual play/pause and audio controls. This is
+  source media in an editor canvas, not an exported or published Story.
+
+The SDK API reference is https://docs.expo.dev/versions/v57.0.0/sdk/camera/.
+Implementation was also checked against the installed native source and types.
+See `docs/qa/stories-phase02-camera.md` for checks and device limitations.
