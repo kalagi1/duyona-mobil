@@ -1,0 +1,28 @@
+{
+  "device": "iPhone",
+  "running": false,
+  "passed": true,
+  "result": {
+    "checks": [
+      "rotated collage and template preserve sources/placement on device",
+      "undo redo cancel and durable entry restoration",
+      "photo transform and native local recovery",
+      "real native video clock, pause, mute/unmute and stored audio state",
+      "existing source session preserved"
+    ],
+    "sessions": {
+      "collage": "mw3eoh3j-1hp97ja3",
+      "photo": "mw3eoh4q-dmmthe57",
+      "video": "mw3eoha3-h0ivf8cz"
+    },
+    "hermes": true,
+    "video": {
+      "width": 1080,
+      "height": 1920,
+      "durationMs": 32534,
+      "advancedTo": 0.483407749,
+      "hasAudio": true
+    },
+    "previousLatestRestored": true
+  }
+}

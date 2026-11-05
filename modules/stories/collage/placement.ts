@@ -1,11 +1,21 @@
 import type { PhotoAsset } from '../core/media';
 import type { Transform } from '../editor/model';
 export function constrainPlacement(photo: Pick<PhotoAsset, 'width' | 'height'>, width: number, height: number, transform: Transform): Transform {
-  const scale = Math.max(1, Math.min(4, transform.scale));
+  const rotation = Math.atan2(Math.sin(transform.rotation), Math.cos(transform.rotation));
+  const c = Math.cos(rotation), s = Math.sin(rotation);
   const cover = Math.max(width / photo.width, height / photo.height);
-  const dx = (photo.width * cover * scale - width) / (2 * width);
-  const dy = (photo.height * cover * scale - height) / (2 * height);
-  return { x: Math.max(.5 - dx, Math.min(.5 + dx, transform.x)), y: Math.max(.5 - dy, Math.min(.5 + dy, transform.y)), scale, rotation: 0 };
+  // Project the cell into image coordinates, then clamp the image center there.
+  // This keeps every cell corner covered even while rotating the source.
+  const requiredW = Math.abs(c) * width + Math.abs(s) * height;
+  const requiredH = Math.abs(s) * width + Math.abs(c) * height;
+  const minimum = Math.max(1, requiredW / (photo.width * cover), requiredH / (photo.height * cover));
+  const scale = Math.max(minimum, Math.min(4, transform.scale));
+  const limitU = Math.max(0, (photo.width * cover * scale - requiredW) / 2);
+  const limitV = Math.max(0, (photo.height * cover * scale - requiredH) / 2);
+  const dx = (transform.x - .5) * width, dy = (transform.y - .5) * height;
+  const u = Math.max(-limitU, Math.min(limitU, c * dx + s * dy));
+  const v = Math.max(-limitV, Math.min(limitV, -s * dx + c * dy));
+  return { x: .5 + (c * u - s * v) / width, y: .5 + (s * u + c * v) / height, scale, rotation };
 }
 export function cellImageRect(photo: Pick<PhotoAsset, 'width' | 'height'>, width: number, height: number, transform: Transform) {
   const value = constrainPlacement(photo, width, height, transform);

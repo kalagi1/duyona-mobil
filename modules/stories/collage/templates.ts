@@ -19,3 +19,12 @@ export function makeCollage(photos: readonly PhotoAsset[], templateId = `grid-${
   if (!template) throw new Error('Geçersiz kolaj şablonu.');
   return { kind: 'collage', templateId, cells: photos.map((photo, index) => ({ id: `cell-${index}`, photo, frame: template.frames[index], transform: centeredTransform() })) };
 }
+
+// Layout changes only replace cell rectangles. Keep identity, source, placement
+// and layer references intact; switching back must not destroy the user's crop.
+export function switchCollageTemplate(collage: Collage, templateId: string): Collage {
+  const template = collageTemplates(collage.cells.length).find(value => value.id === templateId);
+  if (!template) throw new Error('Geçersiz kolaj şablonu.');
+  if (collage.templateId === templateId) return collage;
+  return { ...collage, templateId, cells: collage.cells.map((cell, index) => ({ ...cell, frame: template.frames[index] })) };
+}

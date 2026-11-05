@@ -1,1 +1,1 @@
-export { default } from '../../modules/stories/editor/TemporaryEditorScreen';
+export { default } from '../../modules/stories/editor/EditorScreen';

@@ -2,7 +2,16 @@ import type { Composition } from '../core/composition';
 export type SaveState = 'saved' | 'saving' | 'error';
 export function createCompositionWriter(save: (value: Composition) => Promise<void>, onChange: (state: SaveState) => void) {
   let pending: Composition | null = null, running = false, disposed = false;
-  const notify = (state: SaveState) => { if (!disposed) onChange(state); };
+  let state: SaveState = 'saved';
+  let waiters: { resolve: () => void; reject: (error: Error) => void }[] = [];
+  const notify = (next: SaveState) => {
+    state = next;
+    if (!disposed) onChange(next);
+    if (next !== 'saving') {
+      const queued = waiters; waiters = [];
+      queued.forEach(waiter => next === 'saved' ? waiter.resolve() : waiter.reject(new Error('Düzenlemeler kaydedilemedi.')));
+    }
+  };
   const flush = async () => {
     if (running || !pending) return;
     running = true; notify('saving');
@@ -20,6 +29,11 @@ export function createCompositionWriter(save: (value: Composition) => Promise<vo
   return {
     write(value: Composition) { pending = value; void flush(); },
     retry() { void flush(); },
+    whenSaved(): Promise<void> {
+      if (state === 'error') return Promise.reject(new Error('Düzenlemeler kaydedilemedi.'));
+      if (!pending && !running) return Promise.resolve();
+      return new Promise((resolve, reject) => waiters.push({ resolve, reject }));
+    },
     // Native writes continue, but no state updates after leaving the screen.
     dispose() { disposed = true; },
   };

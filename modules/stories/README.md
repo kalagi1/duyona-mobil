@@ -162,9 +162,9 @@ player that Expo has already released.
 - One item enters the same editor directly. Two to six photos become one durable
   collage composition, preserving selection order.
 - `collage/templates` supplies two tiling templates per photo count.
-  `CollageWorkspace` renders them inside the same 9:16 editor route and supports
+  `EditorScreen` renders them inside the same 9:16 editor route and supports
   cell-local drag/pinch, clipped to the cell. Scale is bounded to 1–4× and panning
-  cannot reveal empty cell edges. Template changes reset placement for the new layout.
+  cannot reveal empty cell edges. Phase 04 template changes preserve stored placement.
 - `storage/compositionWriter` serializes/coalesces placement saves and exposes
   failure/retry. The original capture manifest and all original media remain intact.
 - No detailed Phase 04 tools, export, upload, backend mutations or new packages.
@@ -177,3 +177,37 @@ Neither command simulates user gestures or publishes anything.
 
 See `docs/qa/stories-phase03-gallery.md` for physical-device evidence and
 unverified gesture/permission/cloud scenarios.
+
+## Phase 04 editor
+
+The former temporary single-media view and Phase 03 collage-only view are
+replaced by one `editor/EditorScreen` at the existing `/story/editor` route.
+Camera/gallery capture and selection code remains unchanged.
+
+- One full-screen surface contains a precise 9:16 canvas for photo, video and
+  collage. Transparent controls sit over the canvas.
+- `TransformSurface` handles selection, drag, pinch and rotation. Movement is
+  local during a gesture; release/termination commits one undo step. Single
+  media can scale to 0.25–6×; collage media keeps coverage inside its clipped cell.
+- `switchCollageTemplate` changes cell rectangles only. Cell identities, source
+  URIs, transforms and existing layers survive switching and switching back.
+  Clamping for the current cell is a render/gesture rule, not a destructive rewrite.
+- `history` stores up to 60 undo steps per editor visit. Undo, redo and cancel
+  always advance storage revision. A new edit invalidates redo. Cancel restores
+  the scene that was loaded on entry, including its prior saved edits.
+- Edits autosave as composition metadata, not exported media. Close offers
+  Continue / Cancel changes / Keep and exit. Exit waits for durable save/restore;
+  errors retain the scene and expose retry. Originals are never deleted.
+- Native video playback is preserved across scene edits. Real playing/status
+  events drive the controls; mute belongs to the scene and participates in undo.
+  Background/blur pauses playback and released players are handled safely.
+- Text, sticker/GIF, music, drawing and media-download tools are visibly disabled
+  placeholders with explicit accessibility labels. The two audience buttons
+  are disabled and labelled with a “Paylaşım yakında” notice. No export or
+  publish adapter is invoked. Phase 05 has not started.
+
+Device QA: `node scripts/qa/stories-editor-device-smoke.cjs <QA-collage-session>`
+creates separate local QA sessions, tests history/storage with native files,
+checks real native video clock/audio state and restores the previous latest
+capture pointer. It does not synthesize UI gestures or publish media.
+See `docs/qa/stories-phase04-editor.md` for evidence and remaining physical checks.
