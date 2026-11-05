@@ -103,9 +103,16 @@ export async function saveCaptureComposition(id: string, composition: Compositio
   validateComposition(composition);
   const current = await readCapture(id);
   if (composition.id !== id || composition.revision <= current.composition.revision) throw new Error('Geçersiz düzenleme sürümü.');
-  // This phase may change placement/template only, never switch the stored media.
+  // Edits may change scene placement and overlays, never switch the source media.
   const assets = (value: Composition) => value.background.kind === 'single' ? [value.background.asset.uri] : value.background.cells.map(cell => cell.photo.uri);
   if (JSON.stringify(assets(current.composition)) !== JSON.stringify(assets(composition))) throw new Error('Kayıtlı medya değiştirilemez.');
+  for (const layer of composition.layers) {
+    if (layer.kind !== 'sticker' || layer.content.kind !== 'gif') continue;
+    const uri = layer.content.localUri;
+    if (!uri.startsWith(`${directory()}${id}/stickers/`) || uri.includes('/../')) throw new Error('GIF bu düzenlemeye ait değil.');
+    const info = await FileSystem.getInfoAsync(uri);
+    if (!info.exists || info.isDirectory || !info.size) throw new Error('GIF dosyası bulunamadı. Yeniden seç.');
+  }
   // Expo's iOS UTF-8 writer replaces atomically. Keep the original manifest for
   // recovery if another platform is interrupted during a write.
   await FileSystem.writeAsStringAsync(`${directory()}${id}/edits.json`, JSON.stringify({ ...current, composition }));

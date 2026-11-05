@@ -1,7 +1,7 @@
 // Development-only native API test transport. No UI-event synthesis.
 const http = require('node:http');
 const WebSocket = require('ws');
-async function runDeviceProbe(probe, args) {
+async function runDeviceProbe(probe, args, deviceName) {
   const targets = await new Promise((resolve, reject) => {
     const req = http.get('http://127.0.0.1:8081/json/list', res => {
       let body = ''; res.on('data', chunk => { body += chunk; });
@@ -9,7 +9,7 @@ async function runDeviceProbe(probe, args) {
     });
     req.on('error', reject); req.setTimeout(10000, () => req.destroy(new Error('Metro timed out.')));
   });
-  const matches = targets.filter(target => target.appId === 'com.duyonaPsyApp');
+  const matches = targets.filter(target => target.appId === 'com.duyonaPsyApp' && (!deviceName || target.deviceName === deviceName));
   if (matches.length !== 1) throw new Error('Exactly one Duyona development runtime is required.');
   const url = new URL(matches[0].webSocketDebuggerUrl);
   if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Inspector must be local.');

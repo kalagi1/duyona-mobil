@@ -19,5 +19,6 @@ export type Layer =
   | Readonly<{ id: string; kind: 'sticker'; transform: Transform; width: number; height: number; content: StickerContent }>
   | Readonly<{ id: string; kind: 'stroke'; tool: 'brush' | 'eraser'; color: string;
       width: number; points: readonly Point[] }>;
-// Ordered layers define z-order. Eraser strokes only affect the drawing plane,
+// Strokes form a drawing plane above media, below text/stickers. Within each
+// plane, array order defines z-order. Eraser strokes only affect earlier ink,
 // never the source media, text or stickers. GIFs require an animated export.

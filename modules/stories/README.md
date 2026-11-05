@@ -211,3 +211,39 @@ creates separate local QA sessions, tests history/storage with native files,
 checks real native video clock/audio state and restores the previous latest
 capture pointer. It does not synthesize UI gestures or publish media.
 See `docs/qa/stories-phase04-editor.md` for evidence and remaining physical checks.
+
+## Phase 05 — on-canvas tools
+
+`editor/SceneObject.tsx` renders text/sticker objects with drag, pinch, rotation and
+bottom-drop deletion. One completed gesture is one history operation. A tap edits
+the existing object; identity and z-order remain stable. `TextTool` offers five
+native font families (platform mapping in `fonts.ts`), eight colors, size,
+alignment and three background states. Pending text is committed on Done or
+abandoned on Cancel. `DrawingPlane` keeps normalized vector strokes; each eraser
+masks earlier ink only. Text/stickers render above the drawing plane, which is
+above the existing photo/video/collage background. Export must use this plane
+ordering, the same font mapping and normalized widths. Single-point strokes have
+round caps. GIF layers require animated export, as declared by `needsVideoExport`.
+
+`put-layer` and `delete-layer` actions use the existing bounded history and serial
+composition writer. Local `edits.json` persists IDs, transforms, styling, semantic
+sticker payloads, stroke samples and GIF file/timing metadata. Deletion/undo never
+remove media files needed by redo. GIF files must exist inside their own session's
+`stickers/` directory before composition persistence accepts them.
+
+Sticker search uses existing authenticated `/users/search`, and GeoNames data via
+Open-Meteo for cities/regions (not nearby businesses or live GPS). Links are
+restricted to HTTP(S). These stickers store semantic targets; Phase 05 does not
+send mention notifications, publish stories or implement Viewer interaction.
+
+GIPHY sticker search/trending uses `EXPO_PUBLIC_GIPHY_API_KEY`. Add this value to
+local `.env`, restart Metro, and reload the development client. No shared/demo key
+or fabricated results are included. Missing configuration, request errors, empty
+results, rate limits and download failures are visible. Selected GIFs download to
+session storage; a GIF parser derives the actual frame count, dimensions and loop
+duration. Downloads are limited to 20 MB/30 seconds. Searches are debounced,
+cancelled on query changes, and GIF results paginate 24 at a time. Search attribution
+is visible. Real GIF search/animation still needs verification with Duyona's key.
+
+QA: `docs/qa/stories-phase05-tools.md` and
+`scripts/qa/stories-tools-device-smoke.cjs`. No export/publishing or Phase 06 work.

@@ -1,0 +1,25 @@
+{
+  "device": "iPhone",
+  "running": false,
+  "passed": true,
+  "result": {
+    "checks": [
+      "live location API returned real place ID and coordinates",
+      "photo: text, emoji, location, link, ink, eraser, deletion undo/redo and durable local recovery",
+      "collage: text, emoji, location, link, ink, eraser, deletion undo/redo and durable local recovery",
+      "video: text, emoji, location, link, ink, eraser, deletion undo/redo and durable local recovery",
+      "missing GIF credential produces explicit unavailable state",
+      "original QA media/session preserved"
+    ],
+    "sessions": {
+      "photo": "mw3fzkuz-gnr01fnq",
+      "collage": "mw3fzkw4-jezg25qy",
+      "video": "mw3fzkx3-e3uu4pcy"
+    },
+    "gifConfigured": false,
+    "mention": {
+      "requestSucceeded": true,
+      "resultCount": 5
+    }
+  }
+}

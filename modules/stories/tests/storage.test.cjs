@@ -95,3 +95,22 @@ test('collage updates reject stale revisions and swapping stored sources', async
   const changed = { ...composition, revision: 1, background: { ...composition.background, cells: composition.background.cells.map(cell => ({ ...cell, photo: { ...cell.photo, uri: 'file:///outside.jpg' } })) } };
   await assert.rejects(() => f.saveCaptureComposition(id, changed), /medya/);
 });
+
+test('all overlay metadata survives disk reload; GIF references must belong to this session and exist', async t => {
+  const f = await fixture(t), id = await f.persistCapture(f.asset);
+  const initial = (await f.readCapture(id)).composition;
+  const tools = load('editor/tools.ts');
+  const title = { ...tools.newText(), text: 'Persisted', fontId: 'handwritten' };
+  const link = tools.newSticker({ kind: 'link', url: 'https://duyona.com/', label: 'Duyona' });
+  const gif = tools.newSticker({ kind: 'gif', providerId: 'giphy:qa', localUri: 'file:///other-session/stickers/a.gif', durationMs: 190 });
+  await assert.rejects(() => f.saveCaptureComposition(id, { ...initial, revision: 1, layers: [gif] }), /ait değil/);
+  const owned = `file://${f.dir}/duyona-stories-v1/captures/${id}/stickers/a.gif`;
+  const layer = { ...gif, content: { ...gif.content, localUri: owned } };
+  await assert.rejects(() => f.saveCaptureComposition(id, { ...initial, revision: 1, layers: [layer] }), /bulunamadı/);
+  await fs.mkdir(new URL('./', owned), { recursive: true }); await fs.writeFile(new URL(owned), 'native-download-fixture');
+  const layers = [title, link, layer, { id: 'ink', kind: 'stroke', tool: 'brush', color: '#B55239', width: .02, points: [{ x:.1,y:.7 }, { x:.8,y:.7 }] }];
+  await f.saveCaptureComposition(id, { ...initial, revision: 1, layers });
+  assert.deepEqual((await f.readCapture(id)).composition.layers, layers);
+  await f.saveCaptureComposition(id, { ...initial, revision: 2, layers: [] });
+  assert.equal((await fs.stat(new URL(owned))).isFile(), true, 'undo/deletion retains GIF for redo');
+});

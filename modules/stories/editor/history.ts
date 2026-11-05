@@ -7,6 +7,8 @@ export type EditorAction =
   | { type: 'transform'; cellId?: string; transform: Transform }
   | { type: 'template'; templateId: string }
   | { type: 'mute' }
+  | { type: 'put-layer'; layer: Layer }
+  | { type: 'delete-layer'; id: string }
   | { type: 'undo' | 'redo' | 'cancel' };
 const scene = (value: Composition): Scene => ({ background: value.background, layers: value.layers });
 const equal = (a: Scene, b: Scene) => JSON.stringify(a) === JSON.stringify(b);
@@ -36,7 +38,14 @@ export function editHistory(state: EditorHistory, action: EditorAction): EditorH
       ? { ...background, transform: action.transform }
       : { ...background, cells: background.cells.map(cell => cell.id === action.cellId ? { ...cell, transform: action.transform } : cell) };
   }
-  const next = { background, layers: now.layers };
+  let layers = now.layers;
+  if (action.type === 'put-layer') {
+    layers = layers.some(layer => layer.id === action.layer.id)
+      ? layers.map(layer => layer.id === action.layer.id ? action.layer : layer)
+      : [...layers, action.layer];
+  }
+  if (action.type === 'delete-layer') layers = layers.filter(layer => layer.id !== action.id);
+  const next = { background, layers };
   if (equal(now, next)) return state;
   return { ...state, present: reviseComposition(state.present, next), past: [...state.past, now].slice(-60), future: [] };
 }

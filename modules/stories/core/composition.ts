@@ -52,13 +52,25 @@ export function validateComposition(value: Composition): void {
     if (!layer.id.trim() || ids.has(layer.id)) throw new Error('Layer IDs must be unique.');
     ids.add(layer.id);
     if (layer.kind === 'stroke') {
-      if (!Number.isFinite(layer.width) || layer.width <= 0 || !layer.points.length ||
+      if (!['brush', 'eraser'].includes(layer.tool) || !/^#[0-9a-f]{3,8}$/i.test(layer.color) || !Number.isFinite(layer.width) || layer.width <= 0 || layer.width > 1 || !layer.points.length || layer.points.length > 4096 ||
         layer.points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) throw new Error('Invalid stroke.');
     } else if (layer.kind === 'text' || layer.kind === 'sticker') {
       validateTransform(layer.transform);
       if (!Number.isFinite(layer.width) || layer.width <= 0) throw new Error('Invalid layer width.');
       if (layer.kind === 'sticker' && (!Number.isFinite(layer.height) || layer.height <= 0)) throw new Error('Invalid sticker height.');
-      if (layer.kind === 'text' && (!Number.isFinite(layer.fontSize) || layer.fontSize <= 0)) throw new Error('Invalid font size.');
+      if (layer.kind === 'text') {
+        if (!Number.isFinite(layer.fontSize) || layer.fontSize <= 0 || layer.fontSize > 1) throw new Error('Invalid font size.');
+        if (!layer.text.trim() || layer.text.length > 800 || !['system', 'classic', 'modern', 'serif', 'typewriter', 'handwritten'].includes(layer.fontId) || !['left', 'center', 'right'].includes(layer.alignment) || !/^#[0-9a-f]{3,8}$/i.test(layer.color) || layer.background !== null && !/^#[0-9a-f]{3,8}$/i.test(layer.background)) throw new Error('Invalid text.');
+      }
+      if (layer.kind === 'sticker') {
+        const c = layer.content;
+        if (c.kind === 'emoji') { if (!c.value.trim() || c.value.length > 32) throw new Error('Invalid emoji.'); }
+        else if (c.kind === 'gif') { if (!c.providerId.trim() || !c.localUri.startsWith('file://') || !Number.isFinite(c.durationMs) || c.durationMs <= 0) throw new Error('Invalid GIF.'); }
+        else if (c.kind === 'mention') { if (!c.userId.trim() || !c.label.trim()) throw new Error('Invalid mention.'); }
+        else if (c.kind === 'location') { if (!c.placeId.trim() || !c.label.trim() || !Number.isFinite(c.latitude) || Math.abs(c.latitude) > 90 || !Number.isFinite(c.longitude) || Math.abs(c.longitude) > 180) throw new Error('Invalid location.'); }
+        else if (c.kind === 'link') { const url = new URL(c.url); if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.') || url.username || url.password || !c.label.trim()) throw new Error('Invalid link.'); }
+        else throw new Error('Unsupported sticker.');
+      }
     } else {
       throw new Error('Unsupported layer.');
     }
