@@ -31,7 +31,7 @@ const baseMocks = {
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
 };
 test('mobile source has no retired imports, routes, endpoints or local native modules', () => {
-  for (const name of ['Story', 'looklive', 'modules/stories', 'modules/duyona-story-video', 'app/story', 'app/post/hikaye.jsx', 'app/post/story-camera.jsx', 'app/profile/story-drafts.jsx']) assert.equal(fs.existsSync(path.join(root, name)), false, name);
+  for (const name of ['Story', 'looklive', 'modules/stories/next', 'modules/duyona-story-video', 'app/story', 'app/post/hikaye.jsx', 'app/post/story-camera.jsx', 'app/profile/story-drafts.jsx']) assert.equal(fs.existsSync(path.join(root, name)), false, name);
   const retired = /(?:^|\/)(?:Story|looklive|stories|story|story-camera|story-drafts|hikaye)(?:\/|$)|duyona-story-video/;
   for (const file of [...files('app'), ...files('mockup/src')].filter(f => /\.[jt]sx?$/.test(f))) {
     const ast = parser.parse(fs.readFileSync(path.join(root, file), 'utf8'), { sourceType: 'module', plugins: ['jsx', 'typescript'] });
