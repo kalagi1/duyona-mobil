@@ -27,6 +27,8 @@ function render({ live = [], upcoming = [], loading = false, error = false, sear
   'expo-router': { useRouter: () => ({}), useFocusEffect: () => {} },
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 24, bottom: 34 }) },
   './AppHeader': Header,
+  './AppModal': props => props.visible ? React.createElement(RN.View, null, props.children) : null,
+  '../src/lib/feedback/store': { Alert: { alert: () => {} } },
   './SearchInput': () => null,
   './ProfilePostTabs': props => React.createElement(RN.View, null, props.tabs.map(tab => React.createElement(RN.Text, { key: tab.key }, tab.label))),
   './AvatarWithFallback': () => null,

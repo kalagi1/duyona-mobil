@@ -17,7 +17,7 @@ export default function ReportScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
-  const valid = Boolean(params.id && ["post", "story", "user", "comment", "room"].includes(params.type));
+  const valid = Boolean(params.id && ["post", "user", "comment", "room"].includes(params.type));
   const canSubmit = valid && selected && (selected !== "Diğer" || description.trim());
   const submit = async () => {
     if (!canSubmit || lock.current) return;

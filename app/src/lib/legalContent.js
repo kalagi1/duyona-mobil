@@ -11,7 +11,7 @@ export const TERMS = [
     items: [
       "Platform: Duyona mobil uygulaması ve tüm dijital hizmetleri",
       "Kullanıcı: Platforma kayıt olan veya kullanan kişi",
-      "İçerik: Metin, ses, görsel, video, story, mesaj vb. tüm paylaşımlar",
+      "İçerik: Metin, ses, görsel, video, mesaj vb. tüm paylaşımlar",
       "Masa yöneticisi: Topluluk odalarını yöneten ve onay sürecinden geçen kullanıcı",
       "Hizmet: Platform tarafından sunulan tüm özellikler",
     ],
@@ -21,7 +21,7 @@ export const TERMS = [
     title: "Hizmetin Kapsamı",
     group: "hizmet",
     items: [
-      "Duyona; gönderi, sesli içerik, görsel ve story paylaşımı, moderasyonlu topluluk odaları ve profil yönetimi hizmetleri sunar.",
+      "Duyona; gönderi, sesli içerik, görsel paylaşımı, moderasyonlu topluluk odaları ve profil yönetimi hizmetleri sunar.",
       "Platform, bu hizmetleri değiştirme, geliştirme, durdurma veya kaldırma hakkını saklı tutar.",
     ],
   },
@@ -80,7 +80,7 @@ export const TERMS = [
       "Kullanıcı içeriklerinden kendisi sorumludur.",
       "İçerikler hukuka uygun olmalıdır.",
       "Platform içerikleri kaldırma hakkına sahiptir.",
-      "Kullanıcı; gönderi, yorum, hikaye ve oda içeriğini bildirme, engelleme ve akıştan gizleme araçlarını kullanabileceğini kabul eder.",
+      "Kullanıcı; gönderi, yorum ve oda içeriğini bildirme, engelleme ve akıştan gizleme araçlarını kullanabileceğini kabul eder.",
     ],
   },
   {
@@ -225,7 +225,7 @@ export const SECTIONS = [
     items: [
       "2.1 Kimlik ve Hesap Verileri: Ad, kullanıcı adı, profil fotoğrafı, biyografi bilgisi",
       "2.2 İletişim Verileri: Telefon numarası, SMS doğrulama kayıtları",
-      "2.3 Kullanıcı İçerikleri: Yazılı gönderiler (düşünce, şiir, not), ses kayıtları, fotoğraf ve medya içerikleri, story içerikleri",
+      "2.3 Kullanıcı İçerikleri: Yazılı gönderiler (düşünce, şiir, not), ses kayıtları, fotoğraf ve medya içerikleri",
       "2.4 Sohbet ve İletişim Verileri: Sesli sohbet odası verileri, rumuzlu iletisim verileri, görüntülü görüşme meta verileri (bağlantı süresi, katılım)",
       "Not: Görüşme içerikleri güvenlik, kötüye kullanım tespiti ve yasal zorunluluklar kapsamında sınırlı şekilde işlenebilir.",
       "2.5 Psikolog Görüşme Verileri: Randevu bilgileri, görüşme süresi, görüşmeye katılım verisi. Platform, içeriklerin sahibi değildir; yalnızca altyapı sağlar.",

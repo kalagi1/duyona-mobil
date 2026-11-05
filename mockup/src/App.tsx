@@ -22,7 +22,7 @@ import {
 } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
 import { Topbar } from "@/components/topbar";
-import { StoryCarousel } from "@/components/story-carousel";
+
 import { FeedTabs } from "@/components/feed-tabs";
 import { QuickShareChips } from "@/components/quick-share-chips";
 import { DMScreen } from "@/components/dm-screen";
@@ -30,12 +30,12 @@ import { ProfileScreen } from "@/components/profile-screen";
 import { GroupChatScreen } from "@/components/group-chat-screen";
 import { ShadowChatScreen } from "@/components/shadow-chat-screen";
 import { NotificationsScreen } from "@/components/notifications-screen";
-import { StoryCreationFlow } from "@/components/story-creation-flow";
+
 import { ContentCreationFlow } from "@/components/content-creation-flow";
 import { SettingsScreen } from "@/components/settings-screen";
 import { TherapyScreen } from "@/components/therapy-screen";
 import {
-  stories,
+
   quickShares,
   feedPosts,
   TabKey,
@@ -540,15 +540,12 @@ function BottomNav({
 /* ── FAB ── */
 const fabActions = [
   { label: "Düşünce Paylaş", Icon: PencilSimple, key: "dusunce" },
-  { label: "Hikaye Paylaş", Icon: Newspaper, key: "hikaye" },
   { label: "Gönderi Paylaş", Icon: ChatCenteredDots, key: "gonderi" },
 ];
 
 function FloatingActionButton({
-  onStoryClick,
   onContentClick,
 }: {
-  onStoryClick: () => void;
   onContentClick: (type: "dusunce" | "gonderi") => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -575,8 +572,7 @@ function FloatingActionButton({
                 type="button"
                 onClick={() => {
                   setOpen(false);
-                  if (key === "hikaye") onStoryClick();
-                  else onContentClick(key as "dusunce" | "gonderi");
+                  onContentClick(key as "dusunce" | "gonderi");
                 }}
                 className="flex items-center gap-3 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-neutral-800 transition hover:bg-neutral-50 whitespace-nowrap"
               >
@@ -684,7 +680,7 @@ export default function App() {
   const [groupOpen, setGroupOpen] = useState(false);
   const [shadowOpen, setShadowOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [storyOpen, setStoryOpen] = useState(false);
+
   const [contentOpen, setContentOpen] = useState(false);
   const [contentType, setContentType] = useState<"dusunce" | "gonderi">(
     "dusunce",
@@ -802,18 +798,7 @@ export default function App() {
             />
           </motion.div>
         )}
-        {storyOpen && (
-          <motion.div
-            key="story-overlay"
-            initial={{ scale: 0.92, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.92, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-            className="absolute inset-0 z-[60] bg-white"
-          >
-            <StoryCreationFlow onClose={() => setStoryOpen(false)} />
-          </motion.div>
-        )}
+
         {contentOpen && (
           <motion.div
             key="content-overlay"
@@ -848,10 +833,7 @@ export default function App() {
         style={{ scrollbarWidth: "none" }}
       >
         <MotivationBanner />
-        <StoryCarousel
-          stories={stories}
-          onAddStory={() => setStoryOpen(true)}
-        />
+
         <FeedTabs activeTab={activeTab} onChange={setActiveTab} />
         {/* Feed */}
         <section aria-labelledby="feed-heading" className="flex flex-col">
@@ -891,9 +873,9 @@ export default function App() {
         !profileOpen &&
         !groupOpen &&
         !shadowOpen &&
-        !storyOpen && (
+        (
           <FloatingActionButton
-            onStoryClick={() => setStoryOpen(true)}
+
             onContentClick={(type) => {
               setContentType(type);
               setContentOpen(true);

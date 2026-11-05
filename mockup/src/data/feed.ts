@@ -1,14 +1,6 @@
 export type TabKey = "Senin için" | "Takip" | "Gündem";
 
-export type StoryItem = {
-  id: string;
-  name: string;
-  label?: string;
-  image: string;
-  alt: string;
-  isOwn?: boolean;
-  isLive?: boolean;
-};
+
 
 export type ReactionCounts = {
   likes: number;
@@ -85,42 +77,7 @@ export type FeedPost =
   | LivePost
   | AppointmentPost;
 
-export const stories: StoryItem[] = [
-  {
-    id: "my-story",
-    name: "Hikayem",
-    label: "+",
-    image: "https://c.animaapp.com/mot34a6qtW1DZD/img/ai_1.png",
-    alt: "female therapist portrait",
-    isOwn: true,
-  },
-  {
-    id: "dr-arzu",
-    name: "Dr. Arzu",
-    label: "LIVE",
-    image: "https://c.animaapp.com/mot34a6qtW1DZD/img/ai_1.png",
-    alt: "female therapist portrait",
-    isLive: true,
-  },
-  {
-    id: "deniz",
-    name: "Deniz",
-    image: "https://c.animaapp.com/mot34a6qtW1DZD/img/ai_3.png",
-    alt: "community group sharing session",
-  },
-  {
-    id: "community",
-    name: "Topluluk",
-    image: "https://c.animaapp.com/mot34a6qtW1DZD/img/ai_5.png",
-    alt: "cozy therapy workspace",
-  },
-  {
-    id: "explore",
-    name: "Keşfet",
-    image: "https://c.animaapp.com/mot34a6qtW1DZD/img/ai_2.png",
-    alt: "abstract smoky terracotta background",
-  },
-];
+
 
 export const tabs: TabKey[] = ["Senin için", "Takip", "Gündem"];
 

@@ -19,7 +19,7 @@ export async function submitContentReport(type, id, reason, context = {}) {
       reason, report_type: "red_list_warning", room_id: payload.room_id, room_title: payload.room_title, extra: payload,
     });
   }
-  const resource = { post: "posts", story: "stories", user: "users" }[type];
+  const resource = { post: "posts", user: "users" }[type];
   if (!resource) throw new Error("Geçersiz bildirim türü.");
   return apiClient.post(`/${resource}/${encodeURIComponent(id)}/report`, { reason });
 }

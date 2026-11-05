@@ -104,7 +104,7 @@ export default function CloseFriendsScreen() {
           <View style={styles.infoIcon}><Ionicons name="star-outline" size={21} color={CLOSE_FRIENDS.primary} /></View>
           <View style={styles.infoCopy}>
             <Text style={styles.infoTitle}>Bazı anlar size özel.</Text>
-            <Text style={styles.infoText}>Hikâyeni yalnızca seçtiğin kişilerle paylaş.</Text>
+            <Text style={styles.infoText}>Yakın arkadaş listeni buradan yönet.</Text>
           </View>
           {!loading && !error && <View style={styles.countBadge} accessibilityLabel={`${items.length} yakın arkadaş`}>
             <Text style={styles.countValue}>{items.length}</Text>

@@ -1,7 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-
 const MINUTE = 60 * 1000;
-
 export const QUERY_TTL = {
   CRITICAL: 1 * MINUTE,
   SHORT: 2 * MINUTE,
@@ -9,11 +7,9 @@ export const QUERY_TTL = {
   APPOINTMENTS: 5 * MINUTE,
   THERAPY_CENTERS: 20 * MINUTE,
   STATIC: 30 * MINUTE,
-  STORIES: 2 * MINUTE,
   NOTIFICATIONS: 1 * MINUTE,
-  LONG_LIVED: 60 * MINUTE,
+  LONG_LIVED: 60 * MINUTE
 };
-
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -23,15 +19,14 @@ export const queryClient = new QueryClient({
       refetchOnMount: false,
       refetchOnWindowFocus: false,
       refetchOnReconnect: true,
-      networkMode: "online",
+      networkMode: "online"
     },
     mutations: {
       retry: 1,
-      networkMode: "online",
-    },
-  },
+      networkMode: "online"
+    }
+  }
 });
-
 export const clearAppQueryCache = () => {
   queryClient.clear();
 };

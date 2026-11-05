@@ -123,18 +123,6 @@
     overflow: hidden;
   }
 
-  /* ── Story ring ── */
-  .story-ring {
-    background: var(--gradient-primary);
-    border-radius: 9999px;
-    padding: 2.5px;
-  }
-  .story-ring-inner {
-    background: #ffffff;
-    border-radius: 9999px;
-    padding: 2px;
-  }
-
   /* ── Segment track ── */
   .segment-track {
     background: hsl(220 12% 95%);

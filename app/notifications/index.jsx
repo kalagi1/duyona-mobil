@@ -18,7 +18,6 @@ import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
 import { notificationsQueryOptions, queryKeys } from "../src/services/queryOptions";
-
 const PRIMARY = "#A34A38";
 const BG = "#FFFFFF";
 const FONT = "Roboto";
@@ -28,215 +27,95 @@ const NOTIFICATIONS_MAX_KEPT = 300;
 const NOTIFICATIONS_CACHE_KEY = "duyona.notifications.cache.v1";
 const NOTIFICATIONS_UNREAD_KEY = "duyona.notifications.unread.v1";
 const NOTIFICATIONS_DISMISSED_KEY = "duyona.notifications.dismissed.v1";
-
-const TABS = [
-  { key: "all", label: "Tümü", icons: ["notifications-outline", "notifications"] },
-  { key: "unread", label: "Okunmamış", icons: ["mail-unread-outline", "mail-unread"] },
-  { key: "rooms", label: "Odalar", icons: ["mic-outline", "mic"] },
-  { key: "social", label: "Sosyal", icons: ["people-outline", "people"] },
-];
-
-const SOCIAL_TYPES = new Set([
-  "follow_request",
-  "follow_accepted",
-  "follow_request_accepted",
-  "follow_request_rejected",
-  "post_like",
-  "post_comment",
-  "comment_like",
-  "mention",
-]);
-
-const PSYCHOLOGY_TYPES = new Set([
-  "appointment_created",
-  "appointment_cancelled",
-  "appointment_reminder",
-  "mood_daily_reminder",
-  "task_assigned",
-  "task_daily_reminder",
-  "task_weekly_reminder",
-  "education_approved",
-  "new_offer",
-  "session_reminder",
-]);
-
-const ROOM_TYPES = new Set([
-  "room_invite",
-  "room_started",
-  "room_ended",
-  "room_message",
-  "room_category_opened",
-  "room_followed_scheduled",
-  "room_category_planned",
-  "room_rescheduled",
-  "room_reminder",
-  "room_host_starting_soon",
-  "room_cancelled",
-  "room_speaker_permission_granted",
-  "room_speaker_permission_denied",
-]);
-
-const SOCIAL_EXTRA_TYPES = new Set([
-  "story_like",
-  "story_comment",
-  "story_comment_reply",
-  "story_view",
-]);
-
-const HIDDEN_SERVICE_NOTIFICATION_TYPES = new Set([
-  ...PSYCHOLOGY_TYPES,
-  "session_started",
-  "session_joined",
-  "appointment_paid",
-  "appointment_completed",
-]);
-
+const TABS = [{
+  key: "all",
+  label: "Tümü",
+  icons: ["notifications-outline", "notifications"]
+}, {
+  key: "unread",
+  label: "Okunmamış",
+  icons: ["mail-unread-outline", "mail-unread"]
+}, {
+  key: "rooms",
+  label: "Odalar",
+  icons: ["mic-outline", "mic"]
+}, {
+  key: "social",
+  label: "Sosyal",
+  icons: ["people-outline", "people"]
+}];
+const PSYCHOLOGY_TYPES = new Set(["appointment_created", "appointment_cancelled", "appointment_reminder", "mood_daily_reminder", "task_assigned", "task_daily_reminder", "task_weekly_reminder", "education_approved", "new_offer", "session_reminder"]);
+const ROOM_TYPES = new Set(["room_invite", "room_started", "room_ended", "room_message", "room_category_opened", "room_followed_scheduled", "room_category_planned", "room_rescheduled", "room_reminder", "room_host_starting_soon", "room_cancelled", "room_speaker_permission_granted", "room_speaker_permission_denied"]);
+const HIDDEN_SERVICE_NOTIFICATION_TYPES = new Set([...PSYCHOLOGY_TYPES, "session_started", "session_joined", "appointment_paid", "appointment_completed"]);
 export const unstable_settings = {
-  headerShown: false,
+  headerShown: false
 };
-
 function getNotificationBodyText(item) {
   const body = item?.body;
   if (typeof body === "string") return body;
   if (typeof body === "number") return String(body);
   if (!body || typeof body !== "object") return "";
-
-  return String(
-    body?.message ||
-      body?.body ||
-      body?.text ||
-      body?.content ||
-      body?.question?.question ||
-      body?.question ||
-      ""
-  );
+  return String(body?.message || body?.body || body?.text || body?.content || body?.question?.question || body?.question || "");
 }
-
 function getNotificationTitleText(item) {
   const title = item?.title;
   if (typeof title === "string") return title;
   if (typeof title === "number") return String(title);
   if (!title || typeof title !== "object") return "Bildirim";
-
-  return String(
-    title?.message ||
-      title?.title ||
-      title?.text ||
-      title?.content ||
-      title?.sender ||
-      "Bildirim"
-  );
+  return String(title?.message || title?.title || title?.text || title?.content || title?.sender || "Bildirim");
 }
-
 function getTabByNotification(item) {
   const type = String(item?.data?.type || "").toLowerCase();
   const text = `${item?.title || ""} ${getNotificationBodyText(item)}`.toLowerCase();
-
-  if (
-    ROOM_TYPES.has(type) ||
-    type.includes("room") ||
-    text.includes("oda") ||
-    text.includes("sohbet")
-  ) {
+  if (ROOM_TYPES.has(type) || type.includes("room") || text.includes("oda") || text.includes("sohbet")) {
     return "rooms";
   }
-
-  if (
-    PSYCHOLOGY_TYPES.has(type) ||
-    type.includes("appointment") ||
-    type.includes("task") ||
-    type.includes("education") ||
-    text.includes("randevu") ||
-    text.includes("seans") ||
-    text.includes("görev") ||
-    text.includes("terapi") ||
-    text.includes("psikolog")
-  ) {
+  if (PSYCHOLOGY_TYPES.has(type) || type.includes("appointment") || type.includes("task") || type.includes("education") || text.includes("randevu") || text.includes("seans") || text.includes("görev") || text.includes("terapi") || text.includes("psikolog")) {
     return "psychology";
   }
-
-  if (
-    SOCIAL_TYPES.has(type) ||
-    SOCIAL_EXTRA_TYPES.has(type) ||
-    type.includes("follow") ||
-    type.includes("comment") ||
-    type.includes("like") ||
-    type.includes("post") ||
-    type.includes("story")
-  ) {
-    return "social";
-  }
-
   return "social";
 }
-
 function normalizeNotifications(items) {
   const rawItems = Array.isArray(items) ? items : [];
-  return [...rawItems]
-    .filter((item) => {
-      const type = String(item?.data?.type || "").toLowerCase();
-      const text = `${getNotificationTitleText(item)} ${getNotificationBodyText(item)}`.toLocaleLowerCase("tr-TR");
-      return !(
-        HIDDEN_SERVICE_NOTIFICATION_TYPES.has(type) ||
-        type.includes("appointment") ||
-        type.includes("session") ||
-        type.includes("therapy") ||
-        type.includes("task") ||
-        text.includes("terapi") ||
-        text.includes("seans") ||
-        text.includes("randevu") ||
-        text.includes("psikolog")
-      );
-    })
-    .sort((a, b) => {
-      const aTime = new Date(a?.created_at || 0).getTime();
-      const bTime = new Date(b?.created_at || 0).getTime();
-      return bTime - aTime;
-    })
-    .slice(0, NOTIFICATIONS_MAX_KEPT);
+  return [...rawItems].filter(item => {
+    const type = String(item?.data?.type || "").toLowerCase();
+    const text = `${getNotificationTitleText(item)} ${getNotificationBodyText(item)}`.toLocaleLowerCase("tr-TR");
+    return !(HIDDEN_SERVICE_NOTIFICATION_TYPES.has(type) || type.includes("appointment") || type.includes("session") || type.includes("therapy") || type.includes("task") || text.includes("terapi") || text.includes("seans") || text.includes("randevu") || text.includes("psikolog"));
+  }).sort((a, b) => {
+    const aTime = new Date(a?.created_at || 0).getTime();
+    const bTime = new Date(b?.created_at || 0).getTime();
+    return bTime - aTime;
+  }).slice(0, NOTIFICATIONS_MAX_KEPT);
 }
-
 function getFollowRequestId(item) {
   const data = item?.data || {};
-  return (
-    data.follow_id ||
-    data.follow_request_id ||
-    data.request_id ||
-    data.relation_id ||
-    data.user_follow_id ||
-    item?.follow_id ||
-    item?.follow_request_id
-  );
+  return data.follow_id || data.follow_request_id || data.request_id || data.relation_id || data.user_follow_id || item?.follow_id || item?.follow_request_id;
 }
-
 function formatDateLabel(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-
   const now = new Date();
-  const isToday =
-    date.getDate() === now.getDate() &&
-    date.getMonth() === now.getMonth() &&
-    date.getFullYear() === now.getFullYear();
-
+  const isToday = date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
   if (isToday) {
-    return date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString("tr-TR", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
   }
-
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  const isYesterday =
-    date.getDate() === yesterday.getDate() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getFullYear() === yesterday.getFullYear();
-
+  const isYesterday = date.getDate() === yesterday.getDate() && date.getMonth() === yesterday.getMonth() && date.getFullYear() === yesterday.getFullYear();
   if (isYesterday) {
-    return `Dün ${date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`;
+    return `Dün ${date.toLocaleTimeString("tr-TR", {
+      hour: "2-digit",
+      minute: "2-digit"
+    })}`;
   }
-
-  return date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" });
+  return date.toLocaleDateString("tr-TR", {
+    day: "2-digit",
+    month: "2-digit"
+  });
 }
-
 function formatRelativeTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -247,11 +126,10 @@ function formatRelativeTime(value) {
   if (diffSec < 86400) return `${Math.max(1, Math.floor(diffSec / 3600))} sa önce`;
   return formatDateLabel(value);
 }
-
 function getDayGroup(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Daha Eski";
-  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const now = new Date();
   const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
   if (dayDiff <= 0) return "Bugün";
@@ -260,19 +138,14 @@ function getDayGroup(value) {
   if (date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear()) return "Bu Ay";
   return "Daha Eski";
 }
-
-
-
 function getNotificationIcon(item) {
   const type = String(item?.data?.type || "").toLowerCase();
-
   if (type.includes("room")) return "volume-medium-outline";
   if (type.includes("appointment") || type.includes("session")) return "calendar-outline";
   if (type.includes("task")) return "checkmark-done-outline";
   if (type.includes("follow") || type.includes("like")) return "heart-outline";
   return "notifications-outline";
 }
-
 function getNotificationTone(item) {
   const type = String(item?.data?.type || "").toLowerCase();
   if (type.includes("room")) {
@@ -280,7 +153,7 @@ function getNotificationTone(item) {
       bg: "#DDF6EB",
       icon: "#39A36C",
       accentBg: "#E6F7EF",
-      accentText: "#3CA06E",
+      accentText: "#3CA06E"
     };
   }
   if (type.includes("appointment") || type.includes("session") || type.includes("task")) {
@@ -288,33 +161,23 @@ function getNotificationTone(item) {
       bg: "#FBF1DB",
       icon: "#C78A1A",
       accentBg: "#FFF4D9",
-      accentText: "#BE8918",
+      accentText: "#BE8918"
     };
   }
   return {
     bg: "#F6E8DB",
     icon: PRIMARY,
     accentBg: "#FFF0E6",
-    accentText: PRIMARY,
+    accentText: PRIMARY
   };
 }
-
 function getInitialsLabel(item) {
-  const source =
-    item?.data?.actor_name ||
-    item?.data?.sender_name ||
-    getNotificationTitleText(item);
+  const source = item?.data?.actor_name || item?.data?.sender_name || getNotificationTitleText(item);
   return getAvatarInitials(source, "DY");
 }
-
 function getMetaLine(item) {
-  const raw =
-    item?.data?.subtitle ||
-    item?.data?.meta ||
-    item?.data?.description ||
-    item?.data?.room_meta;
+  const raw = item?.data?.subtitle || item?.data?.meta || item?.data?.description || item?.data?.room_meta;
   if (raw) return String(raw);
-
   const type = String(item?.data?.type || "").toLowerCase();
   if (type === "room_started" || type === "room_category_opened") {
     const host = item?.data?.host_name || item?.data?.moderator_name;
@@ -327,41 +190,41 @@ function getMetaLine(item) {
   }
   return "";
 }
-
 function getNotificationStatusChip(item) {
   const type = String(item?.data?.type || "").toLowerCase();
   if (type === "room_started" || type === "room_category_opened") {
-    return { label: "CANLI", bg: "#DDF6EB", color: "#3CA06E" };
+    return {
+      label: "CANLI",
+      bg: "#DDF6EB",
+      color: "#3CA06E"
+    };
   }
-  if (
-    type === "room_followed_scheduled" ||
-    type === "room_category_planned" ||
-    type === "room_rescheduled" ||
-    type === "room_reminder" ||
-    type === "room_host_starting_soon"
-  ) {
-    return { label: "YAKLAŞAN", bg: "#FFF4D9", color: "#BE8918" };
+  if (type === "room_followed_scheduled" || type === "room_category_planned" || type === "room_rescheduled" || type === "room_reminder" || type === "room_host_starting_soon") {
+    return {
+      label: "YAKLAŞAN",
+      bg: "#FFF4D9",
+      color: "#BE8918"
+    };
   }
   return null;
 }
-
 function getNotificationActorId(item) {
   return getNotificationActor(item).id;
 }
-
 function getNotificationSecondaryBadge(item) {
   const type = String(item?.data?.type || "").toLowerCase();
   if (type === "room_invite") {
     return {
       icon: "mic",
       bg: "#E6F7EF",
-      color: "#39A36C",
+      color: "#39A36C"
     };
   }
   return null;
 }
-
-export default function NotificationsScreen({ embedded = false }) {
+export default function NotificationsScreen({
+  embedded = false
+}) {
   // Bu ekran duz bir expo-router route'u (Tabs.tsx'in izole klasik
   // Tab.Navigator'i disinda) - useNavigation()/useFocusEffect() context
   // bulamayip 'Couldn't find a navigation object' ile cokerdi.
@@ -390,33 +253,18 @@ export default function NotificationsScreen({ embedded = false }) {
   const [refreshing, setRefreshing] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-
-  const filterDismissedNotifications = useCallback(
-    (items) =>
-      (Array.isArray(items) ? items : []).filter(
-        (item) => !dismissedNotificationIds.includes(String(item?.id || ""))
-      ),
-    [dismissedNotificationIds]
-  );
-
-  const persistNotifications = useCallback(async (items) => {
+  const filterDismissedNotifications = useCallback(items => (Array.isArray(items) ? items : []).filter(item => !dismissedNotificationIds.includes(String(item?.id || ""))), [dismissedNotificationIds]);
+  const persistNotifications = useCallback(async items => {
     const normalized = normalizeNotifications(filterDismissedNotifications(items));
     setNotifications(normalized);
-    queryClient.setQueryData(
-      queryKeys.notifications(NOTIFICATION_FETCH_LIMIT),
-      normalized
-    );
+    queryClient.setQueryData(queryKeys.notifications(NOTIFICATION_FETCH_LIMIT), normalized);
     try {
-      await AsyncStorage.multiSet([
-        [NOTIFICATIONS_CACHE_KEY, JSON.stringify(normalized)],
-        [NOTIFICATIONS_UNREAD_KEY, normalized.some((item) => !item?.is_read) ? "1" : "0"],
-      ]);
+      await AsyncStorage.multiSet([[NOTIFICATIONS_CACHE_KEY, JSON.stringify(normalized)], [NOTIFICATIONS_UNREAD_KEY, normalized.some(item => !item?.is_read) ? "1" : "0"]]);
     } catch {
       // Storage sync is best-effort only.
     }
     return normalized;
   }, [filterDismissedNotifications]);
-
   const hydrateCachedNotifications = useCallback(async () => {
     try {
       const raw = await AsyncStorage.getItem(NOTIFICATIONS_CACHE_KEY);
@@ -429,22 +277,18 @@ export default function NotificationsScreen({ embedded = false }) {
       // sessiz
     }
   }, [filterDismissedNotifications]);
-
   const hydrateDismissedNotifications = useCallback(async () => {
     try {
       const raw = await AsyncStorage.getItem(NOTIFICATIONS_DISMISSED_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
-      setDismissedNotificationIds(Array.isArray(parsed) ? parsed.map((item) => String(item)) : []);
+      setDismissedNotificationIds(Array.isArray(parsed) ? parsed.map(item => String(item)) : []);
     } catch {
       setDismissedNotificationIds([]);
     }
   }, []);
-
   const fetchNotifications = useCallback(async () => {
     try {
-      const data = await queryClient.fetchQuery(
-        notificationsQueryOptions(NOTIFICATION_FETCH_LIMIT)
-      );
+      const data = await queryClient.fetchQuery(notificationsQueryOptions(NOTIFICATION_FETCH_LIMIT));
       setLoadError(false);
       return await persistNotifications(Array.isArray(data) ? data : []);
     } catch (_err) {
@@ -454,31 +298,30 @@ export default function NotificationsScreen({ embedded = false }) {
       setInitialLoading(false);
     }
   }, [persistNotifications]);
-
   useEffect(() => {
     hydrateDismissedNotifications();
   }, [hydrateDismissedNotifications]);
-
   useEffect(() => {
     hydrateCachedNotifications();
   }, [hydrateCachedNotifications]);
-
   const loadMoreNotifications = useCallback(async () => {
     if (loadingMore || !hasMore || notifications.length === 0) return;
-    const ids = notifications
-      .map((item) => Number(item?.id))
-      .filter((id) => Number.isFinite(id));
+    const ids = notifications.map(item => Number(item?.id)).filter(id => Number.isFinite(id));
     if (ids.length === 0) return;
     const beforeId = Math.min(...ids);
-
     setLoadingMore(true);
     try {
-      const { data } = await apiClient.get("/notifications", {
-        params: { limit: NOTIFICATION_FETCH_LIMIT, before_id: beforeId },
+      const {
+        data
+      } = await apiClient.get("/notifications", {
+        params: {
+          limit: NOTIFICATION_FETCH_LIMIT,
+          before_id: beforeId
+        }
       });
       const incoming = Array.isArray(data) ? data : [];
-      const known = new Set(notifications.map((item) => String(item?.id || "")));
-      const fresh = incoming.filter((item) => !known.has(String(item?.id || "")));
+      const known = new Set(notifications.map(item => String(item?.id || "")));
+      const fresh = incoming.filter(item => !known.has(String(item?.id || "")));
       if (fresh.length === 0) {
         // sunucu eski surumse (sayfalama yok) ya da liste bitti
         setHasMore(false);
@@ -491,15 +334,14 @@ export default function NotificationsScreen({ embedded = false }) {
       setLoadingMore(false);
     }
   }, [hasMore, loadingMore, notifications, persistNotifications]);
-
   const markAllRead = useCallback(async (items = notifications) => {
     try {
       await apiClient.post("/notifications/read-all");
-      const nextNotifications = (Array.isArray(items) ? items : []).map((n) => ({ ...n, is_read: true }));
-      queryClient.setQueryData(
-        queryKeys.notifications(NOTIFICATION_FETCH_LIMIT),
-        nextNotifications
-      );
+      const nextNotifications = (Array.isArray(items) ? items : []).map(n => ({
+        ...n,
+        is_read: true
+      }));
+      queryClient.setQueryData(queryKeys.notifications(NOTIFICATION_FETCH_LIMIT), nextNotifications);
       await persistNotifications(nextNotifications);
     } catch (_err) {
       // sessiz
@@ -514,61 +356,49 @@ export default function NotificationsScreen({ embedded = false }) {
     setHasMore(true);
     await fetchNotifications();
   }, [fetchNotifications, hydrateCachedNotifications, hydrateDismissedNotifications]);
-
   useEffect(() => {
     hydrateAndMarkRead();
     if (!navigation?.addListener) return undefined;
     return navigation.addListener("focus", hydrateAndMarkRead);
   }, [navigation, hydrateAndMarkRead]);
-
-  const deleteNotificationItem = useCallback(
-    async (item) => {
-      const notificationId = String(item?.id || "");
-      if (!notificationId) return;
-      const nextDismissed = Array.from(new Set([...dismissedNotificationIds, notificationId]));
-      setMenuNotificationId(null);
-      setDismissedNotificationIds(nextDismissed);
-      try {
-        await AsyncStorage.setItem(NOTIFICATIONS_DISMISSED_KEY, JSON.stringify(nextDismissed));
-      } catch {
-        // sessiz
-      }
-      const nextNotifications = notifications.filter(
-        (notification) => String(notification?.id || "") !== notificationId
-      );
-      await persistNotifications(nextNotifications);
-    },
-    [dismissedNotificationIds, notifications, persistNotifications]
-  );
-
-  const openEducationModal = async (educationId) => {
+  const deleteNotificationItem = useCallback(async item => {
+    const notificationId = String(item?.id || "");
+    if (!notificationId) return;
+    const nextDismissed = Array.from(new Set([...dismissedNotificationIds, notificationId]));
+    setMenuNotificationId(null);
+    setDismissedNotificationIds(nextDismissed);
+    try {
+      await AsyncStorage.setItem(NOTIFICATIONS_DISMISSED_KEY, JSON.stringify(nextDismissed));
+    } catch {
+      // sessiz
+    }
+    const nextNotifications = notifications.filter(notification => String(notification?.id || "") !== notificationId);
+    await persistNotifications(nextNotifications);
+  }, [dismissedNotificationIds, notifications, persistNotifications]);
+  const openEducationModal = async educationId => {
     if (!educationId) return;
     try {
-      const { data } = await apiClient.get(`/educations/${educationId}`);
+      const {
+        data
+      } = await apiClient.get(`/educations/${educationId}`);
       setSelectedEducation(data || null);
       setEducationModalVisible(true);
     } catch (_err) {
       // sessiz
     }
   };
-
   const handleFollowRequestAction = async (item, action) => {
     const followId = getFollowRequestId(item);
     if (!followId || followActionBusyId) return;
-
     setFollowActionBusyId(String(item?.id || followId));
     try {
       await apiClient.post(`/follows/${followId}/${action}`);
-      await persistNotifications(
-        notifications.filter((n) => String(n?.id || "") !== String(item?.id || ""))
-      );
+      await persistNotifications(notifications.filter(n => String(n?.id || "") !== String(item?.id || "")));
     } catch (error) {
       const status = error?.response?.status;
       const message = String(error?.response?.data?.message || "").toLowerCase();
       if (status === 404 || status === 422 || message.includes("beklemede değil")) {
-        await persistNotifications(
-          notifications.filter((n) => String(n?.id || "") !== String(item?.id || ""))
-        );
+        await persistNotifications(notifications.filter(n => String(n?.id || "") !== String(item?.id || "")));
       } else {
         Alert.alert("Takip isteği", "Takip isteği güncellenemedi. Lütfen tekrar deneyin.");
       }
@@ -576,12 +406,12 @@ export default function NotificationsScreen({ embedded = false }) {
       setFollowActionBusyId(null);
     }
   };
-
-  const handleNotificationPress = async (item) => {
+  const handleNotificationPress = async item => {
     if (!item?.is_read) {
-      const nextNotifications = notifications.map((n) =>
-        String(n?.id) === String(item?.id) ? { ...n, is_read: true } : n
-      );
+      const nextNotifications = notifications.map(n => String(n?.id) === String(item?.id) ? {
+        ...n,
+        is_read: true
+      } : n);
       await persistNotifications(nextNotifications);
       try {
         await apiClient.post(`/notifications/${item.id}/read`);
@@ -589,123 +419,71 @@ export default function NotificationsScreen({ embedded = false }) {
         // sessiz
       }
     }
-
     if (item?.data?.campaign_id) {
-      apiClient.post("/notifications/track-open", { campaign_id: item.data.campaign_id }).catch(() => {});
+      apiClient.post("/notifications/track-open", {
+        campaign_id: item.data.campaign_id
+      }).catch(() => {});
     }
-
     const postRoute = getPostNotificationRoute(item?.data);
     if (postRoute) {
       router.push(postRoute);
       return;
     }
-
     const webUrl = String(item?.data?.web_url || "").trim();
     if (webUrl && /^https:\/\/(www\.)?duyona\.com(?:\/|$)/i.test(webUrl)) {
       await Linking.openURL(webUrl);
       return;
     }
-
     if (item?.data?.type === "education_approved") {
       await openEducationModal(item?.data?.education_id);
       return;
     }
-
-    if (
-      item?.data?.type === "appointment_created" ||
-      item?.data?.type === "appointment_cancelled" ||
-      item?.data?.type === "appointment_reminder"
-    ) {
+    if (item?.data?.type === "appointment_created" || item?.data?.type === "appointment_cancelled" || item?.data?.type === "appointment_reminder") {
       // Randevu/seans akisi mobilde kapali (duyona.com'a tasindi). Eskiden
       // /appointment/appointment-detail veya /appointment/list'e gidiyordu ama
       // _layout bu ekranlari ana sayfaya yonlendirdigi icin "olu" tiklamaydi.
       // Bildirim sadece okundu isaretlenir, yonlendirme yok.
       return;
     }
-
     if (item?.data?.type === "mood_daily_reminder") {
       router.push("/profile/mood-history");
       return;
     }
-
-    if (
-      (
-        item?.data?.type === "room_invite" ||
-        item?.data?.type === "room_category_opened" ||
-        item?.data?.type === "room_followed_scheduled" ||
-        item?.data?.type === "room_category_planned" ||
-        item?.data?.type === "room_rescheduled" ||
-        item?.data?.type === "room_reminder" ||
-        item?.data?.type === "room_host_starting_soon"
-      ) &&
-      item?.data?.room_id
-    ) {
-      const shouldAutoJoin =
-        item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon";
+    if ((item?.data?.type === "room_invite" || item?.data?.type === "room_category_opened" || item?.data?.type === "room_followed_scheduled" || item?.data?.type === "room_category_planned" || item?.data?.type === "room_rescheduled" || item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon") && item?.data?.room_id) {
+      const shouldAutoJoin = item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon";
       router.push({
         pathname: `/rooms/${item.data.room_id}`,
-        params: shouldAutoJoin ? { autoJoin: "1" } : undefined,
+        params: shouldAutoJoin ? {
+          autoJoin: "1"
+        } : undefined
       });
       return;
     }
-
-    if (
-      (item?.data?.type === "post_like" ||
-        item?.data?.type === "post_comment" ||
-        item?.data?.type === "post_comment_reply") &&
-      item?.data?.post_id
-    ) {
+    if ((item?.data?.type === "post_like" || item?.data?.type === "post_comment" || item?.data?.type === "post_comment_reply") && item?.data?.post_id) {
       router.push(getPostNotificationRoute(item.data));
       return;
     }
-
-    if (
-      (item?.data?.type === "story_like" ||
-        item?.data?.type === "story_comment" ||
-        item?.data?.type === "story_comment_reply") &&
-      item?.data?.story_id
-    ) {
-      const storyUserId =
-        item?.data?.story_user_id ||
-        item?.data?.target_user_id ||
-        item?.data?.actor_id ||
-        item?.data?.sender_id;
-
-      router.push({
-        pathname: "/home",
-        params: {
-          story_id: String(item.data.story_id),
-          ...(storyUserId ? { story_user_id: String(storyUserId) } : {}),
-        },
-      });
-      return;
-    }
-
-    if (
-      item?.data?.type === "task_assigned" ||
-      item?.data?.type === "task_daily_reminder" ||
-      item?.data?.type === "task_weekly_reminder"
-    ) {
+    if (item?.data?.type === "task_assigned" || item?.data?.type === "task_daily_reminder" || item?.data?.type === "task_weekly_reminder") {
       let freq = String(item?.data?.frequency || "").toLowerCase();
       if (!freq && item?.data?.task_id) {
         try {
-          const { data } = await apiClient.get(`/tasks/${item.data.task_id}`);
+          const {
+            data
+          } = await apiClient.get(`/tasks/${item.data.task_id}`);
           freq = String(data?.frequency || "").toLowerCase();
         } catch {
           // sessiz
         }
       }
-
       router.push({
         pathname: "/home",
         params: {
           task_id: String(item?.data?.task_id || ""),
-          frequency: freq === "weekly" ? "weekly" : "daily",
-        },
+          frequency: freq === "weekly" ? "weekly" : "daily"
+        }
       });
       return;
     }
-
     if (item?.data?.post_id) {
       router.push(getPostNotificationRoute(item.data));
       return;
@@ -713,14 +491,7 @@ export default function NotificationsScreen({ embedded = false }) {
 
     // Eşleşen bir hedef yoksa: bildirimi tetikleyen kişinin profilini aç
     // (takip, takip kabul, bahsetme, beğeni vb. — "boşa tıklama" olmasın).
-    const actorId = String(
-      item?.data?.actor_id ||
-        item?.data?.sender_id ||
-        item?.data?.from_user_id ||
-        item?.data?.follower_id ||
-        item?.data?.user_id ||
-        "",
-    ).trim();
+    const actorId = String(item?.data?.actor_id || item?.data?.sender_id || item?.data?.from_user_id || item?.data?.follower_id || item?.data?.user_id || "").trim();
     if (actorId) {
       router.push({
         pathname: "/appointment/detail",
@@ -728,13 +499,12 @@ export default function NotificationsScreen({ embedded = false }) {
           id: actorId,
           role: String(item?.data?.actor_role || "user"),
           name: String(item?.data?.actor_name || ""),
-          username: String(item?.data?.actor_username || ""),
-        },
+          username: String(item?.data?.actor_username || "")
+        }
       });
     }
   };
-
-  const openActorProfile = (item) => {
+  const openActorProfile = item => {
     const actorId = getNotificationActorId(item);
     if (!actorId) return;
     router.push({
@@ -743,87 +513,72 @@ export default function NotificationsScreen({ embedded = false }) {
         id: actorId,
         role: String(item?.data?.actor_role || "user"),
         name: String(item?.data?.actor_name || ""),
-        username: String(item?.data?.actor_username || ""),
-      },
+        username: String(item?.data?.actor_username || "")
+      }
     });
   };
-
-  const handleRoomReminderCreate = async (item) => {
+  const handleRoomReminderCreate = async item => {
     const roomId = String(item?.data?.room_id || "");
     const notificationId = String(item?.id || roomId);
     if (!roomId || roomReminderBusyId) return;
-
     setRoomReminderBusyId(notificationId);
     try {
-      await apiClient.post(`/rooms/${roomId}/reminder`, { source: "notification" });
-      await persistNotifications(
-        notifications.map((n) =>
-          String(n?.id || "") === String(item?.id || "")
-            ? {
-                ...n,
-                data: {
-                  ...(n?.data || {}),
-                  reminder_created: true,
-                },
-              }
-            : n
-        )
-      );
+      await apiClient.post(`/rooms/${roomId}/reminder`, {
+        source: "notification"
+      });
+      await persistNotifications(notifications.map(n => String(n?.id || "") === String(item?.id || "") ? {
+        ...n,
+        data: {
+          ...(n?.data || {}),
+          reminder_created: true
+        }
+      } : n));
     } catch {
       // sessiz
     } finally {
       setRoomReminderBusyId(null);
     }
   };
-
-  const unreadCount = useMemo(
-    () => notifications.filter((item) => !item?.is_read).length,
-    [notifications]
-  );
-
+  const unreadCount = useMemo(() => notifications.filter(item => !item?.is_read).length, [notifications]);
   const filteredNotifications = useMemo(() => {
     const query = searchText.trim().toLocaleLowerCase("tr-TR");
-    return notifications.filter((item) => {
+    return notifications.filter(item => {
       if (activeTab === "unread" && item?.is_read) return false;
       if (!["all", "unread"].includes(activeTab) && getTabByNotification(item) !== activeTab) return false;
       if (!query) return true;
-      return [getNotificationTitleText(item), getNotificationBodyText(item), getMetaLine(item)]
-        .some((text) => String(text || "").toLocaleLowerCase("tr-TR").includes(query));
+      return [getNotificationTitleText(item), getNotificationBodyText(item), getMetaLine(item)].some(text => String(text || "").toLocaleLowerCase("tr-TR").includes(query));
     });
   }, [notifications, activeTab, searchText]);
-
   const refreshNotifications = async () => {
     setRefreshing(true);
     try {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications(NOTIFICATION_FETCH_LIMIT) });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications(NOTIFICATION_FETCH_LIMIT)
+      });
       setHasMore(true);
       await fetchNotifications();
     } finally {
       setRefreshing(false);
     }
   };
-
   const sections = useMemo(() => {
     const order = ["Bugün", "Dün", "Bu Hafta", "Bu Ay", "Daha Eski"];
-    const buckets = new Map(order.map((title) => [title, []]));
-    filteredNotifications.forEach((item) => {
+    const buckets = new Map(order.map(title => [title, []]));
+    filteredNotifications.forEach(item => {
       buckets.get(getDayGroup(item?.created_at)).push(item);
     });
-    return order
-      .filter((title) => buckets.get(title).length)
-      .map((title) => ({ title, data: buckets.get(title) }));
+    return order.filter(title => buckets.get(title).length).map(title => ({
+      title,
+      data: buckets.get(title)
+    }));
   }, [filteredNotifications]);
-
-  const renderNotificationCard = (item) => {
+  const renderNotificationCard = item => {
     const iconName = getNotificationIcon(item);
     const notifType = String(item?.data?.type || "").toLowerCase();
     const actor = getNotificationActor(item);
     const hasActor = Boolean(actor.id || actor.name || actor.avatar || notifType.includes("follow"));
     const isFollowRequest = notifType === "follow_request";
-    const canCreateRoomReminder =
-      notifType === "room_followed_scheduled" &&
-      Boolean(item?.data?.room_id) &&
-      !Boolean(item?.data?.reminder_created);
+    const canCreateRoomReminder = notifType === "room_followed_scheduled" && Boolean(item?.data?.room_id) && !Boolean(item?.data?.reminder_created);
     const followActionId = String(item?.id || getFollowRequestId(item) || "");
     const followBusy = followActionBusyId === followActionId;
     const roomReminderBusy = roomReminderBusyId === followActionId;
@@ -837,52 +592,23 @@ export default function NotificationsScreen({ embedded = false }) {
     const secondaryBadge = getNotificationSecondaryBadge(item);
 
     // Metin yogunlugunu azalt: baslik/meta ile ayni olan body'yi tekrar gosterme
-    const norm = (s) => String(s || "").trim().toLocaleLowerCase("tr-TR");
+    const norm = s => String(s || "").trim().toLocaleLowerCase("tr-TR");
     const showMeta = Boolean(metaLine) && norm(metaLine) !== norm(bodyText);
-    const showBody =
-      Boolean(bodyText) &&
-      norm(bodyText) !== norm(titleText) &&
-      norm(bodyText) !== norm(metaLine);
-
-    return (
-      <TouchableOpacity
-        style={[
-          styles.itemRow,
-          showUnread && styles.itemRowUnread,
-        ]}
-        activeOpacity={0.82}
-        accessibilityRole="button"
-        onPress={() => handleNotificationPress(item)}
-        onLongPress={() => setMenuNotificationId(String(item?.id || ""))}
-      >
+    const showBody = Boolean(bodyText) && norm(bodyText) !== norm(titleText) && norm(bodyText) !== norm(metaLine);
+    return <TouchableOpacity style={[styles.itemRow, showUnread && styles.itemRowUnread]} activeOpacity={0.82} accessibilityRole="button" onPress={() => handleNotificationPress(item)} onLongPress={() => setMenuNotificationId(String(item?.id || ""))}>
         <View style={styles.itemLeadingColumn}>
-          {hasActor ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={!getNotificationActorId(item) && !getPostNotificationRoute(item?.data)}
-              onPress={() => getPostNotificationRoute(item?.data) ? handleNotificationPress(item) : openActorProfile(item)}
-              hitSlop={6}
-              style={styles.itemAvatarWrap}
-            >
-              <NotificationAvatar
-                key={actor.id || item.id}
-                actor={actor}
-                fallback={actorInitials}
-                style={styles.actorAvatar}
-                fallbackStyle={styles.avatarFallback}
-                textStyle={styles.initialsText}
-              />
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.itemIconWrap, { backgroundColor: tone.bg }]}>
+          {hasActor ? <TouchableOpacity activeOpacity={0.8} disabled={!getNotificationActorId(item) && !getPostNotificationRoute(item?.data)} onPress={() => getPostNotificationRoute(item?.data) ? handleNotificationPress(item) : openActorProfile(item)} hitSlop={6} style={styles.itemAvatarWrap}>
+              <NotificationAvatar key={actor.id || item.id} actor={actor} fallback={actorInitials} style={styles.actorAvatar} fallbackStyle={styles.avatarFallback} textStyle={styles.initialsText} />
+            </TouchableOpacity> : <View style={[styles.itemIconWrap, {
+          backgroundColor: tone.bg
+        }]}>
               <Ionicons name={iconName} size={20} color={tone.icon} />
-            </View>
-          )}
-          {secondaryBadge ? (
-            <View style={[styles.itemMiniBadge, { backgroundColor: secondaryBadge.bg }]}>
+            </View>}
+          {secondaryBadge ? <View style={[styles.itemMiniBadge, {
+          backgroundColor: secondaryBadge.bg
+        }]}>
               <Ionicons name={secondaryBadge.icon} size={11} color={secondaryBadge.color} />
-            </View>
-          ) : null}
+            </View> : null}
         </View>
 
         <View style={styles.itemMain}>
@@ -891,14 +617,7 @@ export default function NotificationsScreen({ embedded = false }) {
               <Text numberOfLines={2} style={[styles.itemTitle, showUnread && styles.itemTitleUnread]}>{titleText}</Text>
             </View>
             {showUnread ? <View style={styles.unreadDot} /> : null}
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Bildirim seçenekleri"
-              hitSlop={8}
-              style={styles.itemMenuBtn}
-              activeOpacity={0.7}
-              onPress={() => setMenuNotificationId(String(item?.id || ""))}
-            >
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Bildirim seçenekleri" hitSlop={8} style={styles.itemMenuBtn} activeOpacity={0.7} onPress={() => setMenuNotificationId(String(item?.id || ""))}>
               <Ionicons name="ellipsis-horizontal" size={18} color="#98A0B3" />
             </TouchableOpacity>
           </View>
@@ -908,82 +627,53 @@ export default function NotificationsScreen({ embedded = false }) {
 
           <View style={styles.itemFooterRow}>
             <Text style={styles.itemTime}>{formatRelativeTime(item?.created_at)}</Text>
-            {statusChip ? (
-              <>
+            {statusChip ? <>
                 <Text style={styles.itemFooterDot}>·</Text>
-                <View style={[styles.statusChip, { backgroundColor: statusChip.bg }]}>
-                  <Text style={[styles.statusChipText, { color: statusChip.color }]}>{statusChip.label}</Text>
+                <View style={[styles.statusChip, {
+              backgroundColor: statusChip.bg
+            }]}>
+                  <Text style={[styles.statusChipText, {
+                color: statusChip.color
+              }]}>{statusChip.label}</Text>
                 </View>
-              </>
-            ) : null}
+              </> : null}
           </View>
 
-          {isFollowRequest ? (
-            <View style={styles.followActionsRow}>
-              <TouchableOpacity
-                style={[styles.followActionBtn, styles.followRejectBtn]}
-                activeOpacity={0.85}
-                disabled={followBusy}
-                onPress={() => handleFollowRequestAction(item, "reject")}
-              >
-                {followBusy ? (
-                  <ActivityIndicator size="small" color="#7A3B2F" />
-                ) : (
-                  <Text style={styles.followRejectText}>Reddet</Text>
-                )}
+          {isFollowRequest ? <View style={styles.followActionsRow}>
+              <TouchableOpacity style={[styles.followActionBtn, styles.followRejectBtn]} activeOpacity={0.85} disabled={followBusy} onPress={() => handleFollowRequestAction(item, "reject")}>
+                {followBusy ? <ActivityIndicator size="small" color="#7A3B2F" /> : <Text style={styles.followRejectText}>Reddet</Text>}
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.followActionBtn, styles.followAcceptBtn]}
-                activeOpacity={0.85}
-                disabled={followBusy}
-                onPress={() => handleFollowRequestAction(item, "accept")}
-              >
-                {followBusy ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.followAcceptText}>Kabul Et</Text>
-                )}
+              <TouchableOpacity style={[styles.followActionBtn, styles.followAcceptBtn]} activeOpacity={0.85} disabled={followBusy} onPress={() => handleFollowRequestAction(item, "accept")}>
+                {followBusy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.followAcceptText}>Kabul Et</Text>}
               </TouchableOpacity>
-            </View>
-          ) : null}
+            </View> : null}
 
-          {canCreateRoomReminder ? (
-            <View style={styles.followActionsRow}>
-              <TouchableOpacity
-                style={[styles.followActionBtn, styles.followAcceptBtn]}
-                activeOpacity={0.85}
-                disabled={roomReminderBusy}
-                onPress={() => handleRoomReminderCreate(item)}
-              >
-                {roomReminderBusy ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.followAcceptText}>Hatırlatıcı Oluştur</Text>
-                )}
+          {canCreateRoomReminder ? <View style={styles.followActionsRow}>
+              <TouchableOpacity style={[styles.followActionBtn, styles.followAcceptBtn]} activeOpacity={0.85} disabled={roomReminderBusy} onPress={() => handleRoomReminderCreate(item)}>
+                {roomReminderBusy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.followAcceptText}>Hatırlatıcı Oluştur</Text>}
               </TouchableOpacity>
-            </View>
-          ) : null}
+            </View> : null}
         </View>
-      </TouchableOpacity>
-    );
+      </TouchableOpacity>;
   };
-
-  const showToast = useCallback(
-    (text) => {
-      setToastText(text);
-      toastAnim.stopAnimation();
-      toastAnim.setValue(0);
-      Animated.sequence([
-        Animated.timing(toastAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
-        Animated.delay(1600),
-        Animated.timing(toastAnim, { toValue: 0, duration: 260, useNativeDriver: true }),
-      ]).start(({ finished }) => {
-        if (finished) setToastText("");
-      });
-    },
-    [toastAnim]
-  );
-
+  const showToast = useCallback(text => {
+    setToastText(text);
+    toastAnim.stopAnimation();
+    toastAnim.setValue(0);
+    Animated.sequence([Animated.timing(toastAnim, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true
+    }), Animated.delay(1600), Animated.timing(toastAnim, {
+      toValue: 0,
+      duration: 260,
+      useNativeDriver: true
+    })]).start(({
+      finished
+    }) => {
+      if (finished) setToastText("");
+    });
+  }, [toastAnim]);
   const handleMarkAllReadPress = useCallback(async () => {
     if (unreadCount === 0) {
       showToast("Okunmamış bildirimin yok");
@@ -993,268 +683,221 @@ export default function NotificationsScreen({ embedded = false }) {
     await markAllRead(notifications);
     showToast("Tüm bildirimler okundu");
   }, [markAllRead, notifications, showToast, unreadCount]);
-
-  const renderItem = ({ item }) => renderNotificationCard(item);
-
-  return (
-    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+  const renderItem = ({
+    item
+  }) => renderNotificationCard(item);
+  return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <AppHeader
-          title="Bildirimler"
-          bordered={false}
-          contentStyle={styles.headerCompact}
-          leftSlotStyle={styles.headerCompact}
-          rightSlotStyle={styles.headerCompact}
-          rightSlotWidth={80}
-          showBack={!embedded}
-          onBackPress={() => (navigation?.goBack ? navigation.goBack() : router.back())}
-          rightContent={
-            <View style={styles.headerActions}>
-              <AppHeader.IconButton
-                icon={searchOpen ? "close" : "search-outline"}
-                onPress={() => { setSearchOpen(!searchOpen); setSearchText(""); }}
-              />
+        <AppHeader title="Bildirimler" bordered={false} contentStyle={styles.headerCompact} leftSlotStyle={styles.headerCompact} rightSlotStyle={styles.headerCompact} rightSlotWidth={80} showBack={!embedded} onBackPress={() => navigation?.goBack ? navigation.goBack() : router.back()} rightContent={<View style={styles.headerActions}>
+              <AppHeader.IconButton icon={searchOpen ? "close" : "search-outline"} onPress={() => {
+          setSearchOpen(!searchOpen);
+          setSearchText("");
+        }} />
               <View>
-                <AppHeader.IconButton
-                  icon="checkmark-circle-outline"
-                  onPress={handleMarkAllReadPress}
-                  color={unreadCount === 0 ? "#C5CBD6" : undefined}
-                  chromeless
-                />
-                {unreadCount > 0 ? (
-                  <View pointerEvents="none" style={styles.markAllBadge}>
+                <AppHeader.IconButton icon="checkmark-circle-outline" onPress={handleMarkAllReadPress} color={unreadCount === 0 ? "#C5CBD6" : undefined} chromeless />
+                {unreadCount > 0 ? <View pointerEvents="none" style={styles.markAllBadge}>
                     <Text style={styles.markAllBadgeText}>
                       {unreadCount > 99 ? "99+" : unreadCount}
                     </Text>
-                  </View>
-                ) : null}
+                  </View> : null}
               </View>
-            </View>
-          }
-          backgroundColor={BG}
-        />
+            </View>} backgroundColor={BG} />
       </View>
 
-      <ProfilePostTabs
-        animateLabels={false}
-        centered
-        tabs={TABS}
-        activeTab={activeTab}
-        onChange={(key) => {
-          if (key === activeTab) return;
-          listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
-          setActiveTab(key);
-        }}
-      />
-      {searchOpen ? (
-        <View style={styles.searchWrap}>
+      <ProfilePostTabs animateLabels={false} centered tabs={TABS} activeTab={activeTab} onChange={key => {
+      if (key === activeTab) return;
+      listRef.current?.getScrollResponder()?.scrollTo({
+        y: 0,
+        animated: false
+      });
+      setActiveTab(key);
+    }} />
+      {searchOpen ? <View style={styles.searchWrap}>
           <SearchInput value={searchText} onChangeText={setSearchText} placeholder="Bildirimlerde ara" autoFocus />
-        </View>
-      ) : null}
+        </View> : null}
 
-      <SectionList
-        ref={listRef}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />}
-        sections={sections}
-        keyExtractor={(item) => item.id?.toString?.() ?? String(item.id)}
-        renderItem={renderItem}
-        renderSectionHeader={({ section }) => (
-          <Text style={styles.sectionTitle}>{section.title}</Text>
-        )}
-        ListHeaderComponent={loadError ? (
-          <TouchableOpacity accessibilityRole="button" onPress={refreshNotifications} style={styles.errorBanner}>
+      <SectionList ref={listRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />} sections={sections} keyExtractor={item => item.id?.toString?.() ?? String(item.id)} renderItem={renderItem} renderSectionHeader={({
+      section
+    }) => <Text style={styles.sectionTitle}>{section.title}</Text>} ListHeaderComponent={loadError ? <TouchableOpacity accessibilityRole="button" onPress={refreshNotifications} style={styles.errorBanner}>
             <Ionicons name="refresh-outline" size={18} color={PRIMARY} />
             <Text style={styles.errorText}>Bildirimler yenilenemedi. Tekrar dene.</Text>
-          </TouchableOpacity>
-        ) : null}
-        style={styles.list}
-        contentContainerStyle={[styles.listContent, { paddingBottom: embedded ? 120 : insets.bottom + 24 }]}
-        automaticallyAdjustContentInsets={false}
-        contentInsetAdjustmentBehavior="never"
-        stickySectionHeadersEnabled={false}
-        ItemSeparatorComponent={() => <View style={styles.itemSeparator} />}
-        onEndReached={loadMoreNotifications}
-        onEndReachedThreshold={0.4}
-        ListFooterComponent={
-          loadingMore ? (
-            <View style={styles.footerLoading}>
+          </TouchableOpacity> : null} style={styles.list} contentContainerStyle={[styles.listContent, {
+      paddingBottom: embedded ? 120 : insets.bottom + 24
+    }]} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" stickySectionHeadersEnabled={false} ItemSeparatorComponent={() => <View style={styles.itemSeparator} />} onEndReached={loadMoreNotifications} onEndReachedThreshold={0.4} ListFooterComponent={loadingMore ? <View style={styles.footerLoading}>
               <ActivityIndicator color={PRIMARY} />
-            </View>
-          ) : sections.length > 0 && !hasMore ? (
-            <Text style={styles.footerEnd}>Tüm bildirimler yüklendi</Text>
-          ) : null
-        }
-        ListEmptyComponent={initialLoading ? (
-          <View style={styles.loadingState}><ActivityIndicator color={PRIMARY} /><Text style={styles.emptySub}>Bildirimler yükleniyor…</Text></View>
-        ) : loadError ? null : (
-          <View style={styles.emptyWrap}>
+            </View> : sections.length > 0 && !hasMore ? <Text style={styles.footerEnd}>Tüm bildirimler yüklendi</Text> : null} ListEmptyComponent={initialLoading ? <View style={styles.loadingState}><ActivityIndicator color={PRIMARY} /><Text style={styles.emptySub}>Bildirimler yükleniyor…</Text></View> : loadError ? null : <View style={styles.emptyWrap}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons
-                name={
-                  searchText.trim()
-                    ? "search-outline"
-                    : activeTab === "unread"
-                      ? "checkmark-done-outline"
-                      : activeTab === "rooms"
-                        ? "mic-outline"
-                        : activeTab === "social"
-                          ? "people-outline"
-                          : "notifications-outline"
-                }
-                size={26}
-                color={PRIMARY}
-              />
+              <Ionicons name={searchText.trim() ? "search-outline" : activeTab === "unread" ? "checkmark-done-outline" : activeTab === "rooms" ? "mic-outline" : activeTab === "social" ? "people-outline" : "notifications-outline"} size={26} color={PRIMARY} />
             </View>
             <Text style={styles.emptyTitle}>
-              {searchText.trim()
-                ? "Sonuç bulunamadı"
-                : activeTab === "unread"
-                  ? "Hepsini okudun"
-                  : activeTab === "rooms"
-                    ? "Oda bildirimi yok"
-                    : activeTab === "social"
-                      ? "Sosyal bildirim yok"
-                      : "Şimdilik sessiz"}
+              {searchText.trim() ? "Sonuç bulunamadı" : activeTab === "unread" ? "Hepsini okudun" : activeTab === "rooms" ? "Oda bildirimi yok" : activeTab === "social" ? "Sosyal bildirim yok" : "Şimdilik sessiz"}
             </Text>
             <Text style={styles.emptySub}>
-              {searchText.trim()
-                ? "Aramanla eşleşen bir bildirim yok. Başka bir kelime deneyebilirsin."
-                : activeTab === "unread"
-                  ? "Okunmamış bildirimin kalmadı. Yeni bir hareket olunca burada görünür."
-                  : activeTab === "rooms"
-                    ? "Takip ettiğin odalar ve hatırlatmalar burada görünür."
-                    : activeTab === "social"
-                      ? "Takip, beğeni ve yorumlar burada görünür."
-                      : "Bir hareket olduğunda burada göreceksin."}
+              {searchText.trim() ? "Aramanla eşleşen bir bildirim yok. Başka bir kelime deneyebilirsin." : activeTab === "unread" ? "Okunmamış bildirimin kalmadı. Yeni bir hareket olunca burada görünür." : activeTab === "rooms" ? "Takip ettiğin odalar ve hatırlatmalar burada görünür." : activeTab === "social" ? "Takip, beğeni ve yorumlar burada görünür." : "Bir hareket olduğunda burada göreceksin."}
             </Text>
-          </View>
-        )}
-      />
+          </View>} />
 
-      {toastText ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.toast,
-            {
-              opacity: toastAnim,
-              transform: [
-                {
-                  translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }),
-                },
-              ],
-            },
-          ]}
-        >
+      {toastText ? <Animated.View pointerEvents="none" style={[styles.toast, {
+      opacity: toastAnim,
+      transform: [{
+        translateY: toastAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [12, 0]
+        })
+      }]
+    }]}>
           <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
           <Text style={styles.toastText}>{toastText}</Text>
-        </Animated.View>
-      ) : null}
+        </Animated.View> : null}
 
       <MenuBottomSheet visible={Boolean(menuNotificationId)} onClose={() => setMenuNotificationId(null)} title="Bildirim Seçenekleri" showCancel>
-            <TouchableOpacity
-              style={styles.menuActionRow}
-              activeOpacity={0.82}
-              onPress={() => {
-                const target = notifications.find((item) => String(item?.id || "") === String(menuNotificationId));
-                if (target) {
-                  deleteNotificationItem(target);
-                } else {
-                  setMenuNotificationId(null);
-                }
-              }}
-            >
+            <TouchableOpacity style={styles.menuActionRow} activeOpacity={0.82} onPress={() => {
+        const target = notifications.find(item => String(item?.id || "") === String(menuNotificationId));
+        if (target) {
+          deleteNotificationItem(target);
+        } else {
+          setMenuNotificationId(null);
+        }
+      }}>
               <Ionicons name="trash-outline" size={18} color="#DC2626" />
               <Text style={styles.menuActionTextDanger}>Bildirimi Sil</Text>
             </TouchableOpacity>
           </MenuBottomSheet>
 
       <MenuBottomSheet visible={educationModalVisible} onClose={() => setEducationModalVisible(false)} title="Eğitim Onayı" showCancel>
-            {selectedEducation ? (
-              <View style={styles.modalContent}>
+            {selectedEducation ? <View style={styles.modalContent}>
                 <Text style={styles.modalLabel}>
                   Okul: <Text style={styles.modalValue}>{selectedEducation.school}</Text>
                 </Text>
-                {selectedEducation.degree ? (
-                  <Text style={styles.modalLabel}>
+                {selectedEducation.degree ? <Text style={styles.modalLabel}>
                     Derece: <Text style={styles.modalValue}>{selectedEducation.degree}</Text>
-                  </Text>
-                ) : null}
-                {selectedEducation.field ? (
-                  <Text style={styles.modalLabel}>
+                  </Text> : null}
+                {selectedEducation.field ? <Text style={styles.modalLabel}>
                     Bölüm: <Text style={styles.modalValue}>{selectedEducation.field}</Text>
-                  </Text>
-                ) : null}
-                {selectedEducation.start_year || selectedEducation.end_year ? (
-                  <Text style={styles.modalLabel}>
+                  </Text> : null}
+                {selectedEducation.start_year || selectedEducation.end_year ? <Text style={styles.modalLabel}>
                     Yıllar:{" "}
                     <Text style={styles.modalValue}>
                       {selectedEducation.start_year || "-"} - {selectedEducation.end_year || "-"}
                     </Text>
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={styles.modalValue}>Eğitim bilgisi yüklenemedi.</Text>
-            )}
+                  </Text> : null}
+              </View> : <Text style={styles.modalValue}>Eğitim bilgisi yüklenemedi.</Text>}
 
       </MenuBottomSheet>
-    </SafeAreaView>
-  );
+    </SafeAreaView>;
 }
-
 const styles = StyleSheet.create({
-  headerCompact: { minHeight: 52, height: 52 },
-  itemTitleUnread: { fontWeight: "700", color: "#202531" },
-  searchWrap: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E7EB" },
-  loadingState: { paddingVertical: 64, alignItems: "center" },
-  errorBanner: { padding: 16, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#FCF7F5" },
-  errorText: { flex: 1, fontSize: 13, color: PRIMARY },
+  headerCompact: {
+    minHeight: 52,
+    height: 52
+  },
+  itemTitleUnread: {
+    fontWeight: "700",
+    color: "#202531"
+  },
+  searchWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E5E7EB"
+  },
+  loadingState: {
+    paddingVertical: 64,
+    alignItems: "center"
+  },
+  errorBanner: {
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FCF7F5"
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    color: PRIMARY
+  },
   screen: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: BG
   },
   header: {
     paddingTop: 0,
     paddingBottom: 0,
-    backgroundColor: BG,
+    backgroundColor: BG
   },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
   list: {
     flex: 1,
-    alignSelf: "stretch",
+    alignSelf: "stretch"
   },
-  listContent: { flexGrow: 1, backgroundColor: BG, paddingTop: 0, paddingHorizontal: 0 },
-
-  sectionTitle: { paddingTop: 18, paddingBottom: 6, paddingHorizontal: 16, color: "#8A909C", fontSize: 12, fontWeight: "700" },
-  itemSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: "#F0ECE9", marginLeft: 72, marginRight: 16 },
-  itemRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: BG },
-
-  unreadDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: PRIMARY, marginTop: 9 },
+  listContent: {
+    flexGrow: 1,
+    backgroundColor: BG,
+    paddingTop: 0,
+    paddingHorizontal: 0
+  },
+  sectionTitle: {
+    paddingTop: 18,
+    paddingBottom: 6,
+    paddingHorizontal: 16,
+    color: "#8A909C",
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  itemSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#F0ECE9",
+    marginLeft: 72,
+    marginRight: 16
+  },
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: BG
+  },
+  unreadDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: PRIMARY,
+    marginTop: 9
+  },
   itemLeadingColumn: {
     width: 44,
     alignItems: "center",
-    position: "relative",
+    position: "relative"
   },
   itemAvatarWrap: {
     width: 44,
     height: 44,
     borderRadius: 22,
     overflow: "hidden",
-    backgroundColor: "#F1F3F7",
+    backgroundColor: "#F1F3F7"
   },
-  avatarFallback: { backgroundColor: "#F6EEEA" },
+  avatarFallback: {
+    backgroundColor: "#F6EEEA"
+  },
   actorAvatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    resizeMode: "cover",
+    resizeMode: "cover"
   },
-  itemIconWrap: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  itemIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center"
+  },
   itemMiniBadge: {
     position: "absolute",
     right: -2,
@@ -1265,78 +908,113 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#FFFFFF",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "center"
   },
   initialsText: {
     fontSize: 14,
     fontWeight: "800",
-    fontFamily: FONT,
+    fontFamily: FONT
   },
   itemMain: {
     flex: 1,
     minWidth: 0,
-    alignItems: "flex-start",
+    alignItems: "flex-start"
   },
   itemTopRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: 6,
-    width: "100%",
+    width: "100%"
   },
   itemTitleWrap: {
     flex: 1,
     minWidth: 0,
-    paddingTop: 2,
+    paddingTop: 2
   },
-  itemMenuBtn: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
-  itemTitle: { color: "#303644", fontSize: 13, lineHeight: 19, fontWeight: "500" },
-  itemMeta: { marginTop: 3, color: "#8A909C", fontSize: 12, lineHeight: 17 },
-  itemBody: { marginTop: 3, color: "#7E7773", fontSize: 12, lineHeight: 17 },
+  itemMenuBtn: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  itemTitle: {
+    color: "#303644",
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "500"
+  },
+  itemMeta: {
+    marginTop: 3,
+    color: "#8A909C",
+    fontSize: 12,
+    lineHeight: 17
+  },
+  itemBody: {
+    marginTop: 3,
+    color: "#7E7773",
+    fontSize: 12,
+    lineHeight: 17
+  },
   itemFooterRow: {
     marginTop: 5,
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 4,
+    gap: 4
   },
-  itemTime: { color: "#A09A96", fontSize: 11 },
+  itemTime: {
+    color: "#A09A96",
+    fontSize: 11
+  },
   itemFooterDot: {
     color: "#C0C6D3",
     fontSize: 11,
-    fontFamily: FONT,
+    fontFamily: FONT
   },
   statusChip: {
     paddingHorizontal: 6,
     minHeight: 18,
     borderRadius: 5,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "center"
   },
   statusChipText: {
     fontSize: 10,
     fontWeight: "800",
-    fontFamily: FONT,
+    fontFamily: FONT
   },
-  followActionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 9 },
-  followActionBtn: { minWidth: 80, minHeight: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  followActionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 9
+  },
+  followActionBtn: {
+    minWidth: 80,
+    minHeight: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16
+  },
   followRejectBtn: {
-    backgroundColor: "#F3F0EE",
+    backgroundColor: "#F3F0EE"
   },
   followAcceptBtn: {
-    backgroundColor: PRIMARY,
+    backgroundColor: PRIMARY
   },
   followRejectText: {
     color: "#7A3B2F",
     fontSize: 11,
     fontWeight: "800",
-    fontFamily: FONT,
+    fontFamily: FONT
   },
   followAcceptText: {
     color: "#fff",
     fontSize: 11,
     fontWeight: "800",
-    fontFamily: FONT,
+    fontFamily: FONT
   },
   empty: {
     textAlign: "center",
@@ -1351,8 +1029,11 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: "#EEF1F5",
-   ...EMPTY_DESCRIPTION },
-  itemRowUnread: { backgroundColor: "#FFFCFA" },
+    ...EMPTY_DESCRIPTION
+  },
+  itemRowUnread: {
+    backgroundColor: "#FFFCFA"
+  },
   markAllBadge: {
     position: "absolute",
     top: 0,
@@ -1363,9 +1044,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     backgroundColor: PRIMARY,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "center"
   },
-  markAllBadgeText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800", fontFamily: FONT },
+  markAllBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
+    fontFamily: FONT
+  },
   toast: {
     position: "absolute",
     bottom: 36,
@@ -1376,18 +1062,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 14,
-    backgroundColor: "rgba(17,24,39,0.92)",
+    backgroundColor: "rgba(17,24,39,0.92)"
   },
-  toastText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700", fontFamily: FONT },
-  footerLoading: { paddingVertical: 18, alignItems: "center" },
+  toastText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+    fontFamily: FONT
+  },
+  footerLoading: {
+    paddingVertical: 18,
+    alignItems: "center"
+  },
   footerEnd: {
     paddingVertical: 18,
     textAlign: "center",
     fontSize: 12,
     color: "#A0A8B8",
-    fontFamily: FONT,
+    fontFamily: FONT
   },
-  emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 64, paddingHorizontal: 36 , ...EMPTY_LAYOUT },
+  emptyWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 64,
+    paddingHorizontal: 36,
+    ...EMPTY_LAYOUT
+  },
   emptyIconCircle: {
     width: 56,
     height: 56,
@@ -1396,29 +1097,47 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
-   ...EMPTY_LAYOUT },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#202531" , ...EMPTY_TITLE },
-  emptySub: { fontSize: 13, color: "#8A909C", textAlign: "center", marginTop: 8, lineHeight: 20 , ...EMPTY_DESCRIPTION },
-
-menuActionRow: { minHeight: 48, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
+    ...EMPTY_LAYOUT
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#202531",
+    ...EMPTY_TITLE
+  },
+  emptySub: {
+    fontSize: 13,
+    color: "#8A909C",
+    textAlign: "center",
+    marginTop: 8,
+    lineHeight: 20,
+    ...EMPTY_DESCRIPTION
+  },
+  menuActionRow: {
+    minHeight: 48,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#F0F1F4"
+  },
   menuActionTextDanger: {
     color: "#DC2626",
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "700"
   },
-
-modalContent: {
-    gap: 6,
+  modalContent: {
+    gap: 6
   },
   modalLabel: {
     fontSize: 13,
     color: "#666",
-    fontFamily: FONT,
+    fontFamily: FONT
   },
   modalValue: {
     color: "#1F1F1F",
     fontWeight: "600",
-    fontFamily: FONT,
-  },
-
+    fontFamily: FONT
+  }
 });

@@ -40,7 +40,7 @@ const ACCOUNT_TYPES = [
 const TERMS_MODAL_CONTENT = `İşbu Kullanım Koşulları, Duyona platformunun kullanım şartlarını düzenler.
 
 1. Platformu kullanan herkes 18 yaşından büyük olduğunu beyan eder.
-2. Kullanıcı; gönderi, yorum, hikaye, oda içeriği ve mesajlarında hukuka uygun davranmakla yükümlüdür.
+2. Kullanıcı; gönderi, yorum, oda içeriği ve mesajlarında hukuka uygun davranmakla yükümlüdür.
 3. Taciz, tehdit, cinsel içerik, nefret söylemi, sahte kimlik, dolandırıcılık ve izinsiz kayıt alma kesinlikle yasaktır.
 4. Duyona, sakıncalı içerik ve kötü niyetli kullanıcı davranışlarına karşı sıfır tolerans politikası uygular.
 5. Kullanıcı; içerik bildirme, kullanıcı engelleme ve gönderileri akıştan gizleme araçlarını kullanabileceğini kabul eder.
@@ -54,7 +54,7 @@ const PRIVACY_MODAL_CONTENT = `Bu Gizlilik Politikası, Duyona üzerinde işlene
 
 1. Veri sorumlusu Duyona'dır.
 2. Hesap oluşturma ve hizmetin çalışması için ad, kullanıcı adı, e-posta ve isteğe bağlı profil bilgileri işlenebilir.
-3. Kullanıcı içerikleri; gönderiler, yorumlar, ses kayıtları, medya içerikleri, hikayeler ve randevu meta verilerini kapsayabilir.
+3. Kullanıcı içerikleri; gönderiler, yorumlar, ses kayıtları, medya içerikleri ve randevu meta verilerini kapsayabilir.
 4. Teknik veriler; IP adresi, cihaz bilgisi, işletim sistemi ve kullanım kayıtlarını içerebilir.
 5. Veriler; hesap yönetimi, güvenlik, kötüye kullanım önleme, randevu yönetimi ve yasal yükümlülüklerin yerine getirilmesi amacıyla işlenir.
 6. Veriler yalnızca gerekli durumlarda hizmet sağlayıcı altyapılarla ve hukuki zorunluluk halinde resmi kurumlarla paylaşılabilir.

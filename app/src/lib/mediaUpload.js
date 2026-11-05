@@ -44,7 +44,7 @@ export const fileToBase64DataUri = async (uri, name = "", fallbackMime) => {
 
 /**
  * @param {object} opts
- * @param {string} opts.path        API yolu ( or. "/stories")
+ * @param {string} opts.path        API yolu ( or. "/posts")
  * @param {FormData} opts.form      multipart FormData
  * @param {() => Promise<object>} opts.jsonFallback  multipart basarisiz olursa
  *        gonderilecek JSON govdesini ureten async fonksiyon (base64 alanlariyla)

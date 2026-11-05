@@ -34,11 +34,11 @@
           "remote-notification"
         ],
         "NSMicrophoneUsageDescription": "Videolarına ses kaydetmek ve sesli görüşmeler yapmak için mikrofon erişimi gerekir.",
-        "NSCameraUsageDescription": "Fotoğraf ve video çekerek hikâye paylaşabilmen için kamera erişimi gerekir.",
+        "NSCameraUsageDescription": "Fotoğraf ve video çekerek gönderi paylaşabilmen için kamera erişimi gerekir.",
         "NSCalendarsUsageDescription": "Randevularını telefon takvimine eklemek için takvim erişimi gerekir.",
         "NSCalendarsFullAccessUsageDescription": "Randevularını telefon takvimine eklemek ve yönetmek için takvim erişimi gerekir.",
         "NSCalendarsWriteOnlyAccessUsageDescription": "Randevularını telefon takvimine eklemek için takvime yazma izni gerekir.",
-        "NSPhotoLibraryUsageDescription": "Hikâyelerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
+        "NSPhotoLibraryUsageDescription": "Gönderilerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
         "NSPhotoLibraryAddUsageDescription": "Tanıtım videosu ve görselleri kaydetmek için erişim gerekir.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true,
@@ -151,7 +151,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Hikâyelerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
+          "photosPermission": "Gönderilerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
           "savePhotosPermission": "Tanıtım videosu ve görselleri kaydetmek için erişim gerekir.",
           "granularPermissions": [
             "photo",
@@ -163,7 +163,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Fotoğraf ve video çekerek hikâye paylaşabilmen için kamera erişimi gerekir.",
+          "cameraPermission": "Fotoğraf ve video çekerek gönderi paylaşabilmen için kamera erişimi gerekir.",
           "microphonePermission": "Videolarına ses kaydetmek ve sesli görüşmeler yapmak için mikrofon erişimi gerekir.",
           "recordAudioAndroid": true
         }

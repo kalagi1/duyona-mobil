@@ -1,4 +1,4 @@
-// Semantic color for close-friend membership and restricted Story audiences.
+// Semantic color for close-friend membership.
 export const CLOSE_FRIENDS = Object.freeze({
   primary: "#16854B",
   dark: "#155D38",
