@@ -398,8 +398,8 @@ export const insertCommentIntoThread = (comments, newComment, parentId = null) =
   return [...(comments || []), { ...nextComment, replies: nextComment.replies || [] }];
 };
 
-export const fetchPostComments = async (postId) => {
-  const { data } = await apiClient.get(`/posts/${postId}/comments`);
+export const fetchPostComments = async (postId, signal) => {
+  const { data } = await apiClient.get(`/posts/${postId}/comments`, { signal });
   return normalizeCommentThread(data);
 };
 
@@ -423,15 +423,20 @@ export const toggleCommentLikeRequest = async (commentId) => {
   };
 };
 
+export const editCommentRequest = async ({ commentId, body }) => {
+  const { data } = await apiClient.patch(`/comments/${commentId}`, { body });
+  return normalizeComment(data);
+};
+
 export const deleteCommentRequest = async (commentId) => {
-  await requestWithFallbacks([
+  const { data } = await requestWithFallbacks([
     () => apiClient.delete(`/comments/${commentId}`),
     () => apiClient.post(`/comments/${commentId}/delete`),
     () => apiClient.post(`/comments/${commentId}`, { _method: "DELETE" }),
     () => apiClient.delete(`/posts/comments/${commentId}`),
     () => apiClient.post(`/posts/comments/${commentId}/delete`),
   ]);
-  return { comment_id: Number(commentId) };
+  return { comment_id: Number(commentId), deleted_count: Number(data?.deleted_count || 1) };
 };
 
 export const reportCommentRequest = async (commentId, reason = "Uygunsuz yorum") => {

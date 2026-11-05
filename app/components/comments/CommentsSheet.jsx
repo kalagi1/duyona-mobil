@@ -1,21 +1,14 @@
+import { formFieldStyle } from "../../src/theme/formInput";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../../src/theme/emptyState";
+import MenuBottomSheet from "../MenuBottomSheet";
+import { openReportPage } from "../../src/lib/reportNavigation";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { optimizeImageForUpload } from "../../src/lib/optimizeImageUpload";
 import { findCommentTarget } from "../../src/lib/postNotification";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Dimensions,
-  FlatList,
-  Image,
-  Keyboard,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, TextInput, Platform, Pressable, PanResponder, useWindowDimensions, StyleSheet, Text, View } from "react-native";
+import Modal from "../AppModal";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import apiClient from "../../src/lib/apiClient";
@@ -47,6 +40,11 @@ const buildReplyMention = (comment) => {
 
 export default function CommentsSheet({
   visible,
+  inline = false,
+  resizable = false,
+  header = null,
+  focusComments = 0,
+  commentsClosed = false,
   postId,
   targetCommentId,
   onClose,
@@ -56,11 +54,29 @@ export default function CommentsSheet({
   title = "Yorumlar",
 }) {
   const listRef = useRef(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const resizeGesture = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => resizable && Math.abs(gesture.dy) > 6,
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy < -30) setSheetExpanded(true);
+      else if (gesture.dy > 80 && !sheetExpanded) onClose?.();
+      else if (gesture.dy > 30) setSheetExpanded(false);
+    },
+  }), [resizable, sheetExpanded, onClose]);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    if (!inline || !focusComments || !headerHeight || targetCommentId) return;
+    listRef.current?.scrollToOffset({ offset: headerHeight, animated: true });
+  }, [inline, focusComments, headerHeight, targetCommentId]);
   const targetNodeRef = useRef(null);
   const scrollOffsetRef = useRef(0);
   const registerTarget = useCallback((node) => { targetNodeRef.current = node; }, []);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const [editingComment, setEditingComment] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [editError, setEditError] = useState("");
   const [commentText, setCommentText] = useState("");
   const [attachment, setAttachment] = useState(null);
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
@@ -157,6 +173,7 @@ export default function CommentsSheet({
     if (visible) return;
     photoPickVersion.current += 1;
     setAttachment(null);
+    setEditingComment(null);
     setViewerImage(null);
     setCommentText("");
     setReplyTo(null);
@@ -299,6 +316,11 @@ export default function CommentsSheet({
         title: "Yorum Seçenekleri",
         actions: [
           {
+            key: "edit",
+            label: "Düzenle",
+            onPress: () => { setEditText(comment?.body || ""); setEditError(""); setEditingComment(comment); },
+          },
+          {
             key: "delete",
             label: "Sil",
             destructive: true,
@@ -315,8 +337,12 @@ export default function CommentsSheet({
       actions: [
         {
           key: "report",
-          label: "Şikayet Et",
-          onPress: () => commentMenuActions.reportComment.mutate({ commentId: comment?.id }),
+          label: "Bildir",
+          onPress: () => {
+            setActionSheet({ visible: false, title: "", actions: [] });
+            if (!inline) onClose?.();
+            openReportPage("comment", comment?.id);
+          },
         },
         {
           key: "block",
@@ -333,7 +359,7 @@ export default function CommentsSheet({
         },
       ],
     });
-  }, [commentMenuActions.blockUser, commentMenuActions.deleteComment, commentMenuActions.reportComment, openFeedbackAlert]);
+  }, [commentMenuActions.blockUser, commentMenuActions.deleteComment, inline, onClose, openFeedbackAlert]);
 
   const handleMentionPress = useCallback(async (segment) => {
     const username = String(segment || "").trim().replace(/^@+/, "");
@@ -388,6 +414,7 @@ export default function CommentsSheet({
 
   const renderItem = useCallback(
     ({ item }) => (
+      <View style={inline ? { paddingHorizontal: 16, paddingVertical: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#EEE6E2" } : undefined}>
       <CommentItem
         comment={item}
         onOpenImage={setViewerImage}
@@ -403,8 +430,9 @@ export default function CommentsSheet({
         repliesExpanded={expandedReplyIds[String(item.id)] ?? Boolean(isTargetReply && String(targetRootId) === String(item.id))}
         onToggleReplies={handleToggleReplies}
       />
+      </View>
     ),
-    [targetCommentId, isTargetReply, targetRootId, registerTarget, currentUserId, expandedReplyIds, handleHashtagPress, handleMentionPress, handleOpenActions, handleReply, handleToggleLike, handleToggleReplies, onOpenUserProfile]
+    [inline, targetCommentId, isTargetReply, targetRootId, registerTarget, currentUserId, expandedReplyIds, handleHashtagPress, handleMentionPress, handleOpenActions, handleReply, handleToggleLike, handleToggleReplies, onOpenUserProfile]
   );
 
   const keyExtractor = useCallback((item) => String(item.id), []);
@@ -427,13 +455,19 @@ export default function CommentsSheet({
     );
   }, [commentsQuery]);
 
+  const Container = inline ? View : Modal;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent
-      onShow={() => { setExpandedReplyIds({}); scrollOffsetRef.current = 0; }}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { height: SHEET_HEIGHT, paddingBottom: keyboardHeight }]}>
-          <View style={styles.handle} />
+    <Container {...(inline ? { style: { flex: 1 } } : {
+      visible, transparent: true, animationType: "fade", onRequestClose: onClose,
+      statusBarTranslucent: true,
+      onShow: () => { setExpandedReplyIds({}); scrollOffsetRef.current = 0; },
+    })}>
+      <View style={inline ? { flex: 1, backgroundColor: "#fff" } : styles.overlay}>
+        {!inline && <Pressable style={styles.backdrop} onPress={onClose} />}
+        <View style={inline ? { flex: 1, backgroundColor: "#fff" } : [styles.sheet, { height: resizable ? Math.round(windowHeight * (sheetExpanded || keyboardHeight > 0 ? 0.94 : 0.68)) : SHEET_HEIGHT, paddingBottom: keyboardHeight }]}>
+          {!inline && <><View {...(resizable ? resizeGesture.panHandlers : {})} style={{ minHeight: 32, justifyContent: "center" }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={sheetExpanded ? "Yorum panelini küçült" : "Yorum panelini genişlet"} onPress={() => setSheetExpanded(value => !value)}><View style={styles.handle} /></Pressable>
+          </View>
           <AppHeader
             title={title}
             bordered
@@ -446,7 +480,7 @@ export default function CommentsSheet({
                 style={styles.closeButton}
               />
             }
-          />
+          /></>}
 
           <FlatList
             ref={listRef}
@@ -455,14 +489,17 @@ export default function CommentsSheet({
             onScrollToIndexFailed={({ index, averageItemLength }) => {
               listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
             }}
-            ListHeaderComponent={targetCommentId && !commentsQuery.isFetching && commentsQuery.isSuccess && !target
-              ? <Text style={styles.emptyText}>Bu yorum silinmiş veya artık görüntülenemiyor.</Text>
-              : null}
+            ListHeaderComponent={<>
+              {inline && <><View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>{header}</View>
+                <Text style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, fontSize: 14, fontWeight: "600", color: "#29252A", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#EEE6E2" }}>Yorumlar</Text></>}
+              {targetCommentId && !commentsQuery.isFetching && commentsQuery.isSuccess && !target
+                ? <Text style={styles.emptyText}>Bu yorum silinmiş veya artık görüntülenemiyor.</Text> : null}
+            </>}
             data={comments}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             style={styles.list}
-            contentContainerStyle={comments.length ? styles.listContent : styles.listEmptyContent}
+            contentContainerStyle={inline ? { paddingBottom: 12 } : comments.length ? styles.listContent : styles.listEmptyContent}
             keyboardShouldPersistTaps="handled"
             initialNumToRender={8}
             maxToRenderPerBatch={8}
@@ -472,7 +509,7 @@ export default function CommentsSheet({
             ListEmptyComponent={emptyState}
           />
 
-          <CommentInput
+          {commentsClosed ? <Text style={{ padding: 16, color: "#8E756E" }}>Bu gönderi yorumlara kapalı.</Text> : <CommentInput
             attachment={attachment}
             onPickPhoto={pickPhoto}
             onRemovePhoto={() => setAttachment(null)}
@@ -484,8 +521,32 @@ export default function CommentsSheet({
             replyTarget={replyTo}
             onCancelReply={handleCancelReply}
             isSubmitting={createComment.isPending}
-          />
+          />}
         </View>
+
+        <Modal visible={Boolean(editingComment)} transparent animationType="slide" onRequestClose={() => { if (!commentMenuActions.editComment.isPending) setEditingComment(null); }}>
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.editOverlay}>
+            <View style={styles.editCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
+              <Text style={styles.actionSheetTitle}>Yorumu düzenle</Text>
+              <TextInput autoFocus multiline maxLength={2000} value={editText} onChangeText={setEditText} editable={!commentMenuActions.editComment.isPending} style={formFieldStyle(styles.editInput, true)} placeholder="Yorumun..." />
+              {editingComment?.image_url ? <Image source={{ uri: editingComment.image_url }} style={{ width: 64, height: 64, borderRadius: 10 }} /> : null}
+              {editError ? <Text style={{ color: "#B42318" }}>{editError}</Text> : null}
+              <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 20 }}>
+                <Pressable disabled={commentMenuActions.editComment.isPending} onPress={() => setEditingComment(null)} style={{ padding: 12 }}><Text>Vazgeç</Text></Pressable>
+                <Pressable accessibilityRole="button" disabled={commentMenuActions.editComment.isPending || (!editText.trim() && !editingComment?.image_url)} style={{ padding: 12 }} onPress={async () => {
+                  try {
+                    setEditError("");
+                    await commentMenuActions.editComment.mutateAsync({ commentId: editingComment.id, body: editText.trim() });
+                    setEditingComment(null);
+                  } catch (error) { setEditError(error?.response?.data?.message || "Yorum güncellenemedi."); }
+                }}>
+                  {commentMenuActions.editComment.isPending ? <ActivityIndicator color={PRIMARY} /> : <Text style={{ color: PRIMARY, fontWeight: "700" }}>Kaydet</Text>}
+                </Pressable>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
 
         <Modal visible={Boolean(viewerImage)} transparent animationType="fade" onRequestClose={() => setViewerImage(null)}>
           <View style={styles.imageViewer}>
@@ -497,15 +558,7 @@ export default function CommentsSheet({
           </View>
         </Modal>
 
-        <Modal
-          visible={actionSheet.visible}
-          transparent
-          animationType="fade"
-          onRequestClose={closeActionSheet}
-        >
-          <View style={styles.actionSheetOverlay}>
-            <Pressable style={styles.actionSheetBackdrop} onPress={closeActionSheet} />
-            <View style={[styles.actionSheetCard, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
+        <MenuBottomSheet visible={actionSheet.visible} onClose={closeActionSheet}>
               <Text style={styles.actionSheetTitle}>{actionSheet.title}</Text>
               {actionSheet.actions.map((action) => (
                 <Pressable
@@ -535,9 +588,7 @@ export default function CommentsSheet({
               ]}>
                 <Text style={styles.actionSheetCancelText}>Vazgeç</Text>
               </Pressable>
-            </View>
-          </View>
-        </Modal>
+            </MenuBottomSheet>
 
         <AppAlert
           visible={feedbackAlert.visible}
@@ -547,11 +598,18 @@ export default function CommentsSheet({
           onClose={closeFeedbackAlert}
         />
       </View>
-    </Modal>
+    </Container>
   );
 }
 
 const styles = StyleSheet.create({
+  editOverlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.28)", justifyContent: "flex-end", padding: 0 ,
+    paddingHorizontal: 0, paddingBottom: 0, alignItems: "stretch",
+  },
+  editCard: { backgroundColor: "#fff", borderRadius: 0, padding: 20, gap: 12 ,
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
+  },
+  editInput: { minHeight: 100, maxHeight: 220, textAlignVertical: "top", borderWidth: 1, borderColor: "#E8EAF0", borderRadius: 12, padding: 12, fontSize: 15, color: "#111827" },
   imageViewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.96)", justifyContent: "center", alignItems: "center" },
   viewerPhoto: { width: "100%", height: "82%" },
   viewerClose: { position: "absolute", right: 18, width: 42, height: 42, borderRadius: 21, backgroundColor: "#333333", justifyContent: "center", alignItems: "center" },
@@ -565,8 +623,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     overflow: "hidden",
   },
   handle: {
@@ -600,24 +658,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 24,
     paddingBottom: 12,
-  },
+   ...EMPTY_LAYOUT },
   emptyWrap: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 20,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     fontSize: 15,
     fontWeight: "600",
     color: "#111827",
-  },
+   ...EMPTY_TITLE },
   emptyText: {
     marginTop: 6,
     fontSize: 13,
     lineHeight: 19,
     textAlign: "center",
     color: "#8A93A3",
-  },
+   ...EMPTY_DESCRIPTION },
   loader: {
     marginTop: 28,
   },
@@ -637,41 +695,16 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 24,
   },
-  actionSheetTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 10,
-  },
-  actionSheetButton: {
-    minHeight: 48,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    justifyContent: "center",
-    backgroundColor: "#F8FAFC",
-    marginTop: 8,
-  },
+  actionSheetTitle: { fontSize: 18, fontWeight: "800", color: "#111827", marginBottom: 10 },
+  actionSheetButton: { minHeight: 48, paddingVertical: 12, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
   actionSheetButtonPressed: {
     opacity: 0.78,
   },
-  actionSheetButtonText: {
-    fontSize: 14.5,
-    fontWeight: "600",
-    color: "#1F2937",
-  },
+  actionSheetButtonText: { fontSize: 15, fontWeight: "600", color: "#111827" },
   actionSheetButtonTextDestructive: {
     color: "#DC2626",
   },
-  actionSheetCancel: {
-    minHeight: 48,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-  },
+  actionSheetCancel: { minHeight: 48, justifyContent: "center", marginTop: 6 },
   actionSheetCancelText: {
     fontSize: 14.5,
     fontWeight: "700",

@@ -1,15 +1,7 @@
+import SearchInput from "../../../app/components/SearchInput";
 import React, { memo, useEffect, useMemo, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Modal from "../../../app/components/AppModal";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../../../../contexts/ThemeContext";
@@ -130,19 +122,13 @@ function MallPickerSheet({
               </View>
             </View>
 
-            <TextInput
+            <SearchInput
               value={query}
               onChangeText={setQuery}
               placeholder="AVM ara"
-              placeholderTextColor={theme.isDark ? "rgba(255,255,255,0.34)" : "#98A2B3"}
-              style={[
-                styles.searchInput,
-                {
-                  color: theme.colors.text,
-                  backgroundColor: theme.isDark ? "#090D12" : "#F9FAFB",
-                  borderColor: theme.isDark ? "rgba(255,255,255,0.08)" : "#E5E7EB",
-                },
-              ]}
+              placeholderTextColor={theme.isDark ? "rgba(255,255,255,0.5)" : undefined}
+              inputStyle={theme.isDark ? { color: theme.colors.text } : undefined}
+              fieldStyle={theme.isDark ? { backgroundColor: "#090D12", borderColor: "rgba(255,255,255,0.12)" } : undefined}
             />
 
             <ScrollView
@@ -284,13 +270,6 @@ const styles = StyleSheet.create({
     height: 34,
     alignItems: "center",
     justifyContent: "center",
-  },
-  searchInput: {
-    minHeight: 48,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    fontSize: 15,
   },
   list: {
     marginTop: 14,

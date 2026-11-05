@@ -1,24 +1,20 @@
+import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
+import { formFieldStyle } from "../src/theme/formInput";
+import { STORY } from '../../modules/stories/theme';
+import { StoryDrawingLayers } from "../../modules/stories/components/StoryDrawing";
+import PlaybackVideo from "../../modules/stories/components/PlaybackVideo";
+import { readStoryComposition } from "../../modules/stories/core/publish";
+import { storyFrameLayout } from "../src/lib/storyLayout";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import MenuBottomSheet from "./MenuBottomSheet";
 import { Ionicons } from "@expo/vector-icons";
-import { VideoView, useVideoPlayer } from "expo-video";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Dimensions,
-  FlatList,
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useWindowDimensions, ActivityIndicator, Animated, AppState, Dimensions, FlatList, Image, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "./AppModal";
 import { PinchGestureHandler } from "react-native-gesture-handler";
 import { getAvatarInitials } from "../src/lib/avatar";
 
-const PRIMARY = "#A34A38";
+const PRIMARY = STORY.brand;
 const SCREEN = Dimensions.get("window");
 const COMMENT_SHEET_HEIGHT = SCREEN.height * 0.72;
 const STORY_OVERLAY_MAX_WIDTH_RATIO = 0.78;
@@ -28,22 +24,6 @@ const STORY_FONT_STYLES = {
   neon: { fontWeight: "700", letterSpacing: 1.2 },
   daktilo: { fontFamily: "Courier" },
 };
-
-function StoryVideoPlayer({ uri, paused }) {
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = false;
-    p.muted = false;
-  });
-
-  useEffect(() => {
-    if (paused) player.pause();
-    else player.play();
-  }, [paused, player]);
-
-  return (
-    <VideoView player={player} style={styles.storyViewerMedia} contentFit="cover" nativeControls={false} />
-  );
-}
 
 function AvatarFallback({ uri, label, style, imageStyle, textStyle, fallbackStyle }) {
   if (uri) {
@@ -67,6 +47,7 @@ export default function StoryViewerModal({
   currentIndex = 0,
   progressToken = "",
   progressDurationMs = 5000,
+  onAdvance,
   currentItem,
   currentMediaUrl,
   paused = false,
@@ -113,43 +94,54 @@ export default function StoryViewerModal({
   onChangeCommentText,
   onSendComment,
 }) {
+  const window = useWindowDimensions();
+  const [viewport, setViewport] = useState(null);
+  const frame = storyFrameLayout(viewport?.width || window.width, viewport?.height || window.height, insets);
   const mediaScale = zoomScale || 1;
   const stageTranslateY = translateY || 0;
-  const activeProgressAnim = useRef(new Animated.Value(0)).current;
+  const [activeProgressAnim] = useState(() => new Animated.Value(0));
   const pausedProgressRef = useRef(0);
   const [progressTrackWidth, setProgressTrackWidth] = useState(0);
   const activeInsightsLoading = insightsTab === "viewers" ? viewersLoading : commentsLoading;
   const activeInsightsData = insightsTab === "viewers" ? viewers : comments;
   const activeInsightsRenderer = insightsTab === "viewers" ? renderViewerItem : renderCommentItem;
   const profilePressDisabled = !onOpenProfile;
+  const [overviewStoryId,setOverviewStoryId]=useState(null);
+  const showOverview=isOwnStory&&overviewStoryId===currentItem?.id;
 
-  const mediaNode = useMemo(() => {
-    if (currentItem?.media_type === "video") {
-      return (
-        <StoryVideoPlayer
-          key={`story-video-${currentItem?.id || "current"}`}
-          uri={encodeURI(currentMediaUrl || "")}
-          paused={paused}
-        />
-      );
-    }
-
-    return (
-      <Image
-        source={
-          currentMediaUrl
-            ? { uri: currentMediaUrl }
-            : require("../assets/images/logo.png")
-        }
-        style={styles.storyViewerMedia}
-        resizeMode="cover"
-      />
-    );
-  }, [currentItem?.id, currentItem?.media_type, currentMediaUrl, paused]);
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
+  const [holding, setHolding] = useState(false);
+  const [readyId, setReadyId] = useState(null);
+  const [failedId, setFailedId] = useState(null);
+  const advanceRef = useRef(onAdvance);
+  const advancedRef = useRef(false);
+  const pressStarted = useRef(0);
+  const isVideo = currentItem?.media_type === "video";
+  const composition = readStoryComposition(currentItem?.caption);
+  const suspended = paused || holding || !appActive || menuOpen || insightsVisible || !visible;
+  useEffect(() => { advanceRef.current = onAdvance; }, [onAdvance]);
+  const advance = useCallback(() => { if (!advancedRef.current) { advancedRef.current = true; advanceRef.current?.(); } }, []);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', value => setAppActive(value === 'active'));
+    return () => subscription.remove();
+  }, []);
+  const mediaNode = isVideo ? (
+    <PlaybackVideo key={currentItem?.id} uri={encodeURI(currentMediaUrl || '')} paused={suspended} muted={composition?.muted}
+      onProgress={value => activeProgressAnim.setValue(value)} onEnd={advance} onError={() => setFailedId(currentItem?.id)} />
+  ) : (
+    <Image key={currentItem?.id} source={currentMediaUrl ? { uri: currentMediaUrl } : require('../assets/images/logo.png')}
+      style={styles.storyViewerMedia} resizeMode="contain" onLoad={() => setReadyId(currentItem?.id)} onError={() => setFailedId(currentItem?.id)} />
+  );
 
   const mediaContent = (
     <Animated.View style={[styles.storyZoomSurface, { transform: [{ scale: mediaScale }] }]}>
       {mediaNode}
+      <StoryDrawingLayers layers={composition?.layers || []} />
+      {composition?.layers?.filter(layer => layer.type === "text").map(layer => <Text key={layer.id} style={{ position: 'absolute', left: (layer.x || 0) / 1080 * frame.width, top: (layer.y || 0) / 1920 * frame.height,
+        maxWidth: '84%', color: layer.color || '#fff', fontFamily: layer.fontFamily || undefined, fontWeight: layer.fontFamily ? '400' : '700',
+        fontSize: (layer.fontSize || 72) * frame.width / 1080, lineHeight: (layer.fontSize || 72) * 1.3 * frame.width / 1080,
+        paddingHorizontal: 24 * frame.width / 1080, paddingVertical: 12 * frame.width / 1080, textAlign: 'center', transform: [{ scale: layer.scale || 1 }, { rotate: `${layer.rotation || 0}rad` }] }}>{layer.text}</Text>)}
+      {failedId === currentItem?.id && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#18151B' }]}><Text style={{ color: '#fff' }}>Medya yüklenemedi. Geçmek için dokun.</Text></View>}
       {overlayTexts.length > 0 ? (
         <View pointerEvents="none" style={styles.storyOverlayLayer}>
           {overlayTexts.map((item, index) => {
@@ -188,33 +180,25 @@ export default function StoryViewerModal({
   useEffect(() => {
     activeProgressAnim.stopAnimation();
     pausedProgressRef.current = 0;
+    advancedRef.current = false;
     activeProgressAnim.setValue(0);
-  }, [activeProgressAnim, progressToken, visible]);
+  }, [activeProgressAnim, currentItem?.id, progressToken, visible]);
 
   useEffect(() => {
-    if (!visible) return;
-
-    if (paused) {
-      activeProgressAnim.stopAnimation((value) => {
-        pausedProgressRef.current = value || 0;
-      });
+    if (isVideo || readyId !== currentItem?.id || failedId === currentItem?.id) return;
+    if (suspended) {
+      activeProgressAnim.stopAnimation(value => { pausedProgressRef.current = value || 0; });
       return;
     }
-
     const remaining = Math.max(0, 1 - pausedProgressRef.current);
-    if (!remaining || !progressDurationMs) return;
-
-    activeProgressAnim.setValue(pausedProgressRef.current);
-    Animated.timing(activeProgressAnim, {
-      toValue: 1,
-      duration: Math.max(16, Math.round(progressDurationMs * remaining)),
-      useNativeDriver: false,
-    }).start();
-  }, [activeProgressAnim, paused, progressDurationMs, visible]);
+    const animation = Animated.timing(activeProgressAnim, { toValue: 1, duration: Math.max(16, Math.round(progressDurationMs * remaining)), useNativeDriver: false });
+    animation.start(({ finished }) => { if (finished) advance(); });
+    return () => { activeProgressAnim.stopAnimation(value => { pausedProgressRef.current = value || 0; }); };
+  }, [activeProgressAnim, suspended, progressDurationMs, readyId, failedId, currentItem?.id, isVideo, advance]);
 
   return (
-    <Modal visible={visible} transparent={false} animationType="none" onRequestClose={onRequestClose}>
-      <View style={styles.storyViewerRoot}>
+    <Modal visible={visible} transparent={false} animationType="none" onRequestClose={menuOpen ? onCloseMenu : onRequestClose}>
+      <View style={styles.storyViewerRoot} onLayout={({ nativeEvent: { layout } }) => setViewport(previous => previous?.width === layout.width && previous?.height === layout.height ? previous : layout)}>
         <Animated.View
           style={[styles.storyViewerContent, { transform: [{ translateY: stageTranslateY }] }]}
           {...(panHandlers || {})}
@@ -224,8 +208,9 @@ export default function StoryViewerModal({
               style={[
                 styles.storyViewerFrame,
                 {
-                  marginTop: Math.max((insets?.top || 0) + 6, 18),
-                  marginBottom: Math.max((insets?.bottom || 0) + 18, 18),
+                  ...frame,
+                  position: "absolute",
+                  flex: undefined,
                 },
               ]}
             >
@@ -241,9 +226,9 @@ export default function StoryViewerModal({
                 ) : (
                   mediaContent
                 )}
-                {visibleCaption ? (
+                {(composition ? composition.caption : visibleCaption) ? (
                   <View style={styles.storyViewerCaptionWrap}>
-                    <Text style={styles.storyViewerCaption}>{visibleCaption}</Text>
+                    <Text style={styles.storyViewerCaption}>{composition ? composition.caption : visibleCaption}</Text>
                   </View>
                 ) : null}
               </View>
@@ -317,10 +302,10 @@ export default function StoryViewerModal({
                     </View>
                   </TouchableOpacity>
                   <View style={styles.storyViewerHeaderActions}>
-                    <TouchableOpacity style={styles.storyViewerMenuButton} onPress={onOpenMenu}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Hikâye seçenekleri" style={styles.storyViewerMenuButton} onPress={onOpenMenu}>
                       <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.storyViewerClose} onPress={onRequestClose}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Hikâyeyi kapat" style={styles.storyViewerClose} onPress={onRequestClose}>
                       <Ionicons name="close" size={24} color="#fff" />
                     </TouchableOpacity>
                   </View>
@@ -330,39 +315,15 @@ export default function StoryViewerModal({
               <Pressable
                 style={styles.storyViewerTouchRow}
                 pointerEvents={menuOpen || touchDisabled ? "none" : "auto"}
-                onPressIn={onPressIn}
-                onPressOut={onPressOut}
-                onPress={onTap}
+                onPressIn={() => { pressStarted.current = Date.now(); setHolding(true); onPressIn?.(); }}
+                onPressOut={() => { setHolding(false); onPressOut?.(); }}
+                onPress={event => { if (Date.now() - pressStarted.current < 250) onTap?.({ nativeEvent: { ...event.nativeEvent, layout: { width: frame.width } } }); }}
               >
                 <View style={styles.storyViewerTouchZone} />
                 <View style={styles.storyViewerTouchZone} />
               </Pressable>
 
-              {menuOpen ? (
-                <View style={styles.storyMenuOverlay}>
-                  <Pressable style={styles.storyMenuBackdrop} onPress={onCloseMenu} />
-                  <View style={styles.storyMenuCard}>
-                    {isOwnStory ? (
-                      <TouchableOpacity style={styles.storyMenuItem} disabled={menuBusy} onPress={onDelete}>
-                        <Text style={[styles.storyMenuItemText, styles.storyMenuDangerText]}>
-                          {menuBusy ? "Siliniyor..." : "Hikayeyi Sil"}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity style={styles.storyMenuItem} disabled={menuBusy} onPress={onReport}>
-                        <Text style={styles.storyMenuItemText}>Şikayet Et</Text>
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity
-                      style={[styles.storyMenuItem, styles.storyMenuCancel]}
-                      disabled={menuBusy}
-                      onPress={onCloseMenu}
-                    >
-                      <Text style={styles.storyMenuCancelText}>Vazgeç</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : null}
+
             </View>
 
             <View
@@ -387,7 +348,7 @@ export default function StoryViewerModal({
                     onPress={() => onOpenInsights?.("comments")}
                   >
                     <Ionicons name="chatbubble-outline" size={18} color="#fff" />
-                    <Text style={styles.storyViewerBottomText}>{commentsCount}</Text>
+                    <Text style={styles.storyViewerBottomText}>Yorum yaz…</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.storyViewerBottomChip} activeOpacity={0.9} onPress={onToggleLike}>
                     <Ionicons
@@ -401,43 +362,44 @@ export default function StoryViewerModal({
               )}
             </View>
 
-            <Modal transparent animationType="fade" visible={insightsVisible} onRequestClose={onCloseInsights}>
+            <Modal transparent animationType="slide" visible={insightsVisible} onRequestClose={onCloseInsights} avoidKeyboard>
               <View style={styles.storyViewersOverlay}>
                 <TouchableOpacity style={styles.storyViewersBackdrop} activeOpacity={1} onPress={onCloseInsights} />
-                <View style={styles.storyViewersSheet}>
+                <View style={[styles.storyViewersSheet,{height:Math.min(COMMENT_SHEET_HEIGHT,window.height-(insets?.top||0)-24)}]}>
                   <View style={styles.commentDragArea}>
                     <View style={styles.commentHandle} />
                     <View style={styles.commentHeader}>
                       <Text style={styles.commentTitle}>
-                        {insightsTab === "comments" ? "Yorumlar" : "Görüntüleyenler"}
+                        {showOverview?"İstatistikler":insightsTab === "comments" ? "Yorumlar" : "Görüntüleyenler"}
                       </Text>
-                      <TouchableOpacity onPress={onCloseInsights}>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Listeyi kapat" style={{width:44,height:44,alignItems:"center",justifyContent:"center"}} onPress={onCloseInsights}>
                         <Ionicons name="close" size={20} color="#6b7280" />
                       </TouchableOpacity>
                     </View>
                     {isOwnStory ? (
                       <View style={styles.storyInsightTabs}>
+                        <TouchableOpacity accessibilityRole="tab" accessibilityLabel="Story istatistikleri" accessibilityState={{selected:showOverview}} style={[styles.storyInsightTab,showOverview&&styles.storyInsightTabActive]} onPress={()=>setOverviewStoryId(currentItem?.id)}><Text style={[styles.storyInsightTabText,showOverview&&styles.storyInsightTabTextActive]}>Özet</Text></TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.storyInsightTab, insightsTab === "comments" && styles.storyInsightTabActive]}
-                          onPress={() => onChangeInsightsTab?.("comments")}
+                          style={[styles.storyInsightTab, !showOverview&&insightsTab === "comments" && styles.storyInsightTabActive]}
+                          onPress={() => {setOverviewStoryId(null);onChangeInsightsTab?.("comments");}}
                         >
                           <Text
                             style={[
                               styles.storyInsightTabText,
-                              insightsTab === "comments" && styles.storyInsightTabTextActive,
+                              !showOverview&&insightsTab === "comments" && styles.storyInsightTabTextActive,
                             ]}
                           >
                             Yorumlar
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.storyInsightTab, insightsTab === "viewers" && styles.storyInsightTabActive]}
-                          onPress={() => onChangeInsightsTab?.("viewers")}
+                          style={[styles.storyInsightTab, !showOverview&&insightsTab === "viewers" && styles.storyInsightTabActive]}
+                          onPress={() => {setOverviewStoryId(null);onChangeInsightsTab?.("viewers");}}
                         >
                           <Text
                             style={[
                               styles.storyInsightTabText,
-                              insightsTab === "viewers" && styles.storyInsightTabTextActive,
+                              !showOverview&&insightsTab === "viewers" && styles.storyInsightTabTextActive,
                             ]}
                           >
                             Görüntüleyenler
@@ -446,12 +408,15 @@ export default function StoryViewerModal({
                       </View>
                     ) : null}
                     <Text style={styles.storyViewersCountText}>
+                      {showOverview?'Bu hikâyenin etkileşimleri':
+                      <>
                       {insightsTab === "comments"
                         ? `${comments.length} yorum`
                         : `${viewers.length} kişi görüntüledi`}
+                      </>}
                     </Text>
                   </View>
-                  {activeInsightsLoading ? (
+                  {showOverview ? <View style={styles.storyOverview}>{[['Görüntüleyenler',currentItem?.viewers_count??viewers.length,'eye-outline'],['Beğeni',likesCount,'heart-outline'],['Yorum',commentsCount,'chatbubble-outline']].map(([label,value,icon])=><View key={label} style={styles.storyOverviewRow}><Ionicons name={icon} size={22} color={STORY.brand}/><Text style={styles.storyOverviewLabel}>{label}</Text><Text style={styles.storyOverviewValue}>{value}</Text></View>)}</View> : activeInsightsLoading ? (
                     <ActivityIndicator style={{ marginTop: 16 }} color={PRIMARY} />
                   ) : (
                     <>
@@ -484,13 +449,13 @@ export default function StoryViewerModal({
                               textStyle={styles.commentInputAvatarText}
                             />
                             <TextInput
-                              style={styles.commentInput}
-                              placeholder="Hikaye yorumun..."
+                              style={formFieldStyle(styles.commentInput, false)}
+                              accessibilityLabel="Hikâye yorumun" placeholder="Bir yorum yaz…"
                               placeholderTextColor="#9ca3af"
                               value={commentText}
                               onChangeText={onChangeCommentText}
                             />
-                            <TouchableOpacity style={styles.commentSend} onPress={onSendComment}>
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yorumu gönder" disabled={!commentText.trim()} style={[styles.commentSend,!commentText.trim()&&{opacity:.4}]} onPress={onSendComment}>
                               <Ionicons name="send" size={16} color="#fff" />
                             </TouchableOpacity>
                           </View>
@@ -503,12 +468,36 @@ export default function StoryViewerModal({
             </Modal>
           </View>
         </Animated.View>
+              <MenuBottomSheet surfaceStyle={{backgroundColor:STORY.panel}} titleStyle={{color:STORY.ink}} handleStyle={{backgroundColor:STORY.line}} inline visible={visible && menuOpen} onClose={onCloseMenu} title="Hikâye Seçenekleri">
+                    {isOwnStory ? (
+                      <TouchableOpacity style={styles.storyMenuItem} disabled={menuBusy} onPress={onDelete}>
+                        <Text style={[styles.storyMenuItemText, styles.storyMenuDangerText]}>
+                          {menuBusy ? "Siliniyor..." : "Hikâyeyi sil"}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity style={styles.storyMenuItem} disabled={menuBusy} onPress={onReport}>
+                        <Text style={styles.storyMenuItemText}>Bildir</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.storyMenuItem, styles.storyMenuCancel]}
+                      disabled={menuBusy}
+                      onPress={onCloseMenu}
+                    >
+                      <Text style={styles.storyMenuCancelText}>Vazgeç</Text>
+                    </TouchableOpacity>
+                  </MenuBottomSheet>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  storyOverview:{paddingVertical:12},
+  storyOverviewRow:{minHeight:76,flexDirection:'row',alignItems:'center',gap:14,borderBottomWidth:1,borderColor:STORY.line},
+  storyOverviewLabel:{flex:1,fontSize:14,color:STORY.muted},
+  storyOverviewValue:{fontSize:27,fontWeight:'500',color:STORY.ink},
   avatarFallbackBase: {
     alignItems: "center",
     justifyContent: "center",
@@ -521,7 +510,7 @@ const styles = StyleSheet.create({
   },
   storyViewerRoot: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: STORY.media,
   },
   storyViewerContent: {
     flex: 1,
@@ -529,14 +518,14 @@ const styles = StyleSheet.create({
   },
   storyViewerStage: {
     flex: 1,
-    paddingHorizontal: 6,
+    paddingHorizontal: 0,
   },
   storyViewerFrame: {
     flex: 1,
     position: "relative",
     overflow: "hidden",
-    borderRadius: 28,
-    backgroundColor: "#0a0f18",
+    borderRadius: 0,
+    backgroundColor: STORY.media,
   },
   storyViewerTopSafe: {
     position: "absolute",
@@ -619,7 +608,7 @@ const styles = StyleSheet.create({
   },
   storyViewerName: {
     color: "#fff",
-    fontWeight: "700",
+    fontWeight: "600",
     fontSize: 14,
   },
   storyViewerMetaText: {
@@ -633,27 +622,33 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     marginLeft: 6,
-    backgroundColor: "#22c55e",
+    backgroundColor: CLOSE_FRIENDS.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   storyViewerClose: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
+    borderRadius:22,
+    backgroundColor:STORY.glass,
     alignItems: "center",
     justifyContent: "center",
   },
   storyViewerMenuButton: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
+    borderRadius:22,
+    backgroundColor:STORY.glass,
     alignItems: "center",
     justifyContent: "center",
   },
   storyMenuOverlay: {
     ...StyleSheet.absoluteFill,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0, backgroundColor: "rgba(15,23,42,0.28)",
   },
   storyMenuBackdrop: {
     ...StyleSheet.absoluteFill,
@@ -661,37 +656,25 @@ const styles = StyleSheet.create({
   },
   storyMenuCard: {
     width: "100%",
-    maxWidth: 280,
+    maxWidth: 560,
     backgroundColor: "#fff",
-    borderRadius: 22,
+    borderRadius: 0,
     paddingTop: 10,
-    paddingBottom: 8,
+    paddingBottom: 36,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.14,
+    shadowOpacity: 0,
     shadowRadius: 22,
-    elevation: 10,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, marginBottom: 0,
   },
-  storyMenuItem: {
-    minHeight: 54,
-    paddingHorizontal: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  storyMenuItemText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#111827",
-  },
+  storyMenuItem: { minHeight: 48, paddingVertical: 12, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: STORY.line },
+  storyMenuItemText: { fontSize: 15, fontWeight: "600", color: STORY.ink },
   storyMenuDangerText: {
-    color: "#dc2626",
+    color: STORY.danger,
   },
-  storyMenuCancel: {
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-    marginTop: 6,
-    paddingTop: 14,
-  },
+  storyMenuCancel: { minHeight: 48, justifyContent: "center", marginTop: 6 },
   storyMenuCancelText: {
     fontSize: 15,
     fontWeight: "700",
@@ -700,8 +683,8 @@ const styles = StyleSheet.create({
   storyViewerMediaWrap: {
     ...StyleSheet.absoluteFill,
     overflow: "hidden",
-    borderRadius: 28,
-    backgroundColor: "#000000",
+    borderRadius: 0,
+    backgroundColor: STORY.media,
   },
   storyZoomSurface: {
     flex: 1,
@@ -759,7 +742,7 @@ const styles = StyleSheet.create({
     zIndex: 18,
     paddingHorizontal: 12,
     paddingTop: 6,
-    backgroundColor: "#000000",
+    backgroundColor: STORY.media,
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 10,
@@ -768,7 +751,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(7,12,18,0.78)",
+    backgroundColor: STORY.glass,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.10)",
     paddingHorizontal: 14,
@@ -789,7 +772,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#e5e7eb",
+    backgroundColor: STORY.line,
     alignSelf: "center",
     marginBottom: 8,
   },
@@ -806,11 +789,11 @@ const styles = StyleSheet.create({
   commentTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#1f2937",
+    color: STORY.ink,
   },
   storyViewersCountText: {
     fontSize: 13,
-    color: "#6B7280",
+    color: STORY.muted,
     paddingBottom: 8,
   },
   storyViewersOverlay: {
@@ -823,7 +806,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.32)",
   },
   storyViewersSheet: {
-    backgroundColor: "#fff",
+    backgroundColor: STORY.panel,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 16,
@@ -840,12 +823,12 @@ const styles = StyleSheet.create({
   },
   storyViewersList: {
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 110,
   },
   storyInsightTabs: {
     flexDirection: "row",
     gap: 8,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: STORY.soft,
     borderRadius: 999,
     padding: 4,
     marginBottom: 10,
@@ -858,12 +841,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   storyInsightTabActive: {
-    backgroundColor: "#20242C",
+    backgroundColor: STORY.brand,
   },
   storyInsightTabText: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#6B7280",
+    color: STORY.muted,
     letterSpacing: -0.2,
   },
   storyInsightTabTextActive: {
@@ -871,11 +854,11 @@ const styles = StyleSheet.create({
   },
   storyViewersEmpty: {
     textAlign: "center",
-    color: "#6B7280",
+    color: STORY.muted,
     paddingTop: 28,
     fontSize: 14,
     fontWeight: "600",
-  },
+   ...EMPTY_DESCRIPTION },
   commentComposerWrap: {
     position: "absolute",
     left: 16,
@@ -883,7 +866,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: "#EEF0F3",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: STORY.panel,
   },
   storyComposerWrap: {},
   commentInputRow: {
@@ -904,18 +887,19 @@ const styles = StyleSheet.create({
   },
   commentInput: {
     flex: 1,
+    minHeight:44,
     borderWidth: 1,
     borderColor: "#ead9d3",
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: "#111827",
+    color: STORY.ink,
     backgroundColor: "#fff",
   },
   commentSend: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center",

@@ -1,9 +1,14 @@
+import { EMPTY_TITLE } from "../src/theme/emptyState";
+import FeedPostCard from "../components/FeedPostCard";
+
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
+  Animated,
+  RefreshControl,
+
   ScrollView,
   StyleSheet,
   Text,
@@ -12,20 +17,24 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import ProfilePostTabs from "../components/ProfilePostTabs";
+import { useFeedHeaderScroll } from "../src/hooks/useFeedHeaderScroll";
 import apiClient from "../src/lib/apiClient";
-import { API_CONFIG } from "../src/config/api";
+
 import { getPostCategoryLabel } from "../src/lib/postClassification";
 
-const resolveAvatarUrl = (user) => {
-  const raw = user?.profile_image || user?.avatar_url;
-  if (!raw) return null;
-  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-  return `${API_CONFIG.FRONT_URL}${String(raw).replace(/^\/?/, "")}`;
-};
 
-const BG = "#F6F7F9";
+
+const BG = "#FFFFFF";
 const PRIMARY = "#A34A38";
-const CATEGORIES = ["Hepsi", "Düşünceler", "Şiirler", "Gönderiler", "Kitap Notları", "Ses"];
+const CATEGORIES = [
+  { key: "all", label: "Hepsi" },
+  { key: "thoughts", label: "Düşünceler" },
+  { key: "poems", label: "Şiirler" },
+  { key: "posts", label: "Gönderiler", icons: ["images-outline", "images"] },
+  { key: "books", label: "Kitap Notları" },
+  { key: "audio", label: "Ses" },
+];
 
 const normalizeList = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -37,21 +46,21 @@ const normalizeList = (raw) => {
   return [];
 };
 
-const formatCompact = (n) => {
-  const value = Number(n || 0);
-  if (value >= 1000) return `${(value / 1000).toFixed(1).replace(".0", "")}k`;
-  return String(value);
-};
+
 
 export default function DiscoverLikedScreen() {
-  const [activeCategory, setActiveCategory] = useState(0);
+  const [activeCategory, setActiveCategory] = useState("all");
   const [loading, setLoading] = useState(true);
   const [posts, setPosts] = useState([]);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      setLoading(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
+  const scrollRef = useRef(null);
+  const mounted = useRef(false);
+  const feedHeader = useFeedHeaderScroll(activeCategory);
+
+  const load = useCallback(async () => {
+
       try {
         const { data } = await apiClient.get("/posts", {
           params: { per_page: 40, feed_scope: "discover", public_only: 1 },
@@ -71,43 +80,64 @@ export default function DiscoverLikedScreen() {
             category: getPostCategoryLabel(post),
           }))
           .sort((a, b) => Number(b?.likes_count || 0) - Number(a?.likes_count || 0));
-        if (mounted) setPosts(normalized);
+        if (mounted.current) {
+          setPosts(normalized);
+          setError(false);
+        }
       } catch {
-        if (mounted) setPosts([]);
+        if (mounted.current) setError(true);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
   }, []);
 
+  useEffect(() => {
+    mounted.current = true;
+    // State updates in load run after the asynchronous API request completes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    return () => { mounted.current = false; };
+  }, [load]);
+
+  const refresh = () => {
+    setRefreshing(true);
+    load();
+  };
+
   const filtered = useMemo(() => {
-    if (activeCategory === 0) return posts;
-    return posts.filter((item) => item.category === CATEGORIES[activeCategory]);
+    if (activeCategory === "all") return posts;
+    const category = CATEGORIES.find((item) => item.key === activeCategory);
+    return posts.filter((item) => item.category === category?.label);
   }, [activeCategory, posts]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <View style={styles.container}>
-        <AppHeader title="En Çok Beğenilenler" showBack onBackPress={() => router.back()} backgroundColor="#FFFFFF" />
-
-        <View style={styles.tabsWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
-            {CATEGORIES.map((category, index) => (
-              <TouchableOpacity
-                key={category}
-                onPress={() => setActiveCategory(index)}
-                style={[styles.tabBtn, activeCategory === index ? styles.tabBtnActive : null]}
-              >
-                <Text style={[styles.tabText, activeCategory === index ? styles.tabTextActive : null]}>
-                  {category}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+        <View style={styles.headerWrap}>
+          <Animated.View style={feedHeader.style}>
+            <AppHeader
+              title="En Çok Beğenilenler"
+              showBack
+              onBackPress={() => router.back()}
+              bordered={false}
+              contentStyle={styles.headerContent}
+              leftSlotStyle={styles.headerSlot}
+              rightSlotStyle={styles.headerSlot}
+            />
+          </Animated.View>
+          <ProfilePostTabs
+            centered
+            tabs={CATEGORIES}
+            activeTab={activeCategory}
+            onChange={(key) => {
+              if (key === activeCategory) return;
+              scrollRef.current?.scrollTo({ y: 0, animated: false });
+              setActiveCategory(key);
+            }}
+          />
         </View>
 
         {loading ? (
@@ -115,60 +145,26 @@ export default function DiscoverLikedScreen() {
             <ActivityIndicator color={PRIMARY} />
           </View>
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-            {filtered.map((item) => (
-              <TouchableOpacity
-                key={String(item.id)}
-                activeOpacity={0.88}
-                onPress={() => router.push({ pathname: "/post/detail", params: { id: String(item.id) } })}
-                style={styles.card}
-              >
-                <View style={styles.cardHeader}>
-                  {resolveAvatarUrl(item?.user) ? (
-                    <Image
-                      source={{ uri: resolveAvatarUrl(item?.user) }}
-                      style={styles.avatar}
-                    />
-                  ) : (
-                    <View style={[styles.avatar, { backgroundColor: `${PRIMARY}18` }]}>
-                      <Text style={styles.avatarText}>
-                        {String(item?.user?.name || "K").slice(0, 2).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.name}>{item?.user?.name || "Kullanıcı"}</Text>
-                    <Text style={styles.role}>{item?.category}</Text>
-                  </View>
-                  <View style={styles.typePill}>
-                    <Text style={styles.typePillText}>{item?.category}</Text>
-                  </View>
-                </View>
-
-                {item?.title ? <Text style={styles.title}>{item.title}</Text> : null}
-                <Text style={styles.body} numberOfLines={3}>
-                  {item?.caption || "İçerik detayını görmek için dokun."}
-                </Text>
-
-                <View style={styles.cardFooter}>
-                  <View style={styles.metricsRow}>
-                    <View style={styles.metric}>
-                      <MaterialIcons name="favorite" size={18} color={PRIMARY} />
-                      <Text style={styles.metricStrong}>{formatCompact(item?.likes_count)}</Text>
-                    </View>
-                    <View style={styles.metric}>
-                      <MaterialIcons name="chat-bubble-outline" size={16} color="#94a3b8" />
-                      <Text style={styles.metricText}>{Number(item?.comments_count || 0)}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.readBtn}>
-                    <Text style={styles.readBtnText}>Devamını Oku</Text>
-                  </View>
-                </View>
+          <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}
+            ref={scrollRef}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.content}
+            onScroll={({ nativeEvent }) => feedHeader.onScroll(nativeEvent)}
+            scrollEventThrottle={16}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={PRIMARY} />}
+          >
+            {error ? (
+              <TouchableOpacity style={styles.errorState} onPress={refresh} accessibilityRole="button">
+                <Text style={styles.emptyTitle}>İçerikler yüklenemedi. Tekrar dene.</Text>
               </TouchableOpacity>
+            ) : null}
+            {filtered.map((item) => (
+              <FeedPostCard onMediaCommentCountChange={(id, delta) => setPosts(items => items.map(item => String(item.id) === String(id) ? { ...item, comments_count: Math.max(0, Number(item.comments_count || 0) + delta) } : item))} mediaPosts={filtered} key={String(item.id)} post={item}
+                onProfilePress={() => router.push({ pathname: "/appointment/detail", params: { id: String(item?.user?.id || item?.user_id) } })}
+              />
             ))}
 
-            {!filtered.length ? (
+            {!filtered.length && !error ? (
               <View style={styles.centerState}>
                 <MaterialIcons name="favorite-border" size={52} color="#CBD5E1" />
                 <Text style={styles.emptyTitle}>Henüz içerik yok</Text>
@@ -184,158 +180,16 @@ export default function DiscoverLikedScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BG },
   container: { flex: 1, backgroundColor: BG },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1e293b",
-  },
-  tabsWrap: {
-    borderBottomWidth: 1,
-    borderBottomColor: `${PRIMARY}15`,
-  },
-  tabsRow: {
-    paddingHorizontal: 16,
-  },
-  tabBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderBottomWidth: 2,
-    borderBottomColor: "transparent",
-  },
-  tabBtnActive: {
-    borderBottomColor: PRIMARY,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#94a3b8",
-  },
-  tabTextActive: {
-    color: PRIMARY,
-    fontWeight: "700",
-  },
+  headerWrap: { backgroundColor: BG, zIndex: 20 },
+  headerContent: { minHeight: 52, height: 52 },
+  headerSlot: { minHeight: 52 },
   content: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 40,
+    flexGrow: 1,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}08`,
-    padding: 16,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 12,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    color: PRIMARY,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  name: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#1e293b",
-  },
-  role: {
-    fontSize: 10,
-    color: "#94a3b8",
-    marginTop: 1,
-  },
-  typePill: {
-    backgroundColor: `${PRIMARY}12`,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 99,
-  },
-  typePillText: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: PRIMARY,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1e293b",
-    marginBottom: 6,
-  },
-  body: {
-    fontSize: 13,
-    color: "#64748b",
-    lineHeight: 20,
-    marginBottom: 14,
-  },
-  cardFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  metricsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-  metric: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  metricStrong: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#1e293b",
-  },
-  metricText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#64748b",
-  },
-  readBtn: {
-    backgroundColor: PRIMARY,
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: 99,
-  },
-  readBtnText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#fff",
-  },
+  errorState: { alignItems: "center", padding: 20 },
   centerState: {
     flex: 1,
     alignItems: "center",
@@ -347,5 +201,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     color: "#94a3b8",
-  },
+   ...EMPTY_TITLE },
 });

@@ -1,19 +1,11 @@
+import AppHeader from "../components/AppHeader";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { Picker } from "@react-native-picker/picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Dimensions,
-  FlatList,
-  Linking,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from "react-native";
+import { ActivityIndicator, Dimensions, FlatList, Linking, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { Swipeable } from "react-native-gesture-handler";
 import EducationForm from "../components/EducationForm";
 import Header from "../components/Header";
@@ -175,14 +167,7 @@ export default function EducationsScreen() {
           <Pressable style={styles.overlay} onPress={() => setVisible(false)} />
 
           <View style={[styles.modal, {height : Dimensions.get('window').height / 3 * 2}]}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
-              {selected ? "Eğitimi Düzenle" : "Eğitim Ekle"}
-            </Text>
-            <TouchableOpacity onPress={() => setVisible(false)}>
-              <Ionicons name="close" size={24} />
-            </TouchableOpacity>
-          </View>
+          <AppHeader title={selected ? "Eğitimi Düzenle" : "Eğitim Ekle"} showBack onBackPress={() => setVisible(false)} />
 
           <EducationForm
             data={selected}
@@ -321,7 +306,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#999",
     marginTop: 60,
-  },
+   ...EMPTY_DESCRIPTION },
 
   addBtn: {
     position: "absolute",
@@ -355,8 +340,8 @@ const styles = StyleSheet.create({
   modal: {
     backgroundColor: "#F7F7F7",
     paddingTop: 12,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     position: "relative",
   },
 
@@ -389,8 +374,8 @@ const styles = StyleSheet.create({
   departmentSheet: {
     backgroundColor: "#fff",
     padding: 16,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingBottom: 28,
   },
   sheetTitle: {

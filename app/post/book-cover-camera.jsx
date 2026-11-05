@@ -1,3 +1,4 @@
+import AppHeader from "../components/AppHeader";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { BlurView } from "expo-blur";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -172,13 +173,7 @@ export default function BookCoverCameraScreen() {
         </Text>
       </View>
 
-      <SafeAreaView style={styles.topBar} edges={["top"]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-          <Ionicons name="close" size={26} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Kapak Çek</Text>
-        <View style={{ width: 44 }} />
-      </SafeAreaView>
+      <AppHeader title="Kapak Çek" showBack onBackPress={() => router.back()} safeTop style={{ position: "absolute", top: 0, left: 0, right: 0 }} />
 
       <SafeAreaView style={styles.bottomBar} edges={["bottom"]}>
         <TouchableOpacity

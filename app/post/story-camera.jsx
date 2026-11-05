@@ -1,24 +1,27 @@
+import { StatusBar } from "expo-status-bar";
+import { storyCameraLayout } from "../src/lib/storyLayout";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Dimensions,
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useWindowDimensions, PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import MediaZoomView from "../../Story/MediaZoomView";
+import StoryComposerScreen from "../../modules/stories/next/app/StoryComposerScreen";
+import { isStoriesNextEnabled, resolveStoryExperience } from "../../modules/stories/next/navigation/featureFlag";
+
+export default function StoryCameraEntry() {
+  const params = useLocalSearchParams();
+  return resolveStoryExperience(isStoriesNextEnabled(), params) === "next"
+    ? <StoryComposerScreen />
+    : <LegacyStoryCameraScreen />;
+}
 
 const PRIMARY = "#A34A38";
-const SCREEN_WIDTH = Dimensions.get("window").width;
-const STAGE_WIDTH = SCREEN_WIDTH - 16;
 
 const GRID_OPTIONS = [
   { key: "off", label: "Tekli", count: 1, cells: [] },
@@ -91,8 +94,11 @@ const nextEmptySlot = (items, count, current) => {
   return -1;
 };
 
-export default function StoryCameraScreen() {
+function LegacyStoryCameraScreen() {
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const [viewport, setViewport] = useState(null);
+  const { frame, controls } = storyCameraLayout(viewport?.width || window.width, viewport?.height || window.height, insets);
   const cameraRef = useRef(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState("back");
@@ -183,12 +189,17 @@ export default function StoryCameraScreen() {
     if (busy || !cameraRef.current) return;
     setBusy(true);
     try {
-      const photo = await cameraRef.current.takePictureAsync({
+      let photo = await cameraRef.current.takePictureAsync({
         quality: 0.85,
         skipProcessing: false,
         mirror: facing === "front",
       });
       if (!photo?.uri) return;
+      // Camera processing resolves sensor/EXIF orientation. Re-encode without
+      // rotating again so portrait captures remain portrait in the editor/upload.
+      photo = await ImageManipulator.manipulateAsync(photo.uri, [], {
+        compress: 0.9, format: ImageManipulator.SaveFormat.JPEG,
+      });
 
       if (activeGrid.count > 1) {
         commitGridAsset(photo);
@@ -291,7 +302,7 @@ export default function StoryCameraScreen() {
 
   if (!permission.granted) {
     return (
-      <SafeAreaView style={styles.permissionScreen} edges={["top", "bottom"]}>
+      <SafeAreaView style={styles.permissionScreen} edges={["top"]}>
         <View style={styles.permissionCard}>
           <Ionicons name="camera-outline" size={38} color="#fff" />
           <Text style={styles.permissionTitle}>Kamera izni gerekli</Text>
@@ -312,9 +323,10 @@ export default function StoryCameraScreen() {
   const rootPanHandlers = activeGrid.count > 1 ? {} : swipeUpResponder.panHandlers;
 
   return (
-    <View style={styles.screen} {...rootPanHandlers}>
+    <View style={styles.screen} onLayout={({ nativeEvent: { layout } }) => setViewport(previous => previous?.width === layout.width && previous?.height === layout.height ? previous : layout)} {...rootPanHandlers}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View style={styles.stageShell}>
-        <View style={styles.stageFrame}>
+        <View style={[styles.stageFrame, frame]}>
           {activeGrid.count > 1 ? (
             activeCell && !activeSlotFilled ? (
               <CameraView
@@ -425,20 +437,14 @@ export default function StoryCameraScreen() {
         </View>
       </View>
 
-      <SafeAreaView
-        style={styles.overlay}
-        edges={["top", "bottom"]}
-        pointerEvents="box-none"
-      >
-        <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 8) }]}>
-          <View style={styles.leftRail}>
-            <Pressable style={styles.topIconBtn} onPress={() => router.back()}>
-              <Ionicons name="close" size={24} color="#fff" />
-            </Pressable>
-
-            <View style={styles.gridMenuWrap}>
-              <TouchableOpacity style={styles.topIconBtn} onPress={() => setGridMenuOpen((prev) => !prev)} activeOpacity={0.88}>
-                <Ionicons name="grid-outline" size={18} color="#FFFFFF" />
+      <View style={styles.overlay} pointerEvents="box-none">
+        <View style={[styles.topBar, { position: "absolute", top: frame.top + 12, left: frame.left, width: frame.width }]} pointerEvents="box-none">
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Geri" style={styles.topIconBtn} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
+          </TouchableOpacity>
+          <View style={styles.gridMenuWrap}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Kolaj düzenini seç" accessibilityState={{ expanded: gridMenuOpen }} style={styles.topIconBtn} onPress={() => setGridMenuOpen((prev) => !prev)} activeOpacity={0.88}>
+                <Ionicons name="grid-outline" size={22} color="#FFFFFF" />
               </TouchableOpacity>
 
               {gridMenuOpen ? (
@@ -462,10 +468,9 @@ export default function StoryCameraScreen() {
                 </View>
               ) : null}
             </View>
-          </View>
         </View>
 
-        <View style={styles.footer} pointerEvents="box-none">
+        <View style={[styles.footer, controls]} pointerEvents="box-none">
           <View style={styles.footerSide}>
             <TouchableOpacity style={styles.utilityAction} onPress={openGallery} disabled={busy} activeOpacity={0.88}>
               <Ionicons name="images-outline" size={18} color="#FFFFFF" />
@@ -474,6 +479,8 @@ export default function StoryCameraScreen() {
           </View>
 
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Fotoğraf çek"
             style={[styles.captureButton, busy && styles.captureButtonDisabled]}
             onPress={capturePhoto}
             disabled={busy}
@@ -501,7 +508,7 @@ export default function StoryCameraScreen() {
             )}
           </View>
         </View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
@@ -511,23 +518,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#000",
   },
-  stageShell: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingTop: 84,
-    paddingBottom: 132,
-    backgroundColor: "#000",
-  },
-  stageFrame: {
-    width: STAGE_WIDTH,
-    maxWidth: "100%",
-    aspectRatio: 9 / 16,
-    borderRadius: 28,
-    overflow: "hidden",
-    backgroundColor: "#000",
-  },
+  stageShell: { ...StyleSheet.absoluteFillObject, backgroundColor: "#000" },
+  stageFrame: { position: "absolute", borderRadius: 24, overflow: "hidden", backgroundColor: "#000" },
   camera: {
     width: "100%",
     height: "100%",
@@ -539,7 +531,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     backgroundColor: "transparent",
   },
   gridOverlay: {
@@ -607,7 +599,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingBottom: 10,
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
+    justifyContent: "space-between",
+    zIndex: 50,
   },
   leftRail: {
     alignItems: "flex-start",
@@ -616,12 +610,8 @@ const styles = StyleSheet.create({
   gridMenuWrap: {
     position: "relative",
   },
-  topIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
+  topIconBtn: { ...HEADER_BUTTON_SHAPE,
+    width: 44, height: 44, borderRadius: 22,
     backgroundColor: "rgba(20,20,20,0.34)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
@@ -629,8 +619,11 @@ const styles = StyleSheet.create({
   gridMenu: {
     position: "absolute",
     top: 52,
-    left: 0,
-    width: 144,
+    right: 0,
+    width: 216,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    padding: 6,
     borderRadius: 18,
     backgroundColor: "rgba(17,17,17,0.94)",
     borderWidth: 1,
@@ -638,10 +631,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   gridMenuItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.06)",
+    width: 66,
+    height: 68,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
   },
   gridMenuItemActive: {
     backgroundColor: "rgba(231,121,54,0.16)",
@@ -655,22 +649,24 @@ const styles = StyleSheet.create({
     color: "#FFD9C0",
   },
   footer: {
-    paddingHorizontal: 18,
-    paddingBottom: 18,
+    position: "absolute",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
   },
   footerSide: {
-    width: 104,
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
   },
   utilityAction: {
-    minWidth: 92,
-    minHeight: 42,
-    paddingHorizontal: 14,
+    maxWidth: "100%",
+    minHeight: 44,
+    paddingHorizontal: 8,
     borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
@@ -684,24 +680,27 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   utilityActionText: {
+    flexShrink: 1,
+    textAlign: "center",
     color: "#fff",
     fontSize: 12,
     fontWeight: "700",
   },
   captureButton: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    borderWidth: 4,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 3,
+    flexShrink: 0,
     borderColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.08)",
   },
   captureButtonInner: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "#fff",
   },
   captureButtonDisabled: {

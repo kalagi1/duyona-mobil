@@ -1,3 +1,4 @@
+import { SECTIONS } from "../src/lib/legalContent";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,81 +7,6 @@ import AppHeader from "../components/AppHeader";
 
 const PRIMARY = "#A34A38";
 const BG = "#F8FAFC";
-
-const SECTIONS = [
-  {
-    title: "1. Veri Sorumlusu",
-    items: ["6698 sayılı KVKK kapsamında veri sorumlusu: Duyona", "İletişim: info@duyona.com"],
-  },
-  {
-    title: "2. Toplanan Veri Türleri",
-    items: [
-      "2.1 Kimlik ve Hesap Verileri: Ad, kullanıcı adı, profil fotoğrafı, biyografi bilgisi",
-      "2.2 İletişim Verileri: Telefon numarası, SMS doğrulama kayıtları",
-      "2.3 Kullanıcı İçerikleri: Yazılı gönderiler (düşünce, şiir, not), ses kayıtları, fotoğraf ve medya içerikleri, story içerikleri",
-      "2.4 Sohbet ve İletişim Verileri: Sesli sohbet odası verileri, rumuzlu iletisim verileri, görüntülü görüşme meta verileri (bağlantı süresi, katılım)",
-      "Not: Görüşme içerikleri güvenlik, kötüye kullanım tespiti ve yasal zorunluluklar kapsamında sınırlı şekilde işlenebilir.",
-      "2.5 Psikolog Görüşme Verileri: Randevu bilgileri, görüşme süresi, görüşmeye katılım verisi. Platform, içeriklerin sahibi değildir; yalnızca altyapı sağlar.",
-      "2.6 Teknik Veriler: IP adresi, cihaz modeli, işletim sistemi, uygulama kullanım verileri",
-      "2.7 Reklam Ölçüm Verileri: Uygulamanın açılması, kayıt olma ve satın alma gibi genel olaylar ile (izin verirseniz) cihazınızın reklam kimliği. Sohbet, oda, ruh hali ve mesaj içerikleri reklam ölçümü için paylaşılmaz.",
-    ],
-  },
-  {
-    title: "3. Verilerin İşlenme Amaçları",
-    items: [
-      "Kullanıcı hesabı oluşturma ve doğrulama",
-      "Rumuzlu ve açık sohbet hizmetlerini sağlama",
-      "Psikolog randevu sistemi yönetimi",
-      "Güvenlik ve kötüye kullanım önleme",
-      "Kullanıcı deneyimini geliştirme",
-      "Reklam kampanyalarının performansını ölçme (Meta SDK ile; iOS'ta takip izni vermeniz halinde cihaz reklam kimliği de kullanılır, izni istediğiniz zaman cihaz ayarlarından kapatabilirsiniz)",
-      "Yasal yükümlülüklerin yerine getirilmesi",
-    ],
-  },
-  {
-    title: "4. Rumuz Sistemleri",
-    items: [
-      "Rumuzlu iletisim: Kimlik bilgileri karşı tarafa gösterilmez, görüntülü görüşme için çift taraflı onay gerekir",
-      "Riskler: Kullanıcı davranışları tamamen kontrol edilemez. Platform moderasyon sağlar ancak garanti vermez.",
-    ],
-  },
-  {
-    title: "5. Veri Paylaşımı",
-    items: [
-      "Veriler aşağıdaki durumlarda paylaşılabilir:",
-      "Hukuki zorunluluk (mahkeme, savcılık)",
-      "Hizmet sağlayıcılar: SMS servisleri, sunucu altyapısı (AWS, GCP vb.), video altyapısı (WebRTC / LiveKit vb.)",
-      "Reklam ölçüm ortağı: Meta Platforms (yalnızca uygulama açılışı, kayıt ve satın alma olayları)",
-    ],
-  },
-  {
-    title: "6. Uluslararası Veri Aktarımı",
-    items: ["Veriler yurt dışı sunucularda işlenebilir. Kullanıcı bu durumu kabul eder."],
-  },
-  {
-    title: "7. Veri Saklama Süreleri",
-    items: [
-      "Hesap verileri: Hesap aktif olduğu sürece",
-      "Log kayıtları: 6-24 ay",
-      "Yasal kayıtlar: mevzuata göre",
-    ],
-  },
-  {
-    title: "8. Güvenlik",
-    items: ["TLS/SSL şifreleme", "Yetkilendirme sistemleri", "Veri minimizasyonu"],
-  },
-  {
-    title: "9. Kullanıcı Hakları",
-    items: [
-      "KVKK madde 11 kapsamında veri öğrenme, düzeltme, silme ve işlemeyi kısıtlama haklarına sahipsiniz.",
-      "Başvuru: info@duyona.com",
-    ],
-  },
-  {
-    title: "10. Değişiklikler",
-    items: ["Bu politika güncellenebilir."],
-  },
-];
 
 export default function PrivacyPolicyScreen() {
   const visibleSections = Platform.OS === "ios"

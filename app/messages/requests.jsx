@@ -1,17 +1,10 @@
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarWithFallback from "../components/AvatarWithFallback";
 import AppHeader from "../components/AppHeader";
@@ -172,11 +165,7 @@ export default function MessageRequestsScreen() {
           value={search}
           onChangeText={setSearch}
           placeholder="İsteklerde ara..."
-          containerStyle={styles.searchWrapOuter}
-          fieldStyle={styles.searchWrap}
-          iconColor="#C08878"
-          clearIconColor="#D0A79A"
-          placeholderTextColor="#D0A79A"
+          containerStyle={[styles.searchWrapOuter, { paddingTop: 6 }]}
         />
 
         {loading ? (
@@ -252,7 +241,6 @@ const styles = StyleSheet.create({
   rejectText: { fontSize: 12, fontWeight: "700", color: "#DC2626" },
   retryBtn: { marginTop: 16, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12, backgroundColor: PRIMARY },
   retryBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
-  searchInput: { flex: 1, color: "#17243A", fontSize: 16 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -267,7 +255,7 @@ const styles = StyleSheet.create({
   name: { color: "#17243A", fontSize: 16, fontWeight: "700" },
   preview: { color: "#55657E", fontSize: 14, marginTop: 2 },
   time: { fontSize: 13, color: "#8C9AB0", fontWeight: "600" },
-  emptyBox: { marginTop: 48, alignItems: "center", paddingHorizontal: 20 },
-  emptyTitle: { fontSize: 16, fontWeight: "700", color: "#17243A" },
-  emptySub: { fontSize: 12, color: "#7B879B", marginTop: 6, textAlign: "center" },
+  emptyBox: { marginTop: 48, alignItems: "center", paddingHorizontal: 20 , ...EMPTY_LAYOUT },
+  emptyTitle: { fontSize: 16, fontWeight: "700", color: "#17243A" , ...EMPTY_TITLE },
+  emptySub: { fontSize: 12, color: "#7B879B", marginTop: 6, textAlign: "center" , ...EMPTY_DESCRIPTION },
 });

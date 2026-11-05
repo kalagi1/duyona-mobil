@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'com.duyona.storyvideo'
+version = '1.0.0'
+android {
+  namespace 'expo.modules.duyonastoryvideo'
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+}
+dependencies {
+  // Match expo-video 57.0.3: do not mix Media3 versions in the same APK.
+  implementation 'androidx.media3:media3-transformer:1.9.0'
+  implementation 'androidx.media3:media3-effect:1.9.0'
+}

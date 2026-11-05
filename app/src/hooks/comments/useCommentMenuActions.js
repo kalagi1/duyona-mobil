@@ -6,6 +6,8 @@ import {
   blockUserRequest,
   commentQueryKeys,
   deleteCommentRequest,
+  editCommentRequest,
+  updateCommentInThread,
   removeCommentsByUserFromThread,
   removeCommentFromThread,
   reportCommentRequest,
@@ -28,6 +30,7 @@ export default function useCommentMenuActions(postId, options = {}) {
     mutationFn: ({ commentId }) => deleteCommentRequest(commentId),
     onMutate: async ({ commentId }) => {
       const queryKey = commentQueryKeys.postComments(postId);
+      await queryClient.cancelQueries({ queryKey });
       const previousComments = queryClient.getQueryData(queryKey);
 
       queryClient.setQueryData(queryKey, (previous) =>
@@ -40,7 +43,7 @@ export default function useCommentMenuActions(postId, options = {}) {
       };
     },
     onSuccess: (result) => {
-      onCommentCountChange?.(-1, { post_id: postId, id: result?.comment_id });
+      onCommentCountChange?.(-Math.max(1, result?.deleted_count || 1), { post_id: postId, id: result?.comment_id });
       onDeleteSuccess?.(result);
     },
     onError: (error, _variables, context) => {
@@ -48,6 +51,16 @@ export default function useCommentMenuActions(postId, options = {}) {
         queryClient.setQueryData(context.queryKey, context.previousComments);
       }
       onDeleteError?.(error);
+    },
+  });
+
+  const editComment = useMutation({
+    mutationFn: editCommentRequest,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(commentQueryKeys.postComments(postId), previous =>
+        updateCommentInThread(previous || [], updated.id, old => ({ ...old, body: updated.body, updated_at: updated.updated_at }))
+      );
+      queryClient.invalidateQueries({ queryKey: commentQueryKeys.postComments(postId) });
     },
   });
 
@@ -76,6 +89,7 @@ export default function useCommentMenuActions(postId, options = {}) {
   });
 
   return {
+    editComment,
     deleteComment,
     reportComment,
     blockUser,

@@ -1,3 +1,4 @@
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -92,7 +93,7 @@ export default function PsychologistReviewsScreen() {
   const filters = ["En Yeni", "En Yüksek", "En Düşük"];
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top","left","right"]}>
       <Stack.Screen options={{ headerShown: false }} />
       <AppHeader title="Danışan Yorumları" showBack onBackPress={() => router.back()} backgroundColor="#F8F8F8" />
 
@@ -324,5 +325,5 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   tagChipText: { fontSize: 11, fontWeight: "700", color: MAIN_COLOR },
-  emptyText: { fontSize: 14, color: "#94A3B8", textAlign: "center", marginTop: 24 },
+  emptyText: { fontSize: 14, color: "#94A3B8", textAlign: "center", marginTop: 24 , ...EMPTY_DESCRIPTION },
 });

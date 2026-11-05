@@ -1,16 +1,8 @@
+import { codeFieldStyle } from "../../src/theme/formInput";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const PRIMARY = "#A34A38";
@@ -87,7 +79,7 @@ export default function AuthOtpModal({
   const isReady = digits.join("").length === 6;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -103,6 +95,7 @@ export default function AuthOtpModal({
             },
           ]}
         >
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
           <ScrollView
             bounces={false}
             showsVerticalScrollIndicator={false}
@@ -144,7 +137,7 @@ export default function AuthOtpModal({
                   value={digit}
                   onChangeText={(text) => handleChange(text, index)}
                   onKeyPress={(event) => handleBackspace(event, index)}
-                  style={[styles.box, digit ? styles.boxActive : null]}
+                  style={[codeFieldStyle(styles.box), digit ? styles.boxActive : null]}
                   keyboardType="number-pad"
                   maxLength={1}
                   textAlign="center"
@@ -179,13 +172,17 @@ export default function AuthOtpModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.42)",
-    justifyContent: "center",
-    paddingHorizontal: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0, alignItems: "stretch",
   },
   sheet: {
     backgroundColor: "#fff",
-    borderRadius: 28,
+    borderRadius: 0,
+
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   sheetContent: {
     paddingHorizontal: 20,

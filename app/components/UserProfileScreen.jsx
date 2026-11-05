@@ -1,23 +1,25 @@
+import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
+import { storyDeletion } from "../src/services/storyMutations";
+import { removeStoryFromGroups } from "../src/lib/storyDeletion";
+import ProfileShortcuts from "./ProfileShortcuts";
+import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
+import ProfileBio from "./ProfileBio";
+import MenuBottomSheet from "./MenuBottomSheet";
+import ProfilePhotoViewer from "./ProfilePhotoViewer";
+import { openReportPage } from "../src/lib/reportNavigation";
+import ProfilePostTabs from "./ProfilePostTabs";
+import { filterProfilePosts } from "../src/lib/profilePostTabs";
+import ProfileCoverActions from "./ProfileCoverActions";
+import { showProfilePhotoOptions } from "../src/lib/profilePhotoOptions";
+import CoverCropModal from "./CoverCropModal";
+import PremiumBadge from "./PremiumBadge";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Image,
-  Linking,
-  Modal,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Image, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppButton from "./AppButton";
 import AppHeader from "./AppHeader";
@@ -52,9 +54,8 @@ import { resolvePostContentType } from "../src/lib/postClassification";
 
 const PRIMARY = "#A34A38";
 const DUYONA_LOGO = require("../../assets/images/duyona-logo.png");
-const CLOSE_FRIEND_ACTIVE = "#16A34A";
+const CLOSE_FRIEND_ACTIVE = CLOSE_FRIENDS.primary;
 const PROFILE_STORY_IMAGE_DURATION_MS = 5500;
-const PROFILE_STORY_VIDEO_DURATION_MS = 9000;
 const STORY_META_MARKER = "__DUYONA_STORY_META__=";
 const EMPTY_LIST = [];
 
@@ -79,9 +80,7 @@ const normalizeFeedPost = (post) => ({
   images: Array.isArray(post?.images) ? post.images : [],
 });
 
-function MoodQuickIcon({ color = PRIMARY }) {
-  return <MaterialIcons name="self-improvement" size={22} color={color} />;
-}
+
 
 const parseStoryCaption = (rawCaption) => {
   const caption = String(rawCaption || "");
@@ -177,6 +176,9 @@ export default function UserProfileScreen({
   viewedAsPsychologist = false,
 }) {
   const insets = useSafeAreaInsets();
+  const [profileHeaderHeight, setProfileHeaderHeight] = useState(0);
+  const [tabsPinned, setTabsPinned] = useState(false);
+  const coverHeight = 138 + insets.top;
   const [followState, setFollowState] = useState(profile?.follow_status || "none");
   const [followBusy, setFollowBusy] = useState(false);
   const [relationsOpen, setRelationsOpen] = useState(false);
@@ -194,19 +196,18 @@ export default function UserProfileScreen({
   const [postMenuOpen, setPostMenuOpen] = useState(false);
   const [postMenuPost, setPostMenuPost] = useState(null);
   const [postMenuBusy, setPostMenuBusy] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportPost, setReportPost] = useState(null);
-  const [reportText, setReportText] = useState("");
+
+
+
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [blockOverride, setBlockOverride] = useState(null);
   const [isCloseFriend, setIsCloseFriend] = useState(false);
   const [closeFriendBusy, setCloseFriendBusy] = useState(false);
-  const [profileImageOpen, setProfileImageOpen] = useState(false);
+  const [previewPhotoUri, setPreviewPhotoUri] = useState(null);
   const [closeFriendCelebrationOpen, setCloseFriendCelebrationOpen] = useState(false);
   const [profileStoryGroup, setProfileStoryGroup] = useState(null);
   const [profileStoryOpen, setProfileStoryOpen] = useState(false);
   const [profileStoryIndex, setProfileStoryIndex] = useState(0);
-  const [profileStoryProgress, setProfileStoryProgress] = useState(0);
   const [profileStoryMenuOpen, setProfileStoryMenuOpen] = useState(false);
   const [profileStoryMenuBusy, setProfileStoryMenuBusy] = useState(false);
   const [profileStoryInsightsOpen, setProfileStoryInsightsOpen] = useState(false);
@@ -218,6 +219,8 @@ export default function UserProfileScreen({
   const [profileStoryCommentText, setProfileStoryCommentText] = useState("");
   const [profileStoryLikeBusy, setProfileStoryLikeBusy] = useState(false);
   const [coverUploadBusy, setCoverUploadBusy] = useState(false);
+  const [coverCropAsset, setCoverCropAsset] = useState(null);
+  const [coverFrameWidth, setCoverFrameWidth] = useState(390);
   const [localCoverPreviewUri, setLocalCoverPreviewUri] = useState("");
   const { data: currentUserProfile } = useProfileQuery();
   const { data: storyGroupsQueryData } = useStoriesQuery({
@@ -445,7 +448,7 @@ export default function UserProfileScreen({
     isCloseFriendsStoryItem(currentProfileStoryItem) ||
     String(parsedProfileStoryCaption?.audience || "").toLowerCase() === "close_friends";
   const openProfileStoryComposer = useCallback(() => {
-    router.push("/post/story-camera");
+    router.push("/story/create");
   }, []);
 
   const handleProfileAvatarPress = () => {
@@ -484,7 +487,6 @@ export default function UserProfileScreen({
     setProfileStoryComments([]);
     setProfileStoryCommentText("");
     setProfileStoryIndex(0);
-    setProfileStoryProgress(0);
   }, []);
 
   const showPrevProfileStory = useCallback(() => {
@@ -497,43 +499,13 @@ export default function UserProfileScreen({
     setProfileStoryIndex((prev) => {
       if (prev + 1 >= profileStoryItems.length) {
         setProfileStoryOpen(false);
-        setProfileStoryProgress(0);
-        return 0;
+            return 0;
       }
       return prev + 1;
     });
   }, [profileStoryItems.length]);
 
-  useEffect(() => {
-    if (!profileStoryOpen || profileStoryInsightsOpen || profileStoryMenuOpen || !currentProfileStoryItem?.id) return;
 
-    const durationMs =
-      currentProfileStoryItem?.media_type === "video"
-        ? PROFILE_STORY_VIDEO_DURATION_MS
-        : PROFILE_STORY_IMAGE_DURATION_MS;
-
-    setProfileStoryProgress(0);
-    const startedAt = Date.now();
-
-    const timer = setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const nextProgress = Math.min(elapsed / durationMs, 1);
-      setProfileStoryProgress(nextProgress);
-      if (nextProgress >= 1) {
-        clearInterval(timer);
-        showNextProfileStory();
-      }
-    }, 80);
-
-    return () => clearInterval(timer);
-  }, [
-    currentProfileStoryItem?.id,
-    currentProfileStoryItem?.media_type,
-    profileStoryMenuOpen,
-    profileStoryInsightsOpen,
-    profileStoryOpen,
-    showNextProfileStory,
-  ]);
 
   const closeProfileStoryMenu = useCallback(() => {
     if (profileStoryMenuBusy) return;
@@ -544,26 +516,20 @@ export default function UserProfileScreen({
     setProfileStoryMenuOpen(true);
   }, []);
 
-  const reportCurrentProfileStory = useCallback(async () => {
-    if (!currentProfileStoryItem?.id || profileStoryMenuBusy) return;
-    setProfileStoryMenuBusy(true);
-    try {
-      await apiClient.post(`/stories/${currentProfileStoryItem.id}/report`, { reason: "Uygunsuz içerik" });
-      Alert.alert("Gönderildi", "Şikayetin alınmıştır.");
-      setProfileStoryMenuOpen(false);
-    } catch {
-      Alert.alert("Hata", "Şikayet gönderilemedi.");
-    } finally {
-      setProfileStoryMenuBusy(false);
-    }
-  }, [currentProfileStoryItem?.id, profileStoryMenuBusy]);
+  const reportCurrentProfileStory = useCallback(() => {
+    if (!currentProfileStoryItem?.id) return;
+    setProfileStoryMenuOpen(false);
+    closeProfileStory();
+    openReportPage("story", currentProfileStoryItem.id);
+  }, [currentProfileStoryItem?.id, closeProfileStory]);
 
   const deleteCurrentProfileStory = useCallback(async () => {
     if (!currentProfileStoryItem?.id || profileStoryMenuBusy) return;
     setProfileStoryMenuBusy(true);
     try {
-      await apiClient.delete(`/stories/${currentProfileStoryItem.id}`);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.stories() });
+      const storyId = currentProfileStoryItem.id;
+      await storyDeletion.remove(storyId);
+      setProfileStoryGroup(group => removeStoryFromGroups(group ? [group] : [], storyId)[0] || null);
       setProfileStoryMenuOpen(false);
       closeProfileStory();
     } catch {
@@ -862,24 +828,7 @@ export default function UserProfileScreen({
     }
   };
 
-  const filteredPosts = useMemo(() => {
-    if (!Array.isArray(profilePosts)) return [];
-    if (isBlocked) return [];
-    if (activePostTab === "all") return profilePosts;
-    if (activePostTab === "thoughts") {
-      return profilePosts.filter((post) => {
-        const type = resolvePostContentType(post);
-        return type === "thought" || type === "poem";
-      });
-    }
-    if (activePostTab === "books") {
-      return profilePosts.filter((post) => resolvePostContentType(post) === "book");
-    }
-    if (activePostTab === "audio") {
-      return profilePosts.filter((post) => resolvePostContentType(post) === "audio");
-    }
-    return profilePosts;
-  }, [profilePosts, activePostTab, isBlocked]);
+  const filteredPosts = useMemo(() => isBlocked ? [] : filterProfilePosts(profilePosts, activePostTab), [profilePosts, activePostTab, isBlocked]);
 
   const openPostUserProfile = (post) => {
     const postUserId = post?.user?.id || post?.user_id;
@@ -979,17 +928,7 @@ export default function UserProfileScreen({
     );
   }, []);
 
-  const reportProfile = async (reason) => {
-    if (!profile?.id) return false;
-    try {
-      await apiClient.post(`/users/${profile.id}/report`, { reason });
-      Alert.alert("Gönderildi", "Şikayetin alınmıştır.");
-      return true;
-    } catch {
-      Alert.alert("Hata", "Şikayet gönderilemedi.");
-      return false;
-    }
-  };
+
 
   const blockProfile = async () => {
     if (!profile?.id) return false;
@@ -1080,9 +1019,9 @@ export default function UserProfileScreen({
   const openReportForPost = useCallback((post) => {
     setPostMenuOpen(false);
     setPostMenuPost(null);
-    setReportPost(post);
-    setReportText("");
-    setReportOpen(true);
+
+
+    openReportPage("post", post?.id);
   }, []);
 
   const updatePostSettings = useCallback(async (post, payload) => {
@@ -1161,23 +1100,10 @@ export default function UserProfileScreen({
     }
   }, [closePostMenu, removePostLocally]);
 
-  const submitReport = useCallback(async () => {
-    const reason = reportText.trim();
-    if (!reason || !reportPost?.id) return;
 
-    try {
-      await apiClient.post(`/posts/${reportPost.id}/report`, { reason });
-      setReportOpen(false);
-      setReportPost(null);
-      setReportText("");
-      Alert.alert("Teşekkürler", "Şikayetiniz alındı.");
-    } catch {
-      Alert.alert("Hata", "Şikayet gönderilemedi.");
-    }
-  }, [reportPost?.id, reportText]);
 
   const renderProfilePost = (post) => (
-    <FeedPostCard
+    <FeedPostCard onMediaCommentCountChange={handleProfilePostCommentCountChange} mediaPosts={isBlocked ? [] : profilePosts}
       key={`profile-post-${post?.id}`}
       post={ensureProfilePostUsername(post)}
       onProfilePress={() => openPostUserProfile(post)}
@@ -1185,7 +1111,7 @@ export default function UserProfileScreen({
       onCommentsPress={() => openPostComments(post)}
       onOpenLikers={() => openPostLikers(post)}
       onSavePress={toggleSavePost}
-      onMorePress={() => openPostMenu(post)}
+      onMorePress={openPostMenu}
       currentUserId={currentUserProfile?.id}
     />
   );
@@ -1194,14 +1120,6 @@ export default function UserProfileScreen({
     setActivePostTab(key);
   };
 
-  const quickActions = [
-    { key: "games", label: "Oyunlar", icon: "game-controller", route: "/games", color: "#7C3AED" },
-    // "Randevularim" (-> /appointment/list) kaldirildi: randevu akisi mobilde
-    // kapali, _layout o ekrani ana sayfaya yonlendiriyordu (olu buton).
-    { key: "mood", label: "Ruh Hali", icon: "flower", route: "/profile/mood-history", color: PRIMARY },
-    { key: "saved", label: "Kaydedilenler", icon: "bookmark-outline", route: "/profile/saved-posts", color: "#2F855A" },
-    { key: "friends", label: "Yakın", icon: "heart-outline", route: "/profile/close-friends", color: "#F97316" },
-  ];
 
   const uploadCoverImage = useCallback(async (asset) => {
     if (!asset?.uri || coverUploadBusy) return;
@@ -1260,105 +1178,35 @@ export default function UserProfileScreen({
     profile?.cover_url,
   ]);
 
-  const pickCoverImage = useCallback(async () => {
+  const pickCoverImage = useCallback(() => {
     if (!isOwnProfile || coverUploadBusy) return;
-
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission?.granted) {
-        Alert.alert("İzin Gerekli", "Arka plan resmi seçmek için galeri izni vermelisin.");
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [16, 9],
-        quality: 0.9,
-      });
-
-      if (result.canceled) return;
-      const asset = result.assets?.[0];
-      if (!asset?.uri) return;
-
-      Alert.alert(
-        "Arka Plan Güncellensin Mi?",
-        "Seçtiğin görsel profil arka planına uygulanacak.",
-        [
-          {
-            text: "Tekrar Seç",
-            onPress: () => {
-              pickCoverImage();
-            },
-          },
-          {
-            text: "Evet",
-            onPress: () => {
-              uploadCoverImage(asset);
-            },
-          },
-        ]
-      );
-    } catch {
-      Alert.alert("Hata", "Galeri açılamadı.");
-    }
-  }, [coverUploadBusy, isOwnProfile, uploadCoverImage]);
+    showProfilePhotoOptions({
+      title: "Kapak fotoğrafı",
+      crop: false,
+      onSelect: setCoverCropAsset,
+      onRemove: async () => {
+        setCoverUploadBusy(true);
+        try {
+          const { data } = await apiClient.post("/profile", { remove_cover_image: true });
+          setLocalCoverPreviewUri("");
+          setCoverCropAsset(null);
+          onProfilePatch?.({ cover_image: null, cover_profile: null, background_image: null, cover_url: null, updated_at: data?.updated_at });
+          queryClient.setQueryData(queryKeys.profile(), prev => ({ ...prev, ...data, cover_image: null }));
+          await queryClient.invalidateQueries({ queryKey: queryKeys.profile() });
+        } finally { setCoverUploadBusy(false); }
+      },
+    });
+  }, [coverUploadBusy, isOwnProfile, onProfilePatch]);
 
   return (
     <View style={styles.ownContainer}>
-      <View style={styles.profileHeaderShell}>
-        <AppHeader
-          contentStyle={styles.profileHeaderCompact}
-          leftSlotStyle={styles.profileHeaderCompact}
-          rightSlotStyle={styles.profileHeaderCompact}
-          title={`@${headerUsername}`}
-          subtitle={isOwnProfile ? "Profilin" : "Duyona Profili"}
-          showBack={!isOwnProfile}
-          onBackPress={() => router.back()}
-          centerTitle={false}
-          leftSlotWidth={isOwnProfile ? 0 : undefined}
-          rightContent={
-            <View style={styles.profileHeaderActions}>
-              {isOwnProfile ? (
-                <>
-                  <AppHeader.IconButton
-                    icon="create-outline"
-                    onPress={() => router.push("/profile/edit")}
-                    style={styles.profileHeaderIconButton}
-                    chromeless
-                  />
-                  <AppHeader.IconButton
-                    icon="settings-outline"
-                    size={18}
-                    onPress={() => router.push("/profile/menu")}
-                    style={[styles.profileHeaderIconButton, styles.profileHeaderSettingsButton]}
-                    chromeless
-                  />
-                </>
-              ) : (
-                <>
-                  <AppHeader.IconButton
-                    icon={isCloseFriend ? "star" : "star-outline"}
-                    color={isCloseFriend ? CLOSE_FRIEND_ACTIVE : "#5E6472"}
-                    onPress={toggleCloseFriend}
-                    style={styles.profileHeaderIconButton}
-                    chromeless
-                  />
-                  <AppHeader.IconButton
-                    icon="ellipsis-horizontal"
-                    onPress={() => setActionMenuOpen(true)}
-                    style={styles.profileHeaderIconButton}
-                    chromeless
-                  />
-                </>
-              )}
-            </View>
-          }
-        />
-      </View>
-
       <ScrollView
         style={styles.ownScroll}
+        stickyHeaderIndices={[1]}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        scrollEventThrottle={16}
+        onScroll={event => setTabsPinned(event.nativeEvent.contentOffset.y >= profileHeaderHeight - insets.top)}
         contentContainerStyle={styles.ownContent}
         refreshControl={
           <RefreshControl
@@ -1369,7 +1217,14 @@ export default function UserProfileScreen({
         }
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.profileHeroBand, !hasCustomCoverImage && styles.profileHeroBandEmpty]}>
+        <View onLayout={event => setProfileHeaderHeight(event.nativeEvent.layout.height)}>
+        {coverCropAsset && <CoverCropModal
+            asset={coverCropAsset}
+            aspectRatio={coverFrameWidth / coverHeight}
+            onClose={() => setCoverCropAsset(null)}
+            onConfirm={uploadCoverImage}
+          />}
+          <View onLayout={event => setCoverFrameWidth(event.nativeEvent.layout.width)} style={[styles.profileHeroBand, { height: coverHeight, minHeight: coverHeight, maxHeight: coverHeight }]}>
           {hasCustomCoverImage ? (
             <Image source={{ uri: displayedCoverImageUrl }} style={styles.profileHeroImage} resizeMode="cover" />
           ) : null}
@@ -1378,20 +1233,15 @@ export default function UserProfileScreen({
           ) : (
             <ProfileCoverFallback />
           )}
-          {isOwnProfile ? (
-            <TouchableOpacity
-              style={styles.profileHeroEditButton}
-              activeOpacity={0.9}
-              onPress={pickCoverImage}
-              disabled={coverUploadBusy}
-            >
-              {coverUploadBusy ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Ionicons name="create-outline" size={18} color="#FFFFFF" />
-              )}
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Kapak fotoğrafını büyüt"
+            disabled={!hasCustomCoverImage}
+            onPress={() => setPreviewPhotoUri(displayedCoverImageUrl)}
+            style={StyleSheet.absoluteFill}
+            activeOpacity={0.95}
+          />
+          <ProfileCoverActions top={insets.top} isOwnProfile={isOwnProfile} isCloseFriend={isCloseFriend} onCloseFriend={toggleCloseFriend} onMore={() => setActionMenuOpen(true)} />
         </View>
 
         <View style={styles.profileMainCard}>
@@ -1399,8 +1249,8 @@ export default function UserProfileScreen({
             <TouchableOpacity
               style={[styles.profileAvatarShell, hasProfileStory && styles.profileAvatarShellStory]}
               activeOpacity={0.86}
-              onPress={handleProfileAvatarPress}
-              onLongPress={() => setProfileImageOpen(true)}
+              onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)}
+              onLongPress={handleProfileAvatarPress}
               delayLongPress={180}
             >
               {profileImageUrl ? (
@@ -1415,20 +1265,13 @@ export default function UserProfileScreen({
                   </Text>
                 </View>
               )}
-              {isOwnProfile ? (
-                <TouchableOpacity
-                  style={styles.profileAvatarEditBadge}
-                  activeOpacity={0.88}
-                  onPress={() => router.push("/profile/edit")}
-                >
-                  <Ionicons name="pencil-outline" size={14} color="#FFFFFF" />
-                </TouchableOpacity>
-              ) : null}
+
             </TouchableOpacity>
 
             {isOwnProfile ? (
               <TouchableOpacity
                 style={styles.profileEditButton}
+                hitSlop={8}
                 onPress={() => router.push("/profile/edit")}
                 activeOpacity={0.88}
               >
@@ -1440,22 +1283,19 @@ export default function UserProfileScreen({
           <View style={styles.profileIdentityBlock}>
             <View style={styles.profileNameRow}>
               <Text style={styles.profileDisplayName}>{profile?.full_name || profile?.name || "Kullanıcı"}</Text>
+              <PremiumBadge user={profile} variant="profile" />
             </View>
 
             <View style={styles.profileMetaRow}>
               <Text style={styles.profileHandle}>@{headerUsername}</Text>
             </View>
 
-            <Text style={styles.profileBioText}>
-              {profile?.bio || "Kendini keşfetme yolculuğunda küçük adımlar, büyük değişimler getirir."}
-            </Text>
+            <ProfileBio text={profile?.bio || "Kendini keşfetme yolculuğunda küçük adımlar, büyük değişimler getirir."} />
           </View>
 
           <View style={styles.profileStatsCard}>
             <StatCard label="Gönderi" value={stats.posts} />
-            <View style={styles.profileStatsDivider} />
             <StatCard label="Takipçi" value={stats.followers} onPress={() => openRelationsModal("followers")} />
-            <View style={styles.profileStatsDivider} />
             <StatCard label="Takip" value={stats.following} onPress={() => openRelationsModal("following")} />
           </View>
         </View>
@@ -1521,60 +1361,13 @@ export default function UserProfileScreen({
         ) : null}
 
         {isOwnProfile ? (
-          <View style={styles.profileQuickSection}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.profileQuickRow}
-            >
-              {quickActions.map((item) => (
-                <TouchableOpacity
-                  key={item.key}
-                  style={styles.profileQuickItem}
-                  activeOpacity={0.9}
-                  onPress={() => router.push(item.route)}
-                >
-                  {item.key === "mood" ? (
-                    <MoodQuickIcon color={item.color} />
-                  ) : (
-                    <Ionicons name={item.icon} size={22} color={item.color} />
-                  )}
-                  <Text style={styles.profileQuickItemText}>{item.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+          <ProfileShortcuts />
         ) : null}
 
-        <View style={styles.profileFilterShell}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.profileFilterWrap}
-          >
-            {[
-              { key: "all", label: "Tümü" },
-              { key: "thoughts", label: "Düşünceler" },
-              { key: "books", label: "Kitap Notları" },
-              { key: "audio", label: "Sesler" },
-            ].map((tabItem) => {
-              const active = activePostTab === tabItem.key;
-              return (
-                <TouchableOpacity
-                  key={tabItem.key}
-                  style={[styles.profileFilterButton, active && styles.profileFilterButtonActive]}
-                  onPress={() => switchOwnTab(tabItem.key)}
-                  activeOpacity={0.88}
-                >
-                  <Text style={[styles.profileFilterText, active && styles.profileFilterTextActive]}>
-                    {tabItem.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
         </View>
-
+        <View style={[styles.stickyFilterHeader, { paddingTop: tabsPinned ? insets.top : 0 }]}>
+          <ProfilePostTabs activeTab={activePostTab} onChange={switchOwnTab} />
+        </View>
         {!isOwnProfile && postsLocked ? (
           <View style={styles.privateProfileWrap}>
             <View style={styles.lockedCard}>
@@ -1596,47 +1389,7 @@ export default function UserProfileScreen({
         )}
       </ScrollView>
 
-      <Modal
-        visible={profileImageOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setProfileImageOpen(false)}
-      >
-        <View style={styles.profileImageModalOverlay}>
-          <TouchableOpacity
-            style={styles.profileImageModalClose}
-            activeOpacity={0.86}
-            onPress={() => setProfileImageOpen(false)}
-          >
-            <Ionicons name="close" size={22} color="#FFFFFF" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setProfileImageOpen(false)}
-            style={styles.profileImageModalStage}
-          >
-            {profileImageUrl ? (
-              <Image source={{ uri: profileImageUrl }} style={styles.profileImageModalImage} resizeMode="cover" />
-            ) : (
-              <View style={styles.profileImageModalFallback}>
-                <Text style={styles.profileImageModalFallbackText}>
-                  {getAvatarInitials(profile?.full_name || profile?.name || "Kullanıcı")}
-                </Text>
-              </View>
-            )}
-            {!isOwnProfile && !isBlocked ? (
-              <AppButton
-                title={followButtonText}
-                variant={isFollowing || isFollowRequested ? "outline" : "soft"}
-                size="sm"
-                loading={followBusy}
-                style={styles.profileImageModalFollowButton}
-                onPress={handleToggleFollow}
-              />
-            ) : null}
-          </TouchableOpacity>
-        </View>
-      </Modal>
+      <ProfilePhotoViewer uri={previewPhotoUri} onClose={() => setPreviewPhotoUri(null)} />
 
       <StoryViewerModal
         visible={profileStoryOpen}
@@ -1644,7 +1397,9 @@ export default function UserProfileScreen({
         insets={insets}
         progressItems={profileStoryItems}
         currentIndex={profileStoryIndex}
-        progress={profileStoryProgress}
+        onAdvance={showNextProfileStory}
+        progressToken={String(currentProfileStoryItem?.id || "")}
+        progressDurationMs={PROFILE_STORY_IMAGE_DURATION_MS}
         currentItem={currentProfileStoryItem}
         currentMediaUrl={currentProfileStoryMediaUrl}
         overlayTexts={currentProfileStoryOverlayTexts}
@@ -1735,21 +1490,7 @@ export default function UserProfileScreen({
         }}
       />
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={postMenuOpen}
-        onRequestClose={closePostMenu}
-      >
-        <TouchableOpacity style={styles.postMenuOverlay} activeOpacity={1} onPress={closePostMenu}>
-          <TouchableOpacity
-            style={[
-              styles.postMenuCard,
-              { paddingBottom: Math.max(insets.bottom, 8) },
-            ]}
-            activeOpacity={1}
-            onPress={() => {}}
-          >
+      <MenuBottomSheet visible={postMenuOpen} onClose={closePostMenu}>
             {postMenuPost ? (
               <>
                 <Text style={styles.postMenuTitle}>Gönderi Seçenekleri</Text>
@@ -1803,7 +1544,7 @@ export default function UserProfileScreen({
                       disabled={postMenuBusy}
                       onPress={() => openReportForPost(postMenuPost)}
                     >
-                      <Text style={styles.postMenuItemText}>Şikayet Et</Text>
+                      <Text style={styles.postMenuItemText}>Bildir</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.postMenuItem}
@@ -1823,53 +1564,19 @@ export default function UserProfileScreen({
                 </TouchableOpacity>
               </>
             ) : null}
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+          </MenuBottomSheet>
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={reportOpen}
-        onRequestClose={() => setReportOpen(false)}
-      >
-        <View style={styles.reportOverlay}>
-          <View style={styles.reportCard}>
-            <Text style={styles.reportTitle}>Şikayet Et</Text>
-            <Text style={styles.reportHint}>
-              Lütfen şikayet nedenini kısa bir şekilde yazın.
-            </Text>
-            <TextInput
-              style={styles.reportInput}
-              placeholder="Örn: Uygunsuz içerik"
-              placeholderTextColor="#9ca3af"
-              value={reportText}
-              onChangeText={setReportText}
-              multiline
-            />
-            <View style={styles.reportActions}>
-              <TouchableOpacity
-                style={styles.reportCancel}
-                onPress={() => setReportOpen(false)}
-              >
-                <Text style={styles.reportCancelText}>Vazgeç</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.reportSend} onPress={submitReport}>
-                <Text style={styles.reportSendText}>Gönder</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+
 
       <Modal
         visible={closeFriendCelebrationOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setCloseFriendCelebrationOpen(false)}
       >
         <View style={styles.closeFriendCelebrationOverlay}>
           <View style={styles.closeFriendCelebrationCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.closeFriendSparkRow}>
               <Text style={styles.closeFriendSpark}>✦</Text>
               <Text style={styles.closeFriendSparkCenter}>★</Text>
@@ -1998,7 +1705,7 @@ export default function UserProfileScreen({
     <ProfileActionMenu
       visible={actionMenuOpen}
       onClose={() => setActionMenuOpen(false)}
-      onReport={reportProfile}
+      reportUserId={profile?.id}
       onBlock={blockProfile}
       blockLabel={isBlocked ? "Engeli Kaldır" : "Engelle"}
     />
@@ -2098,13 +1805,10 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   profileHeroBand: {
-    height: 138,
+    flexShrink: 0,
     overflow: "hidden",
     position: "relative",
     backgroundColor: "#EADFD7",
-  },
-  profileHeroBandEmpty: {
-    height: 92,
   },
   profileHeroImage: {
     ...StyleSheet.absoluteFill,
@@ -2153,44 +1857,18 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: "rgba(255,255,255,0.42)",
   },
-  profileHeroEditButton: {
-    position: "absolute",
-    top: 14,
-    right: 14,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(15,23,42,0.42)",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 5,
-  },
+  profileHeroEditButton: { position: "absolute", bottom: 12, right: 16, width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(15,23,42,0.42)", alignItems: "center", justifyContent: "center", zIndex: 5 },
   profileTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  profileAvatarShell: {
-    marginTop: -44,
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#EEF1F4",
-  },
+  profileAvatarShell: { marginTop: -34, width: 92, height: 92, borderRadius: 46, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#EEF1F4" },
   profileAvatarShellStory: {
     borderColor: PRIMARY,
     borderWidth: 3,
   },
-  profileAvatarImage: {
-    width: 102,
-    height: 102,
-    borderRadius: 51,
-    backgroundColor: "#F2F4F7",
-  },
+  profileAvatarImage: { width: 82, height: 82, borderRadius: 41, backgroundColor: "#F2F4F7" },
   profileAvatarFallback: {
     alignItems: "center",
     justifyContent: "center",
@@ -2216,35 +1894,30 @@ const styles = StyleSheet.create({
     borderColor: "#FFFFFF",
   },
   profileEditButton: {
-    minHeight: 48,
-    paddingHorizontal: 20,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#DDE3EA",
+    minHeight: 30,
+    paddingHorizontal: 12,
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "#D5D9E0",
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   profileEditButtonText: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#202531",
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: "600",
+    letterSpacing: -0.15,
+    color: "#343A46",
   },
-  profileIdentityBlock: {
-    marginTop: 14,
-  },
+  profileIdentityBlock: { marginTop: 8 },
   profileNameRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 8,
   },
-  profileDisplayName: {
-    flexShrink: 1,
-    fontSize: 21,
-    lineHeight: 28,
-    fontWeight: "900",
-    color: "#202531",
-  },
+  profileDisplayName: { flexShrink: 1, fontSize: 18, lineHeight: 23, fontWeight: "800", color: "#202531" },
   profileVerifiedBadge: {
     width: 22,
     height: 22,
@@ -2253,18 +1926,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  profileMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 8,
-    flexWrap: "wrap",
-  },
-  profileHandle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#7A8190",
-  },
+  profileMetaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" },
+  profileHandle: { fontSize: 12, fontWeight: "500", color: "#7A8190" },
   profileMemberChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -2276,40 +1939,11 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: PRIMARY,
   },
-  profileBioText: {
-    marginTop: 14,
-    fontSize: 14,
-    lineHeight: 23,
-    color: "#5F6777",
-  },
-  profileStatsCard: {
-    flexDirection: "row",
-    alignItems: "stretch",
-    marginTop: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#E9EDF2",
-    backgroundColor: "#FFFFFF",
-    overflow: "hidden",
-  },
-  profileStatItem: {
-    flex: 1,
-    minHeight: 78,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-  },
-  profileStatValue: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: "#202531",
-  },
-  profileStatLabel: {
-    marginTop: 4,
-    fontSize: 11,
-    fontWeight: "500",
-    color: "#7A8190",
-  },
+  profileBioText: { marginTop: 7, fontSize: 13, lineHeight: 19, color: "#5F6777" },
+  profileStatsCard: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", columnGap: 16, rowGap: 6, marginTop: 10 },
+  profileStatItem: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 },
+  profileStatValue: { fontSize: 13, fontWeight: "800", color: "#202531" },
+  profileStatLabel: { fontSize: 12, fontWeight: "700", color: "#596070" },
   profileStatsDivider: {
     width: 1,
     backgroundColor: "#E9EDF2",
@@ -2406,8 +2040,9 @@ const styles = StyleSheet.create({
     left: 1,
     bottom: 2,
   },
+  stickyFilterHeader: { backgroundColor: "#FFFFFF", paddingTop: 0, paddingBottom: 0, zIndex: 10 },
   profileFilterShell: {
-    marginTop: 18,
+    marginTop: 0,
     marginHorizontal: 16,
     marginBottom: 2,
     paddingVertical: 4,
@@ -2491,8 +2126,8 @@ const styles = StyleSheet.create({
   profileCardShell: {
     marginTop: -44,
     marginHorizontal: 0,
-    borderTopLeftRadius: 34,
-    borderTopRightRadius: 34,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     backgroundColor: "#FCFBFA",
     paddingBottom: 10,
     shadowColor: "#0F172A",
@@ -2507,10 +2142,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   closeFriendButton: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: CLOSE_FRIENDS.soft,
   },
   closeFriendButtonActive: {
-    backgroundColor: "#166534",
+    backgroundColor: CLOSE_FRIENDS.dark,
   },
   ownAvatarSection: {
     alignItems: "center",
@@ -3158,17 +2793,21 @@ const styles = StyleSheet.create({
   profileStoryMenuOverlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 28,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.22)",
-    paddingHorizontal: 24,
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+    backgroundColor: "rgba(15,23,42,0.28)",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   profileStoryMenuCard: {
     width: "100%",
-    maxWidth: 320,
-    borderRadius: 20,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#FFFFFF",
     paddingVertical: 8,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   profileStoryMenuItem: {
     minHeight: 52,
@@ -3334,7 +2973,7 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     fontSize: 14,
     fontWeight: "600",
-  },
+   ...EMPTY_DESCRIPTION },
   profileStoryViewerListItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -3475,27 +3114,31 @@ const styles = StyleSheet.create({
   },
   closeFriendCelebrationOverlay: {
     flex: 1,
-    backgroundColor: "rgba(14,18,26,0.34)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 28,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   closeFriendCelebrationCard: {
     width: "100%",
-    maxWidth: 320,
-    borderRadius: 28,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#F3FFF7",
     borderWidth: 1,
     borderColor: "#B9E9C9",
-    paddingHorizontal: 24,
-    paddingTop: 22,
-    paddingBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
-    shadowColor: "#16A34A",
-    shadowOpacity: 0.18,
+    shadowColor: CLOSE_FRIENDS.primary,
+    shadowOpacity: 0,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 14 },
-    elevation: 10,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0,
   },
   closeFriendSparkRow: {
     flexDirection: "row",
@@ -3505,18 +3148,18 @@ const styles = StyleSheet.create({
   },
   closeFriendSpark: {
     fontSize: 16,
-    color: "#4ADE80",
+    color: CLOSE_FRIENDS.ring[0],
     opacity: 0.92,
   },
   closeFriendSparkCenter: {
     fontSize: 22,
-    color: "#16A34A",
+    color: CLOSE_FRIENDS.primary,
   },
   closeFriendCelebrationIcon: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#16A34A",
+    backgroundColor: CLOSE_FRIENDS.primary,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
@@ -3643,7 +3286,7 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     color: "#9b9b9b",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   emptyPostsCard: {
     marginTop: 18,
     marginHorizontal: 12,
@@ -3652,30 +3295,30 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#EEF1F4",
-  },
+   ...EMPTY_LAYOUT },
   emptyPostsState: {
     paddingHorizontal: 20,
-    paddingVertical: 22,
-  },
+    paddingVertical: 36,
+   ...EMPTY_LAYOUT },
   emptyPostsStateIcon: {
     width: 44,
     height: 44,
     borderRadius: 14,
     backgroundColor: "#FFF3EC",
     marginBottom: 10,
-  },
+   ...EMPTY_LAYOUT },
   emptyPostsStateTitle: {
     marginTop: 0,
     fontSize: 15,
     fontWeight: "700",
     color: "#1F2937",
-  },
+   ...EMPTY_TITLE },
   emptyPostsStateText: {
     marginTop: 6,
     fontSize: 12,
     lineHeight: 18,
     color: "#8A94A6",
-  },
+   ...EMPTY_DESCRIPTION },
   lockedCard: {
     width: "100%",
     marginTop: 12,
@@ -3711,8 +3354,8 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
@@ -3742,7 +3385,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 28,
     color: "#9CA3AF",
-  },
+   ...EMPTY_DESCRIPTION },
   relationRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -3803,16 +3446,20 @@ const styles = StyleSheet.create({
   },
   reportOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   reportCard: {
     width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 20,
+    borderRadius: 0,
     padding: 18,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   reportTitle: {
     fontSize: 18,
@@ -3876,36 +3523,19 @@ const styles = StyleSheet.create({
   },
   postMenuCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 18,
     paddingTop: 16,
     paddingBottom: 18,
   },
-  postMenuTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#111827",
-    marginBottom: 10,
-  },
-  postMenuItem: {
-    minHeight: 48,
-    justifyContent: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
-  },
-  postMenuItemText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#111827",
-  },
+  postMenuTitle: { fontSize: 18, fontWeight: "800", color: "#111827", marginBottom: 10 },
+  postMenuItem: { minHeight: 48, paddingVertical: 12, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
+  postMenuItemText: { fontSize: 15, fontWeight: "600", color: "#111827" },
   postMenuDangerText: {
     color: "#DC2626",
   },
-  postMenuCancel: {
-    borderBottomWidth: 0,
-    marginTop: 6,
-  },
+  postMenuCancel: { minHeight: 48, justifyContent: "center", marginTop: 6 },
   postMenuCancelText: {
     fontSize: 15,
     fontWeight: "700",

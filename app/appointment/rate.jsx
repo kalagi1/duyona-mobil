@@ -1,3 +1,4 @@
+import { formFieldStyle } from "../src/theme/formInput";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -129,7 +130,7 @@ export default function AppointmentRateScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -202,7 +203,7 @@ export default function AppointmentRateScreen() {
           >
             <TextInput
               placeholder="Deneyiminizi buraya detaylandırabilirsiniz..."
-              style={styles.textArea}
+              style={formFieldStyle(styles.textArea, true)}
               value={note}
               onChangeText={setNote}
               onFocus={scrollNoteIntoView}

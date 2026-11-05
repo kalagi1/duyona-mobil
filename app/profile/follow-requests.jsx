@@ -1,15 +1,9 @@
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AvatarWithFallback from "../components/AvatarWithFallback";
@@ -95,7 +89,7 @@ export default function FollowRequestsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
       <AppHeader title="Takip İstekleri" showBack onBackPress={() => router.back()} backgroundColor="#F6F7F9" />
 
       {loading ? (
@@ -161,5 +155,5 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
   },
   acceptText: { color: "#fff", fontWeight: "700", fontSize: 12 },
-  empty: { textAlign: "center", color: "#9CA3AF", marginTop: 40 },
+  empty: { textAlign: "center", color: "#9CA3AF", marginTop: 40 , ...EMPTY_DESCRIPTION },
 });

@@ -1,3 +1,4 @@
+import { formFieldStyle } from "../src/theme/formInput";
 import { useState } from "react";
 import {
     KeyboardAvoidingView,
@@ -55,7 +56,7 @@ export default function CertificateForm({ data, onSave }) {
               placeholder="Örn: Bilişsel Davranışçı Terapi"
               value={title}
               onChangeText={setTitle}
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
               placeholderTextColor="#AAA"
             />
           </View>
@@ -67,7 +68,7 @@ export default function CertificateForm({ data, onSave }) {
               placeholder="Örn: Türk Psikologlar Derneği"
               value={org}
               onChangeText={setOrg}
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
               placeholderTextColor="#AAA"
             />
           </View>
@@ -80,7 +81,7 @@ export default function CertificateForm({ data, onSave }) {
               value={year}
               onChangeText={setYear}
               keyboardType="numeric"
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
               placeholderTextColor="#AAA"
             />
           </View>

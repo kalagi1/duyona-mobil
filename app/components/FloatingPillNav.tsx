@@ -6,25 +6,27 @@
  *
  * Görsel özellikler:
  *  - Ekranın altında YÜZER (position: absolute, kenarlardan boşluklu, tam yuvarlak uçlar).
- *  - Arka plan YATAY GRADIENT'tir (sol dolu renk → orta koyu → sağ saydam).
- *  - Sistem navigasyon çubuğunu (Android 3 tuş / iOS home indicator) `safe-area` ile hesaba katar:
- *    3 tuşlu cihazda otomatik yukarı çıkar, jest navigasyonunda aşağıda kalır.
+ *  - Arka plan soldan sağa kiremit tonlarından saydama geçen gradienttir.
+ *  - Android sistem navigasyonu için `safe-area` payı bırakır.
+ *    iOS'ta içerik üzerinde yükselir; altta ayrı bir güvenli alan şeridi oluşturmaz.
  *  - PASİF sekme: sadece ikon (soluk).
  *  - AKTİF sekme: ikon tam renk + yanında etiket, `maxWidth`/`opacity` ile YAVAŞÇA açılır/kapanır.
- *  - İçerik bar'ın arkasından görünür (bar saydam gradient, üstte float ediyor).
+ *  - Menü içerik üzerinde yüzer.
  *
  * Bağımlılıklar: expo-linear-gradient, react-native-safe-area-context
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Dimensions,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { floatingNavigationLayout } from '../src/lib/floatingNavigationLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ─── Responsive ölçek (referans genişlik 375 = iPhone 13 mini) ───
@@ -61,7 +63,7 @@ const DEFAULTS = {
   activeColor: '#ffffff',
   inactiveColor: 'rgba(255,255,255,0.55)',
   iconSize: 22,
-  sideMargin: 46,
+  sideMargin: 12,
   labelMaxWidth: 120,
   bottomGap: 8,
   labelAnimDuration: 424,
@@ -86,7 +88,7 @@ function PillNavItem({
   duration: number;
   labelMaxWidth: number;
 }) {
-  const p = useRef(new Animated.Value(active ? 1 : 0)).current;
+  const [p] = useState(() => new Animated.Value(active ? 1 : 0));
 
   useEffect(() => {
     Animated.timing(p, {
@@ -97,14 +99,14 @@ function PillNavItem({
   }, [active, duration, p]);
 
   return (
-    <TouchableOpacity style={styles.item} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity style={styles.item} onPress={onPress} activeOpacity={0.7} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}>
       {tab.renderIcon({ active, color: active ? activeColor : inactiveColor, size: iconSize })}
 
       <Animated.View
         style={{
           opacity: p,
           maxWidth: p.interpolate({ inputRange: [0, 1], outputRange: [0, rs(labelMaxWidth)] }),
-          marginLeft: p.interpolate({ inputRange: [0, 1], outputRange: [0, rs(7)] }),
+          marginLeft: p.interpolate({ inputRange: [0, 1], outputRange: [0, labelMaxWidth > 0 ? rs(7) : 0] }),
           overflow: 'hidden',
         }}
       >
@@ -131,6 +133,7 @@ export function FloatingPillNav({
   labelMaxWidth = DEFAULTS.labelMaxWidth,
 }: FloatingPillNavProps) {
   const insets = useSafeAreaInsets();
+  const { barBottom } = floatingNavigationLayout({ width: SCREEN_W, bottomInset: insets.bottom, platform: Platform.OS, bottomGap });
 
   return (
     <LinearGradient
@@ -143,7 +146,7 @@ export function FloatingPillNav({
         {
           left: rs(sideMargin),
           right: rs(sideMargin),
-          bottom: Math.max(insets.bottom, rs(10)) + rs(bottomGap),
+          bottom: barBottom,
         },
       ]}
     >

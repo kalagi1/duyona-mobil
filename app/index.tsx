@@ -1,3 +1,4 @@
+import AppHeader, { AppBackButton } from "./components/AppHeader";
 import "react-native-gesture-handler";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -6,10 +7,10 @@ import {
   MaterialIcons,
 } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
   Easing,
   Image,
   NativeScrollEvent,
@@ -19,22 +20,22 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RoomCoverArt from "./src/lib/roomCoverPresets";
 import RootNavigator from "./_navigation/RootNavigator";
 
 const FIRST_OPEN_KEY = "@duyona_first_open_completed";
-const { width: W, height: H } = Dimensions.get("window");
 const PRIMARY = "#a34a38";
-const BG = "#f8f6f6";
+const BG = "#FFFFFF";
 const gentle = Easing.bezier(0.25, 0.1, 0.25, 1);
 const breathe = Easing.bezier(0.37, 0, 0.63, 1);
 
 function AnimatedSlideContent({ isActive, children }: { isActive: boolean; children: React.ReactNode }) {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(24)).current;
-  const scaleAnim = useRef(new Animated.Value(0.96)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(24));
+  const [scaleAnim] = useState(() => new Animated.Value(0.96));
 
   useEffect(() => {
     if (!isActive) return;
@@ -66,10 +67,10 @@ function AnimatedTextSection({
   title: string;
   desc: string;
 }) {
-  const titleFade = useRef(new Animated.Value(0)).current;
-  const titleSlide = useRef(new Animated.Value(16)).current;
-  const descFade = useRef(new Animated.Value(0)).current;
-  const descSlide = useRef(new Animated.Value(12)).current;
+  const [titleFade] = useState(() => new Animated.Value(0));
+  const [titleSlide] = useState(() => new Animated.Value(16));
+  const [descFade] = useState(() => new Animated.Value(0));
+  const [descSlide] = useState(() => new Animated.Value(12));
 
   useEffect(() => {
     if (!isActive) return;
@@ -117,8 +118,8 @@ function AnimatedTextSection({
 }
 
 function AnimDot({ active }: { active: boolean }) {
-  const widthAnim = useRef(new Animated.Value(active ? 24 : 7)).current;
-  const opacityAnim = useRef(new Animated.Value(active ? 1 : 0.25)).current;
+  const [widthAnim] = useState(() => new Animated.Value(active ? 24 : 7));
+  const [opacityAnim] = useState(() => new Animated.Value(active ? 1 : 0.25));
 
   useEffect(() => {
     Animated.parallel([
@@ -131,10 +132,10 @@ function AnimDot({ active }: { active: boolean }) {
 }
 
 function Slide1({ isActive }: { isActive: boolean }) {
-  const card1 = useRef(new Animated.Value(0)).current;
-  const card2 = useRef(new Animated.Value(0)).current;
-  const card3 = useRef(new Animated.Value(0)).current;
-  const floatAnim = useRef(new Animated.Value(0)).current;
+  const [card1] = useState(() => new Animated.Value(0));
+  const [card2] = useState(() => new Animated.Value(0));
+  const [card3] = useState(() => new Animated.Value(0));
+  const [floatAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!isActive) {
@@ -152,12 +153,14 @@ function Slide1({ isActive }: { isActive: boolean }) {
       Animated.timing(card3, { toValue: 1, duration: 700, useNativeDriver: true, easing: gentle }),
     ]).start();
 
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(floatAnim, { toValue: 1, duration: 2500, useNativeDriver: true, easing: breathe }),
         Animated.timing(floatAnim, { toValue: 0, duration: 2500, useNativeDriver: true, easing: breathe }),
       ])
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [card1, card2, card3, floatAnim, isActive]);
 
   const cardStyle = (anim: Animated.Value, baseStyle: any) => ({
@@ -231,10 +234,10 @@ const S2_PARTS = [
 const S2_TAGS = ["Anksiyete", "Destek"];
 
 function Slide2({ isActive }: { isActive: boolean }) {
-  const cardAnim = useRef(new Animated.Value(0)).current;
-  const partAnims = useRef(S2_PARTS.map(() => new Animated.Value(0))).current;
-  const fillAnim = useRef(new Animated.Value(0)).current;
-  const joinPulse = useRef(new Animated.Value(1)).current;
+  const [cardAnim] = useState(() => new Animated.Value(0));
+  const [partAnims] = useState(() => S2_PARTS.map(() => new Animated.Value(0)));
+  const [fillAnim] = useState(() => new Animated.Value(0));
+  const [joinPulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!isActive) {
@@ -258,16 +261,18 @@ function Slide2({ isActive }: { isActive: boolean }) {
       Animated.delay(800),
       Animated.timing(fillAnim, { toValue: 1, duration: 900, useNativeDriver: false, easing: gentle }),
     ]).start();
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(joinPulse, { toValue: 1.03, duration: 1200, useNativeDriver: true, easing: breathe }),
         Animated.timing(joinPulse, { toValue: 1, duration: 1200, useNativeDriver: true, easing: breathe }),
       ])
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [cardAnim, fillAnim, isActive, joinPulse, partAnims]);
 
   return (
-    <View style={{ flex: 1, marginHorizontal: 24, justifyContent: "center", paddingTop: Math.round(H * 0.03) }}>
+    <View style={styles.previewWrapper}>
       <Animated.View
         style={{
           opacity: cardAnim,
@@ -280,9 +285,9 @@ function Slide2({ isActive }: { isActive: boolean }) {
           overflow: "hidden",
           borderWidth: 1,
           borderColor: "#F0E7E3",
-          shadowColor: "#000",
+          shadowColor: "#644735",
           shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.1,
+          shadowOpacity: 0.06,
           shadowRadius: 20,
           elevation: 8,
         }}
@@ -400,9 +405,10 @@ function S3RowIcon({ set, name, color }: { set: string; name: string; color: str
 }
 
 function Slide3({ isActive }: { isActive: boolean }) {
-  const phoneAnim = useRef(new Animated.Value(0)).current;
-  const rowAnims = useRef(S3_ROWS.map(() => new Animated.Value(0))).current;
-  const float = useRef(new Animated.Value(0)).current;
+  const { width } = useWindowDimensions();
+  const [phoneAnim] = useState(() => new Animated.Value(0));
+  const [rowAnims] = useState(() => S3_ROWS.map(() => new Animated.Value(0)));
+  const [float] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!isActive) {
@@ -421,20 +427,22 @@ function Slide3({ isActive }: { isActive: boolean }) {
         rowAnims.map((a) => Animated.timing(a, { toValue: 1, duration: 500, useNativeDriver: true, easing: gentle }))
       ),
     ]).start();
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(float, { toValue: 1, duration: 2600, useNativeDriver: true, easing: breathe }),
         Animated.timing(float, { toValue: 0, duration: 2600, useNativeDriver: true, easing: breathe }),
       ])
-    ).start();
+    );
+    loop.start();
+    return () => loop.stop();
   }, [float, isActive, phoneAnim, rowAnims]);
 
   return (
-    <View style={{ flex: 1, marginHorizontal: 24, justifyContent: "center", paddingTop: Math.round(H * 0.03) }}>
+    <View style={styles.previewWrapper}>
       <Animated.View
         style={{
           alignSelf: "center",
-          width: Math.min(260, W - 96),
+          width: Math.min(280, width - 80),
           opacity: phoneAnim,
           transform: [
             { translateY: Animated.add(
@@ -443,17 +451,19 @@ function Slide3({ isActive }: { isActive: boolean }) {
             ) },
             { scale: phoneAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
           ],
-          backgroundColor: "#111827",
-          borderRadius: 34,
-          padding: 8,
-          shadowColor: "#000",
+          backgroundColor: "#EFE5DF",
+          borderRadius: 32,
+          padding: 5,
+          borderWidth: 1,
+          borderColor: "#E5D6CC",
+          shadowColor: "#644735",
           shadowOffset: { width: 0, height: 14 },
-          shadowOpacity: 0.22,
+          shadowOpacity: 0.08,
           shadowRadius: 26,
           elevation: 12,
         }}
       >
-        <View style={{ backgroundColor: BG, borderRadius: 27, overflow: "hidden", paddingBottom: 10 }}>
+        <View style={{ backgroundColor: "#FFFFFF", borderRadius: 27, overflow: "hidden", paddingBottom: 10 }}>
           {/* Centik */}
           <View style={{ alignItems: "center", paddingTop: 8, paddingBottom: 4 }}>
             <View style={{ width: 54, height: 5, borderRadius: 3, backgroundColor: "#D8CFCB" }} />
@@ -474,7 +484,11 @@ function Slide3({ isActive }: { isActive: boolean }) {
                 alignItems: "center",
                 gap: 12,
                 paddingHorizontal: 16,
-                paddingVertical: 10,
+                paddingVertical: 8,
+                marginHorizontal: 8,
+                marginBottom: 4,
+                borderRadius: 16,
+                backgroundColor: "#FAF8F6",
                 opacity: rowAnims[i],
                 transform: [{ translateX: rowAnims[i].interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
               }}
@@ -511,9 +525,11 @@ const SLIDES = [
 ];
 
 function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
+  const { width: W, height: screenHeight } = useWindowDimensions();
+  const heroHeight = Math.min(402, Math.max(300, Math.round(screenHeight * 0.43)));
   const scrollRef = useRef<ScrollView>(null);
   const [page, setPage] = useState(0);
-  const btnScale = useRef(new Animated.Value(1)).current;
+  const [btnScale] = useState(() => new Animated.Value(1));
 
   const goTo = (target: number) => {
     if (target < 0 || target >= SLIDES.length) return;
@@ -549,27 +565,18 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <StatusBar style="dark" backgroundColor={BG} translucent={false} />
 
-      <View style={[styles.header, page === 0 && { marginTop: 4.5 }]}>
-        <View style={styles.headerLeft}>
-          {page === 0 ? (
-            <Image source={require("../assets/images/duyona-logo.png")} style={styles.logoImage} />
-          ) : (
-            <TouchableOpacity style={styles.backBtn} onPress={() => goTo(page - 1)}>
-              <MaterialIcons name="arrow-back" size={22} color="#0f172a" />
-            </TouchableOpacity>
-          )}
-        </View>
-        <Text numberOfLines={1} style={styles.logoText}>
-          Duyona
-        </Text>
-        <View style={styles.headerRight} />
-      </View>
-
-      <View style={[styles.dotsRow, page === 0 && { marginTop: 5 }]}>
-        {SLIDES.map((_, i) => (
-          <AnimDot key={i} active={i === page} />
-        ))}
-      </View>
+      <AppHeader
+        leftSlotStyle={{ flex: 1 }}
+        leftContent={
+          <View style={styles.headerIdentity}>
+            {page > 0 && <AppBackButton onPress={() => goTo(page - 1)} />}
+            <View style={styles.brandIdentity} accessible accessibilityLabel="Duyona">
+              <Image source={require("../image.png")} style={styles.brandLogo} resizeMode="contain" />
+              <Text style={styles.brandWordmark} allowFontScaling={false}>Duyona</Text>
+            </View>
+          </View>
+        }
+      />
 
       <ScrollView
         ref={scrollRef}
@@ -581,16 +588,26 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
         style={{ flex: 1 }}
       >
         {SLIDES.map((slide, i) => (
-          <View key={i} style={[styles.slide, { width: W }]}>
-            <AnimatedSlideContent isActive={page === i}>{slideComponents[i]}</AnimatedSlideContent>
+          <ScrollView key={i} style={{ width: W }} contentContainerStyle={styles.slide} showsVerticalScrollIndicator={false}>
+            <View style={[styles.hero, { height: heroHeight }]}>
+              <View style={[styles.heroCanvas, { transform: [{ scale: heroHeight / 402 }] }]}>
+              <View pointerEvents="none" style={[styles.heroGlow, i === 1 && styles.heroGlowSage, i === 2 && styles.heroGlowLilac]} />
+              <View pointerEvents="none" style={styles.heroRing} />
+              <AnimatedSlideContent isActive={page === i}>{slideComponents[i]}</AnimatedSlideContent>
+              </View>
+            </View>
             <AnimatedTextSection isActive={page === i} title={slide.title} desc={slide.desc} />
-          </View>
+          </ScrollView>
         ))}
       </ScrollView>
 
       <View style={styles.footer}>
+        <View style={styles.dotsRow} accessibilityLabel={`${page + 1} / ${SLIDES.length}`}>
+          {SLIDES.map((_, i) => <AnimDot key={i} active={i === page} />)}
+        </View>
         <Animated.View style={{ transform: [{ scale: btnScale }] }}>
           <TouchableOpacity
+            accessibilityRole="button"
             style={styles.primaryBtn}
             activeOpacity={0.85}
             onPressIn={onBtnPressIn}
@@ -604,17 +621,18 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
             }}
           >
             <Text style={styles.primaryBtnText}>{page === SLIDES.length - 1 ? "Başla" : "Devam Et"}</Text>
+            <View style={styles.buttonArrow}><Ionicons name="arrow-forward" size={20} color="#fff" /></View>
           </TouchableOpacity>
         </Animated.View>
 
-        <TouchableOpacity style={[styles.skipBtn, { opacity: page === SLIDES.length - 1 ? 0 : 1 }]} onPress={complete} disabled={page === SLIDES.length - 1}>
+        <TouchableOpacity accessibilityRole="button" style={[styles.skipBtn, { opacity: page === SLIDES.length - 1 ? 0 : 1 }]} onPress={complete} disabled={page === SLIDES.length - 1}>
           <Text style={styles.skipBtnText}>Atla</Text>
         </TouchableOpacity>
 
         <Text style={styles.disclaimerText}>
           Duyona bir kriz veya acil müdahale hizmeti değildir ve profesyonel
           psikolojik/tıbbi yardımın yerine geçmez. Acil bir durumda 112 veya
-          183'ü ara.
+          183&apos;ü ara.
         </Text>
       </View>
     </SafeAreaView>
@@ -622,6 +640,7 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
 }
 
 export default function App() {
+  const { welcome } = useLocalSearchParams<{ welcome?: string }>();
   const [loading, setLoading] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
@@ -629,14 +648,14 @@ export default function App() {
     const loadFirstOpenState = async () => {
       try {
         const done = await AsyncStorage.getItem(FIRST_OPEN_KEY);
-        setShowOnboarding(done !== "true");
+        setShowOnboarding(welcome === "preview" || done !== "true");
       } finally {
         setLoading(false);
       }
     };
 
     loadFirstOpenState();
-  }, []);
+  }, [welcome]);
 
   if (loading) {
     return null;
@@ -651,229 +670,42 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  headerLeft: { width: 60, alignItems: "flex-start", justifyContent: "center" },
-  headerRight: { width: 60, alignItems: "flex-end", justifyContent: "center" },
-  backBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  logoImage: { width: 36, height: 20, resizeMode: "contain", tintColor: PRIMARY },
-  logoText: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 20,
-    lineHeight: 28,
-    includeFontPadding: false,
-    fontFamily: "TanPearl",
-    color: "#0f172a",
-  },
-  dotsRow: { flexDirection: "row", justifyContent: "center", gap: 8, paddingVertical: 8 },
-  slide: { flex: 1 },
-  cardsWrapper: {
-    marginHorizontal: 24,
-    marginTop: Math.round(H * 0.03),
-    backgroundColor: "rgba(181,83,64,0.07)",
-    borderRadius: 32,
-    padding: H < 700 ? 12 : 16,
-    gap: H < 700 ? 4 : 6,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(181,83,64,0.08)",
-  },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: H < 700 ? 12 : 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  cardCenter: {
-    zIndex: 10,
-    borderWidth: 1,
-    borderColor: "rgba(181,83,64,0.12)",
-    shadowOpacity: 0.1,
-    elevation: 5,
-  },
+  headerIdentity: { flexDirection: "row", alignItems: "center", gap: 6 },
+  brandIdentity: { flexDirection: "row", alignItems: "center", gap: 6 },
+  brandLogo: { width: 56, height: 56 },
+  brandWordmark: { fontFamily: "TanPearl", fontWeight: "400", fontSize: 17, lineHeight: 30, color: PRIMARY, includeFontPadding: false, paddingHorizontal: 4, paddingVertical: 2 },
+  slide: { flexGrow: 1, paddingBottom: 12, width: "100%", maxWidth: 520, alignSelf: "center" },
+  hero: { marginTop: 4, justifyContent: "center", overflow: "hidden" },
+  heroCanvas: { height: 402, width: "100%" },
+  heroGlow: { position: "absolute", width: 310, height: 310, borderRadius: 155, backgroundColor: "#F3E5DC", alignSelf: "center", top: 38 },
+  heroGlowSage: { backgroundColor: "#E9EFE8" },
+  heroGlowLilac: { backgroundColor: "#EEE9F2" },
+  heroRing: { position: "absolute", width: 372, height: 372, borderRadius: 186, borderWidth: 1, borderColor: "#EDE4DE", alignSelf: "center", top: 7 },
+  previewWrapper: { flex: 1, marginHorizontal: 32, justifyContent: "center" },
+  cardsWrapper: { flex: 1, justifyContent: "center", marginHorizontal: 32, gap: 12, paddingVertical: 18 },
+  card: { backgroundColor: "#FFFFFF", borderRadius: 22, padding: 16, borderWidth: 1, borderColor: "#EDE5E0", shadowColor: "#644735", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 14, elevation: 2 },
+  cardCenter: { zIndex: 10, borderColor: "#DFC4B6", shadowOpacity: 0.09, elevation: 4 },
   cardRowSmall: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
   cardRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
-  avatarSm: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: `${PRIMARY}22`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLg: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  avatarSm: { width: 28, height: 28, borderRadius: 10, backgroundColor: "#F5EBE5", alignItems: "center", justifyContent: "center" },
+  avatarLg: { width: 44, height: 44, borderRadius: 16, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center" },
   cardSmallTitle: { fontSize: 12, fontWeight: "700", color: PRIMARY },
-  cardTitle: { fontSize: 14, fontWeight: "800", color: "#0f172a" },
-  cardSubtitle: { fontSize: 12, fontWeight: "500", color: "#64748b", marginTop: 2 },
-  cardBodyText: { fontSize: 13, fontWeight: "500", color: "#475569", lineHeight: 20 },
+  cardTitle: { fontSize: 15, fontWeight: "700", color: "#302B28" },
+  cardSubtitle: { fontSize: 12, color: "#8B817A", marginTop: 3 },
+  cardBodyText: { fontSize: 13, color: "#706760", lineHeight: 20 },
   iconRow: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 8 },
-  iconChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: `${PRIMARY}12`,
-    borderRadius: 99,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  iconChipText: { fontSize: 12, fontWeight: "600", color: PRIMARY },
-  expertWrapper: {
-    flex: 1,
-    marginHorizontal: 24,
-    marginTop: Math.round(H * 0.04),
-    justifyContent: "center",
-  },
-  expertCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    shadowColor: PRIMARY,
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 6,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}10`,
-    overflow: "hidden",
-  },
-  expertTop: { alignItems: "center", paddingVertical: 24, paddingHorizontal: 20 },
-  expertAvatarWrap: { position: "relative", marginBottom: 12, alignItems: "center", justifyContent: "center" },
-  expertAvatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: `${PRIMARY}CC`,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 4,
-    borderColor: `${PRIMARY}20`,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  onlineDot: {
-    position: "absolute",
-    bottom: 4,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "#22c55e",
-    borderWidth: 3,
-    borderColor: "#fff",
-  },
-  expertName: { fontSize: 22, fontWeight: "800", color: "#0f172a", marginBottom: 4 },
-  expertRole: { fontSize: 14, fontWeight: "600", color: PRIMARY, marginBottom: 14 },
-  profileBtn: { paddingHorizontal: 24, paddingVertical: 8, backgroundColor: `${PRIMARY}15`, borderRadius: 99 },
-  profileBtnText: { fontSize: 13, fontWeight: "700", color: PRIMARY },
-  statsRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: `${PRIMARY}08` },
-  statItem: { flex: 1, alignItems: "center", paddingVertical: 14 },
-  statLabel: { fontSize: 9, fontWeight: "700", color: "#94a3b8", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 2 },
-  statValue: { fontSize: 18, fontWeight: "800", color: "#0f172a" },
-  textSection: { paddingHorizontal: 24, paddingTop: H < 700 ? 16 : 46, paddingBottom: 4, alignItems: "center" },
-  title: { fontSize: H < 700 ? 22 : 26, fontWeight: "800", color: "#0f172a", textAlign: "center", marginBottom: H < 700 ? 6 : 10 },
-  titleBrand: { fontFamily: "TanPearl", fontWeight: "400" },
-  desc: { fontSize: H < 700 ? 13 : 14, fontWeight: "500", color: "#64748b", textAlign: "center", lineHeight: H < 700 ? 20 : 22 },
-  footer: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 14, gap: 6 },
-  primaryBtn: {
-    flexDirection: "row",
-    backgroundColor: PRIMARY,
-    borderRadius: 18,
-    paddingVertical: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: PRIMARY,
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-    gap: 6,
-  },
+  iconChip: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#FAF3EF", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  iconChipText: { fontSize: 11, fontWeight: "600", color: PRIMARY },
+  textSection: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
+  title: { fontSize: 28, lineHeight: 38, letterSpacing: -0.5, fontWeight: "700", color: "#121826", marginBottom: 12 },
+  titleBrand: { color: PRIMARY, fontFamily: "TanPearl", fontWeight: "400", letterSpacing: 0 },
+  desc: { fontSize: 14, color: "#667085", lineHeight: 22 },
+  dotsRow: { flexDirection: "row", justifyContent: "center", gap: 6, paddingBottom: 12 },
+  footer: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
+  primaryBtn: { minHeight: 52, flexDirection: "row", backgroundColor: PRIMARY, borderRadius: 18, paddingVertical: 10, paddingLeft: 22, paddingRight: 12, alignItems: "center", justifyContent: "space-between", shadowColor: PRIMARY, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 3 },
   primaryBtnText: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  skipBtn: { alignItems: "center", paddingVertical: 6 },
-  skipBtnText: { fontSize: 13, fontWeight: "600", color: "#94a3b8" },
-  disclaimerText: {
-    marginTop: 8,
-    fontSize: 10.5,
-    lineHeight: 15,
-    color: "#94a3b8",
-    textAlign: "center",
-  },
-  chatWrapper: { flex: 1, marginHorizontal: 24, marginTop: Math.round(H * 0.025), justifyContent: "center" },
-  chatCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    shadowColor: PRIMARY,
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 6,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}10`,
-    overflow: "hidden",
-  },
-  chatMessages: { padding: 16, gap: 12 },
-  chatRowLeft: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  chatRowRight: { flexDirection: "row", justifyContent: "flex-end" },
-  chatAvatarAnon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: `${PRIMARY}20`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chatBubbleLeft: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    borderTopLeftRadius: 2,
-    padding: 10,
-    maxWidth: "80%",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: "#f1f5f9",
-  },
-  chatBubbleRight: {
-    backgroundColor: PRIMARY,
-    borderRadius: 12,
-    borderTopRightRadius: 2,
-    padding: 10,
-    maxWidth: "80%",
-  },
-  chatTextLeft: { fontSize: 12, color: "#475569", lineHeight: 18 },
-  chatTextRight: { fontSize: 12, color: "#fff", lineHeight: 18 },
-  chatInputRow: {
-    borderTopWidth: 1,
-    borderTopColor: `${PRIMARY}10`,
-    backgroundColor: "rgba(248,246,246,0.6)",
-    padding: 12,
-  },
-  chatInput: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 99,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}15`,
-  },
-  chatInputPlaceholder: { flex: 1, fontSize: 11, color: "#94a3b8" },
+  buttonArrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#FFFFFF1F", alignItems: "center", justifyContent: "center" },
+  skipBtn: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  skipBtnText: { fontSize: 13, fontWeight: "600", color: "#8B817A" },
+  disclaimerText: { fontSize: 10, lineHeight: 15, color: "#978C84", textAlign: "center", paddingHorizontal: 4 },
 });

@@ -1,3 +1,5 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router, useLocalSearchParams } from "expo-router";
@@ -93,7 +95,7 @@ function getInitials(name) {
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
-    .toUpperCase();
+    .toLocaleUpperCase("tr-TR");
 }
 
 export default function AppointmentListScreen() {
@@ -262,7 +264,7 @@ export default function AppointmentListScreen() {
 
             <View style={styles.personInfo}>
               <View style={styles.personTopRow}>
-                <Text style={styles.typeLabel}>{item?.session_type || item?.type || "Online Seans"}</Text>
+                <TurkishUppercaseText style={styles.typeLabel}>{item?.session_type || item?.type || "Online Seans"}</TurkishUppercaseText>
                 <View style={[styles.statusBadge, isActive ? styles.statusActive : styles.statusPast]}>
                   <Text style={[styles.statusText, isActive ? styles.statusTextActive : styles.statusTextPast]}>{isActive ? "Aktif" : "Geçmiş"}</Text>
                 </View>
@@ -328,7 +330,7 @@ export default function AppointmentListScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "right", "bottom", "left"]}>
+    <SafeAreaView style={styles.container} edges={["top","right","left"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Randevularım"
@@ -454,17 +456,17 @@ const styles = StyleSheet.create({
   tabCountTextActive: {
     color: "#FFFFFF",
   },
-  emptyStateShell: { flex: 1, paddingTop: 8, paddingHorizontal: 16, gap: 12 },
+  emptyStateShell: { flex: 1, paddingTop: 8, paddingHorizontal: 16, gap: 12 , ...EMPTY_LAYOUT },
   emptyStateCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 24,
     borderWidth: 1,
     borderColor: "#EDF1F5",
     paddingVertical: 18,
-  },
+   ...EMPTY_LAYOUT },
   emptyStateIcon: {
     backgroundColor: `${PRIMARY}12`,
-  },
+   ...EMPTY_LAYOUT },
   listContent: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 32, gap: 12 },
   card: {
     backgroundColor: CARD_BG,

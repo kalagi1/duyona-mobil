@@ -1,12 +1,13 @@
+import { HEADER_BUTTON_SHAPE, HEADER_BUTTON_SIZE } from "../src/theme/header";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export const APP_HEADER_HEIGHT = 60;
+export const APP_HEADER_HEIGHT = 52;
 export const APP_HEADER_HORIZONTAL_PADDING = 12;
 export const APP_HEADER_SIDE_WIDTH = 48;
-export const APP_HEADER_ICON_BUTTON_SIZE = 36;
+export const APP_HEADER_ICON_BUTTON_SIZE = HEADER_BUTTON_SIZE;
 const DEFAULT_BACKGROUND = "#FFFFFF";
 const DEFAULT_BORDER = "#E8EDF3";
 const DEFAULT_ICON = "#2B3140";
@@ -14,6 +15,7 @@ const DEFAULT_HIT_SLOP = { top: 10, bottom: 10, left: 10, right: 10 };
 
 export function AppHeaderIconButton({
   icon,
+  accessibilityLabel,
   onPress,
   color = DEFAULT_ICON,
   size = 20,
@@ -21,19 +23,20 @@ export function AppHeaderIconButton({
   disabled = false,
   children,
   hitSlop = DEFAULT_HIT_SLOP,
-  chromeless = false,
 }) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || (icon === "close" ? "Kapat" : icon === "chevron-back" ? "Geri" : undefined)}
       onPress={onPress}
       disabled={disabled || !onPress}
       hitSlop={hitSlop}
       style={({ pressed }) => [
         styles.iconButton,
-        chromeless ? styles.iconButtonChromeless : null,
         pressed && !disabled ? styles.iconButtonPressed : null,
         disabled ? styles.iconButtonDisabled : null,
         style,
+        HEADER_BUTTON_SHAPE,
       ]}
     >
       {children ?? (icon ? <Ionicons name={icon} size={size} color={color} /> : null)}
@@ -41,9 +44,15 @@ export function AppHeaderIconButton({
   );
 }
 
+export function AppBackButton({ onPress, disabled = false, accessibilityLabel = "Geri", hitSlop }) {
+  return <AppHeaderIconButton icon="chevron-back" onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel} hitSlop={hitSlop} color={DEFAULT_ICON} size={20} />;
+}
+
 export default function AppHeader({
   title,
   subtitle,
+  variant = "standard",
+  backDisabled = false,
   showBack = false,
   onBackPress,
   leftIcon,
@@ -52,7 +61,7 @@ export default function AppHeader({
   rightContent,
   leftContent,
   transparent = false,
-  bordered = true,
+  bordered = variant === "profile",
   elevated = false,
   centerTitle = true,
   backgroundColor = DEFAULT_BACKGROUND,
@@ -72,6 +81,7 @@ export default function AppHeader({
   rightContentPill = true,
 }) {
   const insets = useSafeAreaInsets();
+  const standard = variant === "standard";
   const topPadding = safeTop ? insets.top : 0;
   const hasTextTitle = typeof title === "string" || typeof title === "number";
   const hasTextSubtitle = typeof subtitle === "string" || typeof subtitle === "number";
@@ -79,27 +89,24 @@ export default function AppHeader({
   const shouldInlineLeadingTitle =
     !leftContent &&
     !centerContent &&
-    hasLeadingControl &&
+    (hasLeadingControl || standard) &&
     (hasTextTitle || hasTextSubtitle);
 
   const resolvedBackButton = hasLeadingControl ? (
-    <AppHeaderIconButton
-      icon={leftIcon || "chevron-back"}
-      onPress={onBackPress}
-      color={leftIconColor}
-      style={iconButtonStyle}
-    />
+    showBack && !leftIcon ? <AppBackButton onPress={onBackPress} disabled={backDisabled} /> : (
+      <AppHeaderIconButton icon={leftIcon || "chevron-back"} onPress={onBackPress} color={leftIconColor} style={iconButtonStyle} disabled={backDisabled} />
+    )
   ) : null;
 
   const resolvedLeft = leftContent ?? (
-    hasLeadingControl ? (
+    (hasLeadingControl || shouldInlineLeadingTitle) ? (
       shouldInlineLeadingTitle ? (
         <View style={styles.leadingTitleRow}>
           {resolvedBackButton}
           <View style={styles.leadingTextWrap}>
             {title ? (
               hasTextTitle ? (
-                <Text style={[styles.title, titleStyle]} numberOfLines={1} ellipsizeMode="tail">
+                <Text style={[styles.title, titleStyle, standard && styles.title]} numberOfLines={1} ellipsizeMode="tail">
                   {title}
                 </Text>
               ) : (
@@ -157,14 +164,17 @@ export default function AppHeader({
         bordered && !transparent ? styles.bordered : null,
         elevated && !transparent ? styles.elevated : null,
         style,
+        standard && styles.standardWrapper,
+        standard && { paddingTop: topPadding },
       ]}
     >
-      <View style={[styles.content, contentStyle]}>
+      <View style={[styles.content, contentStyle, standard && styles.standardContent]}>
         <View
           style={[
             styles.sideSlot,
             shouldInlineLeadingTitle ? styles.sideSlotFlexible : { width: leftSlotWidth },
             leftSlotStyle,
+            standard && styles.standardSlot,
           ]}
         >
           {resolvedLeft || <View style={styles.placeholder} />}
@@ -175,6 +185,7 @@ export default function AppHeader({
             styles.centerSlot,
             centerTitle && styles.centerSlotCentered,
             shouldInlineLeadingTitle && styles.centerSlotCollapsed,
+            standard && styles.standardSlot,
           ]}
         >
           {shouldInlineLeadingTitle ? (
@@ -186,7 +197,7 @@ export default function AppHeader({
               {title ? (
                 hasTextTitle ? (
                   <Text
-                    style={[styles.title, centerTitle && styles.titleCentered, titleStyle]}
+                    style={[styles.title, centerTitle && styles.titleCentered, titleStyle, standard && styles.title]}
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
@@ -215,7 +226,7 @@ export default function AppHeader({
           )}
         </View>
 
-        <View style={[styles.sideSlot, styles.sideSlotRight, { width: rightSlotWidth }, rightSlotStyle]}>
+        <View style={[styles.sideSlot, styles.sideSlotRight, { width: rightSlotWidth }, rightSlotStyle, standard && styles.standardRightSlot]}>
           {resolvedRight ? (
             <View style={styles.rightContentWrap}>{resolvedRight}</View>
           ) : (
@@ -230,6 +241,10 @@ export default function AppHeader({
 AppHeader.IconButton = AppHeaderIconButton;
 
 const styles = StyleSheet.create({
+  standardWrapper: { backgroundColor: DEFAULT_BACKGROUND, borderBottomWidth: 0, paddingHorizontal: 0, paddingBottom: 0, shadowOpacity: 0, elevation: 0 },
+  standardContent: { height: APP_HEADER_HEIGHT, minHeight: APP_HEADER_HEIGHT, paddingHorizontal: APP_HEADER_HORIZONTAL_PADDING, paddingVertical: 0 },
+  standardSlot: { minHeight: APP_HEADER_HEIGHT },
+  standardRightSlot: { minHeight: APP_HEADER_HEIGHT, width: "auto", minWidth: APP_HEADER_SIDE_WIDTH, flexShrink: 0 },
   wrapper: {
     backgroundColor: DEFAULT_BACKGROUND,
   },
@@ -245,13 +260,13 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   content: {
-    minHeight: APP_HEADER_HEIGHT,
+    minHeight: 60,
     paddingHorizontal: APP_HEADER_HORIZONTAL_PADDING,
     flexDirection: "row",
     alignItems: "center",
   },
   sideSlot: {
-    minHeight: APP_HEADER_HEIGHT,
+    minHeight: 60,
     justifyContent: "center",
     alignItems: "flex-start",
   },
@@ -265,7 +280,7 @@ const styles = StyleSheet.create({
   centerSlot: {
     flex: 1,
     minWidth: 0,
-    minHeight: APP_HEADER_HEIGHT,
+    minHeight: 60,
     justifyContent: "center",
   },
   centerSlotCentered: {
@@ -314,11 +329,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E4E7EC",
   },
-  iconButtonChromeless: {
-    backgroundColor: "transparent",
-    borderWidth: 0,
-    borderColor: "transparent",
-  },
   iconButtonPressed: {
     opacity: 0.78,
     transform: [{ scale: 0.98 }],
@@ -332,13 +342,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   actionPill: {
-    minHeight: APP_HEADER_ICON_BUTTON_SIZE + 8,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#D8DDE7",
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     gap: 8,

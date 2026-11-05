@@ -1,3 +1,5 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -215,7 +217,7 @@ export default function PsychologistHomeworkPanel() {
               onChangeText={setTaskTitle}
               placeholder="Ödev başlığı"
               placeholderTextColor="#94A3B8"
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
             />
             <TextInput
               value={taskDesc}
@@ -223,7 +225,7 @@ export default function PsychologistHomeworkPanel() {
               placeholder="Danışan için açıklama veya yönerge"
               placeholderTextColor="#94A3B8"
               multiline
-              style={[styles.input, styles.textarea]}
+              style={formFieldStyle([styles.input, styles.textarea], true)}
             />
 
             <TouchableOpacity
@@ -540,18 +542,18 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#E8EDF3",
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     marginTop: 12,
     fontSize: 15,
     fontWeight: "800",
     color: "#334155",
-  },
+   ...EMPTY_TITLE },
   emptyText: {
     marginTop: 6,
     fontSize: 13,
     color: "#94A3B8",
     textAlign: "center",
     lineHeight: 19,
-  },
+   ...EMPTY_DESCRIPTION },
 });

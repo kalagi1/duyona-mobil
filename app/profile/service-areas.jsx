@@ -61,7 +61,7 @@ export default function ServiceAreasScreen() {
   const selectedCount = useMemo(() => selectedIds.length, [selectedIds]);
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <AppHeader title="Hizmet Alanlarım" showBack onBackPress={() => router.back()} backgroundColor="#FFFFFF" />
 
       <ScrollView contentContainerStyle={styles.content}>

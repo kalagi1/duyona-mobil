@@ -1,0 +1,1 @@
+{"platforms":["apple","android"],"apple":{"modules":["DuyonaStoryVideoModule"]},"android":{"modules":["expo.modules.duyonastoryvideo.DuyonaStoryVideoModule"]}}

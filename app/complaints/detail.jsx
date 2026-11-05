@@ -1,18 +1,13 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import AppHeader from "../components/AppHeader";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import apiClient from "../src/lib/apiClient";
@@ -192,25 +187,8 @@ export default function ComplaintDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Platform.OS === "ios" ? 6 : 10 },
-        ]}
-      >
-        <View style={styles.headerTop}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-              <Ionicons name="chevron-back" size={20} color="#121826" />
-            </TouchableOpacity>
-            <View style={styles.headerCopy}>
-              <Text style={styles.headerTitle}>Tekliflerim</Text>
-            </View>
-          </View>
-          <View style={styles.headerSpacer} />
-        </View>
-      </View>
+    <SafeAreaView style={styles.container} edges={["top","left","right"]}>
+      <AppHeader title="Tekliflerim" showBack onBackPress={() => router.back()} />
       <KeyboardAvoidingView
         style={styles.body}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -226,7 +204,7 @@ export default function ComplaintDetailScreen() {
           <View style={styles.heroCard}>
           <View style={styles.heroHeaderRow}>
             <View style={styles.heroTitleWrap}>
-              <Text style={styles.heroEyebrow}>Teklif Talebi</Text>
+              <TurkishUppercaseText style={styles.heroEyebrow}>Teklif Talebi</TurkishUppercaseText>
               <Text style={styles.title}>{complaint?.title || "Şikayet"}</Text>
               {complaintMeta.category !== "—" ? (
                 <Text style={styles.heroInfoText}>
@@ -280,11 +258,11 @@ export default function ComplaintDetailScreen() {
 
           <View style={styles.metaGrid}>
             <View style={[styles.metaCard, styles.metaCardSoft]}>
-              <Text style={styles.metaLabel}>Bütçe</Text>
+              <TurkishUppercaseText style={styles.metaLabel}>Bütçe</TurkishUppercaseText>
               <Text style={styles.metaValueStrong}>{budgetValue}</Text>
             </View>
             <View style={[styles.metaCard, styles.metaCardSoft]}>
-              <Text style={styles.metaLabel}>Teklif Sayısı</Text>
+              <TurkishUppercaseText style={styles.metaLabel}>Teklif Sayısı</TurkishUppercaseText>
               <Text style={styles.metaValueStrong}>{offerCount}</Text>
             </View>
           </View>
@@ -295,14 +273,14 @@ export default function ComplaintDetailScreen() {
               <Text style={styles.sectionTitle}>Teklif Ver</Text>
               <TextInput
                 placeholder="Teklif mesajı"
-                style={styles.input}
+                style={formFieldStyle(styles.input, false)}
                 value={message}
                 onChangeText={setMessage}
                 editable={!myOffer}
               />
               <TextInput
                 placeholder="Fiyat"
-                style={styles.input}
+                style={formFieldStyle(styles.input, false)}
                 keyboardType="numeric"
                 value={price}
                 onChangeText={setPrice}
@@ -366,7 +344,7 @@ export default function ComplaintDetailScreen() {
                             .slice(0, 2)
                             .map((part) => part[0])
                             .join("")
-                            .toUpperCase()}
+                            .toLocaleUpperCase("tr-TR")}
                         </Text>
                       </View>
                       <View style={{ flex: 1, paddingRight: 30 }}>
@@ -412,7 +390,7 @@ export default function ComplaintDetailScreen() {
       <Modal
         visible={!!selectedOfferCard}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setSelectedOfferCard(null)}
       >
         <TouchableOpacity
@@ -438,7 +416,7 @@ export default function ComplaintDetailScreen() {
                         .slice(0, 2)
                         .map((part) => part[0])
                         .join("")
-                        .toUpperCase()}
+                        .toLocaleUpperCase("tr-TR")}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
@@ -452,7 +430,7 @@ export default function ComplaintDetailScreen() {
                 </View>
 
                 <View style={styles.offerSheetMessageWrap}>
-                  <Text style={styles.offerSheetMessageLabel}>Uzman Mesajı</Text>
+                  <TurkishUppercaseText style={styles.offerSheetMessageLabel}>Uzman Mesajı</TurkishUppercaseText>
                   <Text style={styles.offerSheetMessageText}>
                     {selectedOfferCard.message || "Talebinizi değerlendirdim ve size destek olmaya hazırım."}
                   </Text>
@@ -496,7 +474,7 @@ export default function ComplaintDetailScreen() {
       <Modal
         visible={withdrawConfirmVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setWithdrawConfirmVisible(false)}
       >
         <TouchableOpacity
@@ -873,7 +851,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 34,
     paddingHorizontal: 16,
-  },
+   ...EMPTY_LAYOUT },
   emptyOffersIconWrap: {
     width: 72,
     height: 72,
@@ -882,19 +860,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 18,
-  },
+   ...EMPTY_LAYOUT },
   emptyOffersTitle: {
     fontSize: 17,
     fontWeight: "500",
     color: "#4B5563",
     marginBottom: 8,
-  },
+   ...EMPTY_TITLE },
   emptyOffersText: {
     textAlign: "center",
     color: SOFT_TEXT,
     fontSize: 14,
     lineHeight: 21,
-  },
+   ...EMPTY_DESCRIPTION },
   input: {
     backgroundColor: "#F8FAFC",
     borderRadius: 14,
@@ -924,8 +902,8 @@ const styles = StyleSheet.create({
   sheet: {
     backgroundColor: "#fff",
     padding: 16,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     maxHeight: "80%",
   },
   sheetHeader: {
@@ -1008,20 +986,24 @@ const styles = StyleSheet.create({
   },
   confirmOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.38)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   confirmCard: {
     width: "100%",
-    maxWidth: 360,
+    maxWidth: 560,
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    borderRadius: 0,
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   confirmIconWrap: {
     width: 52,
@@ -1205,8 +1187,8 @@ const styles = StyleSheet.create({
   },
   offerSelectSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     marginHorizontal: 20,
     padding: 20,
   },

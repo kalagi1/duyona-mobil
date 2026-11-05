@@ -1,76 +1,126 @@
 import { Ionicons } from "@expo/vector-icons";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useEvent } from "expo";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useIsFocused } from "../src/lib/safeNavigation";
+import { registerPostVideo } from "../src/lib/visiblePostVideo";
+import { rememberVideoAspect, resolveVideoAspect } from "../src/lib/videoAspect";
 
 const formatDuration = (seconds) => {
-  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
-// Oynatici yalnizca basilinca olusturulur: akista onlarca video ayni anda yuklenmez.
-function ActivePlayer({ uri, autoPlay = true }) {
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = false;
-    if (autoPlay) p.play();
-  });
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
+function toggleMute(player) {
+  player.muted = !player.muted;
 }
 
-export default function PostVideo({ uri, durationSeconds, style, autoPreview = false }) {
-  const [active, setActive] = useState(false);
-  if (!uri) return null;
-
+function ActivePlayer({ uri, durationSeconds, onOpenMedia, onDimensions, layoutReady }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.timeUpdateEventInterval = 0.5;
+    p.play();
+  });
+  const videoRef = useRef(null);
+  const { status } = useEvent(player, "statusChange", { status: player.status });
+  const { isPlaying } = useEvent(player, "playingChange", { isPlaying: true });
+  const { muted } = useEvent(player, "mutedChange", { muted: true });
+  const { currentTime } = useEvent(player, "timeUpdate", { currentTime: 0 });
+  const source = useEvent(player, "sourceLoad", { duration: durationSeconds || 0 });
+  const { duration } = source;
+  const { videoTrack } = useEvent(player, "videoTrackChange", { videoTrack: player.videoTrack });
+  const size = videoTrack?.size || player.videoTrack?.size || source.availableVideoTracks?.[0]?.size || player.availableVideoTracks?.[0]?.size;
+  useEffect(() => {
+    if (size?.width > 0 && size?.height > 0) onDimensions(size.width, size.height);
+  }, [size?.width, size?.height, onDimensions]);
   return (
-    <View style={[styles.frame, style]}>
-      {active || autoPreview ? (
-        <ActivePlayer uri={uri} autoPlay={active} />
-      ) : (
-        <TouchableOpacity activeOpacity={0.9} style={styles.poster} onPress={() => setActive(true)}>
-          <View style={styles.playCircle}>
-            <Ionicons name="play" size={30} color="#FFFFFF" style={{ marginLeft: 3 }} />
-          </View>
-          {durationSeconds ? (
-            <View style={styles.durationChip}>
-              <Ionicons name="videocam" size={12} color="#FFFFFF" />
-              <Text style={styles.durationText}>{formatDuration(durationSeconds)}</Text>
-            </View>
-          ) : null}
+    <View style={styles.fill}>
+      <VideoView ref={videoRef} fullscreenOptions={{ enable: true }} player={player} style={[styles.fill, !layoutReady && styles.hidden]} contentFit="contain" nativeControls={false} />
+      {onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran akışta aç"
+        style={styles.fill} onPress={event => { event.stopPropagation(); onOpenMedia(event.currentTarget || event.nativeEvent?.target); }} />}
+      {(status === "loading" || (!layoutReady && status !== "error")) && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="#FFFFFF" accessibilityLabel="Video yükleniyor" /></View>}
+      {status === "error" && <View pointerEvents="none" style={styles.center}><Text accessibilityRole="alert" style={styles.durationText}>Video oynatılamadı.</Text></View>}
+      {layoutReady && <View pointerEvents="box-none" style={styles.controls}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={isPlaying ? "Videoyu duraklat" : "Videoyu oynat"} style={styles.soundButton}
+          onPress={event => { event.stopPropagation(); if (isPlaying) player.pause(); else player.play(); }}>
+          <Ionicons name={isPlaying ? "pause" : "play"} size={20} color="#FFFFFF" />
         </TouchableOpacity>
+        <Text style={styles.durationText}>{formatDuration(Math.max(0, duration - currentTime))}</Text>
+        {!onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran aç" style={styles.soundButton}
+          onPress={event => { event.stopPropagation(); if (onOpenMedia) onOpenMedia(event.currentTarget || event.nativeEvent?.target); else videoRef.current?.enterFullscreen().catch(() => {}); }}>
+          <Ionicons name="expand-outline" size={20} color="#FFFFFF" />
+        </TouchableOpacity>}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={muted ? "Videonun sesini aç" : "Videonun sesini kapat"}
+          onPress={event => { event.stopPropagation(); toggleMute(player); }}
+          style={styles.soundButton}
+        >
+          <Ionicons name={muted ? "volume-mute" : "volume-high"} size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>}
+    </View>
+  );
+}
+
+export default function PostVideo({ uri, durationSeconds, style, onOpenMedia, width, height }) {
+  const frameRef = useRef(null);
+  const [measured, setMeasured] = useState(null);
+  const onDimensions = useCallback((w, h) => {
+    const ratio = rememberVideoAspect(uri, w, h);
+    if (ratio) setMeasured(previous => previous?.uri === uri && previous.ratio === ratio ? previous : { uri, ratio });
+  }, [uri]);
+  const aspectRatio = resolveVideoAspect(uri, width, height) || (measured?.uri === uri ? measured.ratio : null);
+  const frameWidth = StyleSheet.flatten(style)?.width;
+  const frameHeight = aspectRatio && typeof frameWidth === "number" ? frameWidth / aspectRatio : undefined;
+  const focused = useIsFocused();
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (!focused || !uri) return;
+    return registerPostVideo(frameRef, setActive);
+  }, [focused, uri]);
+
+  if (!uri) return null;
+  return (
+    <View ref={frameRef} collapsable={false} style={[styles.frame, style, aspectRatio ? { aspectRatio, height: frameHeight } : styles.pendingFrame]}>
+      {focused && active ? (
+        <ActivePlayer layoutReady={Boolean(aspectRatio)} onDimensions={onDimensions} key={uri} uri={uri} durationSeconds={durationSeconds} onOpenMedia={onOpenMedia} />
+      ) : (
+        <>
+        {onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran akışta aç"
+          style={styles.fill} onPress={event => { event.stopPropagation(); onOpenMedia(event.currentTarget || event.nativeEvent?.target); }} />}
+        {!aspectRatio && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="#FFFFFF" accessibilityLabel="Video yükleniyor" /></View>}
+        {aspectRatio && <View pointerEvents="none" style={styles.controls}>
+          <Text style={styles.durationText}>{formatDuration(durationSeconds)}</Text>
+          <View style={styles.soundButton}><Ionicons name="volume-mute" size={20} color="#FFFFFF" /></View>
+        </View>}
+        </>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  center: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   frame: {
-    width: "100%",
-    aspectRatio: 16 / 9,
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: "#0B111C",
-    marginTop: 10,
+    position: "relative", width: "100%", borderRadius: 16,
+    overflow: "hidden", backgroundColor: "#0B111C", marginTop: 10,
   },
-  poster: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
-  playCircle: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: "rgba(163,74,56,0.92)",
-    alignItems: "center",
-    justifyContent: "center",
+  pendingFrame: { height: 52 },
+  hidden: { opacity: 0 },
+  fill: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+  controls: {
+    position: "absolute", left: 10, right: 10, bottom: 10,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
   },
-  durationChip: {
-    position: "absolute",
-    right: 10,
-    bottom: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: "rgba(0,0,0,0.55)",
+  soundButton: {
+    width: 44, height: 44, borderRadius: 20, alignItems: "center",
+    justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)",
   },
-  durationText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
+  durationText: {
+    color: "#FFFFFF", fontSize: 12, fontWeight: "700", backgroundColor: "rgba(0,0,0,0.6)",
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, overflow: "hidden",
+  },
 });

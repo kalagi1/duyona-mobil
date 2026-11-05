@@ -1,3 +1,4 @@
+import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -426,18 +427,10 @@ export default function MemoryGame({ onBack }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.screen}>
-        <View style={styles.headerShell}>
-          <View style={styles.topBar}>
-            <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-              <MaterialIcons name="arrow-back-ios-new" size={18} color="#111827" />
-            </TouchableOpacity>
-            <View style={styles.titleWrap}>
-              <Text style={styles.topTitle}>Hafıza Oyunu</Text>
-              <Text style={styles.topSubtitle}>Kartları çevir, eşini bul, aklını dinlendir</Text>
-            </View>
-            <View style={styles.scoreRow}>
+        <View >
+          <AppHeader title="Hafıza Oyunu" subtitle="Kartları çevir, eşini bul, aklını dinlendir" showBack onBackPress={onBack} rightContent={<><View style={styles.scoreRow}>
               <View style={styles.scoreBadge}>
                 <Text style={styles.scoreLbl}>HAMLE</Text>
                 <Text style={styles.scoreText}>{movesDisplay}</Text>
@@ -446,8 +439,7 @@ export default function MemoryGame({ onBack }) {
                 <Text style={styles.scoreLblMuted}>EN İYİ</Text>
                 <Text style={styles.scoreTextMuted}>{bestMoves ?? "–"}</Text>
               </View>
-            </View>
-          </View>
+            </View></>} />
         </View>
 
         <View style={styles.content}>

@@ -1,14 +1,9 @@
+import MenuBottomSheet from "./MenuBottomSheet";
+import { openReportPage } from "../src/lib/reportNavigation";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Modal from "./AppModal";
 
 const PRIMARY = "#A34A38";
 
@@ -16,32 +11,19 @@ export default function ProfileActionMenu({
   visible,
   onClose,
   onBlock,
-  onReport,
+  reportUserId,
   blockLabel = "Engelle",
 }) {
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+
   const [blocking, setBlocking] = useState(false);
 
   const closeAll = () => {
-    setReportOpen(false);
-    setReason("");
-    setSubmitting(false);
+
     setBlocking(false);
     onClose?.();
   };
 
-  const handleReport = async () => {
-    const trimmed = reason.trim();
-    if (!trimmed || submitting) return;
-    setSubmitting(true);
-    const ok = await onReport?.(trimmed);
-    setSubmitting(false);
-    if (ok !== false) {
-      closeAll();
-    }
-  };
+
 
   const handleBlock = async () => {
     if (blocking) return;
@@ -55,18 +37,16 @@ export default function ProfileActionMenu({
 
   return (
     <>
-      <Modal transparent visible={visible && !reportOpen} animationType="fade" onRequestClose={closeAll}>
-        <TouchableOpacity activeOpacity={1} style={styles.overlay} onPress={closeAll}>
-          <TouchableOpacity activeOpacity={1} style={styles.popover} onPress={() => {}}>
+      <MenuBottomSheet visible={visible} onClose={closeAll} title="Profil Seçenekleri" showCancel>
             <TouchableOpacity
               style={styles.menuRow}
               onPress={() => {
                 onClose?.();
-                setReportOpen(true);
+                openReportPage("user", reportUserId);
               }}
             >
               <Ionicons name="flag-outline" size={18} color="#1F2937" />
-              <Text style={styles.menuText}>Şikayet Et</Text>
+              <Text style={styles.menuText}>Bildir</Text>
             </TouchableOpacity>
             <View style={styles.divider} />
             <TouchableOpacity style={styles.menuRow} onPress={handleBlock} disabled={blocking}>
@@ -77,47 +57,9 @@ export default function ProfileActionMenu({
               )}
               <Text style={styles.menuTextDanger}>{blockLabel}</Text>
             </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+          </MenuBottomSheet>
 
-      <Modal transparent visible={reportOpen} animationType="fade" onRequestClose={closeAll}>
-        <View style={styles.reportOverlay}>
-          <TouchableOpacity style={styles.reportBackdrop} activeOpacity={1} onPress={closeAll} />
-          <View style={styles.reportCard}>
-            <Text style={styles.reportTitle}>Kullanıcıyı Şikayet Et</Text>
-            <Text style={styles.reportText}>
-              Şikayet nedenini yaz. Bu bildirim yönetim tarafına kaydedilecek.
-            </Text>
-            <TextInput
-              value={reason}
-              onChangeText={setReason}
-              placeholder="Şikayet nedenini yaz..."
-              placeholderTextColor="#94A3B8"
-              multiline
-              style={styles.reportInput}
-              textAlignVertical="top"
-              autoFocus
-            />
-            <View style={styles.reportActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={closeAll}>
-                <Text style={styles.cancelText}>Vazgeç</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.submitBtn, !reason.trim() && styles.submitBtnDisabled]}
-                onPress={handleReport}
-                disabled={!reason.trim() || submitting}
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.submitText}>Gönder</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+
     </>
   );
 }
@@ -143,22 +85,12 @@ const styles = StyleSheet.create({
     elevation: 12,
     overflow: "hidden",
   },
-  menuRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
+  menuRow: { minHeight: 48, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
   divider: {
     height: 1,
     backgroundColor: "#F1F5F9",
   },
-  menuText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1F2937",
-  },
+  menuText: { fontSize: 15, fontWeight: "600", color: "#111827" },
   menuTextDanger: {
     fontSize: 14,
     fontWeight: "700",
@@ -166,17 +98,21 @@ const styles = StyleSheet.create({
   },
   reportOverlay: {
     flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 20,
-    backgroundColor: "rgba(15,23,42,0.35)",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+    backgroundColor: "rgba(15,23,42,0.28)",
+
+    padding: 0, paddingBottom: 0, alignItems: "stretch",
   },
   reportBackdrop: {
     ...StyleSheet.absoluteFill,
   },
   reportCard: {
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     padding: 20,
+
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   reportTitle: {
     fontSize: 18,

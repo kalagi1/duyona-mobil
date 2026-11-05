@@ -1,47 +1,27 @@
+import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
+import { COLORS } from "../src/theme/colors";
+import { FEED } from "../src/theme/feed";
+import AvatarWithFallback from "../components/AvatarWithFallback";
+import { resolveMediaUrl } from "../src/lib/mediaUrl";
+import SearchInput from "../components/SearchInput";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
-import { API_CONFIG } from "../src/config/api";
 import { fetchCloseFriends, removeCloseFriend, addCloseFriend } from "../src/services/closeFriends";
 
 import { useFollowingUsersQuery, useProfileQuery } from "../src/hooks/useAppQueries";
 
-const PRIMARY = "#A34A38";
-const GREEN = "#16A34A";
-
-function toMediaUrl(raw) {
-  if (!raw) return null;
-  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-  const cleaned = raw.replace(/^\/+/, "");
-  return `${API_CONFIG.FRONT_URL}${cleaned.startsWith("storage/") ? cleaned : `storage/${cleaned}`}`;
-}
-
-function getInitials(name = "", username = "") {
-  const label = String(name || username || "D").trim();
-  const parts = label.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0] || ""}${parts[1][0] || ""}`.toLocaleUpperCase("tr-TR");
-  }
-  return String(parts[0]?.slice(0, 1) || "D").toLocaleUpperCase("tr-TR");
-}
+const PRIMARY = COLORS.primary;
 
 export default function CloseFriendsScreen() {
+  const insets = useSafeAreaInsets();
   const { data: me } = useProfileQuery();
   const { data: following = [] } = useFollowingUsersQuery(me?.id);
   const [query, setQuery] = useState("");
@@ -49,14 +29,16 @@ export default function CloseFriendsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [items, setItems] = useState([]);
   const [busyId, setBusyId] = useState(null);
+  const [error,setError]=useState("");
 
   const load = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
     else setLoading(true);
+    setError("");
     try {
       const data = await fetchCloseFriends();
       setItems(Array.isArray(data) ? data : []);
-    } finally {
+    } catch {setError("Yakın arkadaşların yüklenemedi. Yeniden deneyebilirsin.");} finally {
       if (silent) setRefreshing(false);
       else setLoading(false);
     }
@@ -107,109 +89,84 @@ export default function CloseFriendsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-      <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
-      <View style={styles.headerShell}>
-        <AppHeader title="Yakın Arkadaşlar" showBack onBackPress={() => router.back()} />
-      </View>
-
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+      <StatusBar style="dark" backgroundColor={COLORS.background} translucent={false} />
+      <AppHeader title="Yakın Arkadaşlar" variant="standard" showBack onBackPress={() => router.back()} />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />}
       >
-        <View style={styles.heroRow}>
-          <View style={styles.heroCopy}>
-            <Text style={styles.heroTitle}>Yakın çevren hep elinin altında</Text>
-            <Text style={styles.heroText}>
-              En çok önem verdiğin kişileri burada tut, profillerine hızlıca dön ve listenini sadece sana özel kalsın.
-            </Text>
+        <View style={styles.infoCard}>
+          <View style={styles.infoIcon}><Ionicons name="star-outline" size={21} color={CLOSE_FRIENDS.primary} /></View>
+          <View style={styles.infoCopy}>
+            <Text style={styles.infoTitle}>Bazı anlar size özel.</Text>
+            <Text style={styles.infoText}>Hikâyeni yalnızca seçtiğin kişilerle paylaş.</Text>
           </View>
-          <View style={styles.countBadge}>
-            <Ionicons name="star" size={14} color={GREEN} />
-            <Text style={styles.countBadgeText}>{items.length}</Text>
-          </View>
+          {!loading && !error && <View style={styles.countBadge} accessibilityLabel={`${items.length} yakın arkadaş`}>
+            <Text style={styles.countValue}>{items.length}</Text>
+            <Text style={styles.countLabel}>kişi</Text>
+          </View>}
         </View>
 
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color="#9AA3B2" />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="İsim veya kullanıcı adı ara"
-            placeholderTextColor="#9AA3B2"
-            style={styles.searchInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {query ? (
-            <TouchableOpacity onPress={() => setQuery("")} activeOpacity={0.8}>
-              <Ionicons name="close" size={17} color="#9AA3B2" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        <SearchInput value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" containerStyle={styles.search} />
 
-        {loading ? (
+        {error ? (
+          <View style={styles.emptyWrap}>
+            <Ionicons name="cloud-offline-outline" size={28} color={PRIMARY} />
+            <Text accessibilityRole="alert" style={styles.emptyText}>{error}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={() => load()} style={styles.retryButton}><Text style={styles.retryText}>Yeniden dene</Text></TouchableOpacity>
+          </View>
+        ) : loading ? (
           <ActivityIndicator style={styles.loader} color={PRIMARY} />
         ) : filtered.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="star" size={24} color={GREEN} />
-            </View>
+            <View style={styles.emptyIcon}><Ionicons name="star-outline" size={25} color={CLOSE_FRIENDS.primary} /></View>
             <Text style={styles.emptyTitle}>{query ? "Eşleşme bulunamadı" : "Yakın arkadaş yok"}</Text>
-            <Text style={styles.emptyText}>
-              {query
-                ? "Farklı bir isim ya da kullanıcı adı deneyebilirsin."
-                : "Yakın arkadaşlarına eklediğin kullanıcılar burada görünecek."}
-            </Text>
+            <Text style={styles.emptyText}>{query ? "Farklı bir isim ya da kullanıcı adı deneyebilirsin." : "Takip ettiğin kişileri buradan yakın arkadaşlarına ekleyebilirsin."}</Text>
           </View>
         ) : (
           <View style={styles.list}>
             {filtered.map((item, index) => {
-              const avatar = toMediaUrl(item?.profile_image || item?.avatar_url);
+              const avatar = resolveMediaUrl(item?.profile_image || item?.avatar_url);
               const busy = busyId === item.id;
               return (
-                <View key={String(item.id)} style={styles.itemWrap}>
-                  {(index === 0 || item.close !== filtered[index - 1]?.close) && <Text style={{fontSize:14,fontWeight:"700",paddingVertical:12}}>{item.close ? "Yakın arkadaşlarım" : "Takip ettiklerim"}</Text>}
-                  <TouchableOpacity style={styles.userRow} onPress={() => openProfile(item)} activeOpacity={0.86}>
-                    {avatar ? (
-                      <Image source={{ uri: avatar }} style={styles.avatar} />
-                    ) : (
-                      <View style={styles.avatarFallback}>
-                        <Text style={styles.avatarText}>{getInitials(item?.name, item?.username)}</Text>
+                <View key={String(item.id)}>
+                  {(index === 0 || item.close !== filtered[index - 1]?.close) && (
+                    <View style={styles.groupHeading}>
+                      <View style={styles.groupHeadingCopy}>
+                        <Ionicons name={item.close ? "star" : "people-outline"} size={14} color={item.close ? CLOSE_FRIENDS.primary : COLORS.muted} />
+                        <Text style={styles.groupTitle}>{item.close ? "Yakın arkadaşlarım" : "Takip ettiklerim"}</Text>
                       </View>
-                    )}
-
-                    <View style={styles.userCopy}>
-                      <View style={styles.nameRow}>
-                        <Text style={styles.name} numberOfLines={1}>
-                          {item?.name || "Kullanıcı"}
-                        </Text>
-                        {item.close && <View style={styles.friendChip}>
-                          <Ionicons name="star" size={11} color={GREEN} />
-                          <Text style={styles.friendChipText}>Yakın</Text>
-                        </View>}
-                      </View>
-                      <Text style={styles.meta} numberOfLines={1}>
-                        @{item?.username || `user${item?.id}`}
-                      </Text>
-                      <Text style={styles.roleText}>{item?.role === "psychologist" ? "Psikolog" : "Kullanıcı"}</Text>
+                      <Text style={styles.groupCount}>{filtered.filter(person => person.close === item.close).length}</Text>
                     </View>
-
-                    <TouchableOpacity
-                      disabled={busy}
-                      style={[styles.removeBtn, busy && styles.removeBtnBusy]}
-                      onPress={() => removeItem(item.id, item.close)}
-                      activeOpacity={0.86}
-                    >
-                      {busy ? (
-                        <ActivityIndicator size="small" color={GREEN} />
-                      ) : (
-                        <Text style={styles.removeText}>{item.close ? "Çıkar" : "Ekle"}</Text>
-                      )}
+                  )}
+                  <View style={styles.userRow}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${item.name || item.username || "Kullanıcı"} profilini aç`} style={styles.profileButton} onPress={() => openProfile(item)} activeOpacity={0.8}>
+                      <AvatarWithFallback uri={avatar} label={item.name || item.username} style={styles.avatar} fallbackStyle={{ backgroundColor: COLORS.surfaceMuted }} />
+                      <View style={styles.userCopy}>
+                        <Text style={styles.name} numberOfLines={1}>{item?.name || "Kullanıcı"}</Text>
+                        <Text style={styles.meta} numberOfLines={1}>@{item?.username || `user${item?.id}`}</Text>
+                        {item?.role === "psychologist" && <Text style={styles.roleText}>Psikolog</Text>}
+                      </View>
                     </TouchableOpacity>
-                  </TouchableOpacity>
-                  {index < filtered.length - 1 ? <View style={styles.divider} /> : null}
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.name || item.username || "Kullanıcı"} ${item.close ? "yakın arkadaşlardan çıkar" : "yakın arkadaşlara ekle"}`}
+                      disabled={busy}
+                      style={[styles.actionButton, !item.close && styles.actionButtonAdd, busy && styles.actionBusy]}
+                      onPress={() => removeItem(item.id, item.close)}
+                      activeOpacity={0.8}
+                    >
+                      {busy ? <ActivityIndicator size="small" color={PRIMARY} /> : <>
+                        <Ionicons name={item.close ? "star" : "add"} size={14} color={item.close ? CLOSE_FRIENDS.primary : PRIMARY} />
+                        <Text style={[styles.actionText, item.close && styles.actionTextRemove]}>{item.close ? "Çıkar" : "Ekle"}</Text>
+                      </>}
+                    </TouchableOpacity>
+                  </View>
                 </View>
               );
             })}
@@ -221,227 +178,39 @@ export default function CloseFriendsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 0,
-    paddingBottom: 0,
-  },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  backBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#D8DDE7",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#121826",
-  },
-  headerPill: {
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    borderWidth: 0,
-    backgroundColor: "transparent",
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 40,
-  },
-  heroRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    marginBottom: 16,
-  },
-  heroCopy: {
-    flex: 1,
-    gap: 6,
-  },
-  heroTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  heroText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: "#6B7280",
-  },
-  countBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 999,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#DCFCE7",
-  },
-  countBadgeText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: GREEN,
-  },
-  searchBox: {
-    height: 50,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: "#121826",
-  },
-  loader: {
-    marginTop: 28,
-  },
-  emptyWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 46,
-  },
-  emptyIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: "#F0FDF4",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyTitle: {
-    marginTop: 14,
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  emptyText: {
-    marginTop: 8,
-    fontSize: 13,
-    lineHeight: 20,
-    textAlign: "center",
-    color: "#6B7280",
-  },
-  list: {
-    marginTop: 4,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    borderRadius: 24,
-    overflow: "hidden",
-  },
-  itemWrap: {
-    backgroundColor: "#FFFFFF",
-  },
-  userRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 999,
-    backgroundColor: "#E5E7EB",
-  },
-  avatarFallback: {
-    width: 56,
-    height: 56,
-    borderRadius: 999,
-    backgroundColor: "#ECFDF5",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: GREEN,
-  },
-  userCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  name: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  friendChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "#F0FDF4",
-  },
-  friendChipText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: GREEN,
-  },
-  meta: {
-    marginTop: 4,
-    fontSize: 13,
-    color: "#667085",
-  },
-  roleText: {
-    marginTop: 3,
-    fontSize: 12,
-    color: "#98A2B3",
-  },
-  removeBtn: {
-    minWidth: 76,
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#DCFCE7",
-    backgroundColor: "#F0FDF4",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  removeBtnBusy: {
-    opacity: 0.85,
-  },
-  removeText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: GREEN,
-  },
-  divider: {
-    height: 1,
-    marginLeft: 82,
-    backgroundColor: "#F3F4F6",
-  },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  content: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 16 },
+  infoCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border, backgroundColor: COLORS.surface, marginBottom: 16 },
+  infoIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center" },
+  infoCopy: { flex: 1, minWidth: 0 },
+  infoTitle: { color: COLORS.text, fontSize: 14, lineHeight: 21, fontWeight: "600", letterSpacing: -0.3 },
+  infoText: { color: COLORS.textSoft, fontSize: 11, lineHeight: 17, marginTop: 4 },
+  countBadge: { alignItems: "center", paddingLeft: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: COLORS.border },
+  countValue: { fontSize: 18, lineHeight: 24, fontWeight: "600", color: COLORS.text },
+  countLabel: { color: COLORS.muted, fontSize: 10, lineHeight: 15 },
+  search: { marginBottom: 8 },
+  loader: { marginTop: 30 },
+  groupHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 14, paddingBottom: 10, paddingHorizontal: 2 },
+  groupHeadingCopy: { flexDirection: "row", alignItems: "center", gap: 6 },
+  groupTitle: { color: COLORS.text, fontSize: 12, lineHeight: 19, fontWeight: "600" },
+  groupCount: { color: COLORS.muted, fontSize: 11, lineHeight: 18 },
+  list: { gap: 8 },
+  userRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD", backgroundColor: "#FFFFFF" },
+  profileButton: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 11 },
+  avatar: { width: 42, height: 42, borderRadius: 21, flexShrink: 0 },
+  userCopy: { flex: 1, minWidth: 0 },
+  name: { color: COLORS.text, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  meta: { color: COLORS.muted, fontSize: 11, lineHeight: 17, marginTop: 2 },
+  roleText: { color: COLORS.muted, fontSize: 10, lineHeight: 15, marginTop: 2 },
+  actionButton: { minWidth: 72, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 10, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.white },
+  actionButtonAdd: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primarySoft },
+  actionBusy: { opacity: 0.6 },
+  actionText: { color: PRIMARY, fontSize: 11, fontWeight: "600" },
+  actionTextRemove: { color: COLORS.textSoft },
+  emptyWrap: { ...EMPTY_LAYOUT, paddingHorizontal: 18, paddingVertical: 40, gap: 12 },
+  emptyIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: COLORS.surfaceMuted, alignItems: "center", justifyContent: "center" },
+  emptyTitle: EMPTY_TITLE,
+  emptyText: EMPTY_DESCRIPTION,
+  retryButton: { minHeight: 44, paddingHorizontal: 18, borderRadius: 13, backgroundColor: COLORS.primarySoft, justifyContent: "center" },
+  retryText: { color: PRIMARY, fontSize: 12, fontWeight: "600" },
 });

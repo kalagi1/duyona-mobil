@@ -1,15 +1,8 @@
+import AppHeader from "../AppHeader";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import {
-  Dimensions,
-  Image,
-  Modal,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from "react-native";
+import { Dimensions, Image, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Modal from "../AppModal";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 const ANA_RENK = "#A34A38";
@@ -50,10 +43,7 @@ export default function UploadPhotoScreen({photo,setPhoto,step,setStep}) {
   return (
     <SafeAreaView style={styles.container}>
       {/* HEADER */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Hesap Kurulumu</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <AppHeader title="Hesap Kurulumu" />
 
       {/* PROGRESS */}
       <View style={styles.progressRow}>

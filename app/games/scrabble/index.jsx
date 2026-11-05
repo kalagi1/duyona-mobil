@@ -1,17 +1,13 @@
+import { formFieldStyle } from "../../src/theme/formInput";
+import AppHeader from "../../components/AppHeader";
+import { HEADER_BUTTON_SHAPE } from "../../src/theme/header";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { closeAblyClient, getAblyClient } from "../../src/services/ablyClient";
 
@@ -306,17 +302,11 @@ export default function ScrabbleLobbyScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top", "bottom"]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top"]}>
       <StatusBar style={statusStyle} backgroundColor={topBarBg} translucent={false} />
       <View style={styles.container}>
 
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={22} color={PRIMARY} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Scrabble Odaları</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <AppHeader title="Scrabble Odaları" showBack onBackPress={() => router.back()} />
 
       <View style={styles.createCard}>
         <Text style={styles.createTitle}>Yeni Oda Oluştur</Text>
@@ -325,7 +315,7 @@ export default function ScrabbleLobbyScreen() {
           onChangeText={setRoomName}
           placeholder="Oda adı (opsiyonel)"
           placeholderTextColor="#9ca3af"
-          style={styles.input}
+          style={formFieldStyle(styles.input, false)}
         />
         <TouchableOpacity style={styles.primaryBtn} onPress={createRoom} disabled={busy}>
           <Text style={styles.primaryBtnText}>Oda Oluştur</Text>

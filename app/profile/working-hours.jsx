@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SettingsPage, SectionCard, PRIMARY, sharedStyles } from "./_settingsShared";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
@@ -112,10 +114,11 @@ export default function WorkingHoursScreen() {
         <Text style={sharedStyles.buttonText}>{saving ? "Kaydediliyor..." : "Kaydet"}</Text>
       </TouchableOpacity>
 
-      <Modal visible={Boolean(editingDay)} transparent animationType="fade" onRequestClose={() => setEditingDayKey("")}>
+      <Modal visible={Boolean(editingDay)} transparent animationType="slide" onRequestClose={() => setEditingDayKey("")}>
         {editingDay ? (
           <View style={styles.overlay}>
             <View style={styles.modalCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <Text style={styles.modalTitle}>{editingDay.label}</Text>
 
               <Text style={styles.modalLabel}>Başlangıç</Text>
@@ -185,14 +188,18 @@ const styles = StyleSheet.create({
   disabledBtn: { opacity: 0.7 },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.35)",
-    justifyContent: "center",
-    padding: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0, alignItems: "stretch",
   },
   modalCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    borderRadius: 0,
     padding: 18,
+
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   modalTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A", marginBottom: 14 },
   modalLabel: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 10 },

@@ -8,7 +8,7 @@ import {
 
 export const postCommentsQueryOptions = (postId, overrides = {}) => ({
   queryKey: commentQueryKeys.postComments(postId),
-  queryFn: () => fetchPostComments(postId),
+  queryFn: ({ signal }) => fetchPostComments(postId, signal),
   enabled: Boolean(postId),
   staleTime: COMMENTS_STALE_TIME,
   gcTime: QUERY_TTL.PROFILE,

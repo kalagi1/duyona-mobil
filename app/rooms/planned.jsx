@@ -1,30 +1,21 @@
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Modal,
-  Platform,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import apiClient from "../src/lib/apiClient";
 
 const PRIMARY = "#A34A38";
-const BORDER = "#E8EDF3";
-const TEXT = "#111827";
-const TEXT_MUTED = "#6B7280";
+const BORDER = "#E8E1DB";
+const TEXT = "#352C28";
+const TEXT_MUTED = "#80736B";
 const SURFACE_MUTED = "#F8FAFC";
 const PERSON_OPTIONS = [5, 10, 15, 20, 0];
 const START_WINDOW_MS = 5 * 60 * 1000;
@@ -347,7 +338,6 @@ export default function PlannedRoomsScreen() {
         showBack
         onBackPress={() => router.back()}
         centerTitle={false}
-        bordered
         backgroundColor="#FFFFFF"
       />
 
@@ -371,6 +361,7 @@ export default function PlannedRoomsScreen() {
         </View>
       ) : (
         <FlatList
+          contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
           data={flatData}
           keyExtractor={(item) => item.key}
           renderItem={renderItem}
@@ -504,28 +495,21 @@ export default function PlannedRoomsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#FFFFFF" },
   center: { alignItems: "center", justifyContent: "center", paddingVertical: 64, paddingHorizontal: 24, gap: 12 },
-  emptyText: { fontSize: 14, color: TEXT_MUTED, textAlign: "center" },
+  emptyText: { fontSize: 14, color: TEXT_MUTED, textAlign: "center" , ...EMPTY_DESCRIPTION },
   retryBtn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12, backgroundColor: PRIMARY },
   retryText: { color: "#fff", fontWeight: "700" },
-  dayTitle: { fontSize: 13, fontWeight: "800", color: TEXT_MUTED, marginTop: 10, marginBottom: 8, textTransform: "capitalize" },
-  card: {
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: "#fff",
-    marginBottom: 10,
-  },
+  dayTitle: { fontSize: 13, fontWeight: "600", color: TEXT_MUTED, marginTop: 20, marginBottom: 12, textTransform: "capitalize" },
+  card: { padding: 18, borderRadius: 20, borderWidth: 1, borderColor: BORDER, backgroundColor: "#FFFCFA", marginBottom: 12 },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  timeBadge: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: "#FBEFEC" },
+  timeBadge: { minWidth: 62, paddingHorizontal: 10, paddingVertical: 12, borderRadius: 13, backgroundColor: "#F3E5DB" },
   timeText: { fontSize: 15, fontWeight: "800", color: PRIMARY },
-  roomTitle: { fontSize: 15, fontWeight: "700", color: TEXT },
+  roomTitle: { fontSize: 16, lineHeight: 23, fontWeight: "600", color: TEXT },
   roomMeta: { fontSize: 12, color: TEXT_MUTED, marginTop: 2 },
   seatRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 },
   seatText: { fontSize: 13, color: TEXT, fontWeight: "600" },
   fullBadge: { fontSize: 11, fontWeight: "800", color: "#fff", backgroundColor: "#EF4444", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: "hidden" },
-  actionRow: { flexDirection: "row", gap: 8, marginTop: 12 },
-  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 12 },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: BORDER },
+  actionBtn: { flex: 1, minWidth: 80, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 12 },
   actionGhost: { borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE_MUTED },
   actionPrimary: { backgroundColor: PRIMARY },
   actionDisabled: { opacity: 0.4 },

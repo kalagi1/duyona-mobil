@@ -1,3 +1,4 @@
+import { EMPTY_DESCRIPTION } from "../../src/theme/emptyState";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import apiClient from "../../src/lib/apiClient";
@@ -120,7 +121,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#6B7280",
     paddingVertical: 10,
-  },
+   ...EMPTY_DESCRIPTION },
 
   divider: {
     height: 1,

@@ -1,3 +1,4 @@
+import { formContainerStyle } from "../../src/theme/formInput";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -65,7 +66,7 @@ export default function CommentInput({
           style={styles.avatar}
           textStyle={styles.avatarText}
         />
-        <View style={styles.inputShell}>
+        <View style={formContainerStyle(styles.inputShell)}>
           <Pressable onPress={onPickPhoto} disabled={isSubmitting || isPickingPhoto}
             accessibilityLabel="Yoruma fotoğraf ekle" hitSlop={6} style={styles.photoButton}>
             {isPickingPhoto ? <ActivityIndicator size="small" color={PRIMARY} /> : <Ionicons name="image-outline" size={22} color={PRIMARY} />}

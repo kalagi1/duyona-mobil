@@ -1,22 +1,17 @@
+import { EMPTY_LAYOUT, EMPTY_DESCRIPTION, EMPTY_TITLE } from "../src/theme/emptyState";
+import MenuBottomSheet from "../components/MenuBottomSheet";
+import CreateGroupButton from "../components/CreateGroupButton";
+import MessageRow from "../components/MessageConversationRow";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
+import { PINS_CHANGED, togglePinnedConversation, getPinnedConversations } from "../src/services/conversationPins";
 import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { DeviceEventEmitter, ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import SearchInput from "../components/SearchInput";
@@ -41,8 +36,8 @@ const getInitials = (name) => {
     .replace(/Dr\.\s*|Psk\.\s*/gi, "")
     .trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  return (parts[0]?.[0] || "K").toUpperCase();
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr-TR");
+  return (parts[0]?.[0] || "K").toLocaleUpperCase("tr-TR");
 };
 
 const inferConversationType = (item) => {
@@ -64,70 +59,8 @@ const avatarColorFor = (type, index) => {
   return palette[index % palette.length];
 };
 
-function MessageRow({ item, index, pinned, onPress, onLongPress }) {
-  const unread = Number(item?.unreadCount || 0) > 0;
-  const type = inferConversationType(item);
-  const avatarColor = avatarColorFor(type, index + 2);
 
-  return (
-    <TouchableOpacity
-      activeOpacity={0.55}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={400}
-      style={[styles.row, unread && styles.rowUnread]}
-    >
-      {unread ? <View style={styles.unreadRail} /> : null}
-
-      <View style={styles.rowAvatarBox}>
-        {item?.participant?.avatar_url ? (
-          <Image source={{ uri: item.participant.avatar_url }} style={styles.rowAvatarImage} />
-        ) : (
-          <View style={[styles.rowAvatarFallback, { backgroundColor: avatarColor }]}>
-            {type === "destek" ? (
-              <MaterialIcons name="support-agent" size={25} color="#fff" />
-            ) : (
-              <Text style={styles.rowAvatarInitials}>{getInitials(item?.participant?.name)}</Text>
-            )}
-          </View>
-        )}
-        {item?.isOnline ? <View style={styles.rowOnlineDot} /> : null}
-      </View>
-
-      <View style={styles.rowBody}>
-        <View style={styles.rowTop}>
-          <Text style={[styles.rowName, unread && styles.rowNameUnread]} numberOfLines={1}>
-            {item?.participant?.name || "Kullanıcı"}
-          </Text>
-          <View style={styles.rowTopMeta}>
-            {pinned ? <MaterialIcons name="push-pin" size={12} color="#9CA3AF" /> : null}
-            <Text style={[styles.rowTime, unread && styles.rowTimeUnread]}>
-              {formatMessageTime(item?.lastMessageAt)}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.rowBottom}>
-          {type === "psikolog" && !unread ? (
-            <MaterialIcons name="done-all" size={14} color="#9CA3AF" style={{ marginRight: 4 }} />
-          ) : null}
-          <Text style={[styles.rowPreview, unread && styles.rowPreviewUnread]} numberOfLines={1}>
-            {item?.lastMessage || "Sohbet başlatmak için dokun."}
-          </Text>
-          {unread ? (
-            <View style={styles.rowUnreadBadge}>
-              <Text style={styles.rowUnreadBadgeText}>{Number(item.unreadCount || 0)}</Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-
-      <MaterialIcons name="chevron-right" size={18} color="#D1D5DB" style={{ marginLeft: 4 }} />
-    </TouchableOpacity>
-  );
-}
-
-export default function MessagesListScreen() {
+export default function MessagesListScreen({ embedded = false }) {
   const insets = useSafeAreaInsets();
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -135,31 +68,15 @@ export default function MessagesListScreen() {
   const [conversations, setConversations] = useState([]);
   const [requests, setRequests] = useState([]);
   const [requestsOpen, setRequestsOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [requestsSeenAt, setRequestsSeenAt] = useState(0);
-  const [archivedOpen, setArchivedOpen] = useState(false);
   const [pinnedIds, setPinnedIds] = useState([]);
   const [archivedIds, setArchivedIds] = useState([]);
   const [longPressConversation, setLongPressConversation] = useState(null);
   const loadingRef = useRef(false);
-  const searchRef = useRef(null);
   const listRef = useRef(null);
-
-  const toggleSearch = useCallback(() => {
-    setSearchOpen((prev) => {
-      const next = !prev;
-      if (!next) {
-        setSearch("");
-      } else {
-        setMenuOpen(false);
-        setTimeout(() => searchRef.current?.focus?.(), 120);
-      }
-      return next;
-    });
-  }, []);
 
   const loadStoredIds = useCallback(async () => {
     try {
@@ -215,6 +132,12 @@ export default function MessagesListScreen() {
 
   useEffect(() => {
     loadStoredIds();
+    const subscription = DeviceEventEmitter.addListener(PINS_CHANGED, (ids) => {
+      setPinnedIds(ids);
+      setArchivedIds(previous => previous.filter(id => !ids.includes(id)));
+      listRef.current?.scrollTo({ y: 0, animated: false });
+    });
+    return () => subscription.remove();
   }, [loadStoredIds]);
 
   // Liste acilinca konusmalar OTOMATIK okundu yapilmaz: bir sohbet acilinca o sohbet
@@ -242,6 +165,7 @@ export default function MessagesListScreen() {
         pathname: "/messages/chat",
         params: {
           conversationId: String(item.id),
+          isGroup: item.isGroup ? "1" : "0",
           targetUserId: String(item.participant.id),
           targetName: String(item.participant.name || "Kullanıcı"),
           targetAvatar: String(item.participant.avatar_url || item.participant.profile_image || ""),
@@ -249,7 +173,6 @@ export default function MessagesListScreen() {
           targetOnline: item?.isOnline ? "1" : "0",
         },
       });
-      markConversationRead(item.id).catch(() => {});
     },
     [me?.id]
   );
@@ -275,13 +198,8 @@ export default function MessagesListScreen() {
     return list;
   }, [archivedIds, conversations, search]);
 
-  const archivedConversations = useMemo(
-    () => conversations.filter((item) => archivedIds.includes(String(item?.id || ""))),
-    [archivedIds, conversations]
-  );
-
   const pinnedConversations = useMemo(
-    () => visibleConversations.filter((item) => pinnedIds.includes(String(item?.id || ""))),
+    () => getPinnedConversations(visibleConversations, pinnedIds),
     [pinnedIds, visibleConversations]
   );
 
@@ -322,18 +240,15 @@ export default function MessagesListScreen() {
     if (requestsOpen) listRef.current?.scrollTo({ y: 0, animated: true });
   }, [requestsOpen]);
 
-  const togglePinned = useCallback(
-    (conversationId) => {
-      const key = String(conversationId || "");
-      if (!key) return;
-      const next = pinnedIds.includes(key)
-        ? pinnedIds.filter((id) => id !== key)
-        : [key, ...pinnedIds.filter((id) => id !== key)];
-      persistPinnedIds(next);
+  const togglePinned = useCallback(async (conversationId) => {
+    if (!conversationId) return;
+    try {
+      await togglePinnedConversation(conversationId);
       setLongPressConversation(null);
-    },
-    [persistPinnedIds, pinnedIds]
-  );
+    } catch {
+      Alert.alert("Hata", "Sabitleme kaydedilemedi. Lütfen tekrar dene.");
+    }
+  }, []);
 
   const archiveConversation = useCallback(
     (conversationId) => {
@@ -342,14 +257,6 @@ export default function MessagesListScreen() {
       if (archivedIds.includes(key)) return;
       persistArchivedIds([key, ...archivedIds]);
       setLongPressConversation(null);
-    },
-    [archivedIds, persistArchivedIds]
-  );
-
-  const unarchiveConversation = useCallback(
-    (conversationId) => {
-      const key = String(conversationId || "");
-      persistArchivedIds(archivedIds.filter((id) => id !== key));
     },
     [archivedIds, persistArchivedIds]
   );
@@ -420,14 +327,15 @@ export default function MessagesListScreen() {
         <View style={styles.headerShell}>
           <AppHeader
             title="Mesajlar"
-            showBack
+            showBack={!embedded}
             onBackPress={() => router.back()}
             rightContent={
               <View style={styles.headerActions}>
                 <AppHeader.IconButton
-                  icon={searchOpen ? "close" : "search-outline"}
-                  onPress={toggleSearch}
-                  color={searchOpen ? PRIMARY : "#5E6472"}
+                  icon="archive-outline"
+                  accessibilityLabel="Arşivlenmiş sohbetleri aç"
+                  onPress={() => { setMenuOpen(false); router.push("/messages/archive"); }}
+                  color="#5E6472"
                   chromeless
                 />
                 <View style={styles.headerActionWrap}>
@@ -435,7 +343,6 @@ export default function MessagesListScreen() {
                     icon="ellipsis-horizontal"
                     onPress={() => {
                       setMenuOpen((prev) => !prev);
-                      setSearchOpen(false);
                     }}
                     color={menuOpen ? PRIMARY : "#5E6472"}
                     chromeless
@@ -447,10 +354,15 @@ export default function MessagesListScreen() {
           />
         </View>
 
-        {menuOpen ? (
-          <>
-            <Pressable style={styles.dropdownBackdrop} onPress={() => setMenuOpen(false)} />
-            <View style={styles.dropdownMenu}>
+        <CreateGroupButton />
+        <View style={styles.searchWrap}>
+          <SearchInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Kişi veya mesaj ara..."
+          />
+        </View>
+        <MenuBottomSheet visible={menuOpen} onClose={() => setMenuOpen(false)} title="Mesaj Seçenekleri" showCancel>
               {[
                 {
                   icon: "done-all",
@@ -501,9 +413,7 @@ export default function MessagesListScreen() {
                   </Text>
                 </TouchableOpacity>
               ))}
-            </View>
-          </>
-        ) : null}
+            </MenuBottomSheet>
 
         {requests.length > 0 || requestsOpen ? (
           <TouchableOpacity
@@ -530,22 +440,6 @@ export default function MessagesListScreen() {
           </TouchableOpacity>
         ) : null}
 
-        {searchOpen ? (
-          <View style={styles.searchWrap}>
-            <SearchInput
-              inputRef={searchRef}
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Kişi veya mesaj ara..."
-              fieldStyle={styles.searchField}
-              iconColor="#9AA3B2"
-              clearIconColor="#9AA3B2"
-              placeholderTextColor="#9AA3B2"
-            />
-          </View>
-        ) : null}
-
-
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
         ) : (
@@ -553,7 +447,7 @@ export default function MessagesListScreen() {
             ref={listRef}
             style={styles.list}
             alwaysBounceVertical
-            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
+            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + (embedded ? 110 : 20) }}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -584,58 +478,9 @@ export default function MessagesListScreen() {
                 <View style={styles.sectionDivider} />
                 <View style={styles.sectionHeader}>
                   <MaterialIcons name="chat" size={13} color="#9CA3AF" />
-                  <Text style={styles.sectionHeaderText}>Sohbetler</Text>
+                  <TurkishUppercaseText style={styles.sectionHeaderText}>Sohbetler</TurkishUppercaseText>
                 </View>
               </View>
-            ) : null}
-
-            {!search.trim() ? (
-              <>
-                <TouchableOpacity
-                  onPress={() => setArchivedOpen((prev) => !prev)}
-                  activeOpacity={0.6}
-                  style={styles.archiveRow}
-                >
-                  <View style={styles.archiveRowIcon}>
-                    <MaterialIcons name="archive" size={18} color="#6B7280" />
-                  </View>
-                  <Text style={styles.archiveRowText}>Arşivlenmiş Sohbetler</Text>
-                  <MaterialIcons
-                    name={archivedOpen ? "keyboard-arrow-up" : "keyboard-arrow-down"}
-                    size={22}
-                    color="#9CA3AF"
-                  />
-                </TouchableOpacity>
-
-                {archivedOpen ? (
-                  archivedConversations.length > 0 ? (
-                    <View style={styles.archivedList}>
-                      {archivedConversations.map((item, index) => (
-                        <View key={`archived-${item.id}`}>
-                          <MessageRow
-                            item={item}
-                            index={index}
-                            pinned={pinnedIds.includes(String(item?.id || ""))}
-                            onPress={() => openChat(item)}
-                            onLongPress={() => setLongPressConversation(item)}
-                          />
-                          <TouchableOpacity
-                            onPress={() => unarchiveConversation(item?.id)}
-                            style={styles.unarchiveBtn}
-                          >
-                            <Text style={styles.unarchiveBtnText}>Arşivden Çıkar</Text>
-                          </TouchableOpacity>
-                        </View>
-                      ))}
-                    </View>
-                  ) : (
-                    <View style={styles.archiveEmpty}>
-                      <MaterialIcons name="archive" size={28} color="#D1D5DB" />
-                      <Text style={styles.archiveEmptyText}>Henüz arşivlenmiş sohbet yok</Text>
-                    </View>
-                  )
-                ) : null}
-              </>
             ) : null}
 
             {visibleConversations.length === 0 && loadError && conversations.length === 0 ? (
@@ -668,8 +513,8 @@ export default function MessagesListScreen() {
                 {pinnedConversations.length > 0 ? (
                   <>
                     <View style={styles.sectionHeader}>
-                      <MaterialIcons name="push-pin" size={13} color="#9CA3AF" />
-                      <Text style={styles.sectionHeaderText}>Sabitlenmiş</Text>
+                      <MaterialIcons name="push-pin" size={13} color="#F97316" />
+                      <TurkishUppercaseText style={styles.sectionHeaderText}>Sabitlenmiş</TurkishUppercaseText>
                     </View>
                     {pinnedConversations.map((item, index) => (
                       <MessageRow
@@ -690,7 +535,7 @@ export default function MessagesListScreen() {
                     {pinnedConversations.length > 0 ? (
                       <View style={styles.sectionHeader}>
                         <MaterialIcons name="chat" size={13} color="#9CA3AF" />
-                        <Text style={styles.sectionHeaderText}>Tüm Mesajlar</Text>
+                        <TurkishUppercaseText style={styles.sectionHeaderText}>Tüm Mesajlar</TurkishUppercaseText>
                       </View>
                     ) : null}
                     {otherConversations.map((item, index) => (
@@ -710,102 +555,90 @@ export default function MessagesListScreen() {
           </ScrollView>
         )}
 
-        <Modal
+        <MenuBottomSheet
           visible={!!longPressConversation}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setLongPressConversation(null)}
+          onClose={() => setLongPressConversation(null)}
+          showCancel
         >
-          <View style={styles.longPressOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setLongPressConversation(null)}
-            />
-            <Pressable style={[styles.longPressSheet, { paddingBottom: Math.max(insets.bottom, 20) }]} onPress={() => {}}>
-              <View style={styles.sheetHandleWrap}>
-                <View style={styles.sheetHandle} />
-              </View>
-
-              {longPressConversation ? (
-                <View style={styles.longPressHeader}>
-                  <View
-                    style={[
-                      styles.longPressAvatar,
-                      {
-                        backgroundColor: avatarColorFor(
-                          inferConversationType(longPressConversation),
-                          0
-                        ),
-                      },
-                    ]}
-                  >
-                    {longPressConversation?.participant?.avatar_url ? (
-                      <Image
-                        source={{ uri: longPressConversation.participant.avatar_url }}
-                        style={styles.longPressAvatarImage}
-                      />
-                    ) : inferConversationType(longPressConversation) === "destek" ? (
-                      <MaterialIcons name="support-agent" size={22} color="#fff" />
-                    ) : (
-                      <Text style={styles.longPressAvatarInitials}>
-                        {getInitials(longPressConversation?.participant?.name)}
-                      </Text>
-                    )}
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.longPressName}>{longPressConversation?.participant?.name || "Kullanıcı"}</Text>
-                    <Text style={styles.longPressPreview} numberOfLines={1}>
-                      {longPressConversation?.lastMessage || "Sohbet başlatmak için dokun."}
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
-
-              {[
-                {
-                  icon: "push-pin",
-                  label: pinnedIds.includes(String(longPressConversation?.id || ""))
-                    ? "Sabitlemeyi Kaldır"
-                    : "Sohbeti Sabitle",
-                  onPress: () => togglePinned(longPressConversation?.id),
-                },
-                {
-                  icon: "done-all",
-                  label: "Okundu Olarak İşaretle",
-                  onPress: () => markOneRead(longPressConversation?.id),
-                },
-                {
-                  icon: "archive",
-                  label: "Arşivle",
-                  onPress: () => archiveConversation(longPressConversation?.id),
-                },
-                {
-                  icon: "delete-outline",
-                  label: "Sil",
-                  color: "#EF4444",
-                  onPress: () => deleteOne(longPressConversation?.id),
-                },
-              ].map((item) => (
-                <TouchableOpacity
-                  key={item.label}
-                  onPress={item.onPress}
-                  style={styles.longPressAction}
-                >
-                  <MaterialIcons name={item.icon} size={20} color={item.color || "#6B7280"} />
-                  <Text style={[styles.longPressActionText, item.color && { color: item.color }]}>
-                    {item.label}
+          {longPressConversation ? (
+            <View style={styles.longPressHeader}>
+              <View
+                style={[
+                  styles.longPressAvatar,
+                  {
+                    backgroundColor: avatarColorFor(
+                      inferConversationType(longPressConversation),
+                      0
+                    ),
+                  },
+                ]}
+              >
+                {longPressConversation?.participant?.avatar_url ? (
+                  <Image
+                    source={{ uri: longPressConversation.participant.avatar_url }}
+                    style={styles.longPressAvatarImage}
+                  />
+                ) : inferConversationType(longPressConversation) === "destek" ? (
+                  <MaterialIcons name="support-agent" size={22} color="#fff" />
+                ) : (
+                  <Text style={styles.longPressAvatarInitials}>
+                    {getInitials(longPressConversation?.participant?.name)}
                   </Text>
-                </TouchableOpacity>
-              ))}
-            </Pressable>
-          </View>
-        </Modal>
+                )}
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.longPressName}>{longPressConversation?.participant?.name || "Kullanıcı"}</Text>
+                <Text style={styles.longPressPreview} numberOfLines={1}>
+                  {longPressConversation?.lastMessage || "Sohbet başlatmak için dokun."}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {[
+            {
+              icon: "push-pin",
+              label: pinnedIds.includes(String(longPressConversation?.id || ""))
+                ? "Sabitlemeyi Kaldır"
+                : "Sohbeti Sabitle",
+              onPress: () => togglePinned(longPressConversation?.id),
+            },
+            {
+              icon: "done-all",
+              label: "Okundu Olarak İşaretle",
+              onPress: () => markOneRead(longPressConversation?.id),
+            },
+            {
+              icon: "archive",
+              label: "Arşivle",
+              onPress: () => archiveConversation(longPressConversation?.id),
+            },
+            {
+              icon: "delete-outline",
+              label: "Sil",
+              color: "#EF4444",
+              onPress: () => deleteOne(longPressConversation?.id),
+            },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.label}
+              onPress={item.onPress}
+              style={styles.longPressAction}
+            >
+              <MaterialIcons name={item.icon} size={20} color={item.color || "#6B7280"} />
+              <Text style={[styles.longPressActionText, item.color && { color: item.color }]}>
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </MenuBottomSheet>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  groupShortcut: { marginTop: 10, marginBottom: 8, backgroundColor: "#F8EDE8", borderColor: "#F8EDE8" },
   requestsBanner: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 4, marginBottom: 12, padding: 12, borderRadius: 16, backgroundColor: "#FBF2EE", borderWidth: 1, borderColor: "#F1DDD4" },
   requestsIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "#F4E1D8", alignItems: "center", justifyContent: "center" },
   requestsBannerBody: { flex: 1 },
@@ -819,7 +652,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
   headerShell: {
     backgroundColor: "#FFFFFF",
-    paddingTop: 8,
+    paddingTop: 0,
     paddingBottom: 0,
   },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -893,19 +726,8 @@ const styles = StyleSheet.create({
     shadowRadius: 22,
     elevation: 5,
   },
-  dropdownItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    gap: 12,
-  },
-  dropdownText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#121826",
-    flex: 1,
-  },
+  dropdownItem: { minHeight: 48, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
+  dropdownText: { fontSize: 15, fontWeight: "600", color: "#111827" },
   dropdownTextActive: {
     color: PRIMARY,
   },
@@ -924,22 +746,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 10,
-  },
-  searchField: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    paddingHorizontal: 14,
-    minHeight: 48,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 10,
-    fontSize: 14,
-    color: "#121826",
   },
   list: {
     flex: 1,
@@ -1004,13 +810,13 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     paddingHorizontal: 20,
     alignItems: "center",
-  },
+   ...EMPTY_LAYOUT },
   archiveEmptyText: {
     fontSize: 13,
     color: "#9CA3AF",
     marginTop: 8,
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   retryBtn: {
     marginTop: 16,
     paddingHorizontal: 20,
@@ -1022,7 +828,7 @@ const styles = StyleSheet.create({
   emptyBox: {
     alignItems: "center",
     paddingTop: 86,
-  },
+   ...EMPTY_LAYOUT },
   emptyIconBox: {
     width: 72,
     height: 72,
@@ -1031,17 +837,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     color: "#121826",
     fontSize: 17,
     fontWeight: "800",
-  },
+   ...EMPTY_TITLE },
   emptySub: {
     color: "#98A2B3",
     fontSize: 13,
     marginTop: 6,
-  },
+   ...EMPTY_DESCRIPTION },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1193,27 +999,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
   },
-  longPressOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
-  longPressSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
-  sheetHandleWrap: {
-    alignItems: "center",
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  sheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#E5E7EB",
-  },
   longPressHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1250,10 +1035,12 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   longPressAction: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 20,
     paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#F0F1F4",
     gap: 12,
   },
   longPressActionText: {

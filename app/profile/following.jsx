@@ -107,7 +107,7 @@ export default function FollowingScreen() {
                     <Image source={{ uri: avatar }} style={styles.avatar} />
                   ) : (
                     <View style={styles.avatarFallback}>
-                      <Text style={styles.avatarText}>{String(item?.name || "K").slice(0, 1).toUpperCase()}</Text>
+                      <Text style={styles.avatarText}>{String(item?.name || "K").slice(0, 1).toLocaleUpperCase("tr-TR")}</Text>
                     </View>
                   )}
                   <View style={{ flex: 1 }}>

@@ -1,20 +1,14 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import AppHeader from "../components/AppHeader";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Image,
-  Modal,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Animated, Image, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import { API_CONFIG } from "../src/config/api";
@@ -103,9 +97,9 @@ function AnimatedModalCard({ visible, children }) {
 function AlertModal({ visible, onClose, icon, iconColor, iconBg, title, message, children }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.6)", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.28)", alignItems: "stretch", justifyContent: "flex-end", padding: 0 }}>
         <AnimatedModalCard visible={visible}>
-          <View style={{ backgroundColor: "#fff", borderRadius: 24, padding: 24, width: "100%", alignItems: "center" }}>
+          <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, width: "100%", alignItems: "stretch" }}>
             <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: iconBg, alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
               <MaterialIcons name={icon} size={30} color={iconColor} />
             </View>
@@ -144,12 +138,7 @@ function GecmisDetayScreen({ randevu, onBack, onBookAgain }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
-      <View style={{ backgroundColor: BG, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingTop: 0, paddingBottom: 2 }}>
-        <TouchableOpacity style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }} onPress={onBack}>
-          <MaterialIcons name="arrow-back" size={24} color="#1e293b" />
-        </TouchableOpacity>
-        <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: "#1e293b", marginRight: 44 }}>Seans Detayı</Text>
-      </View>
+      <AppHeader title="Seans Detayı" showBack onBackPress={onBack} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 32 }}>
         <View style={{ backgroundColor: "#fff", borderRadius: 20, padding: 18, borderWidth: 1, borderColor: "#f1f5f9", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 3 }}>
@@ -162,7 +151,7 @@ function GecmisDetayScreen({ randevu, onBack, onBookAgain }) {
               )}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 10, fontWeight: "700", color: PRIMARY, letterSpacing: 0.8, textTransform: "uppercase" }}>Tamamlanan Seans</Text>
+              <TurkishUppercaseText style={{ fontSize: 10, fontWeight: "700", color: PRIMARY, letterSpacing: 0.8, textTransform: "uppercase" }}>Tamamlanan Seans</TurkishUppercaseText>
               <Text style={{ fontSize: 16, fontWeight: "800", color: "#1e293b", marginTop: 2 }}>{randevu.pskName}</Text>
             </View>
             <View style={{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: "#f1f5f9", borderRadius: 20 }}>
@@ -241,7 +230,7 @@ function GecmisDetayScreen({ randevu, onBack, onBookAgain }) {
           ))}
         </View>
         <TextInput
-          style={{ width: "100%", backgroundColor: "#f8fafc", borderRadius: 14, padding: 14, fontSize: 14, color: "#334155", minHeight: 80, textAlignVertical: "top", borderWidth: 1, borderColor: "#f1f5f9", marginBottom: 16 }}
+          style={formFieldStyle({ width: "100%", backgroundColor: "#f8fafc", borderRadius: 14, padding: 14, fontSize: 14, color: "#334155", minHeight: 80, textAlignVertical: "top", borderWidth: 1, borderColor: "#f1f5f9", marginBottom: 16 }, true)}
           placeholder="Yorumunuzu yazın (isteğe bağlı)"
           placeholderTextColor="#94a3b8"
           multiline
@@ -346,12 +335,7 @@ export default function SessionHistoryScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
-      <View style={{ backgroundColor: BG, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingTop: insets.top, paddingBottom: 2 }}>
-        <TouchableOpacity style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }} onPress={() => router.back()}>
-          <MaterialIcons name="arrow-back" size={24} color="#1e293b" />
-        </TouchableOpacity>
-        <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: "#1e293b", marginRight: 44 }}>Randevularım</Text>
-      </View>
+      <AppHeader title="Randevularım" showBack onBackPress={() => router.back()} safeTop />
 
       <View style={{ flexDirection: "row", backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: `${PRIMARY}18` }}>
         {["aktif", "gecmis"].map((tab) => (
@@ -397,7 +381,7 @@ export default function SessionHistoryScreen() {
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 10, fontWeight: "700", color: PRIMARY, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 2 }}>{r.tip}</Text>
+                      <TurkishUppercaseText style={{ fontSize: 10, fontWeight: "700", color: PRIMARY, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 2 }}>{r.tip}</TurkishUppercaseText>
                       <Text style={{ fontSize: 15, fontWeight: "800", color: "#1e293b" }}>{r.pskName}</Text>
                     </View>
                     {r.aktif ? (
@@ -453,12 +437,7 @@ export default function SessionHistoryScreen() {
       <Modal visible={!!detay} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setDetay(null)}>
         {detay ? (
           <View style={{ flex: 1, backgroundColor: BG }}>
-            <View style={{ backgroundColor: BG, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingTop: insets.top, paddingBottom: 2 }}>
-              <TouchableOpacity style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }} onPress={() => setDetay(null)}>
-                <MaterialIcons name="arrow-back" size={24} color="#1e293b" />
-              </TouchableOpacity>
-              <Text style={{ flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: "#1e293b", marginRight: 44 }}>Randevu Detayı</Text>
-            </View>
+            <AppHeader title="Randevu Detayı" showBack onBackPress={() => setDetay(null)} safeTop />
           </View>
         ) : null}
       </Modal>

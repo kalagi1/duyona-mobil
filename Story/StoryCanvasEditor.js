@@ -30,6 +30,8 @@ const clamp = (value, min, max) => {
 const StoryCanvasEditor = forwardRef(function StoryCanvasEditor(
   {
     imageUri,
+    onLoad,
+    onError,
     onExport,
     onTransformCommit,
     backgroundColor = "#000000",
@@ -286,7 +288,7 @@ const StoryCanvasEditor = forwardRef(function StoryCanvasEditor(
           <Animated.View style={styles.stage}>
             {!!imageUri ? (
               <Animated.View style={[styles.mediaLayer, imageAnimatedStyle]}>
-                <RNImage source={{ uri: imageUri }} style={styles.image} resizeMode="cover" />
+                <RNImage source={{ uri: imageUri }} style={styles.image} resizeMode="cover" onLoad={onLoad} onError={onError} />
               </Animated.View>
             ) : null}
           </Animated.View>

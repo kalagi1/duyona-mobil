@@ -1,240 +1,163 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
+import { COLORS } from "../src/theme/colors";
+import { FEED } from "../src/theme/feed";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 
-const BG = "#F6F7F9";
-const PRIMARY = "#A34A38";
-const PALETTE = [
-  ["#0891b2", "#0e7490"],
-  ["#7c3aed", "#6d28d9"],
-  ["#f97316", "#ea580c"],
-  ["#10b981", "#059669"],
-];
-
+const BG = COLORS.background;
+const PRIMARY = COLORS.primary;
 const buildPublishedQuotes = (items) =>
-  (Array.isArray(items) ? items : []).map((item) => ({
-    id: `published-${item?.id || Math.random()}`,
-    label: "Günün Sözü",
+  (Array.isArray(items) ? items : []).map((item, index) => ({
+    id: `published-${item?.id ?? index}`,
     text: item?.quote || "",
     author: item?.author || "Duyona",
-    published_at: item?.published_at || item?.created_at || "",
   }));
 
+function QuoteAuthor({ author, featured = false }) {
+  return (
+    <View style={[styles.authorRow, featured && styles.featuredAuthorRow]}>
+      {author === "Duyona" ? (
+        <View style={styles.authorLogoFrame}>
+          <Image source={require("../../image.png")} style={styles.authorLogo} resizeMode="contain" accessible={false} />
+        </View>
+      ) : (
+        <View style={styles.authorMark}><View style={styles.authorLine} /></View>
+      )}
+      <Text style={[styles.authorName, author === "Duyona" && styles.brandName]}>{author}</Text>
+    </View>
+  );
+}
+
 export default function DiscoverQuotesScreen() {
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [quotes, setQuotes] = useState([]);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let mounted = true;
     const load = async () => {
       setLoading(true);
+      setError(false);
       try {
-        const publishedRes = await apiClient.get("/daily-quotes/published");
-        const next = buildPublishedQuotes(publishedRes?.data || []);
-        if (mounted) setQuotes(next);
+        const response = await apiClient.get("/daily-quotes/published");
+        if (mounted) setQuotes(buildPublishedQuotes(response?.data));
       } catch {
-        if (mounted) setQuotes([]);
+        if (mounted) { setQuotes([]); setError(true); }
       } finally {
         if (mounted) setLoading(false);
       }
     };
     load();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    return () => { mounted = false; };
+  }, [retry]);
 
-  const decorated = useMemo(
-    () => quotes.map((item, index) => ({ ...item, colors: PALETTE[index % PALETTE.length] })),
-    [quotes]
-  );
-
+  const featured = quotes[0];
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      <View style={styles.container}>
-        <AppHeader title="Günün Sözleri" showBack onBackPress={() => router.back()} backgroundColor="#FFFFFF" />
+      <AppHeader
+        title="Günün Sözü"
+        variant="standard"
+        showBack
+        onBackPress={() => { if (router.canGoBack()) router.back(); else router.replace("/discover"); }}
+      />
+      {loading ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={PRIMARY} />
+          <Text style={styles.stateCopy}>Sözler yükleniyor…</Text>
+        </View>
+      ) : (
+        <ScrollView
+          contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
+          automaticallyAdjustsScrollIndicatorInsets={false} showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 16 }]}
+        >
+          {featured ? (
+            <View style={styles.featuredCard}>
+              <LinearGradient colors={["#F7E5D8", "#FCF4ED", "#F0E7E1"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+              <View style={styles.cardAccent} />
+              <View style={styles.featuredHeader}>
+                <View style={styles.featuredLabel}>
+                  <Ionicons name="sunny-outline" size={12} color={PRIMARY} />
+                  <Text style={styles.featuredLabelText}>GÜNÜN SÖZÜ</Text>
+                </View>
+                <View style={styles.quoteSeal}><MaterialIcons name="format-quote" size={23} color={PRIMARY} accessible={false} /></View>
+              </View>
+              <Text selectable style={[styles.featuredText, featured.text.length > 220 && styles.featuredTextLong]}>{featured.text}</Text>
+              <QuoteAuthor author={featured.author} featured />
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <View style={styles.stateIcon}><Ionicons name={error ? "cloud-offline-outline" : "chatbox-ellipses-outline"} size={28} color={PRIMARY} /></View>
+              <Text style={styles.stateTitle}>{error ? "Sözler yüklenemedi" : "Yeni sözler burada buluşacak"}</Text>
+              <Text style={styles.stateCopy}>{error ? "Bağlantını kontrol edip yeniden deneyebilirsin." : "Henüz yayınlanmış bir söz yok."}</Text>
+              {error && <TouchableOpacity accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.retryButton}><Text style={styles.retryText}>Yeniden dene</Text></TouchableOpacity>}
+            </View>
+          )}
 
-        {loading ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator color={PRIMARY} />
-          </View>
-        ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-            {decorated.map((item, index) => (
-              <View key={item.id}>
-                <Text style={[styles.quoteLabel, index === 0 ? styles.quoteLabelPrimary : null]}>
-                  {item.label}
-                </Text>
-                <View style={[styles.quoteCard, { backgroundColor: item.colors[0], height: index === 0 ? 420 : 340 }]}>
-                  <View style={styles.quoteBubbleTop} />
-                  <View style={[styles.quoteBubbleBottom, { backgroundColor: item.colors[1] }]} />
-                  <View style={[styles.quoteIconWrap, index === 0 ? styles.quoteIconCenter : null]}>
-                    <MaterialIcons name="format-quote" size={36} color="#fff" />
-                  </View>
-                  <Text style={[styles.quoteText, index === 0 ? styles.quoteTextMain : null]}>
-                    {item.text}
-                  </Text>
-                  <View style={[styles.quoteAuthorBlock, index === 0 ? styles.quoteAuthorBlockCenter : null]}>
-                    <View style={styles.quoteDivider} />
-                    <Text style={styles.quoteAuthorName}>{item.author}</Text>
-                    <Text style={styles.quoteAuthorHint}>İçerik kaynağı</Text>
+          {quotes.length > 1 && (
+            <View style={styles.archive}>
+              <View style={styles.archiveHeader}>
+                <Text style={styles.sectionTitle}>Biraz daha ilham</Text>
+                <View style={styles.countBadge}><Text style={styles.countText}>{quotes.length - 1} söz</Text></View>
+              </View>
+              {quotes.slice(1).map(item => (
+                <View key={item.id} style={styles.quoteCard}>
+                  <View style={styles.smallQuoteMark}><MaterialIcons name="format-quote" size={20} color="#AD7C65" accessible={false} /></View>
+                  <View style={styles.quoteBody}>
+                    <Text selectable style={styles.quoteText}>{item.text}</Text>
+                    <QuoteAuthor author={item.author} />
                   </View>
                 </View>
-              </View>
-            ))}
-
-            {!decorated.length ? (
-              <View style={styles.centerState}>
-                <MaterialIcons name="format-quote" size={52} color="#CBD5E1" />
-                <Text style={styles.emptyTitle}>Henüz söz bulunamadı</Text>
-              </View>
-            ) : null}
-          </ScrollView>
-        )}
-      </View>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BG },
-  container: { flex: 1, backgroundColor: BG },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
-  },
-  iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 17,
-    fontWeight: "600",
-    color: "#1e293b",
-    marginRight: 36,
-    letterSpacing: 0.3,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-    gap: 28,
-  },
-  quoteLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#9ca3af",
-    letterSpacing: 2,
-    textTransform: "uppercase",
-    marginBottom: 10,
-    paddingLeft: 2,
-  },
-  quoteLabelPrimary: {
-    color: PRIMARY,
-  },
-  quoteCard: {
-    borderRadius: 24,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
-    justifyContent: "flex-end",
-    padding: 28,
-  },
-  quoteBubbleTop: {
-    position: "absolute",
-    top: -30,
-    right: -30,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: "#fff",
-    opacity: 0.06,
-  },
-  quoteBubbleBottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: "70%",
-    opacity: 0.5,
-    borderTopLeftRadius: 999,
-    borderTopRightRadius: 999,
-    transform: [{ scaleX: 3 }],
-  },
-  quoteIconWrap: {
-    alignItems: "flex-start",
-    marginBottom: 20,
-    opacity: 0.7,
-  },
-  quoteIconCenter: {
-    alignItems: "center",
-  },
-  quoteText: {
-    color: "#fff",
-    fontSize: 19,
-    fontStyle: "italic",
-    lineHeight: 30,
-    textAlign: "left",
-    marginBottom: 20,
-    textShadowColor: "rgba(0,0,0,0.4)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
-  quoteTextMain: {
-    fontSize: 22,
-    lineHeight: 34,
-    textAlign: "center",
-  },
-  quoteAuthorBlock: {
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  quoteAuthorBlockCenter: {
-    alignItems: "center",
-  },
-  quoteDivider: {
-    width: 40,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: `${PRIMARY}CC`,
-  },
-  quoteAuthorName: {
-    color: "rgba(255,255,255,0.95)",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  quoteAuthorHint: {
-    color: "rgba(255,255,255,0.55)",
-    fontSize: 10,
-    fontWeight: "500",
-    marginTop: -4,
-  },
-  centerState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 40,
-  },
-  emptyTitle: {
-    marginTop: 10,
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#94a3b8",
-  },
+  content: { flexGrow: 1, width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingHorizontal: FEED.space.lg, paddingTop: FEED.space.lg },
+  featuredCard: { borderRadius: 20, overflow: "hidden", backgroundColor: "#F8F3ED", padding: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: "#E5CCB9" },
+  cardAccent: { position: "absolute", left: 0, top: 25, width: 3, height: 28, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: PRIMARY },
+  quoteSeal: { width: 32, height: 32, borderRadius: 11, backgroundColor: "#FFFFFF70", alignItems: "center", justifyContent: "center" },
+  featuredHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  featuredLabel: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9, backgroundColor: "#FFFFFF80" },
+  featuredLabelText: { color: PRIMARY, fontSize: 9, lineHeight: 14, fontWeight: "700", letterSpacing: 1.2 },
+  featuredText: { color: "#51392D", fontSize: 19, lineHeight: 29, letterSpacing: -0.2, paddingTop: 17, paddingBottom: 19 },
+  featuredTextLong: { fontSize: 17, lineHeight: 27 },
+  authorRow: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 12 },
+  featuredAuthorRow: { marginTop: 0, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#DCC6B5" },
+  authorLogoFrame: { width: 26, height: 26, borderRadius: 8, backgroundColor: "#FFFFFF80", alignItems: "center", justifyContent: "center" },
+  authorLogo: { width: 24, height: 24 },
+  authorMark: { width: 22, alignItems: "center", justifyContent: "center" },
+  authorLine: { width: 18, height: 1, backgroundColor: PRIMARY },
+  authorName: { flexShrink: 1, color: "#8A6551", fontSize: 11, lineHeight: 18, fontWeight: "400" },
+  brandName: { fontFamily: "TanPearl", fontSize: 12, fontWeight: "400", lineHeight: 22, paddingHorizontal: 3 },
+  archive: { marginTop: 20, gap: 10 },
+  archiveHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 2 },
+  sectionTitle: { color: COLORS.text, fontSize: 14, lineHeight: 20, fontWeight: "600", letterSpacing: -0.2 },
+  countBadge: { borderRadius: FEED.radius.small, backgroundColor: COLORS.surfaceMuted, paddingHorizontal: 9, paddingVertical: 4 },
+  countText: { color: COLORS.textSoft, fontSize: 11, lineHeight: 16 },
+  quoteCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "#FFFFFF", borderWidth: StyleSheet.hairlineWidth, borderColor: "#E9DCD2", borderRadius: 16, padding: 16 },
+  smallQuoteMark: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#F8EFE7", alignItems: "center", justifyContent: "center", marginTop: 2 },
+  quoteBody: { flex: 1, minWidth: 0 },
+  quoteText: { color: "#55463C", fontSize: 16, lineHeight: 25, letterSpacing: -0.1 },
+  centerState: { ...EMPTY_LAYOUT, flex: 1, padding: FEED.space.xl, gap: FEED.space.md },
+  emptyState: { ...EMPTY_LAYOUT, paddingHorizontal: FEED.space.lg, paddingVertical: 40, gap: FEED.space.md },
+  stateIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: COLORS.primarySoft, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  stateTitle: EMPTY_TITLE,
+  stateCopy: EMPTY_DESCRIPTION,
+  retryButton: { minHeight: FEED.touch, paddingHorizontal: 22, borderRadius: FEED.radius.media, backgroundColor: COLORS.primarySoft, justifyContent: "center", marginTop: 6 },
+  retryText: { color: PRIMARY, fontSize: 13, fontWeight: "600" },
 });

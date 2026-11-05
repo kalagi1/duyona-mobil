@@ -2,7 +2,7 @@
   "expo": {
     "name": "Duyona",
     "slug": "duyona-expo2",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/duyona-universal-app-icon.png",
     "scheme": "duyonaexpo2",
@@ -33,12 +33,12 @@
         "UIBackgroundModes": [
           "remote-notification"
         ],
-        "NSMicrophoneUsageDescription": "Sesli sohbet için mikrofon izni gerekir.",
-        "NSCameraUsageDescription": "Gönderi için fotoğraf çekmek amacıyla kamera izni gerekir.",
+        "NSMicrophoneUsageDescription": "Videolarına ses kaydetmek ve sesli görüşmeler yapmak için mikrofon erişimi gerekir.",
+        "NSCameraUsageDescription": "Fotoğraf ve video çekerek hikâye paylaşabilmen için kamera erişimi gerekir.",
         "NSCalendarsUsageDescription": "Randevularını telefon takvimine eklemek için takvim erişimi gerekir.",
         "NSCalendarsFullAccessUsageDescription": "Randevularını telefon takvimine eklemek ve yönetmek için takvim erişimi gerekir.",
         "NSCalendarsWriteOnlyAccessUsageDescription": "Randevularını telefon takvimine eklemek için takvime yazma izni gerekir.",
-        "NSPhotoLibraryUsageDescription": "Profil fotoğrafı ve tanıtım videosu seçmek için fotoğraf arşivine erişim gerekir.",
+        "NSPhotoLibraryUsageDescription": "Hikâyelerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
         "NSPhotoLibraryAddUsageDescription": "Tanıtım videosu ve görselleri kaydetmek için erişim gerekir.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true,
@@ -53,7 +53,8 @@
             }
           }
         },
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
       },
       "bundleIdentifier": "com.duyonaPsyApp",
       "bitcode": false,
@@ -86,7 +87,9 @@
         "com.android.vending.BILLING",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ]
     },
     "web": {
@@ -98,12 +101,12 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/duyona-universal-app-icon.png",
-          "imageWidth": 200,
+          "image": "./assets/images/duyona-splash-lockup.png",
+          "imageWidth": 160,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#ffffff"
           }
         }
       ],
@@ -143,6 +146,26 @@
         "expo-tracking-transparency",
         {
           "userTrackingPermission": "Sana daha ilgili reklamlar gösterebilmemiz ve reklam performansını ölçebilmemiz için cihazının reklam kimliğini kullanmamıza izin verebilirsin. Mesajların ve sohbet içeriklerin hiçbir şekilde paylaşılmaz."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Hikâyelerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
+          "savePhotosPermission": "Tanıtım videosu ve görselleri kaydetmek için erişim gerekir.",
+          "granularPermissions": [
+            "photo",
+            "video"
+          ],
+          "preventAutomaticLimitedAccessAlert": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fotoğraf ve video çekerek hikâye paylaşabilmen için kamera erişimi gerekir.",
+          "microphonePermission": "Videolarına ses kaydetmek ve sesli görüşmeler yapmak için mikrofon erişimi gerekir.",
+          "recordAudioAndroid": true
         }
       ]
     ],

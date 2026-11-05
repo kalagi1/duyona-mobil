@@ -1,3 +1,4 @@
+import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -353,21 +354,12 @@ export default function Game2048({ onBack }) {
   const renderTiles = [...tiles, ...dyingTiles];
 
   return (
-    <SafeAreaView style={styles2048.safeArea} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles2048.safeArea} edges={["top"]}>
       <View style={styles2048.container}>
-        <View style={styles2048.headerShell}>
-          <View style={styles2048.header}>
-            <TouchableOpacity style={styles2048.backBtn} onPress={onBack}>
-              <MaterialIcons name="arrow-back-ios-new" size={18} color="#111827" />
-            </TouchableOpacity>
-            <View style={styles2048.titleWrap}>
-              <Text style={styles2048.title}>2048</Text>
-              <Text style={styles2048.subtitle}>Sayıları birleştir, ritmi koru</Text>
-            </View>
-            <TouchableOpacity style={styles2048.restartGhostBtn} onPress={restart}>
+        <View >
+          <AppHeader title="2048" subtitle="Sayıları birleştir, ritmi koru" showBack onBackPress={onBack} rightContent={<><TouchableOpacity style={styles2048.restartGhostBtn} onPress={restart}>
               <MaterialIcons name="refresh" size={18} color={PRIMARY} />
-            </TouchableOpacity>
-          </View>
+            </TouchableOpacity></>} />
         </View>
 
         <View style={styles2048.content}>

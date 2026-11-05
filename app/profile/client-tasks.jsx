@@ -1,3 +1,5 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { useLocalSearchParams, router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -65,7 +67,7 @@ export default function ClientTasksScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <AppHeader title="Ödevler" showBack onBackPress={() => router.back()} backgroundColor="#FFFFFF" />
 
       <View style={styles.inputRow}>
@@ -73,7 +75,7 @@ export default function ClientTasksScreen() {
           value={taskTitle}
           onChangeText={setTaskTitle}
           placeholder="Ödev başlığı"
-          style={styles.input}
+          style={formFieldStyle(styles.input, false)}
         />
       </View>
       <View style={styles.inputRow}>
@@ -81,7 +83,7 @@ export default function ClientTasksScreen() {
           value={taskDesc}
           onChangeText={setTaskDesc}
           placeholder="Açıklama (opsiyonel)"
-          style={styles.input}
+          style={formFieldStyle(styles.input, false)}
         />
       </View>
 
@@ -245,5 +247,5 @@ const styles = StyleSheet.create({
     color: "#999",
     textAlign: "center",
     marginTop: 20,
-  },
+   ...EMPTY_DESCRIPTION },
 });

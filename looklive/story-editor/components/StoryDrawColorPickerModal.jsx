@@ -1,11 +1,6 @@
 import React, { memo, useMemo, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Modal from "../../../app/components/AppModal";
 import { WebView } from "react-native-webview";
 
 const PRESET_SWATCHES = [
@@ -583,7 +578,7 @@ function StoryDrawColorPickerModal({
   );
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.card}>
@@ -636,18 +631,19 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.52)",
-    justifyContent: "center",
-    paddingHorizontal: 18,
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 0,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
     backgroundColor: "#0B1118",
     padding: 16,
     gap: 12,
     height: "74%",
-  },
+  width: "100%", maxWidth: 560, alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 36,
+},
   header: {
     flexDirection: "row",
     alignItems: "center",

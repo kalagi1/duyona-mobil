@@ -1,3 +1,4 @@
+import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -293,18 +294,10 @@ export default function StroopGame({ onBack }) {
   const urgent = phase === "playing" && timeLeftDisplay <= 10;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.screen}>
-        <View style={styles.headerShell}>
-          <View style={styles.topBar}>
-            <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-              <MaterialIcons name="arrow-back-ios-new" size={18} color="#111827" />
-            </TouchableOpacity>
-            <View style={styles.titleWrap}>
-              <Text style={styles.topTitle}>Stroop</Text>
-              <Text style={styles.topSubtitle}>Kelimeyi değil, rengi seç</Text>
-            </View>
-            <View style={styles.scoreRow}>
+        <View >
+          <AppHeader title="Stroop" subtitle="Kelimeyi değil, rengi seç" showBack onBackPress={onBack} rightContent={<><View style={styles.scoreRow}>
               <View style={styles.scoreBadge}>
                 <Text style={styles.scoreLbl}>SKOR</Text>
                 <Text style={styles.scoreText}>{score}</Text>
@@ -313,8 +306,7 @@ export default function StroopGame({ onBack }) {
                 <Text style={styles.scoreLblMuted}>EN İYİ</Text>
                 <Text style={styles.scoreTextMuted}>{bestScore}</Text>
               </View>
-            </View>
-          </View>
+            </View></>} />
         </View>
 
         <View style={styles.content}>

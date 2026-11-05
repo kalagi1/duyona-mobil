@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Alert, Image } from "react-native";
+import { Image } from "react-native";
+import { Alert } from "../../../app/src/lib/feedback/store";
 import { launchImageLibrary } from "react-native-image-picker";
 
 import { MallContext } from "../../../../contexts/MallContext";

@@ -1,21 +1,17 @@
+import AppHeader from "./AppHeader";
+import SearchInput from "./SearchInput";
+import { filterDiscoveryRooms, sortUpcomingRooms, isOpenDemoRoom } from "../src/lib/roomDiscovery";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { LinearGradient } from "expo-linear-gradient";
+import AvatarWithFallback from "./AvatarWithFallback";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Image,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "./AppModal";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_CONFIG } from "../src/config/api";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import { useShadowMatch } from "../src/context/ShadowMatchContext";
@@ -281,15 +277,20 @@ const getLiveParticipantTokens = (room) => {
   return tokens;
 };
 
-export default function CallRooms() {
+export default function CallRooms({ embedded = false }) {
   const router = useRouter();
+  const sheetInsets = useSafeAreaInsets();
   const { openActiveRoomSession, requestJoinForRoom, pendingJoinRequest } = useRoomSession();
   const { shadowMatch } = useShadowMatch();
+  const [roomSearch, setRoomSearch] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(6);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState(false);
   const [liveRooms, setLiveRooms] = useState([]);
   const [scheduledRooms, setScheduledRooms] = useState([]);
+  const [roomsUpdatedAt, setRoomsUpdatedAt] = useState(() => Date.now());
   const [reservationState, setReservationState] = useState({});
   const [roomDetailsMap, setRoomDetailsMap] = useState({});
   const [currentUser, setCurrentUser] = useState(null);
@@ -618,17 +619,24 @@ export default function CallRooms() {
         queryClient.fetchQuery(profileQueryOptions()),
       ]);
 
+      // Planlı odalar yalnızca genel oda isteğinde gelir. Bu istek başarısızsa
+      // boş listeyi başarılı sonuç gibi göstermeyip kullanıcıya tekrar deneme sun.
+      if (allRes.status === "rejected") {
+        throw allRes.reason || new Error("Oda listesi yüklenemedi");
+      }
+
       const livePayload = liveRes.status === "fulfilled" ? liveRes.value : [];
       const liveList = extractListPayload(livePayload).filter(
         (room) => hasRoomOwner(room) || pickRoomId(room)
       );
 
-      const allPayload = allRes.status === "fulfilled" ? allRes.value : [];
+      const allPayload = allRes.value;
       const allList = extractListPayload(allPayload).filter(
         (room) => hasRoomOwner(room) || pickRoomId(room)
       );
       const profile = profileRes.status === "fulfilled" && profileRes.value ? profileRes.value : null;
       const now = Date.now();
+      setRoomsUpdatedAt(now);
       const hasParticipants = (room) => {
         if (isRoomEnded(room)) return false;
         const count = getRoomParticipantCount(room);
@@ -636,7 +644,7 @@ export default function CallRooms() {
       };
       const shouldShowLiveRoom = (room) => {
         if (isRoomEnded(room)) return false;
-        return hasParticipants(room);
+        return hasParticipants(room) || isOpenDemoRoom(room, now);
       };
 
       const duePlannedRooms = allList.filter((room) => {
@@ -678,7 +686,7 @@ export default function CallRooms() {
           .slice(0, 8);
       }
 
-      filteredLiveList = filteredLiveList.filter((room) => Number(getRoomParticipantCount(room)) > 0);
+      filteredLiveList = filteredLiveList.filter((room) => Number(getRoomParticipantCount(room)) > 0 || isOpenDemoRoom(room, now));
 
       setLiveRooms(filteredLiveList);
       setScheduledRooms(
@@ -691,6 +699,9 @@ export default function CallRooms() {
           if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) {
             return mode === "planned";
           }
+          // Başlangıç saati geçmiş olsa da henüz açılmamış planlı oda,
+          // sahibi başlatana veya iptal edene kadar görünür kalır.
+          if (mode === "planned") return !hasParticipants(room);
           return scheduledAt.getTime() > now;
         })
       );
@@ -863,14 +874,18 @@ export default function CallRooms() {
   );
   const upcomingCards = useMemo(
     () =>
-      sortRoomsByPriority(scheduledRooms).map((room, index) =>
+      sortUpcomingRooms(sortRoomsByPriority(scheduledRooms), roomsUpdatedAt).map((room, index) =>
         normalizeRoom(room, index + liveCards.length)
       ),
-    [scheduledRooms, normalizeRoom, liveCards.length, sortRoomsByPriority]
+    [scheduledRooms, normalizeRoom, liveCards.length, sortRoomsByPriority, roomsUpdatedAt]
   );
 
+  const filteredLive = useMemo(() => filterDiscoveryRooms(liveCards, roomSearch), [liveCards, roomSearch]);
+  const filteredUpcoming = useMemo(() => filterDiscoveryRooms(upcomingCards, roomSearch), [upcomingCards, roomSearch]);
+  const visibleRoomCount = filteredLive.length + filteredUpcoming.length;
+  const nextRoom = upcomingCards.find(room => new Date(room.scheduled_at).getTime() > roomsUpdatedAt);
+
   const canCreateRoom = hasRoomCreatePermission(currentUser);
-  const hasVisibleRooms = liveCards.length > 0;
 
   const joinRoomDirectly = useCallback(
     async (room, joinAnonymously = false) => {
@@ -1087,7 +1102,7 @@ export default function CallRooms() {
   }, [fetchRooms]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={["bottom"]}>
+    <SafeAreaView style={styles.safe} edges={embedded ? ["left", "right"] : ["top", "left", "right"]}>
       {feedbackToast.text ? (
         <View
           style={[
@@ -1111,50 +1126,51 @@ export default function CallRooms() {
         </View>
       ) : null}
 
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <View style={styles.headerLeft}>
-            <View style={styles.headerCopy}>
-              <Text style={styles.headerTitle}>Grup Sohbetleri</Text>
-            </View>
-          </View>
-          {hasVisibleRooms ? (
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={() => setNotifyModalVisible(true)}
-              style={styles.headerNotifyButton}
-            >
-              <Ionicons name="notifications-outline" size={18} color={PRIMARY} />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.headerSpacer} />
-          )}
-        </View>
-      </View>
+      <AppHeader title="Grup Sohbetleri" rightContentPill={false}
+        rightContent={<View style={styles.headerRoomActions}>
+          <AppHeader.IconButton icon={searchOpen ? "close" : "search-outline"} accessibilityLabel={searchOpen ? "Aramayı kapat" : "Oda ara"} onPress={() => { setSearchOpen(!searchOpen); setRoomSearch(""); setVisibleLimit(6); }} />
+          <AppHeader.IconButton icon="notifications-outline" accessibilityLabel="Oda bildirim tercihleri" onPress={() => setNotifyModalVisible(true)} />
+          {canCreateRoom && <AppHeader.IconButton icon="add" accessibilityLabel="Oda aç" color={PRIMARY} onPress={() => router.push("/rooms/create")} />}
+        </View>} />
+      {searchOpen && <View style={styles.discoveryControls}><SearchInput value={roomSearch} onChangeText={value => { setRoomSearch(value); setVisibleLimit(6); }} placeholder="Oda, konu veya uzman ara" autoFocus /></View>}
 
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
+        contentContainerStyle={[styles.content, embedded && { paddingBottom: 120 }]}
       >
-        {!hasVisibleRooms ? (
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => setNotifyModalVisible(true)}
-            style={styles.notifyIntroCard}
-          >
-            <View style={styles.notifyIntroIconWrap}>
-              <Ionicons name="notifications-outline" size={18} color={PRIMARY} />
+        <TouchableOpacity accessibilityRole="button" activeOpacity={0.85} onPress={() => setNotifyModalVisible(true)} style={styles.notifyIntroCard}>
+          <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          <Text style={styles.notifyIntroTitle}>Oda açılınca haber ver</Text>
+          <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+        </TouchableOpacity>
+        {!isLoading && !roomsError && !roomSearch.trim() && liveCards.length > 0 && (
+          <View style={styles.discoveryHero}>
+            <View style={styles.discoveryEyebrowRow}>
+              <View style={[styles.discoveryStatusIcon, !liveCards.length && styles.discoveryStatusQuiet]}><Ionicons name={liveCards.length ? "radio-outline" : "time-outline"} size={20} color={liveCards.length ? "#397458" : PRIMARY} /></View>
+              <Text style={styles.discoveryEyebrow}>{liveCards.length ? "SOHBET DEVAM EDİYOR" : "BİR SONRAKİ SOHBET"}</Text>
+              {canCreateRoom && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Planlı odalarım" onPress={() => router.push("/rooms/planned")} style={styles.discoveryCalendar}><Ionicons name="calendar-outline" size={20} color={PRIMARY} /></TouchableOpacity>}
             </View>
-            <View style={styles.notifyIntroCopy}>
-              <Text style={styles.notifyIntroTitle}>Yeni oda açılınca haber verelim mi?</Text>
-              <Text style={styles.notifyIntroText}>İlgi alanını seç, yeni oda açılınca bildirimi aç.</Text>
+            <Text style={styles.discoveryHeroTitle}>{liveCards.length ? `${liveCards.length} oda şu an canlı` : "Şu an canlı oda yok"}</Text>
+            <Text style={styles.discoveryHeroCopy}>{liveCards.length ? "Sana iyi gelen bir sohbet bul. İstersen sadece dinle." : nextRoom ? `En yakın sohbet ${formatDateLabel(nextRoom.scheduled_at)}.` : upcomingCards.length ? "Planlanan sohbetlere göz at, sana uygun odada yerini ayır." : "Yeni sohbetler burada görünecek. İlgi alanlarına göre haber alabilirsin."}</Text>
+
+          </View>
+        )}
+
+        {!isLoading && !roomsError && !roomSearch.trim() && liveCards.length === 0 && (
+          <View style={styles.roomsEmptyState}>
+            <View style={styles.roomsEmptyArtwork} accessible={false}>
+              <View style={styles.roomsEmptyIcon}><Ionicons name="chatbubbles-outline" size={30} color={PRIMARY} /></View>
+              <View style={styles.roomsEmptyClock}><Ionicons name="time-outline" size={14} color={PRIMARY} /></View>
             </View>
-            <View style={styles.notifyIntroArrowWrap}>
-              <Ionicons name="chevron-forward" size={18} color="#2B3140" />
-            </View>
-          </TouchableOpacity>
-        ) : null}
+            <Text style={styles.roomsEmptyTitle}>Şu an canlı oda yok</Text>
+            <Text style={styles.roomsEmptyDescription}>{upcomingCards.length ? "Bir sonraki sohbette buluşalım. Yaklaşan odalara göz atıp yerini ayırabilirsin." : "Sohbet başladığında burada buluşacağız. Yeni odalardan haberdar olmak için bildirimlerini açabilirsin."}</Text>
+            {nextRoom && <View style={styles.roomsEmptyNext}><Ionicons name="calendar-outline" size={14} color={PRIMARY} /><Text style={styles.roomsEmptyNextText}>En yakın sohbet · {formatDateLabel(nextRoom.scheduled_at)}</Text></View>}
+            {canCreateRoom && <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/rooms/planned")} style={styles.discoveryMore}><Text style={styles.discoveryNotifyText}>Planlı odalarım</Text><Ionicons name="arrow-forward" size={15} color={PRIMARY} /></TouchableOpacity>}
+          </View>
+        )}
 
         <View style={styles.roomsContentInset}>
         {isLoading && !liveCards.length && !upcomingCards.length ? (
@@ -1163,7 +1179,8 @@ export default function CallRooms() {
           </View>
         ) : null}
 
-        {liveCards.map((room) => {
+        {!isLoading && !roomsError && filteredLive.length > 0 && <View style={styles.sectionHeader}><Text style={styles.sectionHeaderText}>Şimdi canlı</Text><Text style={styles.discoverySectionCount}>{filteredLive.length} oda</Text></View>}
+        {filteredLive.slice(0, visibleLimit).map((room) => {
           const isExpanded = expandedRoomId === String(room.room_id);
           const roomIdKey = String(room.room_id);
           const isOwnRoom =
@@ -1172,87 +1189,31 @@ export default function CallRooms() {
           const fillRatio =
             room.capacity === Infinity ? 0.32 : Math.min(1, room.listenerCount / Math.max(room.capacity, 1));
           const fillColor = fillRatio > 0.8 ? "#EF4444" : fillRatio > 0.5 ? "#F59E0B" : "#22C55E";
-          const previewTokens = room.previewTokens?.length ? room.previewTokens : [];
           const joinPending =
             !isOwnRoom &&
             pendingJoinRequest?.status === "pending" &&
             String(pendingJoinRequest?.roomId || "") === roomIdKey;
 
-          const stackTokens = (previewTokens.length ? previewTokens : [room.initials]).slice(0, 4);
-          const stackColors = ["#8b5cf6", "#f59e0b", "#06b6d4", "#22c55e", "#ec4899"];
 
           return (
             <TouchableOpacity
               key={roomIdKey}
+              accessibilityRole="button"
+              accessibilityLabel={room.room_title}
+              accessibilityState={{ expanded: isExpanded }}
               activeOpacity={0.9}
               onPress={() => setExpandedRoomId(isExpanded ? null : roomIdKey)}
               style={styles.roomCard}
             >
-              {/* Renkli üst alan */}
-              <View style={[styles.roomHero130, { backgroundColor: `${room.color}15` }]}>
-                {isRoomCoverPreset(room.coverUrl) ? (
-                  <RoomCoverArt
-                    presetKey={room.coverUrl}
-                    style={styles.roomHero130Cover}
-                  />
-                ) : room.coverUrl ? (
-                  <Image source={{ uri: room.coverUrl }} style={styles.roomHero130Cover} />
-                ) : (
-                  <>
-                    <View
-                      style={[
-                        styles.roomHeroBlobTR,
-                        { backgroundColor: `${room.color}15` },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.roomHeroBlobBL,
-                        { backgroundColor: `${room.color}10` },
-                      ]}
-                    />
-                    <View style={styles.roomHeroIconBox}>
-                      <MaterialIcons name={room.icon} size={26} color={room.color} />
-                    </View>
-                  </>
-                )}
-
-                {/* Avatarlar - sol alt, kenardan taşan */}
-                <View style={styles.roomHeroAvatars}>
-                  {stackTokens.map((token, index) => {
-                    const isAnon = !token || token === "?";
-                    const c = stackColors[index % stackColors.length];
-                    return (
-                      <View
-                        key={`${roomIdKey}-p-${index}`}
-                        style={[
-                          styles.roomHeroAvatar,
-                          {
-                            marginLeft: index === 0 ? 0 : -8,
-                            backgroundColor: isAnon ? "#94a3b820" : `${c}20`,
-                          },
-                        ]}
-                      >
-                        {isAnon ? (
-                          <Ionicons name="eye-off" size={11} color="#94a3b8" />
-                        ) : (
-                          <Text style={[styles.roomHeroAvatarText, { color: c }]}>{token}</Text>
-                        )}
-                      </View>
-                    );
-                  })}
-                  {room.previewOverflow ? (
-                    <View style={[styles.roomHeroAvatar, styles.roomHeroAvatarMore]}>
-                      <Text style={styles.roomHeroAvatarMoreText}>+{room.previewOverflow}</Text>
-                    </View>
-                  ) : null}
-                </View>
+              <View style={styles.roomDiscoveryTop}>
+                <View style={styles.liveBadge}><View style={styles.liveDot} /><Text style={styles.liveBadgeText}>CANLI</Text></View>
+                <Text style={styles.roomDiscoveryListeners}>{room.listenerCount} kişi sohbette</Text>
               </View>
 
               {/* Alt içerik */}
               <View style={styles.roomBody}>
                 <View style={styles.roomBodyTitleRow}>
-                  <Text style={styles.roomBodyTitle} numberOfLines={1}>
+                  <Text style={styles.roomBodyTitle} numberOfLines={2}>
                     {room.room_title}
                   </Text>
                   <MaterialIcons
@@ -1262,7 +1223,29 @@ export default function CallRooms() {
                   />
                 </View>
 
-                <View style={styles.roomFillRow}>
+                    <View style={styles.roomDetailHostRow}>
+                      <AvatarWithFallback uri={room.avatarUrl} label={room.creator_name} style={styles.roomDetailHostAvatar} fallbackStyle={{ backgroundColor: "#F3E7E0" }} />
+                      <Text style={styles.roomDetailHostName} numberOfLines={1}>
+                        {room.creator_name}
+                      </Text>
+                      {room.tags.slice(0, 1).map((tag) => (
+                        <View
+                          key={`${roomIdKey}-t-${tag}`}
+                          style={[styles.roomDetailTag, { backgroundColor: `${room.color}12` }]}
+                        >
+                          <Text style={[styles.roomDetailTagText, { color: room.color }]}>
+                            #{tag}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+
+                {isExpanded && <View style={styles.roomDetail}>
+                  {room.coverUrl && <View style={styles.roomExpandedCover}>{isRoomCoverPreset(room.coverUrl) ? <RoomCoverArt presetKey={room.coverUrl} style={styles.roomHero130Cover} /> : <Image source={{ uri: room.coverUrl }} style={styles.roomHero130Cover} />}</View>}
+                  <Text style={styles.roomDetailDesc}>{room.description}</Text>
+                </View>}
+                <View style={styles.roomActionRow}>
+<View style={styles.roomFillRow}>
                   <View style={styles.roomFillTrack}>
                     <View
                       style={[
@@ -1275,40 +1258,11 @@ export default function CallRooms() {
                     {room.listenerCount}/{room.capacity === Infinity ? "∞" : room.capacity}
                   </Text>
                 </View>
-
-                {isExpanded ? (
-                  <View style={styles.roomDetail}>
-                    <Text style={styles.roomDetailDesc}>{room.description}</Text>
-                    <View style={styles.roomDetailHostRow}>
-                      <View
-                        style={[
-                          styles.roomDetailHostAvatar,
-                          { backgroundColor: `${room.color}20` },
-                        ]}
-                      >
-                        <Text style={[styles.roomDetailHostInitials, { color: room.color }]}>
-                          {room.initials}
-                        </Text>
-                      </View>
-                      <Text style={styles.roomDetailHostName} numberOfLines={1}>
-                        {room.creator_name}
-                      </Text>
-                      {room.tags.slice(0, 2).map((tag) => (
-                        <View
-                          key={`${roomIdKey}-t-${tag}`}
-                          style={[styles.roomDetailTag, { backgroundColor: `${room.color}12` }]}
-                        >
-                          <Text style={[styles.roomDetailTagText, { color: room.color }]}>
-                            #{tag}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-
                     <TouchableOpacity
+                      accessibilityRole="button"
                       activeOpacity={0.85}
                       disabled={joinPending || joiningRoomId === roomIdKey}
-                      onPress={() => joinRoomDirectly(room)}
+                      onPress={event => { event.stopPropagation(); joinRoomDirectly(room); }}
                       style={[
                         styles.roomJoinBtn,
                         joinPending
@@ -1338,53 +1292,26 @@ export default function CallRooms() {
                         </Text>
                       )}
                     </TouchableOpacity>
-                  </View>
-                ) : null}
+                </View>
+
               </View>
             </TouchableOpacity>
           );
         })}
 
-        {!isLoading && !liveCards.length ? (
-          <View style={styles.emptyStateCard}>
-            <LinearGradient
-              colors={["#FBEFE7", "#FFFFFF"]}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={styles.emptyStateGradient}
-            >
-              <View style={styles.emptyStateIcon}>
-                <View style={styles.emptyStatePulse} />
-                <Image
-                  source={require("../../assets/images/icon-grup.png")}
-                  style={styles.emptyStateIconImage}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text style={styles.emptyStateTitle}>
-                {roomsError ? "Odalar yüklenemedi" : "Şu an açık oda yok"}
-              </Text>
-              <Text style={styles.emptyStateText}>
-                {roomsError
-                  ? "İnternet bağlantını kontrol edip aşağı çekerek yenile."
-                  : canCreateRoom
-                    ? "Sesli sohbet odaları canlı olduğunda burada belirir. İlk odayı sen açabilir ya da aşağı çekip yenileyebilirsin."
-                    : "Sesli sohbet odaları canlı olduğunda burada belirir. Aşağı çekip yenileyebilirsin."}
-              </Text>
-              <View style={styles.emptyStateHint}>
-                <Ionicons name="arrow-down" size={13} color={PRIMARY} />
-                <Text style={styles.emptyStateHintText}>Yenilemek için aşağı çek</Text>
-              </View>
-            </LinearGradient>
-          </View>
-        ) : null}
+        {!isLoading && roomsError && <TouchableOpacity accessibilityRole="button" onPress={onRefresh} style={styles.loadErrorRow}>
+          <Ionicons name="refresh-outline" size={18} color={PRIMARY} />
+          <Text style={styles.loadErrorText}>Odalar yüklenemedi. Yeniden dene.</Text>
+        </TouchableOpacity>}
 
-        {upcomingCards.length ? (
+        {filteredLive.length > visibleLimit && <TouchableOpacity accessibilityRole="button" style={styles.discoveryMore} onPress={() => setVisibleLimit(value => value + 6)}><Text style={styles.discoveryNotifyText}>Daha fazla canlı oda</Text><Ionicons name="chevron-down" size={16} color={PRIMARY} /></TouchableOpacity>}
+        {!isLoading && !roomsError && !visibleRoomCount && Boolean(roomSearch.trim()) && <View style={styles.discoveryEmpty}><Ionicons name="search-outline" size={28} color={PRIMARY} /><Text style={styles.discoveryEmptyTitle}>Aramana uygun oda bulunamadı</Text><Text style={styles.discoveryEmptyCopy}>Farklı bir konu veya uzman adı deneyebilirsin.</Text></View>}
+        {filteredUpcoming.length ? (
           <>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeaderText}>Yaklaşan Odalar</Text>
+              <Text style={styles.sectionHeaderText}>Yakında başlayacak</Text><Text style={styles.discoverySectionCount}>{filteredUpcoming.length} oda</Text>
             </View>
-            {upcomingCards.map((room) => {
+            {filteredUpcoming.slice(0, visibleLimit).map((room) => {
             const resInfo = getReservationInfo(room);
             const dateParts = getUpcomingDateParts(room?.scheduled_at);
             const reminderEnabled = resInfo.reserved || reminderRooms.includes(String(room.room_id));
@@ -1394,6 +1321,7 @@ export default function CallRooms() {
             return (
               <TouchableOpacity
                 key={`upcoming-${room.room_id}`}
+                accessibilityRole="button"
                 activeOpacity={0.9}
                 onPress={() => {
                   if (isOwnPlannedRoom) {
@@ -1409,27 +1337,19 @@ export default function CallRooms() {
                 }}
                 style={styles.upCard}
               >
-                <View style={[styles.upDateBlock, { backgroundColor: room.color }]}>
+                <View style={styles.upSummaryRow}>
+                <View style={styles.upDateBlock}>
                   <Text style={styles.upDateDay}>{dateParts.day}</Text>
                   <Text style={styles.upDateMonth}>{dateParts.month}</Text>
-                  <View style={styles.upDateDivider} />
                   <Text style={styles.upDateTime}>{dateParts.time}</Text>
                 </View>
 
-                <View style={[styles.upCardBody, isOwnPlannedRoom && { paddingRight: 72 }]}>
+                <View style={styles.upCardBody}>
                   <Text style={styles.upCardTitle} numberOfLines={2}>
                     {room.room_title}
                   </Text>
                   <View style={styles.upCardHostRow}>
-                    {room.avatarUrl ? (
-                      <Image source={{ uri: room.avatarUrl }} style={styles.upCardAvatar} />
-                    ) : (
-                      <View style={[styles.upCardAvatar, styles.upCardAvatarFallback, { backgroundColor: `${room.color}22` }]}>
-                        <Text style={[styles.upCardAvatarInitials, { color: room.color }]}>
-                          {room.initials}
-                        </Text>
-                      </View>
-                    )}
+                    <AvatarWithFallback uri={room.avatarUrl} label={room.creator_name} style={styles.upCardAvatar} fallbackStyle={{ backgroundColor: "#F4EEE9" }} />
                     <Text style={styles.upCardHost} numberOfLines={1}>
                       {room.creator_name}
                     </Text>
@@ -1440,6 +1360,8 @@ export default function CallRooms() {
                     ) : null}
                   </View>
 
+                </View>
+                </View>
                   <View style={styles.upBottomRow}>
                   {resInfo.cap > 0 ? (
                     <View style={styles.upSeatWrap}>
@@ -1462,6 +1384,9 @@ export default function CallRooms() {
 
                     {isOwnPlannedRoom ? null : (
                       <TouchableOpacity
+                        accessibilityRole="button"
+                        activeOpacity={0.78}
+                        accessibilityState={{ disabled: resInfo.full && !reminderEnabled }}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         disabled={resInfo.full && !reminderEnabled}
                         onPress={(event) => {
@@ -1480,26 +1405,24 @@ export default function CallRooms() {
                         <Ionicons
                           name={
                             reminderEnabled
-                              ? "checkmark-circle"
+                              ? "checkmark"
                               : resInfo.full
                                 ? "lock-closed-outline"
-                                : "bookmark-outline"
+                                : "ticket-outline"
                           }
-                          size={14}
-                          color={reminderEnabled ? PRIMARY : resInfo.full ? "#94A3B8" : "#fff"}
+                          size={15}
+                          color={reminderEnabled ? "#52725B" : resInfo.full ? "#94A3B8" : "#fff"}
                         />
                         <Text
                           style={[
                             styles.upBtnText,
-                            { color: reminderEnabled ? PRIMARY : resInfo.full ? "#94A3B8" : "#fff" },
+                            { color: reminderEnabled ? "#52725B" : resInfo.full ? "#94A3B8" : "#fff" },
                           ]}
                         >
                           {reminderEnabled ? "Yerin Ayrıldı" : resInfo.full ? "Dolu" : "Yer Ayırt"}
                         </Text>
                       </TouchableOpacity>
                     )}
-                  </View>
-                </View>
                 {isOwnPlannedRoom ? (
                   <View style={styles.upDetailWrap} pointerEvents="none">
                     <View style={[styles.upBtn, styles.upBtnGhost]}>
@@ -1507,27 +1430,15 @@ export default function CallRooms() {
                     </View>
                   </View>
                 ) : null}
+                  </View>
               </TouchableOpacity>
             );
           })}
+          {filteredUpcoming.length > visibleLimit && <TouchableOpacity accessibilityRole="button" style={styles.discoveryMore} onPress={() => setVisibleLimit(value => value + 6)}><Text style={styles.discoveryNotifyText}>Daha fazla planlı oda</Text><Ionicons name="chevron-down" size={16} color={PRIMARY} /></TouchableOpacity>}
           </>
         ) : null}
         </View>
       </ScrollView>
-
-      {canCreateRoom ? (
-        <>
-          <TouchableOpacity
-            style={styles.fabSecondary}
-            onPress={() => router.push("/rooms/planned")}
-          >
-            <Ionicons name="calendar-outline" size={22} color={PRIMARY} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.fab} onPress={() => router.push("/rooms/create")}>
-            <Ionicons name="add" size={24} color="#fff" />
-          </TouchableOpacity>
-        </>
-      ) : null}
 
       <Modal
         visible={!!upcomingRoom}
@@ -1553,64 +1464,45 @@ export default function CallRooms() {
           return (
             <View style={styles.modalOverlay}>
               <Pressable style={styles.modalBackdrop} onPress={closeSheet} />
-              <View style={styles.upSheet}>
-                <View style={[styles.upSheetHero, { backgroundColor: `${room.color}1F` }]}>
-                  {isRoomCoverPreset(room.coverUrl) ? (
-                    <RoomCoverArt presetKey={room.coverUrl} style={styles.upSheetHeroImage} />
-                  ) : room.coverUrl ? (
-                    <Image source={{ uri: room.coverUrl }} style={styles.upSheetHeroImage} />
-                  ) : (
-                    <Ionicons name="calendar" size={46} color={`${room.color}66`} />
-                  )}
-                  <TouchableOpacity onPress={closeSheet} style={styles.upSheetClose} hitSlop={8}>
-                    <Ionicons name="close" size={18} color="#1E293B" />
+              <View style={[styles.upSheet, { marginTop: sheetInsets.top + 12 }]} accessibilityViewIsModal>
+                <View style={styles.upSheetHandle} />
+                <View style={styles.upSheetTopbar}>
+                  <View style={styles.upSheetCategory}><Ionicons name="chatbubbles-outline" size={14} color={PRIMARY} /><Text style={styles.upSheetCategoryText} numberOfLines={1}>{room.categoryTitle || "Grup sohbeti"}</Text></View>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Oda detayını kapat" onPress={closeSheet} style={styles.upSheetClose} hitSlop={8}>
+                    <Ionicons name="close" size={20} color="#69584F" />
                   </TouchableOpacity>
-                  {room.categoryTitle ? (
-                    <Text style={[styles.upSheetCategory, { color: room.color }]} numberOfLines={1}>
-                      {room.categoryTitle}
-                    </Text>
-                  ) : null}
                 </View>
-
-                <View style={styles.upSheetBody}>
-                  <Text style={styles.upSheetTitle}>{room.room_title}</Text>
-
+                <ScrollView style={styles.upSheetScroll} contentContainerStyle={styles.upSheetBody} showsVerticalScrollIndicator={false}>
+                  <View style={styles.upSheetHeading}>
+                    <View style={styles.upSheetHero}>
+                      {isRoomCoverPreset(room.coverUrl) ? <RoomCoverArt presetKey={room.coverUrl} style={styles.upSheetHeroImage} /> : room.coverUrl ? <Image source={{ uri: room.coverUrl }} style={styles.upSheetHeroImage} /> : <Ionicons name="chatbubbles-outline" size={28} color={PRIMARY} />}
+                    </View>
+                    <View style={styles.upSheetHeadingCopy}>
+                      <Text style={styles.upSheetTitle}>{room.room_title}</Text>
+                    </View>
+                  </View>
                   <View style={styles.upSheetHost}>
-                    {room.avatarUrl ? (
-                      <Image source={{ uri: room.avatarUrl }} style={styles.upSheetAvatar} />
-                    ) : (
-                      <View style={[styles.upSheetAvatar, styles.upCardAvatarFallback, { backgroundColor: `${room.color}22` }]}>
-                        <Text style={[styles.upSheetAvatarInitials, { color: room.color }]}>{room.initials}</Text>
-                      </View>
-                    )}
-                    <View>
-                      <Text style={styles.upSheetHostLabel}>Moderatör</Text>
+                    <AvatarWithFallback uri={room.avatarUrl} label={room.creator_name} style={styles.upSheetAvatar} fallbackStyle={{ backgroundColor: "#F1E4DB" }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.upSheetHostLabel}>Sohbeti yöneten</Text>
                       <Text style={styles.upSheetHostName}>{room.creator_name}</Text>
                     </View>
+                    <Ionicons name="mic-outline" size={18} color="#A89080" />
                   </View>
 
                   <View style={styles.upSheetChips}>
                     <View style={styles.upSheetChip}>
-                      <Ionicons name="calendar-outline" size={16} color={room.color} />
-                      <Text style={styles.upSheetChipValue}>
-                        {parts.day} {parts.month}
-                      </Text>
-                      <Text style={styles.upSheetChipLabel}>Tarih</Text>
+                      <Ionicons name="calendar-outline" size={15} color={PRIMARY} />
+                      <View style={styles.upSheetChipCopy}><Text style={styles.upSheetChipLabel}>Tarih</Text><Text style={styles.upSheetChipValue}>{parts.day} {parts.month}</Text></View>
                     </View>
                     <View style={styles.upSheetChip}>
-                      <Ionicons name="time-outline" size={16} color={room.color} />
-                      <Text style={styles.upSheetChipValue}>{parts.time}</Text>
-                      <Text style={styles.upSheetChipLabel}>Saat</Text>
+                      <Ionicons name="time-outline" size={15} color={PRIMARY} />
+                      <View style={styles.upSheetChipCopy}><Text style={styles.upSheetChipLabel}>Saat</Text><Text style={styles.upSheetChipValue}>{parts.time || "Belirlenecek"}</Text></View>
                     </View>
-                    {info.cap > 0 ? (
-                      <View style={styles.upSheetChip}>
-                        <Ionicons name="people-outline" size={16} color={info.full ? "#EF4444" : room.color} />
-                        <Text style={styles.upSheetChipValue}>
-                          {info.count}/{info.cap}
-                        </Text>
-                        <Text style={styles.upSheetChipLabel}>Kontenjan</Text>
-                      </View>
-                    ) : null}
+                    {info.cap > 0 && <View style={styles.upSheetChip}>
+                      <Ionicons name="people-outline" size={15} color={PRIMARY} />
+                      <View style={styles.upSheetChipCopy}><Text style={styles.upSheetChipLabel}>Kontenjan</Text><Text style={styles.upSheetChipValue}>{info.count}/{info.cap}</Text></View>
+                    </View>}
                   </View>
 
                   {info.cap > 0 ? (
@@ -1618,7 +1510,7 @@ export default function CallRooms() {
                       <View
                         style={[
                           styles.upSeatFill,
-                          { width: `${percent}%`, backgroundColor: info.full ? "#EF4444" : room.color },
+                          { width: `${percent}%`, backgroundColor: PRIMARY },
                         ]}
                       />
                     </View>
@@ -1626,6 +1518,7 @@ export default function CallRooms() {
 
                   {desc ? (
                     <View style={styles.upSheetDescWrap}>
+                      <Text style={styles.upSheetSectionTitle}>Sohbet hakkında</Text>
                       <Text style={styles.upSheetDesc} numberOfLines={upcomingDescOpen ? undefined : 3}>
                         {desc}
                       </Text>
@@ -1639,8 +1532,16 @@ export default function CallRooms() {
                     </View>
                   ) : null}
 
+                </ScrollView>
+                <View style={[styles.upSheetFooter, { paddingBottom: Math.max(16, sheetInsets.bottom) }]}>
+                  <View style={styles.upSheetReservation}>
+                    <Ionicons name={info.reserved ? "checkmark-circle-outline" : info.full ? "people-outline" : "ticket-outline"} size={17} color={info.reserved ? "#4C7C5D" : PRIMARY} />
+                    <Text style={styles.upSheetReservationText}>{info.reserved ? "Bu sohbette yerin ayrıldı" : info.full ? "Bu odanın kontenjanı doldu" : info.cap > 0 ? `${Math.max(0, info.cap - info.count)} kişilik yer var` : "Sohbete şimdiden yerini ayır"}</Text>
+                  </View>
                   <TouchableOpacity
-                    activeOpacity={0.88}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: info.full && !info.reserved }}
+                    activeOpacity={0.78}
                     disabled={info.full && !info.reserved}
                     style={[
                       styles.upSheetBtn,
@@ -1652,7 +1553,7 @@ export default function CallRooms() {
                     }}
                   >
                     <Ionicons
-                      name={info.reserved ? "close-circle-outline" : info.full ? "lock-closed-outline" : "bookmark-outline"}
+                      name={info.reserved ? "close-circle-outline" : info.full ? "lock-closed-outline" : "ticket-outline"}
                       size={18}
                       color={info.reserved ? PRIMARY : info.full ? "#94A3B8" : "#fff"}
                     />
@@ -1675,7 +1576,7 @@ export default function CallRooms() {
       <Modal
         visible={joinModePromptVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => {
           setJoinModePromptVisible(false);
           setPendingJoinRoom(null);
@@ -1759,7 +1660,7 @@ export default function CallRooms() {
         </Pressable>
       </Modal>
 
-      <Modal visible={notifyModalVisible} transparent animationType="fade" onRequestClose={() => setNotifyModalVisible(false)}>
+      <Modal visible={notifyModalVisible} transparent animationType="slide" onRequestClose={() => setNotifyModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <SafeAreaView style={styles.notifySafe} edges={["bottom"]}>
             <Pressable style={styles.modalBackdrop} onPress={() => setNotifyModalVisible(false)} />
@@ -1853,6 +1754,43 @@ export default function CallRooms() {
 }
 
 const styles = StyleSheet.create({
+  roomExpandedCover: { height: 90, borderRadius: 10, overflow: "hidden", marginBottom: 8 },
+  roomsEmptyState: { ...EMPTY_LAYOUT, paddingHorizontal: 30, paddingVertical: 28, gap: 10 },
+  roomsEmptyArtwork: { width: 76, height: 72, marginBottom: 4, alignItems: "center", justifyContent: "center" },
+  roomsEmptyIcon: { width: 64, height: 64, borderRadius: 24, backgroundColor: "#F8EEE8", alignItems: "center", justifyContent: "center" },
+  roomsEmptyClock: { position: "absolute", right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: "#F2E1D7", borderWidth: 3, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  roomsEmptyTitle: { ...EMPTY_TITLE },
+  roomsEmptyDescription: { ...EMPTY_DESCRIPTION, maxWidth: 300 },
+  roomsEmptyNext: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FAF5F1" },
+  roomsEmptyNextText: { flexShrink: 1, fontSize: 11, lineHeight: 17, color: "#927565" },
+  discoveryControls: { paddingHorizontal: 16, paddingVertical: 12, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#EEE8E3", backgroundColor: "#FFFFFF" },
+  discoveryHero: { marginHorizontal: 16, padding: 18, borderRadius: 22, backgroundColor: "#F9F3EF", gap: 10 },
+  discoveryEyebrowRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  discoveryStatusIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: "#E7F0E8", alignItems: "center", justifyContent: "center" },
+  discoveryStatusQuiet: { backgroundColor: "#F1E2DA" },
+  discoveryEyebrow: { flex: 1, fontSize: 9, letterSpacing: 1.3, fontWeight: "700", color: "#89766B" },
+  discoveryCalendar: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  discoveryHeroTitle: { fontSize: 25, lineHeight: 31, fontWeight: "600", letterSpacing: -0.8, color: "#382B25" },
+  discoveryHeroCopy: { fontSize: 13, lineHeight: 20, color: "#8B776B" },
+  discoveryNotifyText: { fontSize: 12, fontWeight: "600", color: PRIMARY },
+  discoverySectionCount: { fontSize: 11, color: "#A29186" },
+  discoveryMore: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", minHeight: 44 },
+  discoveryEmpty: { ...EMPTY_LAYOUT, paddingHorizontal: 20, paddingVertical: 28, gap: 10 },
+  discoveryEmptyTitle: { ...EMPTY_TITLE },
+  discoveryEmptyCopy: { ...EMPTY_DESCRIPTION },
+  roomDiscoveryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 12, paddingTop: 12 },
+  roomDiscoveryCover: { width: 48, height: 48, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  roomDiscoveryStatus: { flex: 1, minWidth: 90, gap: 5 },
+  roomDiscoveryListeners: { fontSize: 11, color: "#938579" },
+
+  headerRoomActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  upSummaryRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  roomActionRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingTop: 6 },
+  loadErrorRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 10 },
+  loadErrorText: { flex: 1, color: PRIMARY, fontSize: 13, lineHeight: 19 },
+  liveBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6, backgroundColor: "#EDF5EF" },
+  liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: "#3F805E" },
+  liveBadgeText: { fontSize: 9, fontWeight: "700", letterSpacing: 1, color: "#33684D" },
   safe: {
     flex: 1,
     backgroundColor: BG,
@@ -1925,88 +1863,15 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
   },
-  headerNotifyButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+  headerNotifyButton: { ...HEADER_BUTTON_SHAPE,
     backgroundColor: "#FFF5EF",
     borderWidth: 1,
     borderColor: "#F8DFD2",
   },
-  content: {
-    gap: 10,
-    backgroundColor: "#FFFFFF",
-  },
-  roomsContentInset: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    gap: 10,
-  },
-  notifyIntroCard: {
-    minHeight: 78,
-    backgroundColor: PRIMARY,
-    shadowColor: PRIMARY,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 7,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 12,
-  },
-  notifyIntroIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  notifyIntroCopy: {
-    flex: 1,
-    minWidth: 0,
-    paddingRight: 6,
-  },
-  notifyIntroTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: "#FFFFFF",
-  },
-  notifyIntroText: {
-    marginTop: 2,
-    fontSize: 10,
-    lineHeight: 14,
-    color: "rgba(255,255,255,0.74)",
-  },
-  notifyIntroMeta: {
-    alignItems: "flex-end",
-    justifyContent: "center",
-    gap: 0,
-    marginRight: 0,
-    maxWidth: 62,
-    flexShrink: 1,
-  },
-  notifyIntroMetaText: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: "rgba(255,255,255,0.82)",
-    textAlign: "right",
-    maxWidth: 62,
-  },
-  notifyIntroArrowWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.88)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 100, gap: 16 },
+  roomsContentInset: { paddingHorizontal: 16, gap: 12 },
+  notifyIntroCard: { alignSelf: "stretch", minHeight: 54, paddingHorizontal: 20, paddingVertical: 14, backgroundColor: "#B55340", flexDirection: "row", alignItems: "center", gap: 10 },
+  notifyIntroTitle: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600", color: "#FFFFFF" },
   loadingWrap: {
     paddingVertical: 36,
     alignItems: "center",
@@ -2015,95 +1880,8 @@ const styles = StyleSheet.create({
     color: "#94A3B8",
     fontWeight: "700",
   },
-  emptyStateCard: {
-    borderRadius: 24,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#F0E4DB",
-    marginBottom: 2,
-    shadowColor: "#A34A38",
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
-  },
-  emptyStateGradient: {
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingVertical: 30,
-  },
-  emptyStateIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-    shadowColor: "#A34A38",
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  emptyStatePulse: {
-    position: "absolute",
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 6,
-    borderColor: "#F5DFD3",
-  },
-  emptyStateIconImage: {
-    width: 36,
-    height: 36,
-    tintColor: PRIMARY,
-  },
-  emptyStateTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#3A2A22",
-  },
-  emptyStateText: {
-    marginTop: 8,
-    fontSize: 13,
-    lineHeight: 20,
-    color: "#8A7A70",
-    textAlign: "center",
-  },
-  emptyStateHint: {
-    marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: "#F0E4DB",
-  },
-  emptyStateHintText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: PRIMARY,
-  },
-  roomCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  roomHero130: {
-    height: 130,
-    position: "relative",
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  roomCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#EFE9E4", borderRadius: 14, overflow: "hidden" },
+  roomHero130: { height: 112, position: "relative", justifyContent: "center", alignItems: "center" },
   roomHero130Cover: {
     position: "absolute",
     top: 0,
@@ -2129,25 +1907,8 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
   },
-  roomHeroIconBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  roomHeroAvatars: {
-    position: "absolute",
-    bottom: -14,
-    left: 16,
-    flexDirection: "row",
-  },
+  roomHeroIconBox: { width: 48, height: 48, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.8)", alignItems: "center", justifyContent: "center" },
+  roomHeroAvatars: { flexDirection: "row", flexShrink: 0 },
   roomHeroAvatar: {
     width: 30,
     height: 30,
@@ -2170,76 +1931,29 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#94a3b8",
   },
-  roomBody: {
-    padding: 16,
-    paddingTop: 22,
-  },
+  roomBody: { padding: 12, paddingTop: 8, gap: 8 },
   roomBodyTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  roomBodyTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#1e293b",
-    flex: 1,
-  },
-  roomFillRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 8,
-  },
-  roomFillTrack: {
-    width: 60,
-    height: 4,
-    backgroundColor: "#f1f5f9",
-    borderRadius: 99,
-    overflow: "hidden",
-  },
+  roomBodyTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21, fontWeight: "600", letterSpacing: -0.2, color: "#352C28" },
+  roomFillRow: { flex: 1, minWidth: 100, flexDirection: "row", alignItems: "center", gap: 8 },
+  roomFillTrack: { width: 56, height: 3, backgroundColor: "#F0EDE9", borderRadius: 3, overflow: "hidden" },
   roomFillBar: {
     height: 4,
     borderRadius: 99,
   },
-  roomFillText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#94a3b8",
-  },
-  roomDetail: {
-    marginTop: 14,
-  },
-  roomDetailDesc: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#94a3b8",
-    lineHeight: 19,
-    marginBottom: 12,
-  },
-  roomDetailHostRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    marginBottom: 12,
-    flexWrap: "wrap",
-  },
-  roomDetailHostAvatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  roomFillText: { fontSize: 12, fontWeight: "500", color: "#80736B" },
+  roomDetail: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#E8E1DB" },
+  roomDetailDesc: { fontSize: 14, lineHeight: 21, color: "#756961" },
+  roomDetailHostRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  roomDetailHostAvatar: { width: 22, height: 22, borderRadius: 11, flexShrink: 0 },
   roomDetailHostInitials: {
     fontSize: 9,
     fontWeight: "800",
   },
-  roomDetailHostName: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#64748b",
-  },
+  roomDetailHostName: { flexShrink: 1, fontSize: 12, fontWeight: "500", color: "#64584F" },
   roomDetailTag: {
     borderRadius: 8,
     paddingHorizontal: 8,
@@ -2249,12 +1963,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700",
   },
-  roomJoinBtn: {
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: "center",
-    backgroundColor: PRIMARY,
-  },
+  roomJoinBtn: { minWidth: 86, minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: PRIMARY },
   roomJoinBtnOwn: {
     backgroundColor: "#fff",
     borderWidth: 1.5,
@@ -2270,11 +1979,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  roomJoinBtnText: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#fff",
-  },
+  roomJoinBtnText: { fontSize: 14, fontWeight: "600", color: "#FFFFFF" },
   roomJoinBtnOwnText: {
     color: PRIMARY,
   },
@@ -2481,48 +2186,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
-  sectionHeader: {
-    marginTop: 8,
-    marginBottom: 2,
-  },
-  sectionHeaderText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#1F2937",
-  },
-  upCard: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 8,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#EEF1F4",
-    marginBottom: 8,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  upDateBlock: {
-    width: 54,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 8,
-  },
-  upDateDay: { fontSize: 20, fontWeight: "800", color: "#fff", lineHeight: 22 },
-  upDateMonth: { fontSize: 10, fontWeight: "800", color: "rgba(255,255,255,0.85)", letterSpacing: 1 },
-  upDateDivider: { width: 18, height: 1, backgroundColor: "rgba(255,255,255,0.4)", marginVertical: 5 },
-  upDateTime: { fontSize: 12, fontWeight: "800", color: "#fff" },
-  upCardBody: { flex: 1, paddingVertical: 2 },
-  upCardTitle: { fontSize: 14, fontWeight: "800", color: "#1E293B", lineHeight: 18 },
-  upCardHostRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 9 },
-  upCardAvatar: { width: 20, height: 20, borderRadius: 10 },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, marginBottom: 2 },
+  sectionHeaderText: { fontSize: 16, fontWeight: "600", color: "#352C28", letterSpacing: -0.3 },
+  upCard: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 12, borderWidth: 1, borderColor: "#EFE9E4", gap: 8 },
+  upDateBlock: { width: 44, flexShrink: 0, borderRadius: 10, alignItems: "center", paddingVertical: 6, backgroundColor: "#F8F4F0" },
+  upDateDay: { fontSize: 18, lineHeight: 21, fontWeight: "600", color: "#4C3930" },
+  upDateMonth: { fontSize: 9, lineHeight: 13, fontWeight: "500", letterSpacing: 0.5, color: "#927969" },
+  upDateDivider: { width: 18, height: StyleSheet.hairlineWidth, backgroundColor: "#DED2C9", marginVertical: 4 },
+  upDateTime: { marginTop: 3, fontSize: 10, fontWeight: "600", color: "#806455" },
+  upCardBody: { flex: 1, minWidth: 0 },
+  upCardTitle: { fontSize: 15, lineHeight: 21, fontWeight: "600", letterSpacing: -0.2, color: "#352C28" },
+  upCardHostRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 5, marginTop: 6 },
+  upCardAvatar: { width: 20, height: 20, borderRadius: 10, flexShrink: 0 },
   upCardAvatarFallback: { alignItems: "center", justifyContent: "center" },
   upCardAvatarInitials: { fontSize: 8, fontWeight: "800" },
-  upCardHost: { flexShrink: 1, fontSize: 11, fontWeight: "500", color: "#64748B" },
+  upCardHost: { flexShrink: 1, fontSize: 12, fontWeight: "500", color: "#7D726B" },
   upCardTag: {
     fontSize: 10,
     fontWeight: "700",
@@ -2533,25 +2211,18 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     flexShrink: 1,
   },
-  upBottomRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 8 },
-  upSeatWrap: { flex: 1, gap: 5 },
-  upSeatTrack: { height: 6, borderRadius: 3, backgroundColor: "#EEF1F4", overflow: "hidden" },
+  upBottomRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 2 },
+  upSeatWrap: { flex: 1, minWidth: 100, gap: 6 },
+  upSeatTrack: { width: 90, height: 3, borderRadius: 2, backgroundColor: "#F0ECE8", overflow: "hidden" },
   upSeatFill: { height: "100%", borderRadius: 3 },
-  upSeatText: { fontSize: 12, fontWeight: "700", color: "#64748B" },
+  upSeatText: { fontSize: 11, lineHeight: 16, fontWeight: "500", color: "#8B7E75" },
   upCardFooter: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10 },
-  upBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  upDetailWrap: { position: "absolute", right: 10, top: 0, bottom: 0, justifyContent: "center" },
-  upBtnPrimary: { backgroundColor: PRIMARY },
-  upBtnGhost: { backgroundColor: "#FBEFEC", borderWidth: 1, borderColor: "#F3D5CE" },
-  upBtnFull: { backgroundColor: "#F1F5F9" },
-  upBtnText: { fontSize: 11, fontWeight: "800" },
+  upBtn: { minHeight: 34, maxWidth: "100%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, borderWidth: 1 },
+  upDetailWrap: { alignItems: "flex-end" },
+  upBtnPrimary: { backgroundColor: PRIMARY, borderColor: PRIMARY },
+  upBtnGhost: { backgroundColor: "#F0F5EF", borderColor: "#DDE7DB" },
+  upBtnFull: { backgroundColor: "#F5F2EF", borderColor: "#E9E3DE" },
+  upBtnText: { flexShrink: 1, fontSize: 11, lineHeight: 16, fontWeight: "600" },
   upcomingCard: {
     backgroundColor: "#fff",
     borderRadius: 18,
@@ -2624,23 +2295,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#EEF1F4",
-  },
+   ...EMPTY_LAYOUT },
   emptyUpcomingTitle: {
     fontSize: 15,
     fontWeight: "800",
     color: "#1E293B",
-  },
+   ...EMPTY_TITLE },
   emptyUpcomingText: {
     marginTop: 8,
     textAlign: "center",
     fontSize: 12,
     lineHeight: 18,
     color: "#94A3B8",
-  },
+   ...EMPTY_DESCRIPTION },
   fabSecondary: {
     position: "absolute",
     right: 25,
-    bottom: 165,
+    bottom: 235,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -2654,7 +2325,7 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     right: 20,
-    bottom: 95,
+    bottom: 165,
     width: 54,
     height: 54,
     borderRadius: 27,
@@ -2675,79 +2346,44 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
   },
-  upSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: "hidden",
-  },
-  upSheetHero: { height: 130, alignItems: "center", justifyContent: "center" },
+  upSheet: { maxHeight: "90%", width: "100%", maxWidth: 640, alignSelf: "center", flexShrink: 1, backgroundColor: "#FFFCFA", borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden" },
+  upSheetHandle: { width: 34, height: 4, borderRadius: 2, alignSelf: "center", backgroundColor: "#DFD4CD", marginTop: 10, marginBottom: 8 },
+  upSheetTopbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 18, paddingBottom: 10 },
+  upSheetCategory: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, backgroundColor: "#F5E9E2", paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9 },
+  upSheetCategoryText: { flexShrink: 1, color: PRIMARY, fontSize: 11, fontWeight: "600" },
+  upSheetClose: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F5EFEA", borderWidth: 1, borderColor: "#EDE3DC", alignItems: "center", justifyContent: "center" },
+  upSheetScroll: { flexShrink: 1 },
+  upSheetBody: { paddingHorizontal: 18, paddingBottom: 14 },
+  upSheetHeading: { flexDirection: "row", alignItems: "center", gap: 10 },
+  upSheetHeadingCopy: { flex: 1, minWidth: 0, gap: 5 },
+  upSheetHero: { width: 48, height: 48, borderRadius: 12, overflow: "hidden", backgroundColor: "#F3E6DD", alignItems: "center", justifyContent: "center" },
   upSheetHeroImage: { width: "100%", height: "100%" },
-  upSheetClose: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.95)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  upSheetCategory: {
-    position: "absolute",
-    top: 14,
-    left: 14,
-    maxWidth: "60%",
-    fontSize: 11,
-    fontWeight: "800",
-    backgroundColor: "rgba(255,255,255,0.95)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    overflow: "hidden",
-  },
-  upSheetBody: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 28 },
-  upSheetTitle: { fontSize: 20, fontWeight: "800", color: "#1E293B", lineHeight: 26 },
-  upSheetHost: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
-  upSheetAvatar: { width: 36, height: 36, borderRadius: 18 },
-  upSheetAvatarInitials: { fontSize: 13, fontWeight: "800" },
-  upSheetHostLabel: { fontSize: 11, color: "#94A3B8", fontWeight: "600" },
-  upSheetHostName: { fontSize: 14, color: "#1E293B", fontWeight: "700" },
-  upSheetChips: { flexDirection: "row", gap: 10, marginTop: 16 },
-  upSheetChip: {
-    flex: 1,
-    alignItems: "center",
-    gap: 3,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#EEF1F4",
-  },
-  upSheetChipValue: { fontSize: 15, fontWeight: "800", color: "#1E293B" },
-  upSheetChipLabel: { fontSize: 11, fontWeight: "600", color: "#94A3B8" },
-  upSheetBar: { height: 6, borderRadius: 3, backgroundColor: "#EEF1F4", overflow: "hidden", marginTop: 12 },
-  upSheetDescWrap: { marginTop: 16 },
-  upSheetDesc: { fontSize: 14, lineHeight: 21, color: "#475569" },
-  upSheetMore: { marginTop: 6, fontSize: 13, fontWeight: "700", color: PRIMARY },
-  upSheetBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 20,
-    paddingVertical: 15,
-    borderRadius: 16,
-    backgroundColor: PRIMARY,
-  },
-  upSheetBtnGhost: { backgroundColor: "#FBEFEC", borderWidth: 1, borderColor: "#F3D5CE" },
-  upSheetBtnFull: { backgroundColor: "#F1F5F9" },
-  upSheetBtnText: { fontSize: 15, fontWeight: "800" },
+  upSheetTitle: { fontSize: 18, fontWeight: "600", letterSpacing: -0.3, color: "#352C28", lineHeight: 24 },
+  upSheetHost: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#EDE3DC" },
+  upSheetAvatar: { width: 30, height: 30, borderRadius: 15 },
+  upSheetHostLabel: { fontSize: 10, color: "#9C887B", marginBottom: 3 },
+  upSheetHostName: { fontSize: 12, color: "#5C493D", fontWeight: "600" },
+  upSheetChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  upSheetChip: { flex: 1, minWidth: 84, flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10, backgroundColor: "#F7F0EB" },
+  upSheetChipCopy: { flex: 1, minWidth: 0, gap: 2 },
+  upSheetChipValue: { fontSize: 12, lineHeight: 17, fontWeight: "600", color: "#594337" },
+  upSheetChipLabel: { fontSize: 10, color: "#A08B7D" },
+  upSheetBar: { height: 3, borderRadius: 2, backgroundColor: "#EFE5DD", overflow: "hidden", marginTop: 12 },
+  upSheetDescWrap: { marginTop: 14 },
+  upSheetSectionTitle: { fontSize: 12, fontWeight: "600", color: "#5C493D", marginBottom: 5 },
+  upSheetDesc: { fontSize: 13, lineHeight: 19, color: "#8C786B" },
+  upSheetMore: { paddingVertical: 8, fontSize: 12, fontWeight: "600", color: PRIMARY },
+  upSheetFooter: { paddingHorizontal: 18, paddingTop: 10, backgroundColor: "#FFFCFA", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#EDE3DC", gap: 8 },
+  upSheetReservation: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  upSheetReservationText: { flexShrink: 1, fontSize: 11, color: "#8C786B", textAlign: "center" },
+  upSheetBtn: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: "#A34A38", borderWidth: 1, borderColor: "#B86B53" },
+  upSheetBtnGhost: { backgroundColor: "#F7EEE8", borderColor: "#EAD7CB", shadowOpacity: 0, elevation: 0 },
+  upSheetBtnFull: { backgroundColor: "#F5F2EF", borderColor: "#E9E3DE", shadowOpacity: 0, elevation: 0 },
+  upSheetBtnText: { flexShrink: 1, textAlign: "center", fontSize: 13, lineHeight: 18, fontWeight: "600" },
   upcomingModalCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 26,
@@ -2820,8 +2456,8 @@ const styles = StyleSheet.create({
   },
   notifyCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 20,
@@ -2833,11 +2469,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 14,
   },
-  notifyTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#1E293B",
-  },
+  notifyTitle: { fontSize: 20, fontWeight: "600", color: "#352C28" },
   notifySubtitle: {
     marginTop: 4,
     fontSize: 12,
@@ -2856,10 +2488,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  notifyCategoryChipActive: {
-    backgroundColor: "#000000",
-    borderColor: "#000000",
-  },
+  notifyCategoryChipActive: { backgroundColor: PRIMARY, borderColor: PRIMARY },
   notifyCategoryText: {
     fontSize: 13,
     fontWeight: "700",
@@ -2920,7 +2549,7 @@ const styles = StyleSheet.create({
     color: "#94A3B8",
     textAlign: "center",
     paddingVertical: 18,
-  },
+   ...EMPTY_DESCRIPTION },
   notifyActions: {
     flexDirection: "row",
     gap: 12,
@@ -2959,19 +2588,23 @@ const styles = StyleSheet.create({
   },
   joinModeOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   joinModeCard: {
     width: "100%",
-    maxWidth: 380,
+    maxWidth: 560,
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   joinModeIconWrap: {
     width: 58,

@@ -2,7 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
@@ -69,7 +70,7 @@ export default function PrivacyScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Gizlilik Tercihleri"
@@ -134,7 +135,7 @@ export default function PrivacyScreen() {
                 }}
               >
                 <Text style={[styles.chipText, msgPermission === option && styles.chipTextActive]}>
-                  {option.charAt(0).toUpperCase() + option.slice(1)}
+                  {option.charAt(0).toLocaleUpperCase("tr-TR") + option.slice(1)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -177,7 +178,7 @@ export default function PrivacyScreen() {
                 }}
               >
                 <Text style={[styles.chipText, commentPermission === option && styles.chipTextActive]}>
-                  {option.charAt(0).toUpperCase() + option.slice(1)}
+                  {option.charAt(0).toLocaleUpperCase("tr-TR") + option.slice(1)}
                 </Text>
               </TouchableOpacity>
             ))}

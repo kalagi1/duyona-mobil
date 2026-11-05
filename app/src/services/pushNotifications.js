@@ -281,6 +281,9 @@ export const getRouteFromNotification = (notificationResponse) => {
   const conversationId = String(
     data?.conversation_id || data?.thread_id || data?.chat_id || ""
   );
+  if ([true, 1, "1"].includes(data?.is_group) && data?.conversation_id) {
+    return { pathname: "/messages/chat", params: { conversationId: String(data.conversation_id), isGroup: "1", targetName: String(data.group_name || "Grup sohbeti") } };
+  }
   const targetUserId = String(
     data?.target_user_id ||
       data?.participant_id ||

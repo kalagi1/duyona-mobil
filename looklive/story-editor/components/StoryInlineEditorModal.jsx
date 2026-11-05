@@ -1,12 +1,6 @@
 import React, { memo, useEffect, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import Modal from "../../../app/components/AppModal";
 
 import { useTheme } from "../../../../contexts/ThemeContext";
 
@@ -28,7 +22,7 @@ function StoryInlineEditorModal({
   }, [initialValues, visible]);
 
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
+    <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View
@@ -112,15 +106,16 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "center",
-    paddingHorizontal: 18,
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
   },
   card: {
-    borderRadius: 28,
+    borderRadius: 0,
     borderWidth: 1,
     padding: 18,
     gap: 12,
-  },
+  width: "100%", maxWidth: 560, alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 36,
+},
   title: {
     fontSize: 18,
     fontWeight: "800",

@@ -1,19 +1,11 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  Modal,
-} from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AppButton from "../components/AppButton";
@@ -242,7 +234,7 @@ export default function AppointmentBookingScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {currentRole === null ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={PRIMARY} />
@@ -454,7 +446,7 @@ export default function AppointmentBookingScreen() {
               multiline
               maxLength={255}
               textAlignVertical="top"
-              style={styles.noteInput}
+              style={formFieldStyle(styles.noteInput, true)}
             />
             <Text style={styles.noteCount}>{sessionNote.length}/255</Text>
           </View>
@@ -510,11 +502,12 @@ export default function AppointmentBookingScreen() {
       <Modal
         visible={successVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setSuccessVisible(false)}
       >
         <View style={styles.successOverlay}>
           <View style={styles.successCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.successIcon}>
               <Ionicons name="checkmark" size={22} color="#fff" />
             </View>
@@ -881,7 +874,7 @@ const styles = StyleSheet.create({
     color: TEXT_MUTED,
     fontSize: 13,
     fontFamily: "Roboto-Medium",
-  },
+   ...EMPTY_DESCRIPTION },
   slotGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -987,17 +980,21 @@ const styles = StyleSheet.create({
   },
   successOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0,
   },
   successCard: {
     width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 18,
+    borderRadius: 0,
     padding: 20,
     alignItems: "center",
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   successIcon: {
     width: 44,

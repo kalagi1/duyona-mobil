@@ -1,20 +1,11 @@
+import AppHeader from "../components/AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as MediaLibrary from "expo-media-library/legacy";
-import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Dimensions,
-  FlatList,
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Dimensions, FlatList, Image, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 
@@ -24,6 +15,71 @@ const ITEM_SIZE = (Dimensions.get("window").width - GRID_GAP * 4) / 3;
 const PAGE_SIZE = 90;
 
 export default function PostSelectScreen() {
+  const params = useLocalSearchParams();
+  return String(params?.share_type || "post") === "story"
+    ? <StorySelectScreen />
+    : <NativePostSelectScreen />;
+}
+
+function NativePostSelectScreen() {
+  const params = useLocalSearchParams();
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const agendaId = String(params?.agenda_id || "");
+  const agendaTitle = String(params?.agenda_title || "");
+  const pickPhotos = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: true,
+        orderedSelection: true,
+        quality: 1,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      router.replace({
+        pathname: "/post/create",
+        params: {
+          share_type: "post",
+          agenda_id: agendaId,
+          agenda_title: agendaTitle,
+          selected_assets: JSON.stringify(result.assets.map((asset) => ({
+            id: asset.assetId || asset.uri,
+            uri: asset.uri,
+            fileName: asset.uri.split("/").pop() || asset.fileName || "",
+          }))),
+        },
+      });
+    } catch {
+      Alert.alert("Galeri açılamadı", "Fotoğraf seçici açılamadı. Lütfen tekrar dene.");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [agendaId, agendaTitle]);
+
+
+  return (
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
+      <AppHeader title="Yeni Gönderi" showBack onBackPress={() => router.back()} />
+      <View style={styles.permissionWrap}>
+        <Ionicons name="images-outline" size={38} color={PRIMARY} />
+        <Text style={styles.nativePickerTitle}>Fotoğraflarını seç</Text>
+        <Text style={styles.nativePickerHint}>Telefonunun galerisinden paylaşmak istediğin fotoğrafları seç.</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Galeriden fotoğraf seç" disabled={busy} onPress={pickPhotos} style={[styles.nativePickerButton, busy && { opacity: 0.6 }]}>
+          {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.nativePickerButtonText}>Galeriyi aç</Text>}
+        </TouchableOpacity>
+        {busy && <Text style={styles.nativePickerHint}>Fotoğraflar cihazdan alınıyor. iCloud üzerindeki fotoğraflar için internet bağlantısı gerekebilir.</Text>}
+
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function StorySelectScreen() {
   const params = useLocalSearchParams();
   const shareType = String(params?.share_type || "post");
   const agendaId = params?.agenda_id ? String(params.agenda_id) : "";
@@ -125,7 +181,7 @@ export default function PostSelectScreen() {
 
   const openCamera = useCallback(async (exitIfCanceled = false) => {
     if (isStoryMode) {
-      router.push("/post/story-camera");
+      router.push("/story/create");
       return;
     }
     const camPerm = await ImagePicker.requestCameraPermissionsAsync();
@@ -219,14 +275,7 @@ export default function PostSelectScreen() {
 
   return (
     <SafeAreaView style={[styles.container, isStoryMode && styles.storyContainer]} edges={["top"]}>
-      <View style={[styles.topBar, isStoryMode && styles.storyTopBar]}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={[styles.topBarAction, isStoryMode && styles.storyTopBarAction]}>İptal</Text>
-        </TouchableOpacity>
-        <Text style={[styles.topBarTitle, isStoryMode && styles.storyTopBarTitle]}>
-          {isStoryGridMode ? "Story Grid Seç" : shareType === "story" ? "Story Ekle" : "Yeni Gönderi"}
-        </Text>
-        <TouchableOpacity
+      <AppHeader title={isStoryGridMode ? "Story Grid Seç" : shareType === "story" ? "Story Ekle" : "Yeni Gönderi"} showBack onBackPress={() => router.back()} rightContent={<><TouchableOpacity
           onPress={() =>
             router.push({
               pathname: "/post/create",
@@ -256,13 +305,11 @@ export default function PostSelectScreen() {
             style={[
               styles.topBarAction,
               selected.length === 0 && styles.disabledText,
-              isStoryMode && styles.storyTopBarAction,
             ]}
           >
             İleri
           </Text>
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity></>} />
 
       <View style={[styles.albumRow, isStoryMode && styles.storyAlbumRow]}>
         <TouchableOpacity
@@ -323,7 +370,7 @@ export default function PostSelectScreen() {
       <Modal
         visible={albumsOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setAlbumsOpen(false)}
       >
         <View style={styles.albumModalOverlay}>
@@ -376,6 +423,10 @@ export default function PostSelectScreen() {
 }
 
 const styles = StyleSheet.create({
+  nativePickerTitle: { fontSize: 20, fontWeight: "600", color: "#302C2A", marginTop: 18 },
+  nativePickerHint: { fontSize: 14, lineHeight: 21, color: "#8A817B", textAlign: "center", maxWidth: 290, marginTop: 10 },
+  nativePickerButton: { minHeight: 46, minWidth: 180, paddingHorizontal: 24, borderRadius: 23, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", marginTop: 24 },
+  nativePickerButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
   container: { flex: 1, backgroundColor: "#fff" },
   storyContainer: { backgroundColor: "#000" },
   topBar: {

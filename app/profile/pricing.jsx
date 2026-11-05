@@ -1,5 +1,7 @@
+import { formContainerStyle } from "../src/theme/formInput";
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SettingsPage, SectionCard, PRIMARY, sharedStyles } from "./_settingsShared";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
@@ -63,7 +65,7 @@ export default function PricingScreen() {
 
       <SectionCard style={styles.formCard}>
         <Text style={sharedStyles.label}>45 dakikalık seans ücreti</Text>
-        <View style={styles.inputWrap}>
+        <View style={formContainerStyle(styles.inputWrap)}>
           <Text style={styles.currency}>₺</Text>
           <TextInput
             value={fee}

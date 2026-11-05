@@ -1,10 +1,9 @@
+import MenuBottomSheet from "./MenuBottomSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Modal,
-  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -89,10 +88,8 @@ export default function AvatarQuickActionsModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.card}>
+    <MenuBottomSheet visible={visible} onClose={onClose} showCancel>
+      <View style={styles.content}>
           <View style={styles.avatarShell}>
             {avatarUri ? (
               <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
@@ -135,38 +132,13 @@ export default function AvatarQuickActionsModal({
               )}
             </TouchableOpacity>
           </View>
-        </View>
       </View>
-    </Modal>
+    </MenuBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(15,23,42,0.48)",
-  },
-  card: {
-    width: "100%",
-    maxWidth: 320,
-    borderRadius: 28,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 18,
-    alignItems: "center",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.16,
-    shadowRadius: 28,
-    elevation: 14,
-  },
+  content: { alignItems: "center", paddingBottom: 8 },
   avatarShell: {
     width: 104,
     height: 104,

@@ -1,20 +1,17 @@
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { formFieldStyle } from "../src/theme/formInput";
+import SearchInput from "../components/SearchInput";
+import AppHeader from "../components/AppHeader";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import MenuBottomSheet from "../components/MenuBottomSheet";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
+import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import AvatarWithFallback from "../components/AvatarWithFallback";
@@ -338,12 +335,7 @@ export default function ClientNotesScreen() {
     return (
       <View style={styles.screen}>
         <SafeAreaView edges={["top"]} style={styles.safeTop}>
-          <View style={styles.headerRow}>
-            <TouchableOpacity style={styles.circleButton} onPress={closeDetail}>
-              <MaterialIcons name="arrow-back" size={22} color="#334155" />
-            </TouchableOpacity>
-            <Text style={styles.title}>Not Detayı</Text>
-            <View style={styles.headerActions}>
+          <AppHeader title="Not Detayı" showBack onBackPress={closeDetail} rightContent={<><View style={styles.headerActions}>
               <TouchableOpacity
                 style={[styles.circleButton, editMode && styles.circleButtonActive]}
                 onPress={() => {
@@ -362,8 +354,7 @@ export default function ClientNotesScreen() {
               <TouchableOpacity style={[styles.circleButton, styles.deleteCircle]} onPress={deleteNote} disabled={saving}>
                 <MaterialIcons name="delete-outline" size={20} color="#E11D48" />
               </TouchableOpacity>
-            </View>
-          </View>
+            </View></>} />
         </SafeAreaView>
 
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
@@ -387,14 +378,14 @@ export default function ClientNotesScreen() {
                   onChangeText={setDraftTitle}
                   placeholder="Başlık"
                   placeholderTextColor="#94A3B8"
-                  style={styles.detailTitleInput}
+                  style={formFieldStyle(styles.detailTitleInput, false)}
                 />
                 <TextInput
                   value={draftContent}
                   onChangeText={setDraftContent}
                   placeholder="Not içeriği"
                   placeholderTextColor="#94A3B8"
-                  style={styles.detailBodyInput}
+                  style={formFieldStyle(styles.detailBodyInput, true)}
                   multiline
                   textAlignVertical="top"
                 />
@@ -414,29 +405,9 @@ export default function ClientNotesScreen() {
   return (
     <View style={styles.screen}>
       <SafeAreaView edges={["top"]} style={styles.safeTop}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.circleButton} onPress={() => router.back()}>
-            <MaterialIcons name="arrow-back" size={22} color="#334155" />
-          </TouchableOpacity>
-          <Text style={styles.title}>Notlarım</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <AppHeader title="Notlarım" showBack onBackPress={() => router.back()} />
 
-        <View style={styles.searchWrap}>
-          <MaterialIcons name="search" size={20} color={`${PRIMARY}88`} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Danışan veya not ara..."
-            placeholderTextColor={`${PRIMARY}66`}
-            style={styles.searchInput}
-          />
-          {search ? (
-            <TouchableOpacity onPress={() => setSearch("")}>
-              <MaterialIcons name="close" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Danışan veya not ara..." containerStyle={{ paddingHorizontal: 16, marginBottom: 8 }} />
       </SafeAreaView>
 
       {loading ? (
@@ -444,7 +415,7 @@ export default function ClientNotesScreen() {
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}>
           <View style={{ marginTop: 8 }}>
-            <Text style={styles.sectionEyebrow}>Son Görüşülenler</Text>
+            <TurkishUppercaseText style={styles.sectionEyebrow}>Son Görüşülenler</TurkishUppercaseText>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -589,7 +560,7 @@ export default function ClientNotesScreen() {
               </View>
 
               <View style={styles.sheetClientCard}>
-                <Text style={styles.sheetClientLabel}>Danışan</Text>
+                <TurkishUppercaseText style={styles.sheetClientLabel}>Danışan</TurkishUppercaseText>
                 <Text style={styles.sheetClientName}>{selectedClient?.name || "Danışan"}</Text>
               </View>
 
@@ -598,14 +569,14 @@ export default function ClientNotesScreen() {
                 onChangeText={setDraftTitle}
                 placeholder="Not başlığı"
                 placeholderTextColor="#94A3B8"
-                style={styles.sheetTitleInput}
+                style={formFieldStyle(styles.sheetTitleInput, false)}
               />
               <TextInput
                 value={draftContent}
                 onChangeText={setDraftContent}
                 placeholder="Seans notu içeriğini yaz..."
                 placeholderTextColor="#94A3B8"
-                style={styles.sheetBodyInput}
+                style={formFieldStyle(styles.sheetBodyInput, true)}
                 multiline
                 textAlignVertical="top"
               />
@@ -614,19 +585,12 @@ export default function ClientNotesScreen() {
         </View>
       </Modal>
 
-      <Modal
+      <MenuBottomSheet
         visible={Boolean(profileModalClient)}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setProfileModalClient(null)}
+        onClose={() => setProfileModalClient(null)}
+        title="Danışan Bilgileri"
+        showCancel
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
-            <View style={styles.sheetHandle} />
-            <TouchableOpacity style={styles.profileClose} onPress={() => setProfileModalClient(null)}>
-              <Ionicons name="close" size={22} color="#64748B" />
-            </TouchableOpacity>
             {profileModalClient ? (
               <>
                 <View style={styles.profileTop}>
@@ -643,17 +607,17 @@ export default function ClientNotesScreen() {
                 <View style={styles.profileStatsRow}>
                   <View style={styles.profileStatCard}>
                     <MaterialIcons name="cake" size={18} color={PRIMARY} />
-                    <Text style={styles.profileStatLabel}>Yaş</Text>
+                    <TurkishUppercaseText style={styles.profileStatLabel}>Yaş</TurkishUppercaseText>
                     <Text style={styles.profileStatValue}>{profileModalClient.age || "-"}</Text>
                   </View>
                   <View style={styles.profileStatCard}>
                     <MaterialIcons name="description" size={18} color={PRIMARY} />
-                    <Text style={styles.profileStatLabel}>Not</Text>
+                    <TurkishUppercaseText style={styles.profileStatLabel}>Not</TurkishUppercaseText>
                     <Text style={styles.profileStatValue}>{profileModalClient.notesCount || 0}</Text>
                   </View>
                   <View style={styles.profileStatCard}>
                     <MaterialIcons name="event" size={18} color={PRIMARY} />
-                    <Text style={styles.profileStatLabel}>Son Not</Text>
+                    <TurkishUppercaseText style={styles.profileStatLabel}>Son Not</TurkishUppercaseText>
                     <Text style={styles.profileStatValueSmall}>{profileModalClient.lastSeenText}</Text>
                   </View>
                 </View>
@@ -679,9 +643,7 @@ export default function ClientNotesScreen() {
                 </TouchableOpacity>
               </>
             ) : null}
-          </View>
-        </View>
-      </Modal>
+      </MenuBottomSheet>
 
       <AppAlert
         visible={alert.visible}
@@ -717,14 +679,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  circleButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  circleButton: { ...HEADER_BUTTON_SHAPE,
     backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    },
   circleButtonActive: {
     backgroundColor: `${PRIMARY}14`,
   },
@@ -745,13 +702,6 @@ const styles = StyleSheet.create({
     backgroundColor: `${PRIMARY}0D`,
     borderRadius: 16,
     paddingHorizontal: 14,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    fontSize: 14,
-    color: "#334155",
   },
   sectionEyebrow: {
     paddingHorizontal: 16,
@@ -928,7 +878,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 48,
     gap: 12,
-  },
+   ...EMPTY_LAYOUT },
   emptyIconWrap: {
     width: 64,
     height: 64,
@@ -936,17 +886,17 @@ const styles = StyleSheet.create({
     backgroundColor: `${PRIMARY}14`,
     alignItems: "center",
     justifyContent: "center",
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     fontSize: 15,
     fontWeight: "700",
     color: "#64748B",
-  },
+   ...EMPTY_TITLE },
   emptyDescription: {
     fontSize: 13,
     color: "#94A3B8",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   noClientState: {
     alignItems: "center",
     justifyContent: "center",
@@ -965,8 +915,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: 12,
     paddingHorizontal: 20,
     maxHeight: "88%",

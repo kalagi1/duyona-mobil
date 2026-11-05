@@ -2,17 +2,9 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -321,7 +313,7 @@ export default function SudokuPlayScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top", "bottom"]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top"]}>
         <StatusBar style={statusStyle} backgroundColor={topBarBg} translucent={false} />
         <View style={styles.container}>
           <View style={styles.loadingWrap}>
@@ -334,7 +326,7 @@ export default function SudokuPlayScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top", "bottom"]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top"]}>
       <StatusBar style={statusStyle} backgroundColor={topBarBg} translucent={false} />
       <View style={styles.container}>
         <View style={styles.headerShell}>
@@ -467,9 +459,10 @@ export default function SudokuPlayScreen() {
           </View>
         </ScrollView>
 
-        <Modal transparent visible={successVisible} animationType="fade">
+        <Modal transparent visible={successVisible} animationType="slide">
           <View style={styles.successOverlay}>
             <View style={styles.successCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <View style={styles.successIcon}>
                 <Ionicons name="checkmark" size={26} color="#fff" />
               </View>
@@ -488,9 +481,10 @@ export default function SudokuPlayScreen() {
           </View>
         </Modal>
 
-        <Modal transparent visible={gameOverVisible} animationType="fade">
+        <Modal transparent visible={gameOverVisible} animationType="slide">
           <View style={styles.successOverlay}>
             <View style={styles.successCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <View style={[styles.successIcon, styles.gameOverIcon]}>
                 <Ionicons name="close" size={24} color="#fff" />
               </View>
@@ -699,17 +693,21 @@ const styles = StyleSheet.create({
   numberText: { fontSize: 18, color: PRIMARY, fontWeight: "800" },
   successOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   successCard: {
     width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     alignItems: "center",
     padding: 24,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   successIcon: {
     width: 54,

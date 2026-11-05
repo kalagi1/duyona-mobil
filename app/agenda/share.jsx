@@ -1,3 +1,4 @@
+import AppHeader from "../components/AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -27,14 +28,8 @@ export default function AgendaShareScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right", "bottom"]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
-          <Ionicons name="close" size={22} color="#111827" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{agendaTitle} için paylaş</Text>
-        <View style={{ width: 42 }} />
-      </View>
+    <SafeAreaView style={styles.safe} edges={["top","left","right"]}>
+      <AppHeader title={`${agendaTitle} için paylaş`} showBack onBackPress={() => router.back()} />
       <View style={styles.content}>
         {OPTIONS.map((option) => (
           <TouchableOpacity key={option.label} style={styles.optionCard} activeOpacity={0.92} onPress={() => go(option)}>

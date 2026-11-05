@@ -1,3 +1,4 @@
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View, Image } from "react-native";
@@ -22,7 +23,7 @@ const WHAT_WE_BELIEVE = [
 
 export default function AboutScreen() {
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.headerShell}>
           <AppHeader
@@ -133,7 +134,7 @@ export default function AboutScreen() {
 function Section({ title, children }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <TurkishUppercaseText style={styles.sectionTitle}>{title}</TurkishUppercaseText>
       {children}
     </View>
   );

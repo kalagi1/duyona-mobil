@@ -1,19 +1,13 @@
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AppAlert from "../components/AppAlert";
@@ -713,7 +707,7 @@ export default function AppointmentDetailScreen() {
                     onPress={() => setRescheduleDate(date)}
                   >
                     <Text style={[styles.dateChipDay, selected && styles.dateChipDayActive]}>
-                      {date.toLocaleDateString("tr-TR", { weekday: "short" }).toUpperCase()}
+                      {date.toLocaleDateString("tr-TR", { weekday: "short" }).toLocaleUpperCase("tr-TR")}
                     </Text>
                     <Text style={[styles.dateChipValue, selected && styles.dateChipValueActive]}>
                       {date.getDate()}
@@ -773,7 +767,7 @@ export default function AppointmentDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: BG, padding: 24 },
-  emptyText: { color: "#475569", fontSize: 14, marginBottom: 16 },
+  emptyText: { color: "#475569", fontSize: 14, marginBottom: 16 , ...EMPTY_DESCRIPTION },
   header: {
     backgroundColor: BG,
   },
@@ -947,8 +941,8 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: 20,
     paddingBottom: 28,
   },

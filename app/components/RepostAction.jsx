@@ -1,16 +1,20 @@
+import MenuBottomSheet from "./MenuBottomSheet";
+import { useFeedStyles } from "../src/theme/feedAppearance";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { toAbsoluteMedia } from "../src/services/directMessages";
 import { router } from "expo-router";
 import { isRepostPending, setReposted, subscribeReposts } from "../src/services/reposts";
 
 export function RepostBanner({ post }) {
+  const styles = useFeedStyles(baseStyles);
   const person = post?.reposted_by;
   if (!person) return null;
   return (
-    <TouchableOpacity style={[styles.banner, {paddingVertical:12}]} onPress={() => router.push({pathname:"/appointment/detail",params:{id:String(person.id),name:person.name || ""}})}>
-      {person.profile_image || person.avatar_url ? <Image source={{uri:toAbsoluteMedia(person.profile_image || person.avatar_url)}} style={{width:36,height:36,borderRadius:18,marginRight:8}} /> : <Ionicons name="person-circle" size={36} color="#64748B" />}
+    <TouchableOpacity style={styles.banner} onPress={() => router.push({pathname:"/appointment/detail",params:{id:String(person.id),name:person.name || ""}})}>
+      {person.profile_image || person.avatar_url ? <Image source={{uri:toAbsoluteMedia(person.profile_image || person.avatar_url)}} style={styles.bannerAvatar} /> : <Ionicons name="person-circle" size={18} color="#64748B" />}
       <Ionicons name="repeat-outline" size={16} color="#64748B" />
       <Text numberOfLines={1} style={styles.bannerText}>
         {person.name || person.username || "Bir kullanıcı"} yeniden paylaştı
@@ -19,8 +23,10 @@ export function RepostBanner({ post }) {
   );
 }
 
-export default function RepostAction({ post, countStyle, iconSize = 24, iconColor = "#98A0AE" }) {
+export default function RepostAction({ post, countStyle, iconSize = 24, iconColor = "#98A0AE", style, formatCount, onNavigate }) {
+  const styles = useFeedStyles(baseStyles);
   const [state, setState] = useState({ reposted_by_me: post?.reposted_by_me, reposts_count: post?.reposts_count });
+  const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(isRepostPending(post?.id));
   useEffect(() => {
     setState({ reposted_by_me: post?.reposted_by_me, reposts_count: post?.reposts_count });
@@ -36,6 +42,7 @@ export default function RepostAction({ post, countStyle, iconSize = 24, iconColo
   const active = !!state.reposted_by_me;
   const label = active ? "Yeniden paylaşımı geri al" : "Yeniden paylaş";
   const perform = async () => {
+    setMenuOpen(false);
     try { await setReposted(post.id, !active); }
     catch (error) {
       const message = error?.response?.status === 403
@@ -45,24 +52,40 @@ export default function RepostAction({ post, countStyle, iconSize = 24, iconColo
     }
   };
   return (
+    <>
     <TouchableOpacity
       accessibilityRole="button" accessibilityLabel={`${label}, ${Number(state.reposts_count || 0)} yeniden paylaşım`}
       accessibilityState={{ selected: active, disabled: busy }}
-      disabled={busy} hitSlop={8} style={styles.action}
-      onPress={() => Alert.alert(label, active ? "Bu gönderi profilindeki yeniden paylaşımlardan kaldırılacak." : "Orijinal gönderi profilinde ve takipçilerinin akışında görünecek.", [
-        { text: "Vazgeç", style: "cancel" }, { text: label, onPress: perform },
-      ])}
+      disabled={busy} hitSlop={8} style={[styles.action, style]}
+      onPress={event => { event.stopPropagation(); setMenuOpen(true); }}
     >
       <View style={{ width: iconSize === 24 ? 28 : iconSize, height: iconSize === 24 ? 28 : iconSize, alignItems: "center", justifyContent: "center" }}>
         {busy ? <ActivityIndicator size="small" color="#278566" /> : <Ionicons name="repeat-outline" size={iconSize} color={active ? "#278566" : iconColor} />}
       </View>
-      <Text style={[styles.count, countStyle]}>{Number(state.reposts_count || 0)}</Text>
+      <Text style={[styles.count, countStyle]}>{formatCount ? formatCount(state.reposts_count) : Number(state.reposts_count || 0)}</Text>
     </TouchableOpacity>
+    <MenuBottomSheet visible={menuOpen} onClose={() => setMenuOpen(false)} title="Yeniden paylaş" showCancel>
+      <TouchableOpacity style={styles.menuItem} disabled={busy} onPress={perform}>
+        <Ionicons name="repeat-outline" size={23} color="#278566" />
+        <Text style={styles.menuText}>{active ? "Yeniden gönderimi geri al" : "Yeniden gönder"}</Text>
+      </TouchableOpacity>
+      {post.can_repost && <TouchableOpacity style={styles.menuItem} onPress={() => {
+        setMenuOpen(false);
+        setTimeout(() => (onNavigate || router.push)({ pathname: "/post/quote", params: { id: String(post.id) } }), 350);
+      }}>
+        <Ionicons name="create-outline" size={23} color="#343A46" />
+        <Text style={styles.menuText}>Alıntıla</Text>
+      </TouchableOpacity>}
+    </MenuBottomSheet>
+    </>
   );
 }
-const styles = StyleSheet.create({
-  action: { flexDirection: "row", alignItems: "center", gap: 6 },
+const baseStyles = StyleSheet.create({
+  menuItem: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E7EB" },
+  menuText: { fontSize: 15, fontWeight: "600", color: "#111827" },
+  action: { minHeight: 44, minWidth: 44, flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   count: { fontSize: 10, color: "#98A0AE", marginRight: 4, fontWeight: "500" },
-  banner: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 },
+  banner: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 26, paddingVertical: 2, marginBottom: 7 },
+  bannerAvatar: { width: 18, height: 18, borderRadius: 9 },
   bannerText: { color: "#64748B", fontSize: 12, fontWeight: "600", flexShrink: 1 },
 });

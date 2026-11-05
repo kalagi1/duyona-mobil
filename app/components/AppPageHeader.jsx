@@ -35,8 +35,7 @@ export default function AppPageHeader({
                 onPress={item.onPress}
                 color={item.color || "#5E6472"}
                 size={item.size || 20}
-                chromeless
-                style={[styles.iconButton, actionButtonStyle]}
+                style={actionButtonStyle}
               >
                 <View style={styles.iconWrap}>
                   <Ionicons name={item.icon} size={item.size || 20} color={item.color || "#5E6472"} />
@@ -74,16 +73,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#D8DDE7",
-  },
-  iconButton: {
-    borderWidth: 0,
-    backgroundColor: "transparent",
   },
   actionItem: { position: "relative" },
   iconWrap: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },

@@ -1,3 +1,4 @@
+import { codeFieldStyle } from "../../src/theme/formInput";
 import { useEffect, useRef, useState } from "react";
 import {
   Platform,
@@ -110,10 +111,7 @@ export default function OTPScreen({ sendAgain , otpError , phone , step, setStep
             onKeyPress={(e) => handleKeyPress(e, i)}
             keyboardType="number-pad"
             maxLength={1}
-            style={[
-              styles.otpBox,
-              item && styles.activeOtp
-            ]}
+            style={[codeFieldStyle(styles.otpBox), item && styles.activeOtp]}
             textAlign="center"
             textContentType={i === 0 ? "oneTimeCode" : "none"}
             autoComplete={i === 0 ? (Platform.OS === "android" ? "sms-otp" : "one-time-code") : "off"}

@@ -1,8 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { LinearGradient } from "expo-linear-gradient";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 
@@ -62,15 +61,17 @@ const GAME_CARDS = [
 ];
 
 export default function GamesHubScreen() {
+  const { width } = useWindowDimensions();
+  const columns = width >= 760 ? 3 : width >= 350 ? 2 : 1;
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
 
       <View style={styles.headerShell}>
         <AppHeader title="Oyunlar" showBack onBackPress={() => router.back()} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.heroBlock}>
           <Text style={styles.heroTitle}>Kısa bir mola için iyi hissettiren oyunlar</Text>
           <Text style={styles.heroText}>
@@ -79,38 +80,28 @@ export default function GamesHubScreen() {
         </View>
 
         <View style={styles.cardGroup}>
-          {GAME_CARDS.map((game) => (
-            <TouchableOpacity
-              key={game.key}
-              style={styles.card}
-              activeOpacity={0.88}
-              onPress={() => router.push(game.route)}
-            >
-              <View style={styles.cardLeft}>
-                <LinearGradient
-                  colors={["#C56A52", "#7A3226"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.cardIconWrap}
-                >
-                  {game.iconSet === "mci" ? (
-                    <MaterialCommunityIcons name={game.icon} size={24} color="#FFFFFF" />
-                  ) : (
-                    <Ionicons name={game.icon} size={22} color="#FFFFFF" />
-                  )}
-                </LinearGradient>
-                <View style={styles.cardBody}>
-                  <View style={styles.cardTopRow}>
-                    <Text style={styles.cardTitle}>{game.title}</Text>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{game.badge}</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.cardDesc}>{game.description}</Text>
+          {GAME_CARDS.map((game, index) => (
+            <View key={game.key} style={{ width: `${100 / columns}%`, padding: 6 }}>
+              <TouchableOpacity
+                accessibilityRole="button" accessibilityLabel={`${game.title}, ${game.badge}`}
+                style={styles.card} activeOpacity={0.75} onPress={() => router.push(game.route)}
+              >
+                <View style={styles.cardTopRow}>
+                  <Text style={styles.badgeText}>{game.badge}</Text>
+                  <Text style={styles.cardNumber}>{String(index + 1).padStart(2, "0")}</Text>
                 </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#A0A8B8" />
-            </TouchableOpacity>
+                <View style={styles.gamePreview}>
+                  {game.key === "2048" ? <Text style={styles.numberPreview}>2048</Text> : game.key === "sudoku" ? (
+                    <View style={styles.sudokuPreview}>{[1, "", 3, "", 5, "", 7, "", 9].map((number, i) => <View key={i} style={styles.sudokuCell}><Text style={styles.sudokuNumber}>{number}</Text></View>)}</View>
+                  ) : game.iconSet === "mci" ? <MaterialCommunityIcons name={game.icon} size={48} color={PRIMARY} /> : <Ionicons name={game.icon} size={46} color={PRIMARY} />}
+                </View>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>{game.title}</Text>
+                  <Ionicons name="arrow-forward" size={17} color={PRIMARY} />
+                </View>
+                <Text style={styles.cardDesc}>{game.description}</Text>
+              </TouchableOpacity>
+            </View>
           ))}
         </View>
       </ScrollView>
@@ -119,101 +110,23 @@ export default function GamesHubScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 4,
-    paddingBottom: 0,
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 40,
-  },
-  heroBlock: {
-    marginBottom: 18,
-    gap: 6,
-  },
-  heroTitle: {
-    fontSize: 21,
-    lineHeight: 28,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  heroText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: "#6B7280",
-  },
-  cardGroup: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    borderRadius: 24,
-    overflow: "hidden",
-  },
-  card: {
-    minHeight: 92,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
-  },
-  cardLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingRight: 10,
-  },
-  cardIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.18,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
-  },
-  cardBody: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cardTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 4,
-  },
-  cardTitle: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "#FFF4EE",
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: PRIMARY,
-  },
-  cardDesc: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#6B7280",
-  },
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
+  headerShell: { backgroundColor: "#FFFFFF" },
+  content: { width: "100%", maxWidth: 900, alignSelf: "center", paddingHorizontal: 18, paddingTop: 18, paddingBottom: 0 },
+  heroBlock: { paddingHorizontal: 6, paddingBottom: 24, gap: 10 },
+  heroTitle: { maxWidth: 400, fontSize: 27, lineHeight: 34, fontWeight: "600", letterSpacing: -0.7, color: "#242321" },
+  heroText: { maxWidth: 490, fontSize: 14, lineHeight: 21, color: "#797772" },
+  cardGroup: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 },
+  card: { flex: 1, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: "#EAE7E2", backgroundColor: "#FBFAF8" },
+  cardTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
+  badgeText: { fontSize: 11, fontWeight: "500", color: "#797772" },
+  cardNumber: { fontSize: 10, color: "#A8A19A", fontVariant: ["tabular-nums"] },
+  gamePreview: { height: 98, alignItems: "center", justifyContent: "center" },
+  numberPreview: { fontSize: 34, fontWeight: "600", color: PRIMARY, letterSpacing: -1.5 },
+  sudokuPreview: { width: 63, height: 63, flexDirection: "row", flexWrap: "wrap" },
+  sudokuCell: { width: 21, height: 21, borderWidth: 0.5, borderColor: "#D8C8BD", justifyContent: "center", alignItems: "center" },
+  sudokuNumber: { fontSize: 12, color: PRIMARY },
+  cardTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 7 },
+  cardTitle: { flex: 1, fontSize: 17, fontWeight: "600", letterSpacing: -0.3, color: "#242321" },
+  cardDesc: { fontSize: 12, lineHeight: 18, color: "#797772" },
 });

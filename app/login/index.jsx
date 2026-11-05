@@ -1,22 +1,14 @@
+import { formContainerStyle } from "../src/theme/formInput";
+import AgreementModal from "../components/AgreementModal";
+import { getLoginLegalContent } from "../src/lib/legalContent";
+import AuthBrandIntro from "../components/auth/AuthBrandIntro";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  View,
-} from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -61,21 +53,25 @@ function AuthInput({
   return (
     <View style={styles.inputBlock}>
       {label ? <Text style={styles.inputLabel}>{label}</Text> : null}
-      <View style={[styles.inputWrap, focused && styles.inputWrapFocused]}>
+      <View style={[formContainerStyle(styles.inputWrap), focused && styles.inputWrapFocused]}>
         <Ionicons
           name={icon}
-          size={22}
+          size={20}
           color={focused ? PRIMARY : "#98A2B3"}
           style={styles.inputIcon}
         />
         <TextInput
           style={styles.input}
+          accessibilityLabel={label}
           placeholder={placeholder}
           placeholderTextColor="#98A2B3"
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={secureTextEntry && !show}
           autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete={secureTextEntry ? "current-password" : "username"}
+          textContentType={secureTextEntry ? "password" : "username"}
           onFocus={() => {
             setFocused(true);
             onFocusChange?.(true);
@@ -87,6 +83,8 @@ function AuthInput({
         />
         {secureTextEntry ? (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={show ? "Şifreyi gizle" : "Şifreyi göster"}
             onPress={() => setShow((prev) => !prev)}
             style={styles.eyeBtn}
           >
@@ -105,6 +103,7 @@ function AuthInput({
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { from } = useLocalSearchParams();
+  const [legalSheet, setLegalSheet] = useState(null);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -130,7 +129,6 @@ export default function LoginScreen() {
     logoAlt: "Duyona",
   });
 
-  const [passwordFocused, setPasswordFocused] = useState(false);
 
   useEffect(() => {
     if (from === "register") {
@@ -168,7 +166,7 @@ export default function LoginScreen() {
 
   const startLogin = async () => {
     if (!identifier.trim() || !password.trim()) {
-      setError("Kimlik bilgisi ve şifre zorunlu.");
+      setError("E-posta adresini veya kullanıcı adını ve şifreni gir.");
       return;
     }
 
@@ -312,48 +310,35 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
       <StatusBar style="dark" backgroundColor={BG} translucent={false} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior="padding"
-        enabled={passwordFocused}
-        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 8 : 0}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
       >
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
-              paddingTop: Math.max(insets.top, 18),
-              paddingBottom: Math.max(insets.bottom, 24) + 24,
+              paddingTop: 24,
+              paddingBottom: Math.max(insets.bottom, 12),
             },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={
             Platform.OS === "ios" ? "interactive" : "on-drag"
           }
-          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+          automaticallyAdjustKeyboardInsets={false}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.topSection}>
-            <Image
-              source={
-                authBranding.logoUrl
-                  ? { uri: authBranding.logoUrl }
-                  : require("../../image.png")
-              }
-              style={styles.logoImage}
-              accessibilityLabel={authBranding.logoAlt}
-              resizeMode="contain"
-            />
-            <Text style={styles.brandText}>Duyona</Text>
-          </View>
+          <AuthBrandIntro branding={authBranding} title="Giriş Yap" />
 
           <View style={styles.formInner}>
             <AuthInput
-              icon="mail-outline"
-              label="E-posta"
-              placeholder="ornek@duyona.com"
+              icon="person-outline"
+              label="E-posta veya kullanıcı adı"
+              placeholder="E-posta adresin veya kullanıcı adın"
               value={identifier}
               onChangeText={setIdentifier}
             />
@@ -364,7 +349,6 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
-              onFocusChange={setPasswordFocused}
             />
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -384,6 +368,7 @@ export default function LoginScreen() {
               <Text style={styles.primaryBtnText}>
                 {loading ? "Giriş Yapılıyor..." : "Giriş Yap"}
               </Text>
+              <View style={styles.buttonArrow}><Ionicons name="arrow-forward" size={20} color="#fff" /></View>
             </TouchableOpacity>
 
             <Text style={styles.helperText}>
@@ -400,14 +385,14 @@ export default function LoginScreen() {
               Devam ederek{" "}
               <Text
                 style={styles.termsLink}
-                onPress={() => router.push("/profile/terms")}
+                onPress={() => setLegalSheet("terms")}
               >
                 Kullanım Koşulları
               </Text>{" "}
               ve{" "}
               <Text
                 style={styles.termsLink}
-                onPress={() => router.push("/profile/privacy-policy")}
+                onPress={() => setLegalSheet("privacy")}
               >
                 Gizlilik Politikası
               </Text>
@@ -420,7 +405,7 @@ export default function LoginScreen() {
       <Modal
         visible={forgotVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={closeForgotPasswordFlow}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -440,7 +425,7 @@ export default function LoginScreen() {
                   showsVerticalScrollIndicator={false}
                   bounces={false}
                 >
-                  <View style={styles.modalCard}>
+                  <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
                     <TouchableOpacity
                       style={styles.modalCloseBtn}
                       onPress={closeForgotPasswordFlow}
@@ -458,7 +443,7 @@ export default function LoginScreen() {
                       e-posta ile gönderelim.
                     </Text>
 
-                    <View style={styles.modalInputWrap}>
+                    <View style={formContainerStyle(styles.modalInputWrap)}>
                       <Ionicons
                         name="mail-outline"
                         size={20}
@@ -504,6 +489,16 @@ export default function LoginScreen() {
         </TouchableWithoutFeedback>
       </Modal>
 
+      <AgreementModal
+        visible={Boolean(legalSheet)}
+        title={legalSheet === "terms" ? "Kullanım Koşulları" : "Gizlilik Politikası"}
+        content={legalSheet ? getLoginLegalContent(legalSheet) : ""}
+        readOnly
+        confirmLabel="Kapat"
+        onClose={() => setLegalSheet(null)}
+        onConfirm={() => setLegalSheet(null)}
+      />
+
       <AuthOtpModal
         visible={forgotCodeVisible}
         title="E-posta Doğrulama"
@@ -534,7 +529,7 @@ export default function LoginScreen() {
       <Modal
         visible={resetVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={closeForgotPasswordFlow}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -554,7 +549,7 @@ export default function LoginScreen() {
                   showsVerticalScrollIndicator={false}
                   bounces={false}
                 >
-                  <View style={styles.modalCard}>
+                  <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
                     <TouchableOpacity
                       style={styles.modalCloseBtn}
                       onPress={closeForgotPasswordFlow}
@@ -625,30 +620,13 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BG },
   scroll: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingBottom: 40,
-    backgroundColor: BG,
     justifyContent: "center",
-  },
-  topSection: {
-    alignItems: "stretch",
-    marginTop: -25,
-    marginBottom: 34,
-  },
-  logoImage: {
-    width: "100%",
-    height: 120,
-    alignSelf: "center",
-  },
-  brandText: {
-    marginTop: 4,
-    textAlign: "center",
-    fontSize: 24,
-    lineHeight: 33,
-    includeFontPadding: false,
-    color: PRIMARY,
-    fontFamily: "TanPearl",
+    backgroundColor: BG,
   },
   subtitle: {
     fontSize: 12,
@@ -662,36 +640,16 @@ const styles = StyleSheet.create({
     color: "#344054",
     fontWeight: "800",
   },
-  formInner: { gap: 10, marginTop: 6 },
+  formInner: { gap: 16 },
   inputBlock: {
     gap: 8,
   },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#2F3640",
-  },
-  inputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FBFBFC",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E0E4EA",
-    paddingHorizontal: 15,
-    minHeight: 52,
-  },
-  inputWrapFocused: {
-    borderColor: PRIMARY,
-  },
-  inputIcon: { marginRight: 12 },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: "#0F172A",
-    paddingVertical: 10,
-  },
-  eyeBtn: { padding: 6 },
+  inputLabel: { fontSize: 13, fontWeight: "600", color: "#344054" },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#F8F9FB", borderRadius: 16, borderWidth: 1, borderColor: "#E4E7EC", paddingHorizontal: 14, minHeight: 54 },
+  inputWrapFocused: { borderColor: PRIMARY, backgroundColor: "#FFFAF8" },
+  inputIcon: { marginRight: 10 },
+  input: { flex: 1, minWidth: 0, fontSize: 15, color: "#121826", paddingVertical: 14 },
+  eyeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   errorText: {
     backgroundColor: "#FDECEC",
     color: "#B42318",
@@ -710,24 +668,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
-  primaryBtn: {
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 12,
-  },
+  primaryBtn: { minHeight: 52, borderRadius: 18, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: 20, paddingVertical: 12, marginTop: 12 },
   primaryBtnDisabled: {
     opacity: 0.7,
   },
-  primaryBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "800",
-  },
+  primaryBtnText: { color: "#fff", fontSize: 16, fontWeight: "700", flexShrink: 1 },
   helperText: {
     marginTop: 8,
     textAlign: "center",
@@ -753,28 +698,29 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.42)",
-    justifyContent: "center",
-    paddingHorizontal: 20,
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
   },
   modalKeyboardShell: {
     flex: 1,
   },
   modalScrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
+    justifyContent: "flex-end",
   },
   modalCard: {
     backgroundColor: "#fff",
-    borderRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 22,
   },
   modalCloseBtn: {
     alignSelf: "flex-end",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#F8FAFC",

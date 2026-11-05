@@ -1,21 +1,12 @@
+import { formFieldStyle } from "../src/theme/formInput";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import PostVideo from "../components/PostVideo";
@@ -84,6 +75,8 @@ export default function VideoShareScreen() {
       await FileSystem.copyAsync({ from: asset.uri, to: localUri });
       setVideo({
         uri: localUri,
+        width: asset.width,
+        height: asset.height,
         name,
         mimeType: asset.mimeType || (name.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4"),
         size,
@@ -152,7 +145,7 @@ export default function VideoShareScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right", "bottom"]}>
+    <SafeAreaView style={styles.safe} edges={["top","left","right"]}>
       <AppHeader
         title="Video Paylaş"
         subtitle={agendaTitle ? `${agendaTitle} gündemi` : undefined}
@@ -166,7 +159,7 @@ export default function VideoShareScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {video ? (
             <>
-              <PostVideo uri={video.uri} durationSeconds={video.durationSeconds} autoPreview />
+              <PostVideo width={video.width} height={video.height} uri={video.uri} durationSeconds={video.durationSeconds} autoPreview />
               <TouchableOpacity onPress={pickVideo} disabled={uploading} style={styles.changeBtn}>
                 <Ionicons name="swap-horizontal" size={16} color={PRIMARY} />
                 <Text style={styles.changeText}>Videoyu değiştir</Text>
@@ -191,7 +184,7 @@ export default function VideoShareScreen() {
             multiline
             maxLength={CAPTION_MAX}
             editable={!uploading}
-            style={styles.input}
+            style={formFieldStyle(styles.input, true)}
           />
           <Text style={styles.counter}>
             {caption.length}/{CAPTION_MAX}

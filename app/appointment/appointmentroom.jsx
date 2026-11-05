@@ -1,3 +1,6 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import AppHeader from "../components/AppHeader";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import {
   AudioSession,
@@ -12,25 +15,9 @@ import Constants from "expo-constants";
 import { router, useLocalSearchParams } from "expo-router";
 import { RoomEvent, Track } from "livekit-client";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Animated,
-  Dimensions,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  View,
-  ScrollView,
-  Image,
-} from "react-native";
+import { ActivityIndicator, Animated, Dimensions, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View, ScrollView, Image } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { Swipeable } from "react-native-gesture-handler";
 import {
   SafeAreaView,
@@ -326,7 +313,7 @@ export default function VideoCallScreen() {
 
   if (!permissionChecked) {
     return (
-      <SafeAreaView style={styles.permissionScreen}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.permissionScreen}>
         <ActivityIndicator color={PRIMARY} size="small" />
         <Text style={styles.permissionTitle}>İzin kontrol ediliyor...</Text>
       </SafeAreaView>
@@ -335,7 +322,7 @@ export default function VideoCallScreen() {
 
   if (!permissionsReady) {
     return (
-      <SafeAreaView style={styles.permissionScreen}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.permissionScreen}>
         <Text style={styles.permissionTitle}>
           Kamera ve mikrofon izni gerekli
         </Text>
@@ -354,7 +341,7 @@ export default function VideoCallScreen() {
 
   if (!appointmentId) {
     return (
-      <SafeAreaView style={styles.permissionScreen}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.permissionScreen}>
         <Text style={styles.permissionTitle}>
           Geçerli bir randevu bulunamadı
         </Text>
@@ -370,7 +357,7 @@ export default function VideoCallScreen() {
 
   if (!token) {
     return (
-      <SafeAreaView style={styles.permissionScreen}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.permissionScreen}>
         <ActivityIndicator color={PRIMARY} size="small" />
         <Text style={styles.permissionTitle}>
           {tokenLoading ? "Seans hazırlanıyor..." : "Seans odası yükleniyor..."}
@@ -1142,19 +1129,7 @@ const OverlayUI = ({
 
   return (
     <>
-      <View style={styles.topBar}>
-        <View style={styles.topBarCard}>
-          <View style={styles.topBarMain}>
-            <View style={styles.topBarIdentity}>
-              <Text style={styles.callerName}>{displayName || ""}</Text>
-            </View>
-            <View style={styles.nameTimerRow}>
-              <View style={styles.timerDot} />
-              <Text style={styles.timerText}>{elapsedText}</Text>
-            </View>
-          </View>
-        </View>
-      </View>
+      <AppHeader title={displayName || "Görüşme"} rightContent={<View style={styles.nameTimerRow}><View style={styles.timerDot} /><Text style={styles.timerText}>{elapsedText}</Text></View>} />
 
       {isPsychologist ? (
         <View style={styles.completeRow}>
@@ -1281,7 +1256,7 @@ const OverlayUI = ({
       )}
 
       {celebrationVisible ? (
-        <Modal transparent animationType="fade">
+        <Modal transparent animationType="slide">
           <View style={styles.celebrationOverlay}>
             {celebrationPieces.map((piece, index) => (
               <Animated.View
@@ -1312,6 +1287,7 @@ const OverlayUI = ({
               />
             ))}
             <View style={styles.celebrationCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <Text style={styles.celebrationEmoji}>🎉</Text>
               <Text style={styles.celebrationTitle}>
                 Randevuyu tamamladınız
@@ -1322,9 +1298,10 @@ const OverlayUI = ({
       ) : null}
 
       {confirmCompleteVisible ? (
-        <Modal transparent animationType="fade">
+        <Modal transparent animationType="slide">
           <View style={styles.confirmOverlay}>
             <View style={styles.confirmCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <Text style={styles.confirmTitle}>Emin misiniz?</Text>
               <Text style={styles.confirmBody}>
                 Bu randevuyu tamamlamak istediğinize emin misiniz?
@@ -1471,27 +1448,7 @@ const NotesModal = memo(
                 ]}
               >
                 <View style={styles.modalHandle} />
-                <View style={styles.modalHeader}>
-                  <AvatarWithFallback
-                    uri={clientAvatarUrl}
-                    label={clientName}
-                    style={styles.modalAvatar}
-                    imageStyle={styles.modalAvatar}
-                    textStyle={styles.modalAvatarText}
-                  />
-                  <View style={styles.modalHeaderText}>
-                    <Text style={styles.modalTitle}>{clientName}</Text>
-                    <Text style={styles.modalSubtitle}>
-                      Seans notlarını ve ödev akışını buradan yönet.
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.modalCloseBtn}
-                    onPress={onClose}
-                  >
-                    <Ionicons name="close" size={18} color="#667085" />
-                  </TouchableOpacity>
-                </View>
+                <AppHeader title={clientName} subtitle="Seans notları ve ödevler" showBack onBackPress={onClose} />
 
                 <View style={styles.modalTabs}>
                   <TouchableOpacity
@@ -1547,7 +1504,7 @@ const NotesModal = memo(
                         placeholderTextColor="#98A2B3"
                         value={noteText}
                         onChangeText={setNoteText}
-                        style={styles.textArea}
+                        style={formFieldStyle(styles.textArea, true)}
                       />
                       <TouchableOpacity
                         style={styles.primaryBtn}
@@ -1594,14 +1551,14 @@ const NotesModal = memo(
                         placeholderTextColor="#98A2B3"
                         value={taskTitleDraft}
                         onChangeText={setTaskTitleDraft}
-                        style={styles.textInput}
+                        style={formFieldStyle(styles.textInput, false)}
                       />
                       <TextInput
                         placeholder="Açıklama (opsiyonel)"
                         placeholderTextColor="#98A2B3"
                         value={taskDescDraft}
                         onChangeText={setTaskDescDraft}
-                        style={styles.textInput}
+                        style={formFieldStyle(styles.textInput, false)}
                       />
                       <View style={styles.freqRow}>
                         <TouchableOpacity
@@ -2077,7 +2034,7 @@ const ChatModal = ({
                     value={chatInput}
                     onChangeText={setChatInput}
                     onFocus={scrollToBottom}
-                    style={styles.chatInput}
+                    style={formFieldStyle(styles.chatInput, false)}
                     placeholderTextColor="#9aa0a6"
                   />
                   <TouchableOpacity style={styles.chatSendBtn} onPress={onSend}>
@@ -2388,10 +2345,12 @@ const styles = StyleSheet.create({
   },
   rateOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0,
   },
   rateCard: {
     backgroundColor: "#fff",
@@ -2425,10 +2384,12 @@ const styles = StyleSheet.create({
   },
   celebrationOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
     overflow: "hidden",
+
+    padding: 0, paddingHorizontal: 0, paddingBottom: 0,
   },
   confettiPiece: {
     position: "absolute",
@@ -2438,18 +2399,20 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   celebrationCard: {
-    width: "82%",
-    maxWidth: 340,
-    borderRadius: 28,
+    width: "100%",
+    maxWidth: 560,
+    borderRadius: 0,
     paddingVertical: 28,
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     backgroundColor: "#fff",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
   celebrationEmoji: {
     fontSize: 40,
@@ -2463,17 +2426,21 @@ const styles = StyleSheet.create({
   },
   confirmOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0,
   },
   confirmCard: {
     width: "100%",
-    maxWidth: 360,
-    borderRadius: 24,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#fff",
     padding: 22,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   confirmTitle: {
     fontSize: 20,
@@ -2535,8 +2502,8 @@ const styles = StyleSheet.create({
     zIndex: 1000,
     elevation: 1000,
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     overflow: "hidden",
   },
   chatSheetInner: {
@@ -2770,8 +2737,8 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 14,
     paddingBottom: 20,
@@ -2950,18 +2917,18 @@ const styles = StyleSheet.create({
     backgroundColor: "#FAFBFC",
     paddingHorizontal: 18,
     paddingVertical: 22,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     fontSize: 14,
     fontWeight: "800",
     color: "#111827",
-  },
+   ...EMPTY_TITLE },
   emptyBody: {
     fontSize: 12,
     lineHeight: 18,
     color: "#667085",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   freqRow: {
     flexDirection: "row",
     gap: 8,

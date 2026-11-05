@@ -1,6 +1,9 @@
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SettingsPage, SectionCard, PRIMARY, sharedStyles } from "./_settingsShared";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
@@ -134,9 +137,10 @@ export default function BlockedHoursScreen() {
         <Text style={sharedStyles.buttonText}>{saving ? "Kaydediliyor..." : "Kaydet"}</Text>
       </TouchableOpacity>
 
-      <Modal visible={editorOpen} transparent animationType="fade" onRequestClose={() => setEditorOpen(false)}>
+      <Modal visible={editorOpen} transparent animationType="slide" onRequestClose={() => setEditorOpen(false)}>
         <View style={styles.overlay}>
           <View style={styles.modalCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <Text style={styles.modalTitle}>Saat aralığı ekle</Text>
 
             <Text style={styles.modalLabel}>Gün</Text>
@@ -207,9 +211,9 @@ export default function BlockedHoursScreen() {
 
 const styles = StyleSheet.create({
   hero: { gap: 8, marginBottom: 16 },
-  emptyCard: { alignItems: "center", gap: 8, marginBottom: 16 },
-  emptyTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
-  emptyText: { fontSize: 13, lineHeight: 20, color: "#64748B", textAlign: "center" },
+  emptyCard: { alignItems: "center", gap: 8, marginBottom: 16 , ...EMPTY_LAYOUT },
+  emptyTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" , ...EMPTY_TITLE },
+  emptyText: { fontSize: 13, lineHeight: 20, color: "#64748B", textAlign: "center" , ...EMPTY_DESCRIPTION },
   groupCard: { marginBottom: 12 },
   groupTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A", marginBottom: 12 },
   rangeRow: {
@@ -233,11 +237,15 @@ const styles = StyleSheet.create({
   saveButton: { marginTop: 8 },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.35)",
-    justifyContent: "center",
-    padding: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0, alignItems: "stretch",
   },
-  modalCard: { backgroundColor: "#FFFFFF", borderRadius: 24, padding: 18 },
+  modalCard: { backgroundColor: "#FFFFFF", borderRadius: 0, padding: 18 ,
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
+  },
   modalTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A", marginBottom: 14 },
   modalLabel: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 10 },
   rowScroll: { gap: 10, paddingBottom: 10 },

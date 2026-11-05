@@ -1,23 +1,17 @@
+import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "../src/lib/safeNavigation";
-import {
-  Alert,
-  Linking,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import {
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import PremiumSubscriptionScreen from "../components/PremiumSubscriptionScreen";
+import { isPremiumActive as hasPremiumProfile } from "../components/PremiumBadge";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
 import { clearAppQueryCache } from "../src/lib/queryClient";
@@ -31,15 +25,7 @@ import { unregisterPushToken } from "../src/services/pushNotifications";
 
 const PRIMARY = "#A34A38";
 const PENDING_TAB_KEY = "@duyona_pending_tab_redirect";
-const APPLE_EULA_URL =
-  "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 const IOS_MARKETPLACE_DISABLED = Platform.OS === "ios";
-
-const PREMIUM_FEATURES = [
-  { icon: "visibility-off", label: "Rumuz ile anonim paylaşım" },
-  { icon: "diamond", label: "Profilinde premium rozeti" },
-  { icon: "groups", label: "Grup odalarında rumuzla katılım" },
-];
 
 const SETTINGS_SECTIONS = [
   {
@@ -78,6 +64,7 @@ const SETTINGS_SECTIONS = [
       {
         icon: "person-add",
         label: "Yakın Arkadaşlar",
+        accent: CLOSE_FRIENDS.primary,
         route: "/profile/close-friends",
       },
     ],
@@ -162,7 +149,6 @@ async function logout() {
 }
 
 export default function SettingsScreen() {
-  const insets = useSafeAreaInsets();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
@@ -177,7 +163,7 @@ export default function SettingsScreen() {
       refetchProfile?.();
       if (Platform.OS === "ios") {
         // iOS aboneligi App Store/RevenueCat'te; sunucuya yansimamissa esitle.
-        getRevenueCatCustomerInfo()
+        getRevenueCatCustomerInfo({ refresh: true })
           .then(async (info) => {
             const active = hasActiveRevenueCatEntitlement(info);
             setIosStorePremium(Boolean(active));
@@ -192,11 +178,7 @@ export default function SettingsScreen() {
     }, [refetchProfile]),
   );
   const role = profile?.role || "user";
-  const isPremiumActive =
-    (Boolean(profile?.is_premium) &&
-      (!profile?.premium_until ||
-        new Date(profile.premium_until).getTime() > Date.now())) ||
-    (Platform.OS === "ios" && iosStorePremium);
+  const isPremiumActive = hasPremiumProfile(profile) || (Platform.OS === "ios" && iosStorePremium);
 
   const premiumUntilLabel = (() => {
     if (!profile?.premium_until) return "";
@@ -337,7 +319,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader title="Ayarlar" showBack onBackPress={() => router.back()} />
       </View>
@@ -428,25 +410,26 @@ export default function SettingsScreen() {
                         style={[
                           styles.iconBox,
                           item.danger && styles.iconBoxDanger,
+                          item.accent && { backgroundColor: CLOSE_FRIENDS.soft },
                         ]}
                       >
                         {item.iconSet === "mci" ? (
                           <MaterialCommunityIcons
                             name={item.icon}
                             size={19}
-                            color={item.danger ? "#F43F5E" : PRIMARY}
+                            color={item.danger ? "#F43F5E" : item.accent || PRIMARY}
                           />
                         ) : item.iconSet === "ion" ? (
                           <Ionicons
                             name={item.icon}
                             size={18}
-                            color={item.danger ? "#F43F5E" : PRIMARY}
+                            color={item.danger ? "#F43F5E" : item.accent || PRIMARY}
                           />
                         ) : (
                           <MaterialIcons
                             name={item.icon}
                             size={18}
-                            color={item.danger ? "#F43F5E" : PRIMARY}
+                            color={item.danger ? "#F43F5E" : item.accent || PRIMARY}
                           />
                         )}
                       </View>
@@ -455,6 +438,7 @@ export default function SettingsScreen() {
                           style={[
                             styles.rowLabel,
                             item.danger && styles.rowLabelDanger,
+                            item.accent && { color: item.accent },
                           ]}
                         >
                           {item.label}
@@ -493,11 +477,12 @@ export default function SettingsScreen() {
       <Modal
         transparent
         visible={showLogoutModal}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setShowLogoutModal(false)}
       >
         <View style={styles.logoutOverlay}>
           <View style={styles.logoutCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.logoutIconWrap}>
               <MaterialIcons name="logout" size={26} color="#F43F5E" />
             </View>
@@ -531,233 +516,25 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      <Modal
-        visible={showPremiumModal}
-        animationType="slide"
-        onRequestClose={() => setShowPremiumModal(false)}
-      >
-        <SafeAreaView
-          style={[styles.premiumScreen, { paddingTop: Math.max(insets.top, 24) }]}
-          edges={["left", "right", "bottom"]}
-        >
-          <View style={styles.premiumHeaderShell}>
-            <AppHeader
-              title="Abone Ol"
-              subtitle="Premium ayrıcalıkları aç"
-              showBack
-              onBackPress={() => setShowPremiumModal(false)}
-              centerTitle={false}
-              bordered
-              backgroundColor="#FFFFFF"
-            />
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.premiumContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 24 },
-            ]}
-          >
-            <View style={styles.premiumIntroCard}>
-              <View style={styles.premiumDiamondBox}>
-                <MaterialIcons name="diamond" size={24} color={PRIMARY} />
-              </View>
-              <View style={styles.premiumIntroCopy}>
-                <Text style={styles.premiumHeaderTitle}>Daha fazlasını aç</Text>
-                <Text style={styles.premiumHeaderSub}>
-                  Özel topluluk odaları ve gelişmiş araçlarla deneyimini
-                  genişlet.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.premiumBody}>
-              {isPremiumActive ? (
-                <View style={styles.activePremiumNotice}>
-                  <MaterialIcons name="verified" size={18} color={PRIMARY} />
-                  <Text style={styles.activePremiumNoticeText}>
-                    Premium aboneliğin aktif
-                    {premiumUntilLabel ? ` (${premiumUntilLabel} tarihine kadar)` : ""}.
-                    Aboneliğini şimdi iptal etsen bile süre bitene kadar
-                    ayrıcalıkları kullanmaya devam edersin.
-                  </Text>
-                </View>
-              ) : null}
-
-              {PREMIUM_FEATURES.map((feature) => (
-                <View key={feature.label} style={styles.featureRow}>
-                  <Text style={styles.featureLabel}>{feature.label}</Text>
-                </View>
-              ))}
-
-              <View style={styles.planList}>
-                <TouchableOpacity
-                  style={[
-                    styles.planCard,
-                    selectedPlan === "monthly" && styles.planCardActive,
-                  ]}
-                  onPress={() => setSelectedPlan("monthly")}
-                  activeOpacity={0.9}
-                >
-                  <View style={styles.planCopy}>
-                    <Text style={styles.planName}>Aylık Paket</Text>
-                    <Text style={styles.planDesc}>
-                      1 ay süreli, iptal edilmezse otomatik yenilenir
-                    </Text>
-                  </View>
-                  <View style={styles.planPriceBlock}>
-                    <Text style={styles.planPrice}>₺99,00</Text>
-                    <Text style={styles.planPeriod}>₺99,00 / ay</Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.planCard,
-                    selectedPlan === "yearly" && styles.planCardActive,
-                  ]}
-                  onPress={() => setSelectedPlan("yearly")}
-                  activeOpacity={0.9}
-                >
-                  <View style={styles.popularBadge}>
-                    <Text style={styles.popularText}>POPÜLER</Text>
-                  </View>
-                  <View style={styles.planCopy}>
-                    <Text style={styles.planName}>Yıllık Paket</Text>
-                    <Text style={[styles.planDesc, styles.planDescHighlight]}>
-                      1 yıl süreli, aylık karşılığı ₺83,25
-                    </Text>
-                  </View>
-                  <View style={styles.planPriceBlock}>
-                    <Text style={styles.planOldPrice}>₺1188</Text>
-                    <Text style={styles.planPrice}>₺999</Text>
-                    <Text style={styles.planPeriod}>₺999 / yıl</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.subscriptionDisclosureCard}>
-                <Text style={styles.subscriptionDisclosureTitle}>
-                  Duyona Premium Abonelik Bilgisi
-                </Text>
-                <Text style={styles.subscriptionDisclosureText}>
-                  Duyona Premium Aylık: 1 aylık erişim sağlar, fiyatı ₺99,00'dır
-                  ve dönem sonunda otomatik yenilenir.
-                </Text>
-                <Text style={styles.subscriptionDisclosureText}>
-                  Duyona Premium Yıllık: 1 yıllık erişim sağlar, fiyatı ₺999,00
-                  olup aylık karşılığı ₺83,25'tir.
-                </Text>
-                <Text style={styles.subscriptionDisclosureHint}>
-                  Abonelikler iptal edilmediği sürece App Store veya Google Play
-                  üzerinden otomatik yenilenir.
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.subscribeBtn,
-                  isPremiumActive && styles.subscribeBtnDisabled,
-                ]}
-                disabled={isPremiumActive}
-                onPress={() => {
-                  setShowPremiumModal(false);
-                  router.push({
-                    pathname: "/appointment/payment",
-                    params: {
-                      type: "premium",
-                      plan: selectedPlan,
-                    },
-                  });
-                }}
-              >
-                <Text style={styles.subscribeBtnText}>
-                  {isPremiumActive ? "Aboneliğin Aktif" : "Abone Ol"}
-                </Text>
-              </TouchableOpacity>
-
-              {isPremiumActive ? (
-                <TouchableOpacity
-                  style={styles.cancelPremiumBtn}
-                  onPress={openSubscriptionManagement}
-                >
-                  <MaterialIcons name="cancel" size={18} color="#15803D" />
-                  <Text style={styles.cancelPremiumText}>
-                    Aboneliğimi İptal Et
-                  </Text>
-                  <MaterialIcons name="open-in-new" size={16} color="#15803D" />
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.cancelPremiumBtn}
-                  onPress={() => setShowPremiumModal(false)}
-                >
-                  <Text style={styles.cancelPremiumText}>Şimdilik Vazgeç</Text>
-                </TouchableOpacity>
-              )}
-
-              {!isPremiumActive ? (
-                <TouchableOpacity
-                  style={styles.restoreBtn}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setShowPremiumModal(false);
-                    router.push({
-                      pathname: "/appointment/payment",
-                      params: { type: "premium", plan: selectedPlan, restore: "1" },
-                    });
-                  }}
-                >
-                  <Text style={styles.restoreBtnText}>Satın Alımları Geri Yükle</Text>
-                </TouchableOpacity>
-              ) : null}
-
-              <View style={styles.footerLinks}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setShowPremiumModal(false);
-                    Linking.openURL(APPLE_EULA_URL).catch(() => {
-                      router.push("/profile/terms");
-                    });
-                  }}
-                >
-                  <Text style={styles.footerLink}>
-                    Kullanım Koşulları (EULA)
-                  </Text>
-                </TouchableOpacity>
-                <Text style={styles.footerDot}>•</Text>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setShowPremiumModal(false);
-                    router.push("/profile/privacy-policy");
-                  }}
-                >
-                  <Text style={styles.footerLink}>Gizlilik Politikası</Text>
-                </TouchableOpacity>
-                <Text style={styles.footerDot}>•</Text>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setShowPremiumModal(false);
-                    router.push({
-                      pathname: "/appointment/payment",
-                      params: {
-                        type: "premium",
-                        plan: selectedPlan,
-                        restore: "1",
-                      },
-                    });
-                  }}
-                >
-                  <Text style={styles.footerLink}>Geri Yükle</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </ScrollView>
-        </SafeAreaView>
+      <Modal visible={showPremiumModal} animationType="slide" onRequestClose={() => setShowPremiumModal(false)}>
+        <PremiumSubscriptionScreen
+          preview
+          active={isPremiumActive}
+          premiumUntil={profile?.premium_until}
+          selectedPlan={selectedPlan}
+          onSelectPlan={setSelectedPlan}
+          onClose={() => setShowPremiumModal(false)}
+          onManage={openSubscriptionManagement}
+          onOpenPrivacy={() => { setShowPremiumModal(false); router.push("/profile/privacy-policy"); }}
+          onSubscribe={() => {
+            setShowPremiumModal(false);
+            router.push({ pathname: "/appointment/payment", params: { type: "premium", plan: selectedPlan } });
+          }}
+          onRestore={() => {
+            setShowPremiumModal(false);
+            router.push({ pathname: "/appointment/payment", params: { type: "premium", plan: selectedPlan, restore: "1" } });
+          }}
+        />
       </Modal>
     </SafeAreaView>
   );
@@ -958,22 +735,26 @@ const styles = StyleSheet.create({
   },
   logoutOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   logoutCard: {
     width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 28,
+    borderRadius: 0,
     padding: 28,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 10,
+    elevation: 0,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
   logoutIconWrap: {
     width: 56,

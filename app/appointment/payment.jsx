@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
-import { ErrorCode, useIAP } from "expo-iap";
+import { ErrorCode, useIAP, getActiveSubscriptions as fetchActiveStoreSubscriptions } from "expo-iap";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -19,6 +19,9 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import PremiumSubscriptionScreen from "../components/PremiumSubscriptionScreen";
+import { isPremiumActive } from "../components/PremiumBadge";
+import { refreshPremiumProfile } from "../src/services/premiumProfileService";
 import AppButton from "../components/AppButton";
 import AppHeader from "../components/AppHeader";
 import AppAlert from "../components/AppAlert";
@@ -35,6 +38,7 @@ import {
 import {
   confirmGooglePremiumPurchase,
   findPremiumSubscriptionProduct,
+  findRestorablePremiumSubscription,
   getDefaultSubscriptionOffer,
   getGooglePlayPackageName,
   getPremiumProductIds,
@@ -81,7 +85,7 @@ const getInitials = (value = "") =>
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
+    .map((part) => part.charAt(0).toLocaleUpperCase("tr-TR"))
     .join("") || "DU";
 
 export default function AppointmentPaymentScreen() {
@@ -106,7 +110,8 @@ export default function AppointmentPaymentScreen() {
   const pendingPremiumPurchaseRef = useRef(null);
   const pendingDonationPurchaseRef = useRef(null);
 
-  const premiumPlan = String(params?.plan || "yearly");
+  const [premiumPlan, setPremiumPlan] = useState(params?.plan === "monthly" ? "monthly" : "yearly");
+  const autoRestoreStartedRef = useRef(false);
   const isRoomDonation = paymentType === "room_donation";
   const donationTokens = Number(params?.tokens || params?.price || 0) || 50;
   const amount = useMemo(() => {
@@ -214,6 +219,7 @@ export default function AppointmentPaymentScreen() {
         });
 
         await finishTransaction({ purchase, isConsumable: false });
+        setCurrentUser(await refreshPremiumProfile());
         trackPurchase({
           value: parseDisplayPrice(pendingPurchase?.displayPrice),
           currency: pendingPurchase?.currency,
@@ -345,13 +351,8 @@ export default function AppointmentPaymentScreen() {
     (item) => item?.isActive && premiumProductIds.includes(item?.productId),
   );
   const hasRevenueCatPremium = hasActiveRevenueCatEntitlement(iosCustomerInfo);
-  const hasActiveIosPremium =
-    Boolean(currentUser?.is_premium) &&
-    (!currentUser?.premium_until ||
-      new Date(currentUser.premium_until).getTime() > Date.now());
-  const hasActivePremiumAccess = isIosPremiumFlow
-    ? hasActiveIosPremium
-    : hasActiveStorePremium;
+  const hasActiveIosPremium = isPremiumActive(currentUser) || hasRevenueCatPremium;
+  const hasActivePremiumAccess = isPremiumActive(currentUser) || (isIosPremiumFlow ? hasRevenueCatPremium : hasActiveStorePremium);
   const storeProviderLabel =
     Platform.OS === "android" ? "Google Play" : "App Store";
   const integrationTitle = isRoomDonationStoreFlow
@@ -447,7 +448,7 @@ export default function AppointmentPaymentScreen() {
       try {
         const [offerings, customerInfo] = await Promise.all([
           getRevenueCatOfferings(),
-          getRevenueCatCustomerInfo(),
+          getRevenueCatCustomerInfo({ refresh: true }),
         ]);
 
         if (!mounted) return;
@@ -587,7 +588,12 @@ export default function AppointmentPaymentScreen() {
       try {
         const result = await purchaseRevenueCatPackageForPlan(premiumPlan);
         setIosCustomerInfo(result?.customerInfo || null);
-        await syncPremiumWithServer();
+        if (!hasActiveRevenueCatEntitlement(result?.customerInfo)) {
+          throw new Error("Satın alma sonucu henüz aktif abonelik göstermiyor. Lütfen geri yüklemeyi dene.");
+        }
+        const synced = await syncPremiumWithServer();
+        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
+        setCurrentUser(previous => ({ ...previous, ...synced }));
         setAlert({
           visible: true,
           title: "Abonelik Aktif",
@@ -748,14 +754,15 @@ export default function AppointmentPaymentScreen() {
       if (isIosPremiumFlow) {
         const restoredCustomerInfo = await restoreRevenueCatPurchases();
         setIosCustomerInfo(restoredCustomerInfo || null);
-        await syncPremiumWithServer();
-
         if (!hasActiveRevenueCatEntitlement(restoredCustomerInfo)) {
           throw new Error(
             "Geri yüklenecek aktif bir premium abonelik bulunamadı.",
           );
         }
 
+        const synced = await syncPremiumWithServer();
+        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
+        setCurrentUser(previous => ({ ...previous, ...synced }));
         setAlert({
           visible: true,
           title: "Abonelik Geri Yüklendi",
@@ -777,15 +784,10 @@ export default function AppointmentPaymentScreen() {
         );
       }
 
-      const restoredSubscriptions =
-        await getActiveSubscriptions(premiumProductIds);
-      const restoredPurchase = (
-        Array.isArray(restoredSubscriptions)
-          ? restoredSubscriptions
-          : activeSubscriptions
-      ).find(
-        (item) => item?.isActive && premiumProductIds.includes(item?.productId),
-      );
+      // The useIAP hook updates React state and returns void; use the direct API
+      // so this restore uses the fresh store response, not a stale render snapshot.
+      const restoredSubscriptions = await fetchActiveStoreSubscriptions(premiumProductIds);
+      const restoredPurchase = findRestorablePremiumSubscription(restoredSubscriptions);
 
       if (!restoredPurchase?.productId || !restoredPurchase?.purchaseToken) {
         throw new Error(
@@ -816,6 +818,7 @@ export default function AppointmentPaymentScreen() {
         productId: restoredPurchase.productId,
       });
 
+      setCurrentUser(await refreshPremiumProfile());
       setAlert({
         visible: true,
         title: "Abonelik Geri Yüklendi",
@@ -840,16 +843,70 @@ export default function AppointmentPaymentScreen() {
   };
 
   useEffect(() => {
-    if (!shouldAutoRestore || !isPremium || saving) return;
+    if (!shouldAutoRestore || !isPremium || saving || currentRole === null || autoRestoreStartedRef.current) return;
+    autoRestoreStartedRef.current = true;
 
     handleRestorePurchases();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldAutoRestore, isPremium]);
+  }, [shouldAutoRestore, isPremium, currentRole]);
+
+  if (isPremium) {
+    const priceFor = (plan) => {
+      if (isIosPremiumFlow) return findRevenueCatPackageForPlan(iosOfferings, plan)?.product?.priceString;
+      const product = findPremiumSubscriptionProduct(storeSubscriptions, plan);
+      return getDefaultSubscriptionOffer(product)?.displayPrice || product?.displayPrice;
+    };
+    return <>
+      <PremiumSubscriptionScreen
+        selectedPlan={premiumPlan}
+        onSelectPlan={setPremiumPlan}
+        prices={{ monthly: priceFor("monthly"), yearly: priceFor("yearly") }}
+        active={hasActivePremiumAccess}
+        premiumUntil={currentUser?.premium_until}
+        busy={saving || currentRole === null}
+        onClose={() => router.back()}
+        onSubscribe={handlePrimaryAction}
+        onRestore={handleRestorePurchases}
+        onManage={() => Linking.openURL(Platform.OS === "android" ? "https://play.google.com/store/account/subscriptions" : "https://apps.apple.com/account/subscriptions").catch(() => setAlert({ visible: true, title: "Açılamadı", message: "Abonelik yönetimi şu anda açılamadı." }))}
+      />
+      <AppAlert
+        visible={alert.visible}
+        title={alert.title}
+        message={alert.message}
+        onClose={() => {
+          const shouldRedirect =
+            isPsychologist && !isPremium && !isRoomDonation;
+          const redirectTo = alert.redirectTo;
+          setAlert({
+            visible: false,
+            title: "",
+            message: "",
+            redirectTo: null,
+          });
+          if (redirectTo) {
+            if (String(redirectTo).startsWith("room:")) {
+              const roomId = String(redirectTo).slice(5);
+              router.replace({
+                pathname: "/rooms/[id]",
+                params: { id: roomId },
+              });
+              return;
+            }
+            router.replace(redirectTo);
+            return;
+          }
+          if (shouldRedirect) {
+            router.replace("/");
+          }
+        }}
+      />
+    </>;
+  }
 
   return (
     <SafeAreaView
       style={styles.container}
-      edges={["top", "left", "right", "bottom"]}
+      edges={["top","left","right"]}
     >
       <StatusBar style="dark" backgroundColor={SURFACE} translucent={false} />
 

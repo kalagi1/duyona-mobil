@@ -1,3 +1,4 @@
+import { INTRO_TEXT, TERMS } from "../src/lib/legalContent";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -7,227 +8,12 @@ import { SectionCard } from "./_settingsShared";
 
 const PRIMARY = "#A34A38";
 
-const INTRO_TEXT =
-  'İşbu Kullanım Şartları ("Sözleşme"), Duyona mobil uygulaması, web sitesi, bağlı hizmetleri, içerikleri ve tüm dijital servislerinin ("Platform") kullanımına ilişkin koşulları düzenler. Platformu kullanan her kullanıcı ("Kullanıcı"), bu Sözleşme\'yi okuduğunu, anladığını ve kabul ettiğini beyan eder.';
-
 const TABS = [
   { key: "all", label: "Tümü" },
   { key: "genel", label: "Genel" },
   { key: "hizmet", label: "Hizmet" },
   { key: "guvenlik", label: "Güvenlik" },
   { key: "hukuk", label: "Hukuk" },
-];
-
-const TERMS = [
-  {
-    no: 1,
-    title: "Tanımlar",
-    group: "genel",
-    items: [
-      "Platform: Duyona mobil uygulaması ve tüm dijital hizmetleri",
-      "Kullanıcı: Platforma kayıt olan veya kullanan kişi",
-      "İçerik: Metin, ses, görsel, video, story, mesaj vb. tüm paylaşımlar",
-      "Masa yöneticisi: Topluluk odalarını yöneten ve onay sürecinden geçen kullanıcı",
-      "Hizmet: Platform tarafından sunulan tüm özellikler",
-    ],
-  },
-  {
-    no: 2,
-    title: "Hizmetin Kapsamı",
-    group: "hizmet",
-    items: [
-      "Duyona; gönderi, sesli içerik, görsel ve story paylaşımı, moderasyonlu topluluk odaları ve profil yönetimi hizmetleri sunar.",
-      "Platform, bu hizmetleri değiştirme, geliştirme, durdurma veya kaldırma hakkını saklı tutar.",
-    ],
-  },
-  {
-    no: 3,
-    title: "Üyelik ve Hesap",
-    group: "genel",
-    items: [
-      "Kullanıcı, doğru ve güncel bilgi vermek zorundadır.",
-      "Kullanıcıdan yalnızca hizmetin çalışması için gerekli bilgiler talep edilir.",
-      "Kullanıcı hesap bilgilerini korumakla yükümlüdür.",
-      "Hesap üzerinden yapılan işlemler kullanıcıya aittir.",
-      "Aynı kullanıcı birden fazla sahte hesap açamaz.",
-    ],
-  },
-  {
-    no: 4,
-    title: "Yaş Sınırı",
-    group: "genel",
-    items: [
-      "Platformu kullanmak için minimum yaş 18'dir.",
-      "Kullanıcı, bu şartı sağladığını beyan eder.",
-    ],
-  },
-  {
-    no: 5,
-    title: "Kullanıcı Yükümlülükleri",
-    group: "guvenlik",
-    items: [
-      "Kullanıcı hukuka uygun davranmak zorundadır.",
-      "Başkalarının haklarını ihlal edemez.",
-      "Platformu kötüye kullanamaz.",
-    ],
-  },
-  {
-    no: 6,
-    title: "Yasaklı Davranışlar",
-    group: "guvenlik",
-    items: [
-      "Taciz, tehdit ve zorbalık",
-      "Cinsel içerik ve uygunsuz davranışlar",
-      "Nefret söylemi",
-      "Dolandırıcılık",
-      "Spam",
-      "Sahte kimlik kullanımı",
-      "İzinsiz kayıt alma (ses/görüntü)",
-      "Başkasının verilerini paylaşma",
-      "Duyona, sakıncalı içerik ve kötü niyetli kullanıcı davranışlarına karşı sıfır tolerans politikası uygular.",
-    ],
-  },
-  {
-    no: 7,
-    title: "İçerik Paylaşımı",
-    group: "hizmet",
-    items: [
-      "Kullanıcı içeriklerinden kendisi sorumludur.",
-      "İçerikler hukuka uygun olmalıdır.",
-      "Platform içerikleri kaldırma hakkına sahiptir.",
-      "Kullanıcı; gönderi, yorum, hikaye ve oda içeriğini şikayet etme, engelleme ve akıştan gizleme araçlarını kullanabileceğini kabul eder.",
-    ],
-  },
-  {
-    no: 8,
-    title: "Rumuzlu İletişim",
-    group: "hizmet",
-    items: [
-      "Kullanıcı rumuzlu iletişim risklerini kabul eder.",
-      "Platform kullanıcı deneyimini garanti etmez.",
-      "Kullanıcı davranışlarından kullanıcı sorumludur.",
-    ],
-  },
-  {
-    no: 9,
-    title: "Sesli ve Görüntülü Görüşme",
-    group: "hizmet",
-    items: [
-      "Görüşmeler kullanıcı onayı ile gerçekleşir.",
-      "Platform iletişim içeriğinden sorumlu değildir.",
-      "Teknik sorunlar yaşanabilir.",
-    ],
-  },
-  {
-    no: 10,
-    title: "Psikolog Hizmetleri",
-    group: "hukuk",
-    items: [
-      "Platform yalnızca aracıdır.",
-      "Sağlık hizmeti sağlayıcısı değildir.",
-      "Uzmanların görüşlerinden platform sorumlu değildir.",
-      "Önemli: Bu hizmet tıbbi acil durum hizmeti değildir.",
-    ],
-  },
-  {
-    no: 11,
-    title: "Ödeme ve Randevu",
-    group: "hukuk",
-    items: [
-      "Ödemeler üçüncü taraf sistemlerle yapılabilir.",
-      "İptal/iade kuralları ayrıca belirlenir.",
-    ],
-  },
-  {
-    no: 12,
-    title: "Fikri Mülkiyet",
-    group: "hukuk",
-    items: [
-      "Kullanıcı içerik sahibi olmaya devam eder.",
-      "Platform kullanım lisansı alır.",
-    ],
-  },
-  {
-    no: 13,
-    title: "Hesap Askıya Alma / Kapatma",
-    group: "guvenlik",
-    items: [
-      "Platform; kural ihlali, şikayet veya güvenlik riski durumlarında hesabı kapatabilir.",
-      "Şikayet edilen içerikler en geç 24 saat içinde incelenir; ihlal tespit edilirse içerik kaldırılır ve ilgili kullanıcı askıya alınabilir veya platformdan çıkarılabilir.",
-    ],
-  },
-  {
-    no: 14,
-    title: "Topluluk Güvenliği ve Bildirim Kanalları",
-    group: "guvenlik",
-    items: [
-      "Uygunsuz içerik veya kullanıcı davranışı, uygulama içindeki şikayet et, engelle ve gizle mekanizmalarıyla anında bildirilebilir.",
-      "Kullanıcılar ayrıca info@duyona.com ve 0544 155 89 13 üzerinden doğrudan destek ekibine ulaşabilir.",
-      "Güvenlik ve moderasyon talepleri öncelikli olarak ele alınır.",
-    ],
-  },
-  {
-    no: 15,
-    title: "Platformun Sorumluluk Sınırı",
-    group: "hukuk",
-    items: [
-      "Duyona; kullanıcı davranışlarından, içeriklerden, görüşmelerden ve teknik hatalardan sorumlu değildir.",
-    ],
-  },
-  {
-    no: 16,
-    title: "Teknik Sorunlar",
-    group: "hukuk",
-    items: [
-      "Kesinti olabilir.",
-      "Veri kaybı yaşanabilir.",
-      "Performans değişebilir.",
-    ],
-  },
-  {
-    no: 17,
-    title: "Üçüncü Taraf Servisler",
-    group: "hukuk",
-    items: [
-      "SMS servisleri",
-      "Video altyapıları",
-      "Sunucu servisleri",
-      "Bu servislerden kaynaklı sorunlardan platform sorumlu değildir.",
-    ],
-  },
-  {
-    no: 18,
-    title: "KVKK ve Gizlilik",
-    group: "guvenlik",
-    items: [
-      "Kullanıcı verileri gizlilik politikasına göre işlenir.",
-      "Kullanıcı KVKK haklarını kullanabilir.",
-    ],
-  },
-  {
-    no: 19,
-    title: "Sözleşme Değişiklikleri",
-    group: "hukuk",
-    items: [
-      "Platform sözleşmeyi değiştirebilir.",
-    ],
-  },
-  {
-    no: 20,
-    title: "Uygulanacak Hukuk",
-    group: "hukuk",
-    items: [
-      "Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir.",
-    ],
-  },
-  {
-    no: 21,
-    title: "Yürürlük",
-    group: "hukuk",
-    items: [
-      "Platformu kullanan herkes bu sözleşmeyi kabul etmiş sayılır.",
-    ],
-  },
 ];
 
 export default function TermsScreen() {
@@ -247,7 +33,7 @@ export default function TermsScreen() {
   }, [activeTab, visibleTerms]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.headerShell}>
           <AppHeader

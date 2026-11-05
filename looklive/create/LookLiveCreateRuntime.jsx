@@ -1,6 +1,9 @@
+import SearchInput from "../../app/components/SearchInput";
 // src/screens/story/StoryCreate.jsx
 import React, { useEffect, useContext, useRef, useState, useCallback, useMemo } from "react";
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Alert, Dimensions, FlatList, Animated, Platform, Keyboard, KeyboardAvoidingView, PanResponder, Modal, Pressable, ActivityIndicator, DeviceEventEmitter, Image as RNImage } from "react-native";
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Dimensions, FlatList, Animated, Platform, Keyboard, KeyboardAvoidingView, PanResponder, Pressable, ActivityIndicator, DeviceEventEmitter, Image as RNImage } from "react-native";
+import { Alert } from "../../app/src/lib/feedback/store";
+import Modal from "../../app/components/AppModal";
 import Image from "../../../components/ui/AppImage";
 import { ColorMatrix } from "react-native-color-matrix-image-filters";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1230,28 +1233,12 @@ export default function StoryCreate({ navigation, route }) {
                         <View style={{ width: 60 }} />
                     </View>
                     {!lockMallSelection && (
-                        <View style={styles.locationSearchBar}>
-                            <Ionicons name="search-outline" size={18} color="#6B7280" />
-                            <TextInput
-                                placeholder={t("lookplay.create.searchMall")}
-                                placeholderTextColor="#9CA3AF"
-                                style={styles.locationSearchInput}
-                                value={mallQuery}
-                                onChangeText={setMallQuery}
-                                returnKeyType="search"
-                                autoCorrect={false}
-                                autoCapitalize="none"
-                            />
-                            {!!mallQuery && (
-                                <TouchableOpacity
-                                    onPress={() => setMallQuery("")}
-                                    style={styles.locationSearchClear}
-                                    activeOpacity={0.7}
-                                >
-                                    <Ionicons name="close-circle" size={18} color="#9CA3AF" />
-                                </TouchableOpacity>
-                            )}
-                        </View>
+                        <SearchInput
+                            placeholder={t("lookplay.create.searchMall")}
+                            value={mallQuery}
+                            onChangeText={setMallQuery}
+                            containerStyle={styles.locationSearchBar}
+                        />
                     )}
                     <FlatList
                         data={filteredMalls}
@@ -2798,7 +2785,7 @@ export default function StoryCreate({ navigation, route }) {
             )}
             {/* LAYER PICKER */}
             {layerPickerVisible && (
-                <Modal transparent animationType="fade">
+                <Modal transparent animationType="slide">
                     <Pressable
                         style={styles.layerBackdrop}
                         onPress={() => setLayerPickerVisible(false)}
@@ -2863,7 +2850,7 @@ export default function StoryCreate({ navigation, route }) {
                 </Modal>
             )}
             {linkModalVisible && (
-                <Modal transparent animationType="fade">
+                <Modal transparent animationType="slide">
                     <Pressable style={styles.linkModalBackdrop} onPress={() => setLinkModalVisible(false)}>
                         <KeyboardAvoidingView
                             behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -3472,24 +3459,9 @@ const styles = StyleSheet.create({
         color: "#111",
     },
     locationSearchBar: {
-        flexDirection: "row",
-        alignItems: "center",
+        width: "auto",
         marginHorizontal: 12,
         marginBottom: 8,
-        paddingHorizontal: 12,
-        height: 40,
-        borderRadius: 16,
-        backgroundColor: "#F3F4F6",
-    },
-    locationSearchInput: {
-        flex: 1,
-        marginLeft: 8,
-        color: "#111",
-        paddingVertical: 0,
-    },
-    locationSearchClear: {
-        paddingLeft: 6,
-        paddingVertical: 4,
     },
     locationItem: {
         flexDirection: "row",

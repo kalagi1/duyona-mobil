@@ -4,13 +4,17 @@
   "version": "1.0.1",
   "scripts": {
     "start": "expo start",
+    "start:device": "expo start --dev-client --lan --port 8081",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "start:simulator": "NODE_OPTIONS=--dns-result-order=ipv4first expo start --dev-client --localhost --port 8082",
-    "ios:open": "node scripts/open-ios-simulator.cjs"
+    "ios:open": "node scripts/open-ios-simulator.cjs",
+    "start:stories-next": "EXPO_PUBLIC_STORIES_NEXT_ENABLED=true npm run start:device -- --clear",
+    "start:stories-legacy": "EXPO_PUBLIC_STORIES_NEXT_ENABLED=false npm run start:device -- --clear",
+    "test:stories-next": "node --test modules/stories/next/tests/*.test.cjs"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",

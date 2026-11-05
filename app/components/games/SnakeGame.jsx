@@ -1,3 +1,4 @@
+import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -264,19 +265,11 @@ export default function SnakeGame({ onBack }) {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaView style={snakeStyles.safeArea} edges={["top", "bottom"]}>
+      <SafeAreaView style={snakeStyles.safeArea} edges={["top"]}>
         <GestureDetector gesture={swipe}>
           <View style={snakeStyles.screen}>
-            <View style={snakeStyles.headerShell}>
-              <View style={snakeStyles.topBar}>
-                <TouchableOpacity style={snakeStyles.backBtn} onPress={onBack}>
-                  <MaterialIcons name="arrow-back-ios-new" size={18} color="#111827" />
-                </TouchableOpacity>
-                <View style={snakeStyles.titleWrap}>
-                  <Text style={snakeStyles.topTitle}>Yılan Oyunu</Text>
-                  <Text style={snakeStyles.topSubtitle}>Kaydır, yön ver ve ritmi koru</Text>
-                </View>
-                <View style={snakeStyles.scoreRow}>
+            <View >
+              <AppHeader title="Yılan Oyunu" subtitle="Kaydır, yön ver ve ritmi koru" showBack onBackPress={onBack} rightContent={<><View style={snakeStyles.scoreRow}>
                   <View style={snakeStyles.scoreBadge}>
                     <Text style={snakeStyles.scoreLbl}>PUAN</Text>
                     <Text style={snakeStyles.scoreText}>{score}</Text>
@@ -285,8 +278,7 @@ export default function SnakeGame({ onBack }) {
                     <Text style={snakeStyles.scoreLblMuted}>EN İYİ</Text>
                     <Text style={snakeStyles.scoreTextMuted}>{best}</Text>
                   </View>
-                </View>
-              </View>
+                </View></>} />
             </View>
 
             <View style={snakeStyles.content}>

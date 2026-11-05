@@ -1,3 +1,5 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
@@ -78,7 +80,7 @@ export default function CancellationProcessesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="İptal Süreçlerim"
@@ -107,7 +109,7 @@ export default function CancellationProcessesScreen() {
               </View>
               <View style={styles.summaryStatusPill}>
                 <View style={styles.summaryStatusDot} />
-                <Text style={styles.summaryStatusText}>{items.length} süreç</Text>
+                <TurkishUppercaseText style={styles.summaryStatusText}>{items.length} süreç</TurkishUppercaseText>
               </View>
             </View>
             <Text style={styles.summaryLabel}>İade Edilecek Toplam</Text>
@@ -157,14 +159,14 @@ export default function CancellationProcessesScreen() {
                 </View>
 
                 <View style={styles.reasonBox}>
-                  <Text style={styles.reasonLabel}>İptal Nedeni</Text>
+                  <TurkishUppercaseText style={styles.reasonLabel}>İptal Nedeni</TurkishUppercaseText>
                   <Text style={styles.reasonText}>
                     {item?.cancellation_reason || "Kullanıcı tarafından iptal edildi."}
                   </Text>
                 </View>
                 {item?.refund_reject_reason ? (
                   <View style={styles.reasonBox}>
-                    <Text style={styles.reasonLabel}>Red Sebebi</Text>
+                    <TurkishUppercaseText style={styles.reasonLabel}>Red Sebebi</TurkishUppercaseText>
                     <Text style={styles.reasonText}>{item.refund_reject_reason}</Text>
                   </View>
                 ) : null}
@@ -272,14 +274,14 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     padding: 10,
-  },
+   ...EMPTY_LAYOUT },
   emptyState: {
     paddingVertical: 28,
     paddingHorizontal: 14,
-  },
+   ...EMPTY_LAYOUT },
   emptyStateIcon: {
     backgroundColor: `${PRIMARY}12`,
-  },
+   ...EMPTY_LAYOUT },
   card: {
     gap: 14,
     padding: 16,

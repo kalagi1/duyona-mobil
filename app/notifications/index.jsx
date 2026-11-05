@@ -1,28 +1,19 @@
+import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
+import ProfilePostTabs from "../components/ProfilePostTabs";
+import MenuBottomSheet from "../components/MenuBottomSheet";
 import { getPostNotificationRoute } from "../src/lib/postNotification";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Alert,
-  Dimensions,
-  Image,
-  Linking,
-  Modal,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, Animated, RefreshControl, Linking, SectionList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import SearchInput from "../components/SearchInput";
-import { API_CONFIG } from "../src/config/api";
+import NotificationAvatar from "../components/NotificationAvatar";
+import { getNotificationActor } from "../src/lib/notificationActor";
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
@@ -39,10 +30,10 @@ const NOTIFICATIONS_UNREAD_KEY = "duyona.notifications.unread.v1";
 const NOTIFICATIONS_DISMISSED_KEY = "duyona.notifications.dismissed.v1";
 
 const TABS = [
-  { key: "all", label: "Tümü" },
-  { key: "unread", label: "Okunmamış" },
-  { key: "rooms", label: "Odalar" },
-  { key: "social", label: "Sosyal" },
+  { key: "all", label: "Tümü", icons: ["notifications-outline", "notifications"] },
+  { key: "unread", label: "Okunmamış", icons: ["mail-unread-outline", "mail-unread"] },
+  { key: "rooms", label: "Odalar", icons: ["mic-outline", "mic"] },
+  { key: "social", label: "Sosyal", icons: ["people-outline", "people"] },
 ];
 
 const SOCIAL_TYPES = new Set([
@@ -270,17 +261,7 @@ function getDayGroup(value) {
   return "Daha Eski";
 }
 
-const mediaUrl = (raw) => {
-  if (!raw) return null;
-  const value = String(raw);
-  if (value.startsWith("http://") || value.startsWith("https://")) return value;
-  const cleaned = value.replace(/^\/+/, "");
-  const baseFront =
-    API_CONFIG.FRONT_URL ||
-    (API_CONFIG.BASE_URL ? API_CONFIG.BASE_URL.replace(/\/api\/?$/, "/") : "");
-  if (cleaned.startsWith("storage/")) return `${baseFront}${cleaned}`;
-  return `${baseFront}storage/${cleaned}`;
-};
+
 
 function getNotificationIcon(item) {
   const type = String(item?.data?.type || "").toLowerCase();
@@ -347,31 +328,6 @@ function getMetaLine(item) {
   return "";
 }
 
-function getNotificationActionLabel(item) {
-  const type = String(item?.data?.type || "").toLowerCase();
-  if (type === "room_started" || type === "room_category_opened") return "Odaya Katıl";
-  if (type === "room_invite") return "Odaya Dön";
-  if (
-    type === "room_followed_scheduled" ||
-    type === "room_reminder" ||
-    type === "room_host_starting_soon"
-  ) {
-    return "Hazırlan";
-  }
-  if (type === "room_category_planned" || type === "room_rescheduled") {
-    return "Detaya Git";
-  }
-  if (
-    type === "appointment_created" ||
-    type === "appointment_cancelled" ||
-    type === "appointment_reminder"
-  ) {
-    return "Detaya Git";
-  }
-  if (type === "mood_daily_reminder") return "Ruh Haline Git";
-  return "";
-}
-
 function getNotificationStatusChip(item) {
   const type = String(item?.data?.type || "").toLowerCase();
   if (type === "room_started" || type === "room_category_opened") {
@@ -390,14 +346,7 @@ function getNotificationStatusChip(item) {
 }
 
 function getNotificationActorId(item) {
-  return String(
-    item?.data?.actor_id ||
-      item?.data?.sender_id ||
-      item?.data?.from_user_id ||
-      item?.data?.follower_id ||
-      item?.data?.user_id ||
-      "",
-  ).trim();
+  return getNotificationActor(item).id;
 }
 
 function getNotificationSecondaryBadge(item) {
@@ -412,7 +361,7 @@ function getNotificationSecondaryBadge(item) {
   return null;
 }
 
-export default function NotificationsScreen() {
+export default function NotificationsScreen({ embedded = false }) {
   // Bu ekran duz bir expo-router route'u (Tabs.tsx'in izole klasik
   // Tab.Navigator'i disinda) - useNavigation()/useFocusEffect() context
   // bulamayip 'Couldn't find a navigation object' ile cokerdi.
@@ -436,7 +385,11 @@ export default function NotificationsScreen() {
   const [hasMore, setHasMore] = useState(true);
   const [searchText, setSearchText] = useState("");
   const [menuNotificationId, setMenuNotificationId] = useState(null);
-  const [menuAnchorY, setMenuAnchorY] = useState(116);
+  const insets = useSafeAreaInsets();
+  const listRef = React.useRef(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const filterDismissedNotifications = useCallback(
     (items) =>
@@ -492,10 +445,13 @@ export default function NotificationsScreen() {
       const data = await queryClient.fetchQuery(
         notificationsQueryOptions(NOTIFICATION_FETCH_LIMIT)
       );
+      setLoadError(false);
       return await persistNotifications(Array.isArray(data) ? data : []);
     } catch (_err) {
-      // sessiz
+      setLoadError(true);
       return [];
+    } finally {
+      setInitialLoading(false);
     }
   }, [persistNotifications]);
 
@@ -636,6 +592,12 @@ export default function NotificationsScreen() {
 
     if (item?.data?.campaign_id) {
       apiClient.post("/notifications/track-open", { campaign_id: item.data.campaign_id }).catch(() => {});
+    }
+
+    const postRoute = getPostNotificationRoute(item?.data);
+    if (postRoute) {
+      router.push(postRoute);
+      return;
     }
 
     const webUrl = String(item?.data?.web_url || "").trim();
@@ -819,22 +781,27 @@ export default function NotificationsScreen() {
     [notifications]
   );
 
-  const searchResults = useMemo(() => {
-    const query = String(searchText || "").trim().toLocaleLowerCase("tr-TR");
-    if (!query) return notifications.slice(0, 12);
-    return notifications.filter((item) => {
-      const title = getNotificationTitleText(item).toLocaleLowerCase("tr-TR");
-      const body = getNotificationBodyText(item).toLocaleLowerCase("tr-TR");
-      const meta = getMetaLine(item).toLocaleLowerCase("tr-TR");
-      return title.includes(query) || body.includes(query) || meta.includes(query);
-    });
-  }, [notifications, searchText]);
-
   const filteredNotifications = useMemo(() => {
-    if (activeTab === "all") return notifications;
-    if (activeTab === "unread") return notifications.filter((item) => !item?.is_read);
-    return notifications.filter((item) => getTabByNotification(item) === activeTab);
-  }, [notifications, activeTab]);
+    const query = searchText.trim().toLocaleLowerCase("tr-TR");
+    return notifications.filter((item) => {
+      if (activeTab === "unread" && item?.is_read) return false;
+      if (!["all", "unread"].includes(activeTab) && getTabByNotification(item) !== activeTab) return false;
+      if (!query) return true;
+      return [getNotificationTitleText(item), getNotificationBodyText(item), getMetaLine(item)]
+        .some((text) => String(text || "").toLocaleLowerCase("tr-TR").includes(query));
+    });
+  }, [notifications, activeTab, searchText]);
+
+  const refreshNotifications = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications(NOTIFICATION_FETCH_LIMIT) });
+      setHasMore(true);
+      await fetchNotifications();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const sections = useMemo(() => {
     const order = ["Bugün", "Dün", "Bu Hafta", "Bu Ay", "Daha Eski"];
@@ -847,10 +814,11 @@ export default function NotificationsScreen() {
       .map((title) => ({ title, data: buckets.get(title) }));
   }, [filteredNotifications]);
 
-  const renderNotificationCard = (item, { compact = false, onPress } = {}) => {
+  const renderNotificationCard = (item) => {
     const iconName = getNotificationIcon(item);
     const notifType = String(item?.data?.type || "").toLowerCase();
-    const leftAvatar = mediaUrl(item?.data?.actor_profile_image || item?.data?.actor_avatar_url);
+    const actor = getNotificationActor(item);
+    const hasActor = Boolean(actor.id || actor.name || actor.avatar || notifType.includes("follow"));
     const isFollowRequest = notifType === "follow_request";
     const canCreateRoomReminder =
       notifType === "room_followed_scheduled" &&
@@ -866,7 +834,6 @@ export default function NotificationsScreen() {
     const metaLine = getMetaLine(item);
     const showUnread = !item?.is_read;
     const statusChip = getNotificationStatusChip(item);
-    const actionLabel = getNotificationActionLabel(item);
     const secondaryBadge = getNotificationSecondaryBadge(item);
 
     // Metin yogunlugunu azalt: baslik/meta ile ayni olan body'yi tekrar gosterme
@@ -881,44 +848,34 @@ export default function NotificationsScreen() {
       <TouchableOpacity
         style={[
           styles.itemRow,
-          compact && styles.itemRowCompact,
-          showUnread && !compact && styles.itemRowUnread,
+          showUnread && styles.itemRowUnread,
         ]}
         activeOpacity={0.82}
-        onPress={() => {
-          if (onPress) {
-            onPress(item);
-            return;
-          }
-          handleNotificationPress(item);
-        }}
+        accessibilityRole="button"
+        onPress={() => handleNotificationPress(item)}
+        onLongPress={() => setMenuNotificationId(String(item?.id || ""))}
       >
-        <View style={styles.itemUnreadRail}>{showUnread ? <View style={styles.unreadDot} /> : null}</View>
-
         <View style={styles.itemLeadingColumn}>
-          {leftAvatar ? (
+          {hasActor ? (
             <TouchableOpacity
               activeOpacity={0.8}
-              disabled={!getNotificationActorId(item)}
-              onPress={() => openActorProfile(item)}
+              disabled={!getNotificationActorId(item) && !getPostNotificationRoute(item?.data)}
+              onPress={() => getPostNotificationRoute(item?.data) ? handleNotificationPress(item) : openActorProfile(item)}
               hitSlop={6}
               style={styles.itemAvatarWrap}
             >
-              <Image source={{ uri: leftAvatar }} style={styles.actorAvatar} />
-            </TouchableOpacity>
-          ) : notifType.includes("follow") ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={!getNotificationActorId(item)}
-              onPress={() => openActorProfile(item)}
-              hitSlop={6}
-              style={[styles.itemIconWrap, { backgroundColor: tone.bg }]}
-            >
-              <Text style={[styles.initialsText, { color: tone.icon }]}>{actorInitials}</Text>
+              <NotificationAvatar
+                key={actor.id || item.id}
+                actor={actor}
+                fallback={actorInitials}
+                style={styles.actorAvatar}
+                fallbackStyle={styles.avatarFallback}
+                textStyle={styles.initialsText}
+              />
             </TouchableOpacity>
           ) : (
             <View style={[styles.itemIconWrap, { backgroundColor: tone.bg }]}>
-              <Ionicons name={iconName} size={22} color={tone.icon} />
+              <Ionicons name={iconName} size={20} color={tone.icon} />
             </View>
           )}
           {secondaryBadge ? (
@@ -931,24 +888,23 @@ export default function NotificationsScreen() {
         <View style={styles.itemMain}>
           <View style={styles.itemTopRow}>
             <View style={styles.itemTitleWrap}>
-              <Text style={styles.itemTitle}>{titleText}</Text>
+              <Text numberOfLines={2} style={[styles.itemTitle, showUnread && styles.itemTitleUnread]}>{titleText}</Text>
             </View>
+            {showUnread ? <View style={styles.unreadDot} /> : null}
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Bildirim seçenekleri"
+              hitSlop={8}
               style={styles.itemMenuBtn}
               activeOpacity={0.7}
-              onPress={(e) => {
-                const pageY = e?.nativeEvent?.pageY || 116;
-                const screenH = Dimensions.get("window").height;
-                setMenuAnchorY(Math.min(Math.max(pageY - 8, 60), screenH - 140));
-                setMenuNotificationId(String(item?.id || ""));
-              }}
+              onPress={() => setMenuNotificationId(String(item?.id || ""))}
             >
-              <Ionicons name="ellipsis-vertical" size={15} color="#98A0B3" />
+              <Ionicons name="ellipsis-horizontal" size={18} color="#98A0B3" />
             </TouchableOpacity>
           </View>
 
-          {showMeta ? <Text style={styles.itemMeta}>{metaLine}</Text> : null}
-          {showBody ? <Text style={styles.itemBody} numberOfLines={3}>{bodyText}</Text> : null}
+          {showMeta ? <Text numberOfLines={1} style={styles.itemMeta}>{metaLine}</Text> : null}
+          {showBody ? <Text style={styles.itemBody} numberOfLines={2}>{bodyText}</Text> : null}
 
           <View style={styles.itemFooterRow}>
             <Text style={styles.itemTime}>{formatRelativeTime(item?.created_at)}</Text>
@@ -958,12 +914,6 @@ export default function NotificationsScreen() {
                 <View style={[styles.statusChip, { backgroundColor: statusChip.bg }]}>
                   <Text style={[styles.statusChipText, { color: statusChip.color }]}>{statusChip.label}</Text>
                 </View>
-              </>
-            ) : null}
-            {actionLabel ? (
-              <>
-                <Text style={styles.itemFooterDot}>·</Text>
-                <Text style={styles.itemActionLink}>{actionLabel}</Text>
               </>
             ) : null}
           </View>
@@ -1047,15 +997,23 @@ export default function NotificationsScreen() {
   const renderItem = ({ item }) => renderNotificationCard(item);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <AppHeader
           title="Bildirimler"
-          showBack
+          bordered={false}
+          contentStyle={styles.headerCompact}
+          leftSlotStyle={styles.headerCompact}
+          rightSlotStyle={styles.headerCompact}
+          rightSlotWidth={80}
+          showBack={!embedded}
           onBackPress={() => (navigation?.goBack ? navigation.goBack() : router.back())}
           rightContent={
             <View style={styles.headerActions}>
-              <AppHeader.IconButton icon="search-outline" onPress={() => setSearchOpen(true)} chromeless />
+              <AppHeader.IconButton
+                icon={searchOpen ? "close" : "search-outline"}
+                onPress={() => { setSearchOpen(!searchOpen); setSearchText(""); }}
+              />
               <View>
                 <AppHeader.IconButton
                   icon="checkmark-circle-outline"
@@ -1077,47 +1035,43 @@ export default function NotificationsScreen() {
         />
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabsScroller}
-        contentContainerStyle={styles.tabsRow}
-      >
-        {TABS.map((tab) => {
-          const active = activeTab === tab.key;
-          const count =
-            tab.key === "unread"
-              ? unreadCount
-              : tab.key === "rooms"
-                ? notifications.filter((item) => getTabByNotification(item) === "rooms").length
-                : null;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              style={[styles.tabBtn, active ? styles.tabBtnActive : null]}
-              onPress={() => setActiveTab(tab.key)}
-            >
-              <Text style={[styles.tabText, active ? styles.tabTextActive : null]}>{tab.label}</Text>
-              {count ? (
-                <View style={[styles.tabBadge, active ? styles.tabBadgeActive : null]}>
-                  <Text style={[styles.tabBadgeText, active ? styles.tabBadgeTextActive : null]}>{count}</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <ProfilePostTabs
+        animateLabels={false}
+        centered
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={(key) => {
+          if (key === activeTab) return;
+          listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+          setActiveTab(key);
+        }}
+      />
+      {searchOpen ? (
+        <View style={styles.searchWrap}>
+          <SearchInput value={searchText} onChangeText={setSearchText} placeholder="Bildirimlerde ara" autoFocus />
+        </View>
+      ) : null}
 
       <SectionList
+        ref={listRef}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />}
         sections={sections}
         keyExtractor={(item) => item.id?.toString?.() ?? String(item.id)}
         renderItem={renderItem}
         renderSectionHeader={({ section }) => (
-          <Text style={styles.sectionTitle}>{section.title.toLocaleUpperCase("tr-TR")}</Text>
+          <Text style={styles.sectionTitle}>{section.title}</Text>
         )}
-        ListHeaderComponent={<View style={styles.listStartTightener} />}
+        ListHeaderComponent={loadError ? (
+          <TouchableOpacity accessibilityRole="button" onPress={refreshNotifications} style={styles.errorBanner}>
+            <Ionicons name="refresh-outline" size={18} color={PRIMARY} />
+            <Text style={styles.errorText}>Bildirimler yenilenemedi. Tekrar dene.</Text>
+          </TouchableOpacity>
+        ) : null}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: embedded ? 120 : insets.bottom + 24 }]}
         automaticallyAdjustContentInsets={false}
         contentInsetAdjustmentBehavior="never"
         stickySectionHeadersEnabled={false}
@@ -1133,7 +1087,9 @@ export default function NotificationsScreen() {
             <Text style={styles.footerEnd}>Tüm bildirimler yüklendi</Text>
           ) : null
         }
-        ListEmptyComponent={
+        ListEmptyComponent={initialLoading ? (
+          <View style={styles.loadingState}><ActivityIndicator color={PRIMARY} /><Text style={styles.emptySub}>Bildirimler yükleniyor…</Text></View>
+        ) : loadError ? null : (
           <View style={styles.emptyWrap}>
             <View style={styles.emptyIconCircle}>
               <Ionicons
@@ -1175,7 +1131,7 @@ export default function NotificationsScreen() {
                       : "Bir hareket olduğunda burada göreceksin."}
             </Text>
           </View>
-        }
+        )}
       />
 
       {toastText ? (
@@ -1198,15 +1154,7 @@ export default function NotificationsScreen() {
         </Animated.View>
       ) : null}
 
-      <Modal
-        visible={Boolean(menuNotificationId)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMenuNotificationId(null)}
-      >
-        <View style={styles.menuOverlay}>
-          <TouchableOpacity style={styles.menuBackdrop} activeOpacity={1} onPress={() => setMenuNotificationId(null)} />
-          <View style={[styles.menuCard, { marginTop: menuAnchorY }]}>
+      <MenuBottomSheet visible={Boolean(menuNotificationId)} onClose={() => setMenuNotificationId(null)} title="Bildirim Seçenekleri" showCancel>
             <TouchableOpacity
               style={styles.menuActionRow}
               activeOpacity={0.82}
@@ -1222,65 +1170,9 @@ export default function NotificationsScreen() {
               <Ionicons name="trash-outline" size={18} color="#DC2626" />
               <Text style={styles.menuActionTextDanger}>Bildirimi Sil</Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+          </MenuBottomSheet>
 
-      <Modal
-        visible={searchOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSearchOpen(false)}
-      >
-        <View style={styles.searchOverlay}>
-          <TouchableOpacity style={styles.searchBackdrop} activeOpacity={1} onPress={() => setSearchOpen(false)} />
-          <View style={styles.searchModalCard}>
-            <SearchInput
-              value={searchText}
-              onChangeText={setSearchText}
-              placeholder="Bildirimlerde ara"
-              fieldStyle={styles.searchInputRow}
-              iconColor="#7C8497"
-              clearIconColor="#9AA1B2"
-              placeholderTextColor="#9AA1B2"
-              autoFocus
-            />
-
-            <ScrollView
-              style={styles.searchResultsList}
-              contentContainerStyle={styles.searchResultsContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {searchResults.length ? (
-                searchResults.map((item) => (
-                  <View key={`search-result-${item.id}`}>
-                    {renderNotificationCard(item, {
-                      compact: true,
-                      onPress: (pressedItem) => {
-                        setSearchOpen(false);
-                        setSearchText("");
-                        handleNotificationPress(pressedItem);
-                      },
-                    })}
-                  </View>
-                ))
-              ) : (
-                <Text style={styles.searchEmpty}>Sonuc bulunamadı.</Text>
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={educationModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEducationModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Eğitim Onayı</Text>
+      <MenuBottomSheet visible={educationModalVisible} onClose={() => setEducationModalVisible(false)} title="Eğitim Onayı" showCancel>
             {selectedEducation ? (
               <View style={styles.modalContent}>
                 <Text style={styles.modalLabel}>
@@ -1309,17 +1201,18 @@ export default function NotificationsScreen() {
               <Text style={styles.modalValue}>Eğitim bilgisi yüklenemedi.</Text>
             )}
 
-            <TouchableOpacity style={styles.modalButton} onPress={() => setEducationModalVisible(false)}>
-              <Text style={styles.modalButtonText}>Kapat</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      </MenuBottomSheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  headerCompact: { minHeight: 52, height: 52 },
+  itemTitleUnread: { fontWeight: "700", color: "#202531" },
+  searchWrap: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E7EB" },
+  loadingState: { paddingVertical: 64, alignItems: "center" },
+  errorBanner: { padding: 16, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#FCF7F5" },
+  errorText: { flex: 1, fontSize: 13, color: PRIMARY },
   screen: {
     flex: 1,
     backgroundColor: BG,
@@ -1330,190 +1223,45 @@ const styles = StyleSheet.create({
     backgroundColor: BG,
   },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    minWidth: 0,
-    paddingHorizontal: 2,
-    paddingVertical: 7,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E4E6EC",
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 8,
-  },
-  headerCopy: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: "center",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#1F2430",
-    fontFamily: FONT,
-  },
-  headerPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderWidth: 0,
-    borderColor: "transparent",
-  },
-  headerPillButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  tabsScroller: {
-    flexGrow: 0,
-    marginBottom: 0,
-  },
-  tabsRow: {
-    paddingHorizontal: 12,
-    paddingTop: 16,
-    paddingBottom: 0,
-    gap: 8,
-  },
-  tabBtn: {
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E7EAF0",
-    backgroundColor: "#F7F8FA",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-  },
-  tabBtnActive: {
-    backgroundColor: "#111111",
-    borderColor: "#111111",
-  },
-  tabText: {
-    color: "#5E6472",
-    fontSize: 13,
-    fontWeight: "700",
-    fontFamily: FONT,
-  },
-  tabTextActive: {
-    color: "#FFFFFF",
-  },
-  tabBadge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: "#EEF1F5",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 5,
-  },
-  tabBadgeActive: {
-    backgroundColor: "#FFFFFF",
-  },
-  tabBadgeText: {
-    color: "#5E6472",
-    fontSize: 11,
-    fontWeight: "800",
-    fontFamily: FONT,
-  },
-  tabBadgeTextActive: {
-    color: "#111111",
-  },
+
   list: {
     flex: 1,
     alignSelf: "stretch",
   },
-  listContent: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 12,
-    paddingBottom: 24,
-    paddingHorizontal: 0,
-    justifyContent: "flex-start",
-  },
-  listStartTightener: {
-    height: 4,
-  },
-  sectionTitle: {
-    marginTop: 8,
-    marginBottom: 8,
-    paddingHorizontal: 12,
-    color: "#7D8496",
-    fontSize: 11,
-    fontWeight: "800",
-    fontFamily: FONT,
-  },
-  itemSeparator: {
-    height: 8,
-    backgroundColor: "transparent",
-  },
-  itemRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#EEF1F5",
-    marginHorizontal: 12,
-  },
-  itemRowCompact: {
-    paddingHorizontal: 0,
-    paddingVertical: 10,
-    borderWidth: 0,
-    borderRadius: 0,
-    marginHorizontal: 0,
-  },
-  itemUnreadRail: {
-    width: 10,
-    alignItems: "flex-start",
-    paddingTop: 6,
-  },
-  unreadDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: PRIMARY,
-  },
+  listContent: { flexGrow: 1, backgroundColor: BG, paddingTop: 0, paddingHorizontal: 0 },
+
+  sectionTitle: { paddingTop: 18, paddingBottom: 6, paddingHorizontal: 16, color: "#8A909C", fontSize: 12, fontWeight: "700" },
+  itemSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: "#F0ECE9", marginLeft: 72, marginRight: 16 },
+  itemRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: BG },
+
+  unreadDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: PRIMARY, marginTop: 9 },
   itemLeadingColumn: {
-    width: 42,
+    width: 44,
     alignItems: "center",
     position: "relative",
   },
   itemAvatarWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     overflow: "hidden",
     backgroundColor: "#F1F3F7",
   },
+  avatarFallback: { backgroundColor: "#F6EEEA" },
   actorAvatar: {
-    width: "100%",
-    height: "100%",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    resizeMode: "cover",
   },
-  itemIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  itemIconWrap: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   itemMiniBadge: {
     position: "absolute",
     right: -2,
-    bottom: -4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    bottom: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     borderWidth: 2,
     borderColor: "#FFFFFF",
     alignItems: "center",
@@ -1541,55 +1289,27 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingTop: 2,
   },
-  itemMenuBtn: {
-    width: 20,
-    height: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  itemTitle: {
-    color: "#1F2430",
-    fontSize: 13,
-    fontWeight: "700",
-    fontFamily: FONT,
-    textAlign: "left",
-  },
-  itemMeta: {
-    marginTop: 3,
-    color: "#7C8497",
-    fontSize: 11,
-    fontFamily: FONT,
-    textAlign: "left",
-  },
-  itemBody: {
-    marginTop: 5,
-    color: "#667085",
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: FONT,
-    textAlign: "left",
-  },
+  itemMenuBtn: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  itemTitle: { color: "#303644", fontSize: 13, lineHeight: 19, fontWeight: "500" },
+  itemMeta: { marginTop: 3, color: "#8A909C", fontSize: 12, lineHeight: 17 },
+  itemBody: { marginTop: 3, color: "#7E7773", fontSize: 12, lineHeight: 17 },
   itemFooterRow: {
-    marginTop: 8,
+    marginTop: 5,
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
     gap: 4,
   },
-  itemTime: {
-    color: "#8B94A6",
-    fontSize: 11,
-    fontFamily: FONT,
-  },
+  itemTime: { color: "#A09A96", fontSize: 11 },
   itemFooterDot: {
     color: "#C0C6D3",
     fontSize: 11,
     fontFamily: FONT,
   },
   statusChip: {
-    paddingHorizontal: 8,
-    minHeight: 22,
-    borderRadius: 11,
+    paddingHorizontal: 6,
+    minHeight: 18,
+    borderRadius: 5,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1598,27 +1318,10 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontFamily: FONT,
   },
-  itemActionLink: {
-    color: PRIMARY,
-    fontSize: 11,
-    fontWeight: "700",
-    fontFamily: FONT,
-  },
-  followActionsRow: {
-    flexDirection: "row",
-    gap: 6,
-    marginTop: 10,
-  },
-  followActionBtn: {
-    minWidth: 78,
-    minHeight: 32,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-  },
+  followActionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 9 },
+  followActionBtn: { minWidth: 80, minHeight: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   followRejectBtn: {
-    backgroundColor: "#F7E8E3",
+    backgroundColor: "#F3F0EE",
   },
   followAcceptBtn: {
     backgroundColor: PRIMARY,
@@ -1648,11 +1351,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: "#EEF1F5",
-  },
-  itemRowUnread: {
-    backgroundColor: `${PRIMARY}0A`,
-    borderColor: `${PRIMARY}33`,
-  },
+   ...EMPTY_DESCRIPTION },
+  itemRowUnread: { backgroundColor: "#FFFCFA" },
   markAllBadge: {
     position: "absolute",
     top: 0,
@@ -1687,17 +1387,7 @@ const styles = StyleSheet.create({
     color: "#A0A8B8",
     fontFamily: FONT,
   },
-  emptyWrap: {
-    alignItems: "center",
-    paddingVertical: 44,
-    paddingHorizontal: 32,
-    marginHorizontal: 12,
-    marginTop: 6,
-    backgroundColor: "#F8F9FB",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#EEF1F5",
-  },
+  emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 64, paddingHorizontal: 36 , ...EMPTY_LAYOUT },
   emptyIconCircle: {
     width: 56,
     height: 56,
@@ -1706,137 +1396,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#1F2430",
-    fontFamily: FONT,
-  },
-  emptySub: {
-    fontSize: 12.5,
-    color: "#8B94A6",
-    textAlign: "center",
-    marginTop: 6,
-    lineHeight: 18,
-    fontFamily: FONT,
-  },
-  searchOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-  },
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.12)",
-    justifyContent: "flex-start",
-    alignItems: "flex-end",
-  },
-  menuBackdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  menuCard: {
-    marginTop: 116,
-    marginRight: 18,
-    minWidth: 176,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-  menuActionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
+   ...EMPTY_LAYOUT },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#202531" , ...EMPTY_TITLE },
+  emptySub: { fontSize: 13, color: "#8A909C", textAlign: "center", marginTop: 8, lineHeight: 20 , ...EMPTY_DESCRIPTION },
+
+menuActionRow: { minHeight: 48, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
   menuActionTextDanger: {
     color: "#DC2626",
     fontSize: 14,
     fontWeight: "700",
   },
-  searchBackdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  searchModalCard: {
-    width: "100%",
-    maxWidth: 420,
-    maxHeight: "72%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 26,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#E9ECF1",
-  },
-  searchInputRow: {
-    height: 48,
-    borderRadius: 18,
-    backgroundColor: "#F4F6F9",
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: "#202636",
-    fontFamily: FONT,
-    paddingVertical: 0,
-  },
-  searchResultsList: {
-    marginTop: 12,
-  },
-  searchResultsContent: {
-    gap: 0,
-    paddingBottom: 4,
-  },
-  searchEmpty: {
-    textAlign: "center",
-    color: "#8B94A6",
-    paddingVertical: 24,
-    fontSize: 13,
-    fontFamily: FONT,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 16,
-  },
-  modalCard: {
-    width: "100%",
-    maxWidth: 420,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 20,
-  },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#3A1F1A",
-    marginBottom: 12,
-    fontFamily: FONT,
-  },
-  modalContent: {
+
+modalContent: {
     gap: 6,
   },
   modalLabel: {
@@ -1849,16 +1420,5 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontFamily: FONT,
   },
-  modalButton: {
-    marginTop: 16,
-    backgroundColor: PRIMARY,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  modalButtonText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontFamily: FONT,
-  },
+
 });

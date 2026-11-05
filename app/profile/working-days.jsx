@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SettingsPage, SectionCard, PRIMARY, sharedStyles } from "./_settingsShared";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";

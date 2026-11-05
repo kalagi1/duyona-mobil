@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import apiClient from "../lib/apiClient";
+import { refreshPremiumProfile } from "./premiumProfileService";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
@@ -10,6 +11,7 @@ const REVENUECAT_PREMIUM_CACHE_KEY = "@duyona_revenuecat_premium_v1";
 let configurePromise = null;
 let configuredUserId = null;
 let listenerAttached = false;
+let identityQueue = Promise.resolve();
 
 const normalizeString = (value) => String(value || "").trim();
 
@@ -64,7 +66,7 @@ const attachCustomerInfoListener = () => {
   });
 };
 
-const configurePurchases = async (appUserId) => {
+const configurePurchasesForUser = async (appUserId) => {
   if (!isRevenueCatSupported()) return false;
 
   const apiKey = getRevenueCatAppleApiKey();
@@ -91,11 +93,32 @@ const configurePurchases = async (appUserId) => {
   await configurePromise;
 
   if (nextUserId && configuredUserId !== nextUserId) {
-    await Purchases.logIn(nextUserId);
+    const result = await Purchases.logIn(nextUserId);
     configuredUserId = nextUserId;
+    await syncPremiumStateFromCustomerInfo(result.customerInfo);
   }
 
+  if (!nextUserId && configuredUserId) {
+    const info = await Purchases.logOut();
+    configuredUserId = null;
+    await syncPremiumStateFromCustomerInfo(info);
+  }
   return true;
+};
+
+// All entry points must identify the signed-in account before reading or restoring purchases.
+const configurePurchases = (appUserId) => {
+  const operation = identityQueue.catch(() => {}).then(async () => {
+    if (!isRevenueCatSupported()) return false;
+    let userId = appUserId;
+    if (userId === undefined) {
+      const raw = await AsyncStorage.getItem("user");
+      userId = raw ? JSON.parse(raw)?.id : null;
+    }
+    return configurePurchasesForUser(userId);
+  });
+  identityQueue = operation;
+  return operation;
 };
 
 export const initializeRevenueCat = async (appUserId) => configurePurchases(appUserId);
@@ -118,9 +141,10 @@ export const setCachedRevenueCatPremiumState = async (isActive) => {
   await persistRevenueCatPremiumState(Boolean(isActive));
 };
 
-export const getRevenueCatCustomerInfo = async () => {
+export const getRevenueCatCustomerInfo = async ({ refresh = false } = {}) => {
   if (!isRevenueCatSupported()) return null;
   await configurePurchases();
+  if (refresh) await Purchases.invalidateCustomerInfoCache();
   const info = await Purchases.getCustomerInfo();
   await syncPremiumStateFromCustomerInfo(info);
   return info;
@@ -195,7 +219,7 @@ export const findRevenueCatPackageForPlan = (offerings, plan = "yearly") => {
     );
   });
 
-  return fallbackPackage || packages[0] || null;
+  return fallbackPackage || null;
 };
 
 export const isRevenueCatPurchaseCancelled = (error) => {
@@ -255,10 +279,11 @@ export const restoreRevenueCatPurchases = async () => {
 // iOS aboneligi sunucuya yansit: sunucu RevenueCat'ten dogrular ve users.is_premium'u gunceller
 // (web panelde Abone gorunmesi ve sunucu tarafli premium ozellikler icin gerekli).
 export const syncPremiumWithServer = async () => {
-  try {
-    const { data } = await apiClient.post("/premium/revenuecat/sync");
-    return data || null;
-  } catch {
-    return null;
+  await configurePurchases();
+  const { data } = await apiClient.post("/premium/revenuecat/sync");
+  if (!data || typeof data.is_premium !== "boolean") {
+    throw new Error("Abonelik doğrulama yanıtı alınamadı. Lütfen yeniden geri yüklemeyi dene.");
   }
+  await refreshPremiumProfile(data);
+  return data;
 };

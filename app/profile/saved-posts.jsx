@@ -1,3 +1,4 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -153,7 +154,7 @@ export default function SavedPostsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Kaydedilen Gönderiler"
@@ -199,7 +200,7 @@ export default function SavedPostsScreen() {
         ) : (
           <View style={styles.feedList}>
             {filtered.map((post) => (
-              <FeedPostCard
+              <FeedPostCard onMediaCommentCountChange={(id, delta) => setItems(items => items.map(item => String(item.id) === String(id) ? { ...item, comments_count: Math.max(0, Number(item.comments_count || 0) + delta) } : item))} mediaPosts={filtered}
                 key={`saved-post-${post?.id}`}
                 post={post}
                 onPress={() => openPostDetail(post)}
@@ -256,14 +257,14 @@ const styles = StyleSheet.create({
   emptyCard: {
     padding: 10,
     marginHorizontal: 16,
-  },
+   ...EMPTY_LAYOUT },
   emptyState: {
     paddingVertical: 28,
     paddingHorizontal: 14,
-  },
+   ...EMPTY_LAYOUT },
   emptyStateIcon: {
     backgroundColor: `${PRIMARY}12`,
-  },
+   ...EMPTY_LAYOUT },
   skeletonBlock: {
     backgroundColor: "#E9EDF3",
     borderRadius: 12,

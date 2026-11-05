@@ -1,15 +1,10 @@
+import { formFieldStyle } from "../src/theme/formInput";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppButton from "../components/AppButton";
 import AppHeader from "../components/AppHeader";
@@ -74,7 +69,7 @@ export default function DeleteAccountScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Hesabı Sil"
@@ -130,7 +125,7 @@ export default function DeleteAccountScreen() {
               secureTextEntry
               placeholder="Şifreni gir"
               placeholderTextColor="#94A3B8"
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
             />
           </View>
 
@@ -143,7 +138,7 @@ export default function DeleteAccountScreen() {
               placeholderTextColor="#94A3B8"
               autoCapitalize="none"
               autoCorrect={false}
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
             />
             <Text style={styles.helper}>Devam etmek için "Hesabımı sil" yaz.</Text>
           </View>

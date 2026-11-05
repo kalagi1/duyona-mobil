@@ -1,3 +1,5 @@
+import { formContainerStyle } from "../../src/theme/formInput";
+import AppHeader from "../AppHeader";
 import {
     SafeAreaView,
     StyleSheet,
@@ -15,10 +17,7 @@ export default function NameScreen({usernameError,checkUsername,setStep,step,nam
   return (
     <SafeAreaView style={styles.container}>
       {/* HEADER */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Hesap Kurulumu</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <AppHeader title="Hesap Kurulumu" />
 
      
 
@@ -42,7 +41,7 @@ export default function NameScreen({usernameError,checkUsername,setStep,step,nam
       </Text>
       
       {/* INPUT */}
-      <View style={styles.inputWrapper}>
+      <View style={formContainerStyle(styles.inputWrapper)}>
         <TextInput
           value={name}
           onChangeText={setName}

@@ -1,18 +1,10 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Animated,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import FeedPostCard from "../components/FeedPostCard";
@@ -211,7 +203,7 @@ export default function ArchivedPostsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Arşiv"
@@ -257,7 +249,7 @@ export default function ArchivedPostsScreen() {
         ) : (
           <View style={styles.feedList}>
             {filtered.map((post) => (
-              <FeedPostCard
+              <FeedPostCard onMediaCommentCountChange={(id, delta) => setItems(items => items.map(item => String(item.id) === String(id) ? { ...item, comments_count: Math.max(0, Number(item.comments_count || 0) + delta) } : item))} mediaPosts={filtered}
                 key={`archived-post-${post?.id}`}
                 post={post}
                 onPress={() => openPostDetail(post)}
@@ -265,14 +257,14 @@ export default function ArchivedPostsScreen() {
                 onLikePress={toggleLikePost}
                 onCommentsPress={() => openPostDetail(post)}
                 onOpenLikers={() => openPostDetail(post)}
-                onMorePress={() => openPostMenu(post)}
+                onMorePress={openPostMenu}
               />
             ))}
           </View>
         )}
       </ScrollView>
 
-      <Modal transparent animationType="fade" visible={postMenuOpen} onRequestClose={closePostMenu}>
+      <Modal transparent animationType="slide" visible={postMenuOpen} onRequestClose={closePostMenu}>
         <Pressable style={styles.postMenuOverlay} onPress={closePostMenu}>
           <Pressable
             style={[styles.postMenuCard, { paddingBottom: Math.max(insets.bottom, 8) }]}
@@ -350,13 +342,13 @@ const styles = StyleSheet.create({
   emptyCard: {
     padding: 10,
     marginHorizontal: 16,
-  },
+   ...EMPTY_LAYOUT },
   emptyState: {
     paddingVertical: 28,
-  },
+   ...EMPTY_LAYOUT },
   emptyStateIcon: {
     backgroundColor: "#FFF4EE",
-  },
+   ...EMPTY_LAYOUT },
   skeletonCard: {
     marginHorizontal: 16,
     marginBottom: 14,

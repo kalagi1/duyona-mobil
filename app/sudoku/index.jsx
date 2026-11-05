@@ -141,7 +141,7 @@ export default function SudokuLevelsScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top", "bottom"]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top"]}>
       <StatusBar style={statusStyle} backgroundColor={topBarBg} translucent={false} />
       <View style={styles.container}>
         <View style={styles.headerShell}>

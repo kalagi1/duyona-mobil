@@ -1,23 +1,15 @@
+import { formContainerStyle } from "../src/theme/formInput";
+import CoverCropModal from "../components/CoverCropModal";
+import ProfileCoverFallback from "../components/ProfileCoverFallback";
+import { showProfilePhotoOptions } from "../src/lib/profilePhotoOptions";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AppButton from "../components/AppButton";
@@ -45,6 +37,7 @@ const PROFILE_FIELD_LABELS = {
   gender: "Cinsiyet",
   birth_date: "Doğum tarihi",
   profile_image: "Profil fotoğrafı",
+  cover_image: "Kapak fotoğrafı",
 };
 
 const translateProfileErrorMessage = (message, fieldKey) => {
@@ -179,6 +172,12 @@ const resolveMediaUrl = (raw) => {
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const coverHeight = 138 + insets.top;
+  const [coverImage, setCoverImage] = useState(null);
+  const [coverPreview, setCoverPreview] = useState("");
+  const [removeCoverImage, setRemoveCoverImage] = useState(false);
+  const [coverCropAsset, setCoverCropAsset] = useState(null);
   const scrollViewRef = useRef(null);
   const bioFocusedRef = useRef(false);
   const [profile, setProfile] = useState({
@@ -192,6 +191,7 @@ export default function EditProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profileImage, setProfileImage] = useState(null);
+  const [removeProfileImage, setRemoveProfileImage] = useState(false);
   const [profilePreview, setProfilePreview] = useState("");
   const [genderModalVisible, setGenderModalVisible] = useState(false);
   const [birthDateModalVisible, setBirthDateModalVisible] = useState(false);
@@ -211,6 +211,7 @@ export default function EditProfileScreen() {
       birth_date: normalizeBirthDateForDisplay(data.birth_date || ""),
     });
     setProfilePreview(resolveMediaUrl(data?.profile_image || data?.avatar_url || ""));
+    setCoverPreview(resolveMediaUrl(data?.cover_image || data?.cover_profile || data?.background_image || data?.cover_url || ""));
     setLoading(false);
   }, [data]);
 
@@ -277,21 +278,35 @@ export default function EditProfileScreen() {
 
   const genderLabel = GENDER_OPTIONS.find((option) => option.key === profile.gender)?.label || "";
 
-  const pickProfileImage = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.85,
-      });
-      if (!result.canceled) {
-        setProfileImage(result.assets[0]);
-        setProfilePreview(result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert("Hata", "Profil fotoğrafı seçilemedi.");
-    }
+  const pickProfileImage = () => {
+    if (saving) return;
+    showProfilePhotoOptions({
+      title: "Profil fotoğrafı",
+      onSelect: asset => {
+        setRemoveProfileImage(false);
+        setProfileImage(asset);
+        setProfilePreview(asset.uri);
+      },
+      onRemove: () => {
+        setRemoveProfileImage(true);
+        setProfileImage(null);
+        setProfilePreview("");
+      },
+    });
+  };
+
+  const pickCoverImage = () => {
+    if (saving) return;
+    showProfilePhotoOptions({
+      title: "Kapak fotoğrafı",
+      crop: false,
+      onSelect: setCoverCropAsset,
+      onRemove: () => {
+        setCoverImage(null);
+        setCoverPreview("");
+        setRemoveCoverImage(true);
+      },
+    });
   };
 
   const submitProfile = async () => {
@@ -314,7 +329,17 @@ export default function EditProfileScreen() {
         }
       }
 
+      const optimizedCover = coverImage?.uri
+        ? await optimizeImageForUpload(coverImage, "cover")
+        : null;
       const formData = new FormData();
+      if (removeCoverImage) formData.append("remove_cover_image", "1");
+      if (optimizedCover?.uri) formData.append("cover_image", {
+        uri: optimizedCover.uri,
+        name: optimizedCover.name || "cover.jpg",
+        type: optimizedCover.type || "image/jpeg",
+      });
+      if (removeProfileImage) formData.append("remove_profile_image", "1");
       ["full_name", "username", "bio", "email", "gender", "birth_date"].forEach((key) => {
         const value = profile[key];
         if (value !== undefined && value !== null && value !== "") {
@@ -345,7 +370,11 @@ export default function EditProfileScreen() {
         path: "/profile",
         form: formData,
         jsonFallback: async () => {
-          const body = { ...textOnlyFields };
+          const body = { ...textOnlyFields, ...(removeProfileImage ? { remove_profile_image: true } : {}) };
+          if (removeCoverImage) body.remove_cover_image = true;
+          if (optimizedCover?.uri) body.cover_image_base64 = await fileToBase64DataUri(
+            optimizedCover.uri, optimizedCover.name || "cover.jpg", optimizedCover.type || "image/jpeg"
+          );
           if (optimizedAvatar?.uri) {
             body.profile_image_base64 = await fileToBase64DataUri(
               optimizedAvatar.uri,
@@ -379,52 +408,55 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-      <View style={styles.headerShell}>
-        <AppHeader title="Profil Bilgileri" showBack onBackPress={() => router.back()} />
-      </View>
-
+    <SafeAreaView edges={["left","right"]} style={styles.screen}>
+      {coverCropAsset && <CoverCropModal
+        asset={coverCropAsset}
+        aspectRatio={screenWidth / coverHeight}
+        onClose={() => setCoverCropAsset(null)}
+        onConfirm={asset => {
+          setCoverImage(asset);
+          setCoverPreview(asset.uri);
+          setRemoveCoverImage(false);
+          setCoverCropAsset(null);
+        }}
+      />}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
           ref={scrollViewRef}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustContentInsets={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 20 }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         >
-          <View style={styles.avatarSection}>
-            <View style={styles.avatarHero}>
-              <View style={styles.avatarCircle}>
-                {profilePreview ? (
-                  <Image source={{ uri: profilePreview }} style={styles.avatarImage} />
-                ) : (
-                  <View style={styles.avatarFallback}>
-                    <Text style={styles.avatarFallbackText}>
-                      {String(profile.full_name || profile.username || "Kullanıcı")
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((part) => part.charAt(0).toUpperCase())
-                        .join("") || "?"}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              <AppButton title="Değiştir" variant="soft" size="sm" onPress={pickProfileImage} />
-              <Text style={styles.avatarHint}>Profil fotoğrafın hesabında ve gönderilerinde görünür.</Text>
+          <View>
+            <View style={[styles.cover, { height: coverHeight }]}>
+              {coverPreview ? <Image source={{ uri: coverPreview }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <ProfileCoverFallback />}
+              <TouchableOpacity accessibilityLabel="Kapak fotoğrafını değiştir" disabled={saving} onPress={pickCoverImage} style={StyleSheet.absoluteFill} />
+              <AppHeader title="Profili düzenle" showBack onBackPress={() => router.back()} style={{ position: "absolute", top: insets.top, left: 0, right: 0 }} />
+              <TouchableOpacity accessibilityLabel="Kapak fotoğrafını değiştir" disabled={saving} onPress={pickCoverImage} style={[styles.photoButton, styles.coverEdit]}>
+                <Ionicons name="image-outline" size={20} color="#252A34" />
+              </TouchableOpacity>
             </View>
+            <TouchableOpacity accessibilityLabel="Profil fotoğrafını değiştir" disabled={saving} onPress={pickProfileImage} style={styles.editAvatar}>
+              {profilePreview ? <Image source={{ uri: profilePreview }} style={styles.editAvatarImage} /> : (
+                <View style={[styles.avatarFallback, styles.editAvatarImage]}>
+                  <Text style={styles.avatarFallbackText}>{String(profile.full_name || profile.username || "?").slice(0, 1).toLocaleUpperCase("tr-TR")}</Text>
+                </View>
+              )}
+              <View style={styles.avatarEditIcon}><Ionicons name="camera-outline" size={14} color="#FFFFFF" /></View>
+            </TouchableOpacity>
+            <Text style={styles.photoHint}>Kapak ve profil fotoğrafına dokunarak güncelleyebilirsin.</Text>
           </View>
 
           <View style={styles.formCard}>
             <Text style={styles.sectionTitle}>Temel Bilgiler</Text>
-            <View style={styles.fieldRow}>
               <Field
                 icon="person-outline"
                 label="Ad Soyad"
                 value={profile.full_name}
                 onChangeText={(v) => setField("full_name", v)}
-                containerStyle={styles.fieldHalf}
               />
               <Field
                 icon="at-outline"
@@ -434,9 +466,7 @@ export default function EditProfileScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 placeholder="kullanici_adi"
-                containerStyle={styles.fieldHalf}
               />
-            </View>
             <Field
               icon="mail-outline"
               label="E-posta"
@@ -477,6 +507,7 @@ export default function EditProfileScreen() {
             />
           </View>
 
+          <View style={{ marginHorizontal: 20 }}>
           <AppButton
             title="Değişiklikleri Kaydet"
             variant="primary"
@@ -486,6 +517,7 @@ export default function EditProfileScreen() {
             iconRight={<Ionicons name="arrow-forward" />}
             onPress={submitProfile}
           />
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -587,43 +619,8 @@ export default function EditProfileScreen() {
         />
       ) : null}
 
-      <Modal
-        visible={showSuccessModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          setShowSuccessModal(false);
-          router.back();
-        }}
-      >
-        <View style={styles.feedbackOverlay}>
-          <TouchableOpacity
-            activeOpacity={1}
-            style={styles.feedbackBackdrop}
-            onPress={() => {
-              setShowSuccessModal(false);
-              router.back();
-            }}
-          />
-          <View style={styles.feedbackCard}>
-            <View style={styles.feedbackIconWrap}>
-              <Ionicons name="checkmark" size={28} color="#fff" />
-            </View>
-            <Text style={styles.feedbackTitle}>Başarılı</Text>
-            <Text style={styles.feedbackBody}>Profil bilgileri güncellendi.</Text>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.feedbackButton}
-              onPress={() => {
-                setShowSuccessModal(false);
-                router.back();
-              }}
-            >
-              <Text style={styles.feedbackButtonText}>Tamam</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <AppAlert visible={showSuccessModal} title="Kaydedildi" message="Profil bilgileri güncellendi."
+        onClose={() => { setShowSuccessModal(false); router.back(); }} />
 
       <AppAlert
         visible={errorAlert.visible}
@@ -639,7 +636,7 @@ function Field({ icon, label, style, containerStyle, ...props }) {
   return (
     <View style={[styles.field, containerStyle]}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputWrap, props.multiline && styles.inputWrapTextarea]}>
+      <View style={[formContainerStyle(styles.inputWrap), props.multiline && styles.inputWrapTextarea]}>
         {icon ? <Ionicons name={icon} size={20} color="#98A2B3" style={styles.inputIcon} /> : null}
         <TextInput
           {...props}
@@ -695,7 +692,16 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     backgroundColor: "transparent",
   },
-  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 36, gap: 16 },
+  content: { paddingTop: 0, paddingBottom: 36, gap: 16 },
+  cover: { width: "100%", position: "relative", overflow: "hidden", backgroundColor: "#EADFD7" },
+  coverHeader: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 12 },
+  photoButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.94)", alignItems: "center", justifyContent: "center" },
+  coverEdit: { position: "absolute", bottom: 12, right: 16 },
+  editTitle: { fontSize: 16, fontWeight: "700", color: "#252A34", backgroundColor: "rgba(255,255,255,0.94)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18 },
+  editAvatar: { marginTop: -34, marginLeft: 18, width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: "#EEF1F4", backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  editAvatarImage: { width: 82, height: 82, borderRadius: 41 },
+  avatarEditIcon: { position: "absolute", right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF" },
+  photoHint: { marginHorizontal: 18, marginTop: 8, fontSize: 12, color: "#7A8190" },
   avatarSection: { alignItems: "center", marginBottom: 2 },
   avatarHero: {
     width: "100%",
@@ -748,6 +754,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   formCard: {
+    marginHorizontal: 20,
     backgroundColor: "#fff",
     borderRadius: 26,
     borderWidth: 1,
@@ -755,15 +762,6 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   sectionTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A", marginBottom: 16 },
-  fieldRow: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "flex-start",
-  },
-  fieldHalf: {
-    flex: 1,
-    minWidth: 0,
-  },
   field: { marginBottom: 16 },
   label: { fontSize: 12, fontWeight: "700", color: "#344054", marginBottom: 8 },
   inputWrap: {
@@ -859,8 +857,8 @@ const styles = StyleSheet.create({
   },
   dateSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: 10,
     paddingHorizontal: 18,
     paddingBottom: 24,
@@ -910,27 +908,31 @@ const styles = StyleSheet.create({
   },
   feedbackOverlay: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    backgroundColor: "rgba(15,23,42,0.35)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    padding: 0,
+    backgroundColor: "rgba(15,23,42,0.28)",
+
+    paddingHorizontal: 0, paddingBottom: 0,
   },
   feedbackBackdrop: {
     ...StyleSheet.absoluteFill,
   },
   feedbackCard: {
     width: "100%",
-    borderRadius: 28,
+    borderRadius: 0,
     backgroundColor: "#fff",
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 10,
+    elevation: 0,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0,
   },
   feedbackIconWrap: {
     width: 72,

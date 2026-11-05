@@ -1,3 +1,6 @@
+import SearchInput from "../components/SearchInput";
+import { EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
+import MenuBottomSheet from "../components/MenuBottomSheet";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
@@ -5,11 +8,9 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -42,7 +43,7 @@ const getInitials = (name) =>
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
-    .toUpperCase();
+    .toLocaleUpperCase("tr-TR");
 
 const getAge = (birthDate) => {
   if (!birthDate) return null;
@@ -184,23 +185,7 @@ export default function ClientsScreen() {
           <AppHeader title="Danışanlarım" showBack onBackPress={() => router.back()} backgroundColor="#FFFFFF" />
         </View>
 
-        <View style={styles.searchOuter}>
-          <View style={styles.searchInner}>
-            <MaterialIcons name="search" size={20} color={`${PRIMARY}88`} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Danışan ismi ile ara..."
-              placeholderTextColor="#94a3b8"
-              value={search}
-              onChangeText={setSearch}
-            />
-            {search !== "" ? (
-              <TouchableOpacity onPress={() => setSearch("")}>
-                <MaterialIcons name="close" size={18} color="#94a3b8" />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Danışan ismi ile ara..." containerStyle={styles.searchOuter} />
       </View>
 
       {loading ? (
@@ -336,22 +321,15 @@ export default function ClientsScreen() {
         </ScrollView>
       )}
 
-      <Modal
+      <MenuBottomSheet
         visible={!!profileModalClient}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setProfileModalClient(null)}
+        onClose={() => setProfileModalClient(null)}
+        title="Danışan Bilgileri"
       >
-        <TouchableOpacity
-          style={styles.modalBackdrop}
-          activeOpacity={1}
-          onPress={() => setProfileModalClient(null)}
-        >
-          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
             {profileModalClient ? (() => {
               const status = statusMeta(profileModalClient.durum);
               return (
-                <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+                <View>
                   <View
                     style={[
                       styles.modalTop,
@@ -421,12 +399,10 @@ export default function ClientsScreen() {
                       <Text style={styles.secondaryActionText}>Kapat</Text>
                     </TouchableOpacity>
                   </View>
-                </ScrollView>
+                </View>
               );
             })() : null}
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+      </MenuBottomSheet>
 
       <ClientNotesTasksModal
         visible={notesTasksVisible}
@@ -497,12 +473,6 @@ const styles = StyleSheet.create({
     gap: 10,
     borderWidth: 1,
     borderColor: `${PRIMARY}10`,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: "#334155",
   },
   loaderWrap: {
     flex: 1,
@@ -582,13 +552,13 @@ const styles = StyleSheet.create({
   emptyWrap: {
     alignItems: "center",
     paddingVertical: 60,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     fontSize: 15,
     fontWeight: "700",
     color: "#94a3b8",
     marginTop: 12,
-  },
+   ...EMPTY_TITLE },
   clientCard: {
     backgroundColor: "#fff",
     padding: 16,
@@ -677,19 +647,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#94a3b8",
     fontWeight: "600",
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modalCard: {
-    width: "88%",
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    overflow: "hidden",
-    maxHeight: "75%",
   },
   modalTop: {
     alignItems: "center",

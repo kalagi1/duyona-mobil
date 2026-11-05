@@ -3,7 +3,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, KeyboardAvoidingView, Modal, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import Modal from "../components/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { API_CONFIG } from "../src/config/api";
@@ -380,7 +381,7 @@ export default function RoomDetailScreen() {
 
   if (roomLoading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: chromeBg }}>
+      <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: chromeBg }}>
         <StatusBar style="dark" translucent backgroundColor="transparent" />
         <View style={styles.loadingShell}>
           <View style={styles.loadingHeaderRow}>
@@ -421,7 +422,7 @@ export default function RoomDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: chromeBg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: chromeBg }}>
       <StatusBar
         style="dark"
         translucent
@@ -646,7 +647,7 @@ export default function RoomDetailScreen() {
       <Modal
         transparent
         visible={joinModePromptVisible}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setJoinModePromptVisible(false)}
       >
         <TouchableWithoutFeedback onPress={() => setJoinModePromptVisible(false)}>
@@ -654,6 +655,7 @@ export default function RoomDetailScreen() {
             <TouchableWithoutFeedback>
               <SafeAreaView edges={["bottom"]} style={styles.joinModeSafeArea}>
                 <View style={styles.joinModeCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
                   <View style={styles.joinModeIconWrap}>
                     <Image source={SHADOW_GHOST_ICON} style={styles.joinModeIcon} resizeMode="contain" />
                   </View>
@@ -1207,10 +1209,12 @@ const styles = StyleSheet.create({
   },
   joinModeOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   joinModeSafeArea: {
     width: "100%",
@@ -1218,10 +1222,12 @@ const styles = StyleSheet.create({
   },
   joinModeCard: {
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
+
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   joinModeIconWrap: {
     width: 58,

@@ -1,24 +1,17 @@
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
 
 const PRIMARY = "#A34A38";
-const BORDER = "#E8EDF3";
-const TEXT = "#111827";
-const TEXT_MUTED = "#6B7280";
+const BORDER = "#E8E1DB";
+const TEXT = "#352C28";
+const TEXT_MUTED = "#80736B";
 
 const formatWhen = (value) => {
   const d = new Date(value);
@@ -95,7 +88,6 @@ export default function MyReservationsScreen() {
         showBack
         onBackPress={() => router.back()}
         centerTitle={false}
-        bordered
         backgroundColor="#FFFFFF"
       />
 
@@ -110,6 +102,7 @@ export default function MyReservationsScreen() {
         </View>
       ) : (
         <FlatList
+          contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
           data={items}
           keyExtractor={(item) => String(item.room_id)}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}
@@ -146,7 +139,7 @@ export default function MyReservationsScreen() {
               <TouchableOpacity
                 style={styles.cancelBtn}
                 disabled={busyId === item.room_id}
-                onPress={() => cancel(item)}
+                onPress={event => { event.stopPropagation(); cancel(item); }}
               >
                 <Text style={styles.cancelText}>Yer Ayırtmayı İptal Et</Text>
               </TouchableOpacity>
@@ -161,12 +154,12 @@ export default function MyReservationsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#FFFFFF" },
   center: { alignItems: "center", justifyContent: "center", paddingVertical: 64, paddingHorizontal: 24, gap: 12 },
-  emptyText: { fontSize: 14, color: TEXT_MUTED, textAlign: "center" },
-  card: { padding: 14, borderRadius: 16, borderWidth: 1, borderColor: BORDER, backgroundColor: "#fff", marginBottom: 10 },
-  title: { fontSize: 15, fontWeight: "700", color: TEXT },
+  emptyText: { fontSize: 14, color: TEXT_MUTED, textAlign: "center" , ...EMPTY_DESCRIPTION },
+  card: { padding: 18, borderRadius: 20, borderWidth: 1, borderColor: BORDER, backgroundColor: "#FFFCFA", marginBottom: 12 },
+  title: { fontSize: 17, lineHeight: 24, fontWeight: "600", color: TEXT },
   meta: { fontSize: 12, color: TEXT_MUTED, marginTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
-  when: { fontSize: 13, fontWeight: "600", color: TEXT },
-  cancelBtn: { marginTop: 12, alignItems: "center", paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: "#F8FAFC" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: "#F5EAE2" },
+  when: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "500", color: TEXT },
+  cancelBtn: { minHeight: 44, marginTop: 12, alignItems: "center", justifyContent: "center", paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: "#FFFFFF" },
   cancelText: { fontSize: 13, fontWeight: "700", color: "#EF4444" },
 });

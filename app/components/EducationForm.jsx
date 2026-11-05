@@ -1,3 +1,4 @@
+import { formFieldStyle } from "../src/theme/formInput";
 import { useState } from "react";
 import * as DocumentPicker from "expo-document-picker";
 import {
@@ -152,7 +153,7 @@ export default function EducationForm({
                                 placeholder="Üniversite / Okul"
                                 value={school}
                                 onChangeText={setSchool}
-                                style={styles.input}
+                                style={formFieldStyle(styles.input, false)}
                                 placeholderTextColor="#AAA"
                             />
                         </View>
@@ -163,7 +164,7 @@ export default function EducationForm({
                                 placeholder="Derece (Lisans, YL…)"
                                 value={degree}
                                 onChangeText={setDegree}
-                                style={styles.input}
+                                style={formFieldStyle(styles.input, false)}
                                 placeholderTextColor="#AAA"
                             />
                         </View>
@@ -185,7 +186,7 @@ export default function EducationForm({
                                     placeholder="Bölüm giriniz"
                                     value={customField}
                                     onChangeText={setCustomField}
-                                    style={styles.input}
+                                    style={formFieldStyle(styles.input, false)}
                                     placeholderTextColor="#AAA"
                                 />
                             ) : null}
@@ -198,7 +199,7 @@ export default function EducationForm({
                                 keyboardType="numeric"
                                 value={startYear}
                                 onChangeText={setStartYear}
-                                style={styles.input}
+                                style={formFieldStyle(styles.input, false)}
                                 placeholderTextColor="#AAA"
                             />
                         </View>
@@ -206,7 +207,7 @@ export default function EducationForm({
                         <View style={styles.field}>
                             <Text style={styles.label}>Bitiş Yılı</Text>
                             <TextInput
-                                style={styles.input}
+                                style={formFieldStyle(styles.input, false)}
                                 placeholder="Bitiş Yılı"
                                 keyboardType="numeric"
                                 value={endYear}

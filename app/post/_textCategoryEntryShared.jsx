@@ -63,7 +63,7 @@ export default function TextCategoryEntryScreen({ category = "thought" }) {
   const isAiryBook = Boolean(config.airy);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title={config.title}

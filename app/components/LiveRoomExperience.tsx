@@ -1,3 +1,10 @@
+import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
+import SearchInput from "./SearchInput";
+import AppHeader from "./AppHeader";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import { openReportPage } from "../src/lib/reportNavigation";
+import TurkishUppercaseText from "./TurkishUppercaseText";
+import { getAvatarInitials, getRoomParticipantProfile } from "../src/lib/roomParticipant";
 import { API_CONFIG } from "@/app/src/config/api";
 import { Entypo, Feather, Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { ErrorCode, useIAP } from "expo-iap";
@@ -20,29 +27,9 @@ import React, {
   useRef,
   useState,
 } from "react";
-import {
-  AppState,
-  ActivityIndicator,
-  Alert,
-  Animated,
-  Dimensions,
-  FlatList,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Linking,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  useColorScheme,
-  View,
-  type ImageSourcePropType,
-} from "react-native";
+import { AppState, ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useColorScheme, View, type ImageSourcePropType } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "./AppModal";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -3782,23 +3769,7 @@ const RoomView = ({ item, embedded = false }: any) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.roomTopBar}>
-        <TouchableOpacity
-          activeOpacity={0.75}
-          style={styles.roomTitleWrap}
-          onPress={() => setShowRoomInfo(true)}
-        >
-          <Text style={styles.header} numberOfLines={1}>
-            {currentRoom?.room_title || "Grup Sohbet Odası"}
-          </Text>
-          <Text style={styles.subHeader}>Detaylar için dokun</Text>
-        </TouchableOpacity>
-        <View style={styles.topActionsRow}>
-          <TouchableOpacity onPress={leaveRoom} style={styles.leaveBtnTop}>
-            <Text style={styles.leaveBtnTopText}>Ayrıl</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <AppHeader title={currentRoom?.room_title || "Grup Sohbet Odası"} rightContent={<View style={styles.topActionsRow}><AppHeader.IconButton icon="information-circle-outline" accessibilityLabel="Oda detayları" onPress={() => setShowRoomInfo(true)} /><TouchableOpacity onPress={leaveRoom} style={styles.leaveBtnTop}><Text style={styles.leaveBtnTopText}>Ayrıl</Text></TouchableOpacity></View>} />
 
       {showOwnerAbsentBanner ? (
         <View style={styles.hostAbsentBanner}>
@@ -3815,7 +3786,7 @@ const RoomView = ({ item, embedded = false }: any) => {
       <Modal
         visible={showLeaveConfirm}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() =>
           leaveSubmitting ? null : setShowLeaveConfirm(false)
         }
@@ -3829,6 +3800,7 @@ const RoomView = ({ item, embedded = false }: any) => {
             <View style={styles.leaveConfirmBackdrop} />
           </TouchableWithoutFeedback>
           <View style={styles.leaveConfirmCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View
               style={[
                 styles.leaveConfirmIconWrap,
@@ -3917,6 +3889,8 @@ const RoomView = ({ item, embedded = false }: any) => {
                   if (parseInt(item?.isAdmin || 0) === 1) return;
                   setSelectedParticipant({
                     ...participant,
+                    identity: participant?.identity,
+                    metadata: participant?.metadata,
                     displayName: roomManager.displayName,
                     avatarUrl: managerAvatarUrl,
                     roomUser: roomManager?.roomUser || null,
@@ -3959,7 +3933,7 @@ const RoomView = ({ item, embedded = false }: any) => {
                         {String(roomManager?.displayName || "M")
                           .trim()
                           .slice(0, 2)
-                          .toUpperCase()}
+                          .toLocaleUpperCase("tr-TR")}
                       </Text>
                     </View>
                   )}
@@ -4016,6 +3990,8 @@ const RoomView = ({ item, embedded = false }: any) => {
                   }
                   setSelectedParticipant({
                     ...participant,
+                    identity: participant?.identity,
+                    metadata: participant?.metadata,
                     displayName: entry.displayName,
                     avatarUrl: entry.avatarUrl,
                     roomUser: entry.roomUser || null,
@@ -4050,6 +4026,8 @@ const RoomView = ({ item, embedded = false }: any) => {
                   if (entry?.isSelf) return;
                   setSelectedParticipant({
                     ...participant,
+                    identity: participant?.identity,
+                    metadata: participant?.metadata,
                     displayName: entry.displayName,
                     avatarUrl: entry.avatarUrl,
                     roomUser: entry.roomUser || null,
@@ -4449,7 +4427,7 @@ const RoomView = ({ item, embedded = false }: any) => {
               </Text>
 
               <View style={styles.roomInfoModeratorCard}>
-                <Text style={styles.roomInfoSectionEyebrow}>Moderatör</Text>
+                <TurkishUppercaseText style={styles.roomInfoSectionEyebrow}>Moderatör</TurkishUppercaseText>
                 <View style={styles.roomInfoModeratorRow}>
                   {stableManagerAvatarUrl || managerAvatarUrl ? (
                     <Image
@@ -4463,7 +4441,7 @@ const RoomView = ({ item, embedded = false }: any) => {
                       <Text style={styles.roomInfoModeratorAvatarFallbackText}>
                         {String(roomManager?.displayName || "MY")
                           .slice(0, 2)
-                          .toUpperCase()}
+                          .toLocaleUpperCase("tr-TR")}
                       </Text>
                     </View>
                   )}
@@ -4548,7 +4526,7 @@ const RoomView = ({ item, embedded = false }: any) => {
               </View>
 
               <View style={styles.roomInfoRulesCard}>
-                <Text style={styles.roomInfoSectionEyebrow}>Oda Kuralları</Text>
+                <TurkishUppercaseText style={styles.roomInfoSectionEyebrow}>Oda Kuralları</TurkishUppercaseText>
 
                 {currentRoom?.allow_anonymous !== false ? (
                   <View style={styles.roomInfoRuleRow}>
@@ -4674,6 +4652,31 @@ const RoomView = ({ item, embedded = false }: any) => {
         />
       ) : null}
     </View>
+  );
+};
+
+const ParticipantProfileAction = ({ participant, onClose }: any) => {
+  const destination = getRoomParticipantProfile(participant);
+  if (!destination) return null;
+  return (
+    <TouchableOpacity
+      style={styles.actionMute}
+      accessibilityRole="button"
+      accessibilityLabel="Profilini gör"
+      onPress={() => {
+        onClose?.();
+        requestAnimationFrame(() => router.push(destination as any));
+      }}
+    >
+      <View style={styles.actionIconWrap}>
+        <Feather name="user" size={18} color={PRIMARY} />
+      </View>
+      <View style={styles.actionCopy}>
+        <Text style={styles.actionTitle}>Profilini gör</Text>
+        <Text style={styles.actionCaption}>Kullanıcının profilini ve gönderilerini aç</Text>
+      </View>
+      <Feather name="chevron-right" size={18} color={PRIMARY} />
+    </TouchableOpacity>
   );
 };
 
@@ -4810,12 +4813,13 @@ const ManagerActionsModal = ({
     <>
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={!showRedListModal}
         onRequestClose={onClose}
       >
         <View style={styles.overlay}>
           <View style={styles.participantcard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.participantheader}>
               <TouchableOpacity
                 onPress={onClose}
@@ -4839,9 +4843,9 @@ const ManagerActionsModal = ({
                 </View>
                 <View style={styles.participantStatusDot} />
               </View>
-              <Text style={styles.participantEyebrow}>
+              <TurkishUppercaseText style={styles.participantEyebrow}>
                 {isManager ? "Masa Yöneticisi" : "Katılımcı"}
-              </Text>
+              </TurkishUppercaseText>
               <Text style={styles.participantusername}>{participantName}</Text>
               <Text style={styles.participantSubtext}>
                 {isManager
@@ -4849,6 +4853,8 @@ const ManagerActionsModal = ({
                   : "Bu katılımcıyı buradan bildirebilirsin."}
               </Text>
             </View>
+
+            <ParticipantProfileAction participant={participant} onClose={onClose} />
 
             {isManager ? (
               <TouchableOpacity
@@ -4878,7 +4884,10 @@ const ManagerActionsModal = ({
 
             <TouchableOpacity
               style={[styles.actionKick, styles.redListAction]}
-              onPress={() => setShowRedListModal(true)}
+              onPress={() => {
+                onClose?.();
+                openReportPage("room", managerUserId, { roomId: String(roomId || ""), roomTitle: String(roomTitle || ""), name: participantName, username: managerUsername });
+              }}
             >
               <View
                 style={[
@@ -4891,7 +4900,7 @@ const ManagerActionsModal = ({
               </View>
               <View style={styles.actionCopy}>
                 <Text style={[styles.actionTitle, styles.redListActionTitle]}>
-                  Şikayet Et
+                  Bildir
                 </Text>
                 <Text style={styles.actionCaption}>
                   {isManager
@@ -4909,68 +4918,7 @@ const ManagerActionsModal = ({
         </View>
       </Modal>
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={showRedListModal}
-        onRequestClose={() => setShowRedListModal(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.reportKeyboardWrap}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
-        >
-          <View style={styles.reportOverlay}>
-            <TouchableOpacity
-              style={styles.reportBackdrop}
-              activeOpacity={1}
-              onPress={() => setShowRedListModal(false)}
-            />
-            <View
-              style={[
-                styles.reportCard,
-                { paddingBottom: Math.max(insets.bottom, 18) + 4 },
-              ]}
-            >
-              <Text style={styles.reportTitle}>
-                {isManager ? "Masa Yöneticisini Şikayet Et" : "Katılımcıyı Şikayet Et"}
-              </Text>
-              <Text style={styles.reportText}>
-                Adminin incelemesi için kısa bir açıklama yaz. Bu bildirim
-                kullanıcının bilgileriyle birlikte iletilir ve en geç 24 saat
-                içinde incelenir.
-              </Text>
-              <TextInput
-                value={redListReason}
-                onChangeText={setRedListReason}
-                style={styles.reportInput}
-                placeholder="Ne oldu? Kısaca anlat."
-                placeholderTextColor="#94A3B8"
-                multiline
-                editable={!submitting}
-              />
-              <View style={styles.reportActions}>
-                <TouchableOpacity
-                  style={styles.reportCancel}
-                  disabled={submitting}
-                  onPress={() => setShowRedListModal(false)}
-                >
-                  <Text style={styles.reportCancelText}>Vazgeç</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.reportSend, styles.redListSubmitBtn]}
-                  disabled={submitting}
-                  onPress={submitRedListWarning}
-                >
-                  <Text style={styles.reportSendText}>
-                    {submitting ? "Gönderiliyor..." : "Gönder"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+
     </>
   );
 };
@@ -4995,7 +4943,7 @@ const ParticipantAdminModal = ({
       participant?.identity ||
       "Katılımcı",
   );
-  const participantInitials = participantName.slice(0, 2).toUpperCase();
+  const participantInitials = participantName.slice(0, 2).toLocaleUpperCase("tr-TR");
   const participantAvatarUrl =
     participant?.avatarUrl ||
     participant?.profile_image ||
@@ -5152,12 +5100,13 @@ const ParticipantAdminModal = ({
     <>
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={!showRedListModal}
         onRequestClose={onClose}
       >
         <View style={styles.overlay}>
           <View style={styles.participantcard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.participantheader}>
               <TouchableOpacity
                 onPress={onClose}
@@ -5181,12 +5130,14 @@ const ParticipantAdminModal = ({
                 </View>
                 <View style={styles.participantStatusDot} />
               </View>
-              <Text style={styles.participantEyebrow}>Katılımcı İşlemleri</Text>
+              <TurkishUppercaseText style={styles.participantEyebrow}>Katılımcı İşlemleri</TurkishUppercaseText>
               <Text style={styles.participantusername}>{participantName}</Text>
               <Text style={styles.participantSubtext}>
                 Bu kullanıcı için moderasyon işlemlerini buradan yönetebilirsin.
               </Text>
             </View>
+
+            <ParticipantProfileAction participant={{ ...participant, roomUser: participant?.roomUser || matchedRoomUser }} onClose={onClose} />
 
             <TouchableOpacity style={styles.actionMute} onPress={muteUser}>
               <View style={styles.actionIconWrap}>
@@ -5269,7 +5220,7 @@ const ParticipantAdminModal = ({
 
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={showRedListModal}
         onRequestClose={() => setShowRedListModal(false)}
       >
@@ -5290,6 +5241,7 @@ const ParticipantAdminModal = ({
                 { paddingBottom: Math.max(insets.bottom, 18) + 4 },
               ]}
             >
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <Text style={styles.reportTitle}>Kırmızı Listeye Ekle</Text>
               <Text style={styles.reportText}>
                 Bu kullanıcı için açıklama yaz. Bildirim admin panelindeki
@@ -5298,7 +5250,7 @@ const ParticipantAdminModal = ({
               <TextInput
                 value={redListReason}
                 onChangeText={setRedListReason}
-                style={styles.reportInput}
+                style={formFieldStyle(styles.reportInput, true)}
                 placeholder="Neden kırmızı listeye alınmalı?"
                 placeholderTextColor="#94A3B8"
                 multiline
@@ -5349,27 +5301,12 @@ const MicRequestsAdminModal = ({
   });
 
   return (
-    <Modal transparent animationType="fade">
+    <Modal transparent animationType="slide">
       <View style={styles.modalOverlay}>
         <View style={styles.modalCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
           {/* HEADER */}
-          <View style={styles.modalHeader}>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-            >
-              <Text style={styles.modalTitle}>Mikrofon İstekleri</Text>
-
-              {uniqueRequests.length > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{uniqueRequests.length}</Text>
-                </View>
-              )}
-            </View>
-
-            <TouchableOpacity onPress={onClose}>
-              <Feather name="x" size={22} color="#444" />
-            </TouchableOpacity>
-          </View>
+          <AppHeader title="Mikrofon İstekleri" showBack onBackPress={onClose} rightContent={uniqueRequests.length > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{uniqueRequests.length}</Text></View> : null} />
 
           {/* CONTENT */}
           {uniqueRequests.length === 0 ? (
@@ -5483,25 +5420,11 @@ const JoinRequestsAdminModal = ({
   );
 
   return (
-    <Modal transparent animationType="fade">
+    <Modal transparent animationType="slide">
       <View style={styles.modalOverlay}>
         <View style={styles.modalCard}>
-          <View style={styles.modalHeader}>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-            >
-              <Text style={styles.modalTitle}>Katılım İstekleri</Text>
-              {uniqueRequests.length > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{uniqueRequests.length}</Text>
-                </View>
-              ) : null}
-            </View>
-
-            <TouchableOpacity onPress={onClose}>
-              <Feather name="x" size={22} color="#444" />
-            </TouchableOpacity>
-          </View>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
+          <AppHeader title="Katılım İstekleri" showBack onBackPress={onClose} rightContent={uniqueRequests.length > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{uniqueRequests.length}</Text></View> : null} />
 
           {uniqueRequests.length === 0 ? (
             <View style={styles.emptyState}>
@@ -5645,7 +5568,7 @@ const RequestAvatar = ({ request, label }: any) => {
         <Text style={styles.avatarText}>
           {String(label || "?")
             .substring(0, 2)
-            .toUpperCase()}
+            .toLocaleUpperCase("tr-TR")}
         </Text>
       )}
     </View>
@@ -6058,7 +5981,7 @@ const TrackCard = ({
         <Animated.View style={styles.avatarTalkingWrap}>
           <TouchableOpacity
             onPress={() => {
-              onPress(trackParticipant || item);
+              onPress?.(trackParticipant || item);
             }}
             style={[
               styles.avatar,
@@ -6125,7 +6048,7 @@ const TrackCard = ({
               }
               return (
                 <Text style={styles.initials}>
-                  {fallbackIdentity.substring(0, 2).toUpperCase()}
+                  {fallbackIdentity.substring(0, 2).toLocaleUpperCase("tr-TR")}
                 </Text>
               );
             })()}
@@ -6554,21 +6477,7 @@ const InviteSearchModal = ({
             filtreleyip sağdan davet gönderebilirsin.
           </Text>
 
-          <View style={styles.inviteSearchWrap}>
-            <MaterialIcons name="search" size={20} color="#A34A38CC" />
-            <TextInput
-              style={styles.inviteSearchInput}
-              placeholder="Kişi adı ile ara..."
-              placeholderTextColor="#94A3B8"
-              value={query}
-              onChangeText={onChangeQuery}
-            />
-            {query ? (
-              <TouchableOpacity onPress={() => onChangeQuery("")}>
-                <MaterialIcons name="close" size={18} color="#94A3B8" />
-              </TouchableOpacity>
-            ) : null}
-          </View>
+          <SearchInput value={query} onChangeText={onChangeQuery} placeholder="Kişi adı ile ara..." />
 
           {error ? <Text style={styles.inviteErrorText}>{error}</Text> : null}
 
@@ -6626,7 +6535,7 @@ const InviteSearchModal = ({
                           >
                             {String(user.name || user.username || "K")
                               .slice(0, 2)
-                              .toUpperCase()}
+                              .toLocaleUpperCase("tr-TR")}
                           </Text>
                         )}
                       </View>
@@ -6714,20 +6623,23 @@ const MicrophoneRequestModal = ({ onClose, username, item, onSent }: any) => {
   };
 
   return (
-    <Modal transparent animationType="fade">
+    <Modal transparent animationType="slide" onRequestClose={onClose}>
       <View
         style={{
           flex: 1,
-          justifyContent: "center",
+          justifyContent: "flex-end",
           alignItems: "center",
           backgroundColor: "rgba(0,0,0,0.4)",
         }}
       >
         <View
           style={{
-            width: "80%",
+            width: "100%",
+            maxWidth: 560,
+            paddingBottom: 36,
             backgroundColor: "#fff",
-            borderRadius: 16,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
             padding: 20,
           }}
         >
@@ -6982,7 +6894,7 @@ const DonationHistoryModal = ({
                       <Text style={styles.donationHistoryAvatarText}>
                         {String(entry?.donorName || "B")
                           .slice(0, 2)
-                          .toUpperCase()}
+                          .toLocaleUpperCase("tr-TR")}
                       </Text>
                     )}
                   </View>
@@ -7152,7 +7064,7 @@ const AskQuestionModal = ({
                 ) : (
                   <View key={entry.id} style={styles.questionOtherWrap}>
                     <Text style={styles.questionOtherLabel}>
-                      {String(entry.sender || "").toUpperCase()} SORDU
+                      {String(entry.sender || "").toLocaleUpperCase("tr-TR")} SORDU
                     </Text>
                     <View style={styles.questionOtherBubble}>
                       <Text style={styles.questionOtherText}>
@@ -7165,7 +7077,7 @@ const AskQuestionModal = ({
             </ScrollView>
 
             {!isAdmin ? (
-              <View style={styles.questionInputBar}>
+              <View style={formContainerStyle(styles.questionInputBar)}>
                 <TextInput
                   style={styles.questionInputFixed}
                   placeholder="Sorunuzu yazın..."
@@ -7393,8 +7305,8 @@ const ChatUI = ({
 }: any) => {
   const insets = useSafeAreaInsets();
   const [input, setInput] = useState("");
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-  const effectiveKeyboardOffset = Platform.OS === "ios" ? keyboardOffset : 0;
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const listRef = useRef<FlatList>(null);
   const chatMessages = useMemo(
     () =>
       messages.filter(
@@ -7409,21 +7321,19 @@ const ChatUI = ({
     const hideEvent =
       Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      const keyboardHeight = Math.max(0, event.endCoordinates?.height || 0);
-      const safeBottom = Platform.OS === "ios" ? insets.bottom : 0;
-      setKeyboardOffset(Math.max(0, keyboardHeight - safeBottom));
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
     });
 
     const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardOffset(0);
+      setKeyboardVisible(false);
     });
 
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, [insets.bottom]);
+  }, []);
 
   const sendMessage = () => {
     const trimmed = String(input || "").trim();
@@ -7467,7 +7377,11 @@ const ChatUI = ({
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={0}
+    >
       <View style={styles.chatBackdrop}>
         <TouchableOpacity
           style={styles.chatBackdropPress}
@@ -7510,6 +7424,9 @@ const ChatUI = ({
               </View>
             ) : (
               <FlatList
+                ref={listRef}
+                onLayout={() => { if (keyboardVisible) listRef.current?.scrollToEnd({ animated: false }); }}
+                onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
                 data={chatMessages}
                 keyExtractor={(msg, idx) =>
                   String(msg?.id || `${msg?.sender || "u"}-${idx}`)
@@ -7587,7 +7504,7 @@ const ChatUI = ({
                           />
                         ) : (
                           <Text style={styles.msgInitials}>
-                            {msg?.sender?.substring(0, 2)?.toUpperCase()}
+                            {msg?.sender?.substring(0, 2)?.toLocaleUpperCase("tr-TR")}
                           </Text>
                         )}
                       </View>
@@ -7609,14 +7526,12 @@ const ChatUI = ({
             style={[
               styles.sendBar,
               {
-                bottom: effectiveKeyboardOffset > 0 ? effectiveKeyboardOffset : 0,
-                paddingBottom:
-                  effectiveKeyboardOffset > 0 ? 10 : Math.max(insets.bottom, 10),
+                paddingBottom: keyboardVisible ? 10 : Math.max(insets.bottom, 10),
               },
             ]}
           >
             <TextInput
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
               placeholder="Mesajınızı buraya yazın..."
               placeholderTextColor={"#9ca3af"}
               value={input}
@@ -7628,7 +7543,7 @@ const ChatUI = ({
           </View>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -7848,9 +7763,11 @@ const styles = StyleSheet.create({
   leaveConfirmOverlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 1200,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 22,
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0, backgroundColor: "rgba(15,23,42,0.28)",
   },
   leaveConfirmBackdrop: {
     ...StyleSheet.absoluteFill,
@@ -7858,16 +7775,18 @@ const styles = StyleSheet.create({
   },
   leaveConfirmCard: {
     width: "100%",
-    maxWidth: 360,
-    borderRadius: 24,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingVertical: 24,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 18,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
   leaveConfirmIconWrap: {
     width: 56,
@@ -7965,8 +7884,8 @@ const styles = StyleSheet.create({
   },
   roomInfoSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     maxHeight: "78%",
   },
   roomInfoHandleWrap: {
@@ -8681,8 +8600,8 @@ const styles = StyleSheet.create({
   },
   inviteSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 20,
@@ -8722,22 +8641,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  inviteSearchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F6F7F9",
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#A34A3818",
-  },
-  inviteSearchInput: {
-    flex: 1,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: "#334155",
-  },
   inviteErrorText: {
     marginTop: 10,
     color: "#DC2626",
@@ -8761,21 +8664,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 42,
     paddingHorizontal: 20,
-  },
+   ...EMPTY_LAYOUT },
   inviteEmptyTitle: {
     marginTop: 12,
     fontSize: 15,
     fontWeight: "700",
     color: "#64748B",
     textAlign: "center",
-  },
+   ...EMPTY_TITLE },
   inviteEmptyText: {
     marginTop: 6,
     fontSize: 13,
     color: "#94A3B8",
     textAlign: "center",
     lineHeight: 19,
-  },
+   ...EMPTY_DESCRIPTION },
   inviteUserCard: {
     backgroundColor: "#fff",
     borderRadius: 18,
@@ -8917,8 +8820,8 @@ const styles = StyleSheet.create({
   chatSheet: {
     height: "82%",
     backgroundColor: "#fff",
-    borderTopLeftRadius: 34,
-    borderTopRightRadius: 34,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: 10,
     paddingBottom: 12,
     display: "flex",
@@ -8930,8 +8833,8 @@ const styles = StyleSheet.create({
   },
   donationSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
@@ -9022,8 +8925,8 @@ const styles = StyleSheet.create({
   },
   donationHistorySheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 12,
     maxHeight: "72%",
@@ -9054,21 +8957,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 42,
     paddingHorizontal: 18,
-  },
+   ...EMPTY_LAYOUT },
   donationHistoryEmptyTitle: {
     marginTop: 12,
     fontSize: 16,
     fontWeight: "800",
     color: "#0F172A",
     textAlign: "center",
-  },
+   ...EMPTY_TITLE },
   donationHistoryEmptyText: {
     marginTop: 8,
     fontSize: 13,
     lineHeight: 20,
     color: "#64748B",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   donationHistoryCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -9172,7 +9075,7 @@ const styles = StyleSheet.create({
   },
   chatListContent: {
     paddingHorizontal: 20,
-    paddingBottom: 116,
+    paddingBottom: 16,
     gap: 12,
     flexGrow: 1,
   },
@@ -9279,9 +9182,7 @@ const styles = StyleSheet.create({
   },
 
   sendBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
+    flexShrink: 0,
     flexDirection: "row",
     paddingHorizontal: 20,
     paddingTop: 12,
@@ -9328,8 +9229,8 @@ const styles = StyleSheet.create({
   pollCard: {
     width: "100%",
     backgroundColor: "#fff",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: 22,
     maxHeight: 520,
     bottom: 0,
@@ -9489,22 +9390,24 @@ const styles = StyleSheet.create({
   emptyPollWrap: {
     alignItems: "center",
     paddingVertical: 40,
-  },
+   ...EMPTY_LAYOUT },
   emptyPollText: {
     marginTop: 12,
     fontSize: 15,
     fontWeight: "600",
     color: "#94A3B8",
-  },
+   ...EMPTY_DESCRIPTION },
   questionOverlay: {
     position: "absolute",
     top: 0,
     left: 0,
     width: "100%",
     height: "100%",
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
     zIndex: 300,
+
+    padding: 0, paddingHorizontal: 0, paddingBottom: 0, backgroundColor: "rgba(15,23,42,0.28)",
   },
 
   questionBg: {
@@ -9550,8 +9453,8 @@ const styles = StyleSheet.create({
   },
   questionCardFixed: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: 22,
     height: "50%",
   },
@@ -9675,23 +9578,27 @@ const styles = StyleSheet.create({
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+
+    padding: 0, paddingHorizontal: 0, paddingBottom: 0,
   },
 
   modalCard: {
-    width: "88%",
-    maxHeight: "75%",
+    width: "100%",
+    maxHeight: "88%",
     backgroundColor: "#fff",
-    borderRadius: 22,
+    borderRadius: 0,
     padding: 18,
 
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0,
     shadowRadius: 16,
-    elevation: 12,
+    elevation: 0,
+
+    maxWidth: 560, alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
 
   modalHeader: {
@@ -9725,13 +9632,13 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: "center",
     paddingVertical: 40,
-  },
+   ...EMPTY_LAYOUT },
 
   emptyText: {
     marginTop: 12,
     color: "#888",
     fontSize: 15,
-  },
+   ...EMPTY_DESCRIPTION },
 
   requestCard: {
     backgroundColor: "#F6F8F7",
@@ -9853,9 +9760,11 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+
+    padding: 0, paddingHorizontal: 0, paddingBottom: 0,
   },
 
   participantheader: {
@@ -9940,14 +9849,16 @@ const styles = StyleSheet.create({
   },
 
   participantcard: {
-    width: "87%",
+    width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 28,
+    borderRadius: 0,
     padding: 24,
     shadowColor: "#000",
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 20,
-    elevation: 10,
+    elevation: 0,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
 
   actionMute: {
@@ -10008,10 +9919,12 @@ const styles = StyleSheet.create({
   },
   reportOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   reportKeyboardWrap: {
     flex: 1,
@@ -10021,16 +9934,18 @@ const styles = StyleSheet.create({
   },
   reportCard: {
     width: "100%",
-    maxWidth: 360,
+    maxWidth: 560,
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    paddingHorizontal: 18,
-    paddingTop: 20,
-    maxHeight: "78%",
+    borderRadius: 0,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    maxHeight: "88%",
     shadowColor: "#000",
-    shadowOpacity: 0.16,
+    shadowOpacity: 0,
     shadowRadius: 20,
-    elevation: 10,
+    elevation: 0,
+
+    alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 36, marginBottom: 0,
   },
   reportTitle: {
     fontSize: 18,
@@ -10108,7 +10023,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 40,
-  },
+   ...EMPTY_LAYOUT },
 
   emptyIcon: {
     width: 80,
@@ -10118,21 +10033,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 20,
-  },
+   ...EMPTY_LAYOUT },
 
   emptyTitle: {
     fontSize: 18,
     fontWeight: "600",
     color: "#000",
     marginBottom: 6,
-  },
+   ...EMPTY_TITLE },
 
   emptyDesc: {
     fontSize: 14,
     color: "#555",
     textAlign: "center",
     marginBottom: 20,
-  },
+   ...EMPTY_DESCRIPTION },
 
   emptyButton: {
     backgroundColor: "#A34A38",

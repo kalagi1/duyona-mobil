@@ -21,7 +21,7 @@ const getInitials = (value = "") =>
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
+    .map((part) => part.charAt(0).toLocaleUpperCase("tr-TR"))
     .join("") || "PS";
 
 export default function AppointmentSuccessScreen() {
@@ -170,7 +170,7 @@ export default function AppointmentSuccessScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["top","left","right"]}>
       <View style={styles.header}>
         <AppHeader
           title="Randevu Oluşturuldu"

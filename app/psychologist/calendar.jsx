@@ -1,18 +1,12 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import AppHeader from "../components/AppHeader";
@@ -143,7 +137,7 @@ function getInitials(name) {
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
-    .toUpperCase();
+    .toLocaleUpperCase("tr-TR");
 }
 
 export default function PsychologistCalendarScreen() {
@@ -402,7 +396,6 @@ export default function PsychologistCalendarScreen() {
             <SearchInput
               value={searchText}
               onChangeText={setSearchText}
-              fieldStyle={styles.searchInputWrap}
               placeholder="Danışan ara..."
               autoFocus
             />
@@ -450,7 +443,7 @@ export default function PsychologistCalendarScreen() {
           >
             {upcomingAppointments.length === 0 ? (
               <View style={[styles.heroCard, { width: 320 }]}>
-                <Text style={styles.heroEyebrow}>Yaklasan Randevu</Text>
+                <TurkishUppercaseText style={styles.heroEyebrow}>Yaklasan Randevu</TurkishUppercaseText>
                 <Text style={styles.heroName}>Bugun planli seans yok</Text>
                 <Text style={styles.heroMeta}>Takvimden saat durumlarini yonetebilirsin.</Text>
               </View>
@@ -461,9 +454,9 @@ export default function PsychologistCalendarScreen() {
                 return (
                   <View key={item.id} style={styles.heroCard}>
                     <View style={styles.heroTop}>
-                      <Text style={styles.heroEyebrow}>Yaklasan Randevu</Text>
+                      <TurkishUppercaseText style={styles.heroEyebrow}>Yaklasan Randevu</TurkishUppercaseText>
                       <View style={styles.heroChip}>
-                        <Text style={styles.heroChipText}>{index === 0 ? "Siradaki" : `${index + 1}. seans`}</Text>
+                        <TurkishUppercaseText style={styles.heroChipText}>{index === 0 ? "Siradaki" : `${index + 1}. seans`}</TurkishUppercaseText>
                       </View>
                     </View>
                     <Text style={styles.heroName}>{name}</Text>
@@ -651,16 +644,17 @@ export default function PsychologistCalendarScreen() {
       <Modal
         visible={slotModalVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setSlotModalVisible(false)}
-      >
+       avoidKeyboard>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <Text style={styles.modalTitle}>
               {selectedDate.getDate()} {MONTHS[selectedDate.getMonth()]} · {String(slotStartHour).padStart(2, "0")}:00 - {String(slotEndHour).padStart(2, "0")}:00
             </Text>
 
-            <Text style={styles.modalLabel}>Saat Araligi</Text>
+            <TurkishUppercaseText style={styles.modalLabel}>Saat Araligi</TurkishUppercaseText>
             <View style={styles.rangeRow}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rangeScroll}>
                 {HOURS.map((hour) => {
@@ -699,7 +693,7 @@ export default function PsychologistCalendarScreen() {
               </ScrollView>
             </View>
 
-            <Text style={styles.modalLabel}>Durum</Text>
+            <TurkishUppercaseText style={styles.modalLabel}>Durum</TurkishUppercaseText>
             <View style={styles.statusOptions}>
               {["available", "unavailable", "busy", "off"].map((status) => {
                 const active = slotStatus === status;
@@ -723,7 +717,7 @@ export default function PsychologistCalendarScreen() {
                 onChangeText={setSlotClientName}
                 placeholder="Isim Soyisim"
                 placeholderTextColor="#94A3B8"
-                style={styles.modalInput}
+                style={formFieldStyle(styles.modalInput, false)}
               />
             ) : null}
 
@@ -732,7 +726,7 @@ export default function PsychologistCalendarScreen() {
               onChangeText={setSlotNote}
               placeholder="Not (opsiyonel)"
               placeholderTextColor="#94A3B8"
-              style={[styles.modalInput, styles.modalTextarea]}
+              style={formFieldStyle([styles.modalInput, styles.modalTextarea], true)}
               multiline
             />
 
@@ -797,22 +791,6 @@ const styles = StyleSheet.create({
   searchWrap: {
     paddingHorizontal: 16,
     paddingBottom: 8,
-  },
-  searchInputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    paddingHorizontal: 12,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: "#0F172A",
-    paddingVertical: 12,
   },
   loaderWrap: {
     flex: 1,
@@ -1111,23 +1089,23 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: "#F1F5F9",
-  },
+   ...EMPTY_LAYOUT },
   emptyWrap: {
     alignItems: "center",
     paddingTop: 80,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     marginTop: 12,
     fontSize: 15,
     fontWeight: "700",
     color: "#94A3B8",
-  },
+   ...EMPTY_TITLE },
   emptyText: {
     marginTop: 10,
     fontSize: 14,
     fontWeight: "700",
     color: "#94A3B8",
-  },
+   ...EMPTY_DESCRIPTION },
   hoursWrap: {
     gap: 10,
   },
@@ -1203,14 +1181,18 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "center",
-    padding: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0, alignItems: "stretch",
   },
   modalCard: {
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     padding: 18,
+
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   modalTitle: {
     fontSize: 17,

@@ -1,3 +1,6 @@
+import { messageSenderAvatar, messageUserAvatar } from "../lib/messageAvatar";
+import { replyFields } from "../lib/messageReply";
+import { resolveMediaUrl } from "../lib/mediaUrl";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_CONFIG } from "../config/api";
 import apiClient from "../lib/apiClient";
@@ -68,17 +71,7 @@ const normalizeList = (raw) => {
   return [];
 };
 
-export const toAbsoluteMedia = (raw) => {
-  if (!raw) return null;
-  const value = String(raw);
-  if (value.startsWith("http://") || value.startsWith("https://")) return value;
-  const cleaned = value.replace(/^\/+/, "");
-  const baseFront =
-    API_CONFIG.FRONT_URL ||
-    (API_CONFIG.BASE_URL ? API_CONFIG.BASE_URL.replace(/\/api\/?$/, "/") : "");
-  if (cleaned.startsWith("storage/")) return `${baseFront}${cleaned}`;
-  return `${baseFront}storage/${cleaned}`;
-};
+export const toAbsoluteMedia = resolveMediaUrl;
 
 const normalizeUser = (userLike) => {
   if (!userLike) return null;
@@ -87,7 +80,7 @@ const normalizeUser = (userLike) => {
     name: userLike.name || userLike.full_name || "Kullanıcı",
     username: userLike.username || null,
     role: userLike.role || "user",
-    avatar_url: toAbsoluteMedia(userLike.avatar_url || userLike.profile_image || userLike.avatar),
+    avatar_url: messageUserAvatar(userLike),
     is_online: Boolean(userLike.is_online),
     last_seen_at: userLike.last_seen_at || null,
   };
@@ -123,6 +116,8 @@ const normalizeConversation = (item, meId) => {
   return {
     id: String(item?.id || item?.conversation_id || item?.thread_id || item?.chat_id || ""),
     participant: otherParticipant,
+    isGroup: Boolean(item?.is_group),
+    memberCount: Number(item?.member_count || 0),
     lastMessage:
       latestMessageObj?.message ||
       latestMessageObj?.text ||
@@ -154,6 +149,8 @@ const normalizeMessage = (msg, fallbackMeId) => {
     id: String(msg?.id || msg?.message_id || `${Date.now()}-${Math.random()}`),
     text: String(msg?.message || msg?.text || msg?.body || ""),
     senderId,
+    senderName: String(msg?.user?.name || msg?.sender_name || "Kullanıcı"),
+    senderAvatar: messageSenderAvatar(msg),
     mine: senderId && String(senderId) === String(fallbackMeId),
     createdAt: msg?.created_at || msg?.timestamp || msg?.createdAt || new Date().toISOString(),
     attachmentType: msg?.attachment_type || null,
@@ -161,8 +158,7 @@ const normalizeMessage = (msg, fallbackMeId) => {
     attachmentName: msg?.attachment_name || null,
     isDeleted: Boolean(msg?.is_deleted),
     replyToId: msg?.reply_to_id ? String(msg.reply_to_id) : replyTo?.id ? String(replyTo.id) : null,
-    replyText: replyTo?.message ? String(replyTo.message) : null,
-    replyMine: replyTo ? String(replyTo.user_id || "") === String(fallbackMeId || "") : null,
+    ...(replyTo ? replyFields({ ...replyTo, attachment_url: toAbsoluteMedia(replyTo.attachment_url) }, fallbackMeId) : {}),
   };
 };
 
@@ -543,6 +539,10 @@ export const fetchMessagesPage = async ({ conversationId, myUserId, beforeId }) 
   const list = normalizeList(data);
   return {
     items: list.map((m) => normalizeMessage(m, myUserId)),
+    isGroup: Boolean(data?.is_group),
+    isMuted: data?.is_muted === true || data?.is_muted === 1,
+    groupName: data?.name || "",
+    groupAvatar: data?.avatar_url || null,
     hasMore: Boolean(data?.has_more),
     nextBeforeId: data?.next_before_id ? String(data.next_before_id) : null,
     clearedBeforeId: Number(data?.cleared_before_message_id || 0),

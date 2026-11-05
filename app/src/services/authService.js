@@ -33,8 +33,9 @@ export const persistAuthSession = async (payload) => {
 };
 
 export const login = async (identifier, password) => {
+  const value = String(identifier || "").trim();
   const response = await apiClient.post("/login", {
-    email: String(identifier || "").trim().toLowerCase(),
+    identifier: value.includes("@") ? value.toLowerCase() : value,
     password,
   });
   return persistAuthSession(response.data);

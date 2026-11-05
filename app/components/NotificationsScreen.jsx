@@ -1,16 +1,12 @@
+import AppHeader from "./AppHeader";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import { getPostNotificationRoute } from "../src/lib/postNotification";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useFocusEffect, useNavigation } from "../src/lib/safeNavigation";
 import React, { useCallback, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { FlatList, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import apiClient from "../src/lib/apiClient";
 
 const PRIMARY = "#A34A38";
@@ -69,6 +65,12 @@ export default function NotificationsScreen() {
       await apiClient.post(`/notifications/${item.id}/read`);
     } catch (_err) {
       // Yerel durum okunmus kalsin; backend bir sonraki yenilemede tekrar dener.
+    }
+
+    const postRoute = getPostNotificationRoute(item?.data);
+    if (postRoute) {
+      router.push(postRoute);
+      return;
     }
 
     if (item?.data?.type === "education_approved") {
@@ -177,18 +179,9 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerIcon}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="close" size={20} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Activity</Text>
-        <TouchableOpacity onPress={markAllRead}>
+      <AppHeader title="Activity" showBack onBackPress={() => navigation.goBack()} rightContent={<><TouchableOpacity onPress={markAllRead}>
           <Text style={styles.headerAction}>Okundu</Text>
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity></>} />
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Today</Text>
@@ -232,7 +225,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   headerAction: {
-    color: "#fff",
+    color: PRIMARY,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -317,5 +310,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#999",
     paddingVertical: 24,
-  },
+   ...EMPTY_DESCRIPTION },
 });

@@ -16,10 +16,24 @@ export async function setReposted(postId, reposted) {
   publish({ postId, pending: true });
   try {
     const { data } = await apiClient[reposted ? "put" : "delete"](`/posts/${postId}/repost`);
-    publish({ postId, pending: false, data });
+    publish({ postId, pending: false, data, removed: !reposted });
     return data;
   } finally {
     pending.delete(key);
     publish({ postId, pending: false });
   }
+}
+
+export async function quotePost(postId, caption) {
+  const { data } = await apiClient.post(`/posts/${postId}/quote`, { caption });
+  publish({ postId, pending: false, createdPost: data });
+  try {
+    const response = await apiClient.get(`/posts/${postId}`);
+    const original = response.data;
+    publish({ postId, pending: false, data: {
+      reposted_by_me: original.reposted_by_me,
+      reposts_count: original.reposts_count,
+    } });
+  } catch { /* The quote has already been saved; never retry creation for a counter refresh. */ }
+  return data;
 }

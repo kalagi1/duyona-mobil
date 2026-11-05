@@ -27,6 +27,7 @@ export async function saveStoryDraft(payload) {
     caption: String(payload?.caption || ""),
     storyAudience: payload?.storyAudience || "public",
     storyTexts: ensureArray(payload?.storyTexts),
+    storyMediaTransform: payload?.storyMediaTransform || { scale: 1, translateX: 0, translateY: 0, rotation: 0 },
     storyDrawPaths: ensureArray(payload?.storyDrawPaths),
     storyLocationSticker: payload?.storyLocationSticker || null,
     storyGridTemplateId: payload?.storyGridTemplateId || null,

@@ -5,7 +5,6 @@ import AvatarWithFallback from "../AvatarWithFallback";
 import {
   formatCommentRelativeTime,
   mediaUrl,
-  resolveUserId,
   resolveUserUsername,
 } from "../../src/services/commentsService";
 
@@ -28,7 +27,8 @@ function CommentItemComponent({
   level = 0,
 }) {
   const avatarUri = mediaUrl(comment?.user?.avatar);
-  const isMine = resolveUserId(comment) === Number(currentUserId || 0);
+  const authorId = Number(comment?.user_id || comment?.user?.id || 0);
+  const isMine = authorId > 0 && authorId === Number(currentUserId || 0);
   const hasReplies = Number(comment?.replies_count || comment?.replies?.length || 0) > 0;
   const replyCount = Number(comment?.replies_count || comment?.replies?.length || 0);
   const likesCount = Number(comment?.likes_count || 0);
@@ -57,14 +57,14 @@ function CommentItemComponent({
         <View style={styles.content}>
           <View style={styles.headerRow}>
             <View style={styles.nameWrap}>
-              <Pressable onPress={() => onOpenUserProfile?.(comment?.user)}>
+              <Pressable onPress={() => onOpenUserProfile?.(comment?.user)} style={styles.namePress}>
                 <Text style={styles.name} numberOfLines={1}>
                   {userLabel}
                 </Text>
               </Pressable>
               {timeLabel ? <Text style={styles.meta}>{timeLabel}</Text> : null}
             </View>
-            <Pressable onPress={() => onOpenActions?.(comment, isMine)} hitSlop={8} style={styles.menuButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Yorum seçenekleri" onPress={() => onOpenActions?.(comment, isMine)} hitSlop={8} style={styles.menuButton}>
               <Ionicons name="ellipsis-horizontal" size={16} color="#9CA3AF" />
             </Pressable>
           </View>
@@ -110,6 +110,8 @@ function CommentItemComponent({
                   ? onToggleLike?.(comment)
                   : null
               }
+              hitSlop={8}
+              accessibilityRole="button" accessibilityLabel={comment?.is_liked_by_me ? "Yorum beğenisini geri al" : "Yorumu beğen"}
               style={({ pressed }) => [styles.actionButton, pressed ? styles.actionPressed : null]}
             >
               <Ionicons
@@ -127,7 +129,7 @@ function CommentItemComponent({
               <Text style={styles.actionText}>{replyCount}</Text>
             </View>
 
-            <Pressable onPress={() => onReply?.(comment)} style={({ pressed }) => [styles.replyAction, pressed ? styles.actionPressed : null]}>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onReply?.(comment)} style={({ pressed }) => [styles.replyAction, pressed ? styles.actionPressed : null]}>
               <Text style={styles.replyActionText}>Yanıtla</Text>
             </Pressable>
           </View>
@@ -186,28 +188,28 @@ const styles = StyleSheet.create({
   photo: { width: "100%", height: "100%" },
   photoExpand: { position: "absolute", right: 5, bottom: 5, width: 22, height: 22, borderRadius: 7, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   outer: {
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
   replyOuter: {
-    paddingVertical: 10,
+    paddingVertical: 6,
   },
   row: {
     flexDirection: "row",
-    gap: 12,
+    gap: 8,
   },
   avatarPress: {
     alignSelf: "flex-start",
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F7ECE8",
-  },
-  replyAvatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
+    backgroundColor: "#F7ECE8",
+  },
+  replyAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
   },
   avatarText: {
     fontSize: 12,
@@ -223,28 +225,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    gap: 8,
   },
   nameWrap: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
+    gap: 6,
     flex: 1,
+    minWidth: 0,
   },
+  namePress: { flexShrink: 1, minWidth: 0 },
   name: {
-    fontSize: 14.5,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: "600",
     color: "#111827",
   },
   meta: {
-    fontSize: 12.5,
+    flexShrink: 0,
+    fontSize: 11,
     color: "#8A93A3",
   },
   body: {
-    marginTop: 4,
-    fontSize: 14.5,
-    lineHeight: 21,
+    marginTop: 1,
+    fontSize: 14,
+    lineHeight: 20,
     color: "#374151",
   },
   highlightText: {
@@ -252,17 +257,18 @@ const styles = StyleSheet.create({
     color: "#1D4ED8",
   },
   menuButton: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 24,
+    height: 22,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
   actionsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    marginTop: 10,
+    gap: 16,
+    marginTop: 2,
+    minHeight: 28,
   },
   actionButton: {
     flexDirection: "row",
@@ -298,7 +304,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 12,
+    marginTop: 2,
+    minHeight: 28,
   },
   replyToggleLine: {
     width: 22,
@@ -311,9 +318,9 @@ const styles = StyleSheet.create({
     color: "#6B7280",
   },
   repliesWrap: {
-    marginTop: 8,
-    marginLeft: 6,
-    paddingLeft: 12,
+    marginTop: 2,
+    marginLeft: 0,
+    paddingLeft: 8,
     borderLeftWidth: 1,
     borderLeftColor: "#EEF2F6",
   },

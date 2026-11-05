@@ -33,6 +33,14 @@ const normalizeProductKey = (value) =>
 
 export const getPremiumProductIds = () => Object.values(PLAN_PRODUCT_IDS);
 
+export const findRestorablePremiumSubscription = (subscriptions = []) => {
+  const knownIds = getPremiumProductIds();
+  const match = (Array.isArray(subscriptions) ? subscriptions : []).find(item =>
+    item?.isActive && knownIds.includes(item?.productId) && (item.purchaseToken || item.purchaseTokenAndroid)
+  );
+  return match ? { ...match, purchaseToken: match.purchaseToken || match.purchaseTokenAndroid } : null;
+};
+
 export const getPremiumPlanProductId = (plan = "yearly") =>
   PLAN_PRODUCT_IDS[plan] || PLAN_PRODUCT_IDS.yearly;
 

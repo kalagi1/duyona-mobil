@@ -1,24 +1,16 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import AppHeader from "../components/AppHeader";
+import { COLORS } from "../src/theme/colors";
+import { FEED } from "../src/theme/feed";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, {
@@ -31,8 +23,8 @@ import Svg, {
 } from "react-native-svg";
 import apiClient from "../src/lib/apiClient";
 
-const PRIMARY = "#A34A38";
-const BG = "#F8F6F6";
+const PRIMARY = COLORS.primary;
+const BG = COLORS.background;
 
 const MOODS = [
   { key: "great", label: "Harika", desc: "Enerjik, keyifli ve parlak", color: "#4ADE80" },
@@ -182,12 +174,12 @@ function StreakCard({ streak, caption }) {
   return (
     <View style={styles.streakCard}>
       <LinearGradient
-        colors={active ? ["#C2410C", "#EA580C", "#F59E0B"] : ["#94A3B8", "#CBD5E1"]}
+        colors={active ? ["#A34A38", "#874A3B", "#745146"] : ["#9B8C82", "#B7A99C"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.streakGradient}
       >
-        <View style={styles.streakGlowCircle} />
+        <View style={styles.streakTopRow}>
         <Animated.Text
           style={[
             styles.streakFlame,
@@ -201,8 +193,9 @@ function StreakCard({ streak, caption }) {
           <Text style={styles.streakDayText}>gün</Text>
         </View>
         <Text style={styles.streakSubText}>
-          {active ? "üst üste ruh hali kaydı" : "seriyi bugün başlat"}
+          {active ? "üst üste\nruh hali kaydı" : "seriyi bugün\nbaşlat"}
         </Text>
+        </View>
 
         {active && nextMilestone ? (
           <View style={styles.streakProgressWrap}>
@@ -276,7 +269,7 @@ function WeeklyStrip({ entries }) {
 
         return (
           <View key={key} style={[styles.weekDayCol, isToday && styles.weekDayToday]}>
-            <Text style={[styles.weekDayLabel, isToday && styles.weekDayLabelToday]}>{DAY_LABELS[index]}</Text>
+            <TurkishUppercaseText style={[styles.weekDayLabel, isToday && styles.weekDayLabelToday]}>{DAY_LABELS[index]}</TurkishUppercaseText>
             <Text style={[styles.weekDayNumber, isToday && styles.weekDayNumberToday]}>{date.getDate()}</Text>
             <View
               style={[
@@ -706,6 +699,7 @@ function EntryDetailModal({ entry, visible, onClose }) {
       <Animated.View style={[styles.detailOverlay, { opacity: opacityAnim }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
         <Animated.View style={[styles.detailCard, { opacity: opacityAnim, transform: [{ scale: scaleAnim }] }]}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
           <View style={[styles.detailMoodWrap, { backgroundColor: `${moodMeta.color}18`, borderColor: `${moodMeta.color}30` }]}>
             <MoodDot color={moodMeta.color} size={40} />
           </View>
@@ -864,7 +858,7 @@ function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
               </View>
 
               <TextInput
-                style={styles.modalNoteInput}
+                style={formFieldStyle(styles.modalNoteInput, true)}
                 placeholder="Bugün nasıl geçti? Birkaç kelime yaz..."
                 placeholderTextColor="#94A3B8"
                 value={note}
@@ -904,6 +898,7 @@ function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
 }
 
 export default function MoodHistoryScreen() {
+  const insets = useSafeAreaInsets();
   const headerAnim = useRef(new Animated.Value(0)).current;
   const [entries, setEntries] = useState([]);
   const [showPastOrbs, setShowPastOrbs] = useState(false);
@@ -963,7 +958,8 @@ export default function MoodHistoryScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} />
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={PRIMARY} />
         </View>
@@ -972,22 +968,25 @@ export default function MoodHistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.8}>
-          <MaterialIcons name="arrow-back-ios" size={20} color="#334155" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Ruh Hali</Text>
-        <TouchableOpacity style={styles.addButton} onPress={() => setShowModal(true)} activeOpacity={0.84}>
-          <MaterialIcons name="add" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
+      <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} rightIcon="add" rightIconColor={PRIMARY} onRightPress={() => setShowModal(true)} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadEntries(true)} tintColor={PRIMARY} />}
       >
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={todayEntry ? "Bugünkü ruh hali kaydını güncelle" : "Bugünkü ruh halini kaydet"} activeOpacity={0.85} onPress={() => setShowModal(true)} style={styles.todayCard}>
+          <LinearGradient colors={["#F7E5D8", "#FCF4ED", "#F0E7E1"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <View style={styles.todayMark}>{todayMoodMeta ? <MoodDot color={todayMoodMeta.color} size={24} /> : <MaterialIcons name="favorite-border" size={23} color={PRIMARY} />}</View>
+          <View style={styles.todayCopy}>
+            <Text style={styles.todayEyebrow}>BUGÜN</Text>
+            <Text style={styles.todayTitle}>{todayMoodMeta ? todayMoodMeta.label : "Nasıl hissediyorsun?"}</Text>
+            <Text style={styles.todayHint} numberOfLines={2}>{todayEntry ? todayEntry.note || "Bugünkü kaydını güncelle." : "Kendine bir an ayır, hislerini not et."}</Text>
+          </View>
+          <View style={styles.todayAction}><MaterialIcons name={todayEntry ? "edit" : "add"} size={18} color={PRIMARY} /></View>
+        </TouchableOpacity>
+
         <View style={styles.sectionFirst}>
           <Text style={styles.sectionLabel}>BU HAFTA</Text>
           <View style={styles.card}>
@@ -1031,9 +1030,11 @@ export default function MoodHistoryScreen() {
         </View>
 
         <View style={[styles.section, styles.sectionCompact]}>
-          <Text style={styles.sectionLabel}>30 GÜNLÜK RENK KÜRESİ</Text>
+          <Text style={styles.sectionLabel}>DUYGU RENKLERİN</Text>
           <Pressable
-            style={styles.card}
+            accessibilityRole="button"
+            accessibilityLabel="Son 30 günün ruh hali küresi. Geçmiş ayları görmek için basılı tut."
+            style={[styles.card, styles.sphereCard]}
             delayLongPress={450}
             onLongPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -1041,6 +1042,7 @@ export default function MoodHistoryScreen() {
             }}
           >
             <TrendSphere entries={entries} />
+            <Text style={styles.sphereHint}>Son 30 gün · Geçmiş aylar için basılı tut</Text>
           </Pressable>
         </View>
 
@@ -1064,6 +1066,16 @@ export default function MoodHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  todayCard: { marginHorizontal: 16, padding: 18, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: "#E5CCB9", overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 12 },
+  todayMark: { width: 44, height: 44, borderRadius: 15, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
+  todayCopy: { flex: 1, minWidth: 0 },
+  todayEyebrow: { color: "#A17F69", fontSize: 9, fontWeight: "600", letterSpacing: 1.2, marginBottom: 4 },
+  todayTitle: { color: "#51392D", fontSize: 17, lineHeight: 24, fontWeight: "600", letterSpacing: -0.3 },
+  todayHint: { color: "#9B8170", fontSize: 11, lineHeight: 17, marginTop: 4 },
+  todayAction: { width: 30, height: 30, borderRadius: 10, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
+  streakTopRow: { flexDirection: "row", alignItems: "center" },
+  sphereCard: { backgroundColor: "#FBF8F4", paddingTop: 2, paddingBottom: 14 },
+  sphereHint: { color: "#A08B7B", fontSize: 10, lineHeight: 16, textAlign: "center" },
   safe: {
     flex: 1,
     backgroundColor: BG,
@@ -1081,14 +1093,9 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 6,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  backButton: { ...HEADER_BUTTON_SHAPE,
     backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    },
   headerTitle: {
     fontSize: 17,
     fontWeight: "800",
@@ -1102,10 +1109,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  content: {
-    paddingTop: 6,
-    paddingBottom: 28,
-  },
+  content: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingTop: 16 },
   summaryCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 22,
@@ -1183,36 +1187,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textTransform: "uppercase",
   },
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    marginHorizontal: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-  },
+  card: { backgroundColor: "#FFFFFF", borderRadius: 18, marginHorizontal: 16, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
   streakCardOuter: {
     marginHorizontal: 16,
   },
-  streakCard: {
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
-    overflow: "hidden",
-    shadowColor: "#EA580C",
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 5,
-  },
-  streakGradient: {
-    paddingTop: 22,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-    alignItems: "center",
-    overflow: "hidden",
-  },
+  streakCard: { borderRadius: 18, backgroundColor: "#FAF7F3", overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
+  streakGradient: { padding: 16, overflow: "hidden" },
   streakGlowCircle: {
     position: "absolute",
     top: -60,
@@ -1222,65 +1202,19 @@ const styles = StyleSheet.create({
     borderRadius: 80,
     backgroundColor: "rgba(255,255,255,0.16)",
   },
-  streakFlame: {
-    fontSize: 34,
-    marginBottom: 2,
-  },
+  streakFlame: { fontSize: 23, marginRight: 12 },
   streakNumberRow: {
     flexDirection: "row",
     alignItems: "flex-end",
   },
-  streakBigValue: {
-    fontSize: 56,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    letterSpacing: -2,
-    lineHeight: 60,
-    textShadowColor: "rgba(0,0,0,0.15)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 6,
-  },
-  streakDayText: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "rgba(255,255,255,0.9)",
-    marginLeft: 6,
-    marginBottom: 10,
-  },
-  streakSubText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "rgba(255,255,255,0.88)",
-    marginTop: 2,
-    letterSpacing: 0.3,
-  },
-  streakProgressWrap: {
-    width: "82%",
-    marginTop: 16,
-  },
-  streakProgressTrack: {
-    height: 6,
-    backgroundColor: "rgba(255,255,255,0.28)",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  streakProgressBar: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#FFFFFF",
-  },
-  streakProgressText: {
-    fontSize: 11,
-    color: "rgba(255,255,255,0.92)",
-    textAlign: "center",
-    marginTop: 7,
-    fontWeight: "700",
-  },
-  streakFooter: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 16,
-  },
+  streakBigValue: { fontSize: 34, lineHeight: 40, fontWeight: "600", color: "#FFFFFF", letterSpacing: -1 },
+  streakDayText: { fontSize: 13, fontWeight: "500", color: "#F3DFD6", marginLeft: 5, marginBottom: 5 },
+  streakSubText: { flex: 1, fontSize: 11, lineHeight: 17, color: "#F3DFD6", marginLeft: 14, textAlign: "right" },
+  streakProgressWrap: { width: "100%", marginTop: 12 },
+  streakProgressTrack: { height: 3, backgroundColor: "#FFFFFF30", borderRadius: 2, overflow: "hidden" },
+  streakProgressBar: { height: 3, borderRadius: 2, backgroundColor: "#FFFFFF" },
+  streakProgressText: { fontSize: 10, lineHeight: 16, color: "#F3DFD6", textAlign: "right", marginTop: 5 },
+  streakFooter: { padding: 14 },
   milestoneRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1289,19 +1223,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
   },
-  milestoneChipDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  milestoneChipDotActive: {
-    backgroundColor: "#EA580C",
-    borderColor: "#EA580C",
-  },
+  milestoneChipDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: "#DED4CC", alignItems: "center", justifyContent: "center" },
+  milestoneChipDotActive: { backgroundColor: PRIMARY, borderColor: PRIMARY },
   milestoneChipCheck: {
     color: "#FFFFFF",
     fontSize: 11,
@@ -1312,26 +1235,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#CBD5E1",
   },
-  milestoneChipLabelActive: {
-    color: "#C2410C",
-  },
-  streakCaption: {
-    fontSize: 13,
-    color: "#64748B",
-    textAlign: "center",
-    marginTop: 14,
-    fontWeight: "500",
-    lineHeight: 19,
-  },
-  section: {
-    marginTop: 16,
-  },
-  sectionCompact: {
-    marginTop: 10,
-  },
-  sectionFirst: {
-    marginTop: 0,
-  },
+  milestoneChipLabelActive: { color: PRIMARY },
+  streakCaption: { fontSize: 11, color: "#978478", textAlign: "center", marginTop: 10, lineHeight: 17 },
+  section: { marginTop: 22 },
+  sectionCompact: { marginTop: 22 },
+  sectionFirst: { marginTop: 22 },
   orbEmpty: { paddingHorizontal: 18, fontSize: 13, color: "#94A3B8" },
   orbRow: { gap: 16, paddingHorizontal: 18, paddingVertical: 6 },
   orbItem: { alignItems: "center", width: ORB_SIZE },
@@ -1347,25 +1255,12 @@ const styles = StyleSheet.create({
   },
   orbMonth: { marginTop: 10, fontSize: 13, fontWeight: "800", color: "#1E293B" },
   orbMood: { marginTop: 1, fontSize: 11, fontWeight: "600", color: "#94A3B8" },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#94A3B8",
-    letterSpacing: 0.8,
-    marginBottom: 8,
-    paddingHorizontal: 18,
-  },
+  sectionLabel: { fontSize: 10, fontWeight: "600", color: "#938378", letterSpacing: 1, marginBottom: 10, paddingHorizontal: 18 },
   weekRow: {
     flexDirection: "row",
     justifyContent: "space-between",
   },
-  weekDayCol: {
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderRadius: 14,
-  },
+  weekDayCol: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 8, borderRadius: 12 },
   weekDayToday: {
     backgroundColor: `${PRIMARY}0D`,
   },
@@ -1387,17 +1282,7 @@ const styles = StyleSheet.create({
     color: PRIMARY,
     fontWeight: "800",
   },
-  weekDayCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 2,
-  },
+  weekDayCircle: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: "#E6E0DA", backgroundColor: "#FBF9F6", alignItems: "center", justifyContent: "center", marginTop: 2 },
   weekDayCircleToday: {
     borderColor: PRIMARY,
     borderStyle: "dashed",
@@ -1414,55 +1299,12 @@ const styles = StyleSheet.create({
   weekDayPlaceholderToday: {
     backgroundColor: PRIMARY,
   },
-  trendWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-  },
-  trendGlow: {
-    position: "absolute",
-    width: 236,
-    height: 236,
-    borderRadius: 118,
-    backgroundColor: PRIMARY,
-    opacity: 0.16,
-  },
-  trendSphere: {
-    width: 210,
-    height: 210,
-    borderRadius: 105,
-    overflow: "hidden",
-    backgroundColor: "#0B111C",
-    shadowColor: "#0B111C",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 22,
-    elevation: 10,
-  },
-  historyList: {
-    gap: 12,
-    paddingHorizontal: 16,
-  },
-  historyCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 14,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  historyIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
+  trendWrap: { alignItems: "center", justifyContent: "center", height: 186 },
+  trendGlow: { position: "absolute", width: 180, height: 180, borderRadius: 90, backgroundColor: PRIMARY, opacity: 0.08 },
+  trendSphere: { width: 210, height: 210, borderRadius: 105, transform: [{scale: 0.8}], overflow: "hidden", backgroundColor: "#0B111C" },
+  historyList: { gap: 10, paddingHorizontal: 16 },
+  historyCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FFFFFF", borderRadius: 16, padding: 13, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
+  historyIconWrap: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   historyBody: {
     flex: 1,
   },
@@ -1472,74 +1314,54 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 5,
   },
-  historyMoodBadge: {
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  historyMoodLabel: {
-    fontWeight: "700",
-    fontSize: 13,
-  },
+  historyMoodBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  historyMoodLabel: { fontWeight: "600", fontSize: 12 },
   historyDate: {
     fontSize: 11,
     color: "#94A3B8",
     fontWeight: "500",
     marginLeft: "auto",
   },
-  historyNote: {
-    fontSize: 13,
-    color: "#64748B",
-    lineHeight: 19,
-  },
+  historyNote: { fontSize: 12, color: COLORS.textSoft, lineHeight: 19 },
   emptyHistory: {
     alignItems: "center",
     paddingVertical: 32,
     gap: 8,
-  },
+   ...EMPTY_LAYOUT },
   emptyHistoryTitle: {
     fontSize: 16,
     fontWeight: "700",
     color: "#334155",
-  },
+   ...EMPTY_TITLE },
   emptyHistoryText: {
     fontSize: 13,
     color: "#94A3B8",
-  },
+   ...EMPTY_DESCRIPTION },
   detailOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 28,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   detailCard: {
     width: "100%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 28,
+    borderRadius: 0,
     padding: 28,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 12,
+    elevation: 0,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
-  detailMoodWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    marginBottom: 14,
-  },
-  detailMoodTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    textAlign: "center",
-    marginBottom: 4,
-  },
+  detailMoodWrap: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, marginBottom: 12 },
+  detailMoodTitle: { fontSize: 17, fontWeight: "600", textAlign: "center", marginBottom: 4 },
   detailMoodDesc: {
     fontSize: 12,
     color: "#94A3B8",
@@ -1568,12 +1390,12 @@ const styles = StyleSheet.create({
   detailEmptyWrap: {
     paddingVertical: 12,
     marginBottom: 12,
-  },
+   ...EMPTY_LAYOUT },
   detailEmptyText: {
     fontSize: 13,
     color: "#CBD5E1",
     fontWeight: "500",
-  },
+   ...EMPTY_DESCRIPTION },
   detailButton: {
     width: "100%",
     borderRadius: 16,
@@ -1593,17 +1415,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
   },
-  modalSheet: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 24,
-    paddingHorizontal: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 12,
-  },
+  modalSheet: { width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: "#FFFFFF", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 12, paddingHorizontal: 20 },
   modalScrollContent: {
     paddingBottom: 10,
   },
@@ -1615,13 +1427,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginBottom: 20,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#1E293B",
-    textAlign: "center",
-    marginBottom: 20,
-  },
+  modalTitle: { fontSize: 17, fontWeight: "600", color: COLORS.text, textAlign: "center", marginBottom: 18 },
   modalMoodGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1629,23 +1435,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     justifyContent: "center",
   },
-  modalMoodButton: {
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: "transparent",
-    minWidth: 78,
-    maxWidth: 96,
-    gap: 5,
-  },
-  modalMoodLabel: {
-    fontSize: 10,
-    color: "#64748B",
-    fontWeight: "600",
-    textAlign: "center",
-  },
+  modalMoodButton: { width: "30%", minHeight: 76, alignItems: "center", justifyContent: "center", paddingVertical: 10, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, borderColor: "#EEE7E0", backgroundColor: "#FCFAF7", gap: 5 },
+  modalMoodLabel: { fontSize: 11, color: COLORS.textSoft, fontWeight: "500", textAlign: "center" },
   modalMoodDesc: {
     fontSize: 9,
     textAlign: "center",
@@ -1667,18 +1458,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     backgroundColor: "#FFFFFF",
   },
-  modalSaveButton: {
-    backgroundColor: PRIMARY,
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
+  modalSaveButton: { minHeight: 48, backgroundColor: PRIMARY, borderRadius: 16, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
   modalSaveButtonDisabled: {
     opacity: 0.45,
   },
-  modalSaveButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 15,
-  },
+  modalSaveButtonText: { color: "#FFFFFF", fontWeight: "600", fontSize: 14 },
 });

@@ -1,3 +1,4 @@
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import SearchInput from "../components/SearchInput";
@@ -168,7 +169,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   searchWrap: { marginBottom: 16 },
-  emptyWrap: { alignItems: "center", paddingHorizontal: 20, paddingVertical: 40 },
+  emptyWrap: { alignItems: "center", paddingHorizontal: 20, paddingVertical: 40 , ...EMPTY_LAYOUT },
   emptyIconWrap: {
     width: 64,
     height: 64,
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
     backgroundColor: `${PRIMARY}14`,
     alignItems: "center",
     justifyContent: "center",
-  },
-  emptyTitle: { marginTop: 14, fontSize: 17, fontWeight: "800", color: "#0F172A", textAlign: "center" },
-  emptyText: { marginTop: 8, fontSize: 13, color: "#64748B", textAlign: "center", lineHeight: 21 },
+   ...EMPTY_LAYOUT },
+  emptyTitle: { marginTop: 14, fontSize: 17, fontWeight: "800", color: "#0F172A", textAlign: "center" , ...EMPTY_TITLE },
+  emptyText: { marginTop: 8, fontSize: 13, color: "#64748B", textAlign: "center", lineHeight: 21 , ...EMPTY_DESCRIPTION },
 });

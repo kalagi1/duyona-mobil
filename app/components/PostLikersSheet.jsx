@@ -1,15 +1,9 @@
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarWithFallback from "./AvatarWithFallback";
 import { API_CONFIG } from "../src/config/api";
@@ -123,8 +117,8 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: "68%",
     backgroundColor: "#fff",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 20,
@@ -151,7 +145,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#9ca3af",
     marginTop: 18,
-  },
+   ...EMPTY_DESCRIPTION },
   userRow: {
     flexDirection: "row",
     alignItems: "center",

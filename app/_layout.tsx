@@ -1,23 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack, usePathname } from "expo-router";
-import {
-  Alert,
-  Animated,
-  AppState,
-  BackHandler,
-  Modal,
-  NativeModules,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  ToastAndroid,
-  TouchableOpacity,
-  View,
-  ActivityIndicator,
-} from "react-native";
+import { Animated, AppState, BackHandler, NativeModules, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { Alert } from "./src/lib/feedback/store";
+import Modal from "./components/AppModal";
 import { useFonts } from "expo-font";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -30,7 +16,8 @@ import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import { registerGlobals } from "@livekit/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import AndroidAlertBridge from "./components/AndroidAlertBridge";
+import GlobalCreateButton from "./components/GlobalCreateButton";
+import FeedbackHost from "./components/FeedbackHost";
 import LiveRoomExperience from "./components/LiveRoomExperience";
 import {
   getRouteFromNotification,
@@ -64,7 +51,6 @@ import {
 } from "./src/services/queryOptions";
 import {
   initializeRevenueCat,
-  setCachedRevenueCatPremiumState,
   syncRevenueCatUser,
 } from "./src/services/revenueCatService";
 
@@ -75,6 +61,7 @@ if (Platform.OS !== "web") {
   registerGlobals();
 }
 
+SplashScreen.setOptions({ duration: 250, fade: true });
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -127,7 +114,7 @@ function RootLayoutContent() {
         return false;
       }
       lastBackPressRef.current = now;
-      ToastAndroid.show("Çıkmak için tekrar geri tuşuna basın", ToastAndroid.SHORT);
+      Alert.alert("", "Çıkmak için tekrar geri tuşuna basın");
       return true;
     };
 
@@ -206,11 +193,6 @@ function RootLayoutContent() {
         }),
       );
       if (!data || typeof data !== "object") return;
-      const hasBackendPremium =
-        Boolean(data?.is_premium) &&
-        (!data?.premium_until ||
-          new Date(data.premium_until).getTime() > Date.now());
-      await setCachedRevenueCatPremiumState(hasBackendPremium).catch(() => {});
       await AsyncStorage.setItem("user", JSON.stringify(data));
       queryClient.setQueryData(profileQueryOptions().queryKey, data);
       await queryClient
@@ -786,13 +768,17 @@ function RootLayoutContent() {
           <Stack.Screen name="psychologist" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{ headerShown: false }} />
           <Stack.Screen name="post" options={{ headerShown: false }} />
-          <Stack.Screen name="messages" options={{ headerShown: false }} />
+          <Stack.Screen name="messages" options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }} />
+          <Stack.Screen name="report" options={{ headerShown: false, presentation: "card" }} />
           <Stack.Screen name="notifications" options={{ headerShown: false }} />
           <Stack.Screen
             name="complaints/detail"
             options={{ headerShown: false }}
           />
         </Stack>
+        {["/home", "/profile"].includes(pathname) ? (
+          <GlobalCreateButton key={pathname} requireAuth />
+        ) : null}
         {isOffline ? (
           <View
             pointerEvents="none"
@@ -832,7 +818,7 @@ function RootLayoutContent() {
         <Modal
           visible={!!plannedRoomPrompt}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={() => setPlannedRoomPrompt(null)}
         >
           <View style={styles.plannedPromptOverlay}>
@@ -841,6 +827,7 @@ function RootLayoutContent() {
               onPress={() => setPlannedRoomPrompt(null)}
             />
             <View style={styles.plannedPromptCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <Text style={styles.plannedPromptTitle}>
                 {plannedRoomPrompt?.title || "Sohbet odasına 5 dakika kaldı"}
               </Text>
@@ -869,7 +856,7 @@ function RootLayoutContent() {
         <Modal
           visible={!!roomClosedNotice}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={dismissRoomClosedNotice}
         >
           <View style={styles.plannedPromptOverlay}>
@@ -878,6 +865,7 @@ function RootLayoutContent() {
               onPress={dismissRoomClosedNotice}
             />
             <View style={styles.plannedPromptCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <View style={styles.roomClosedIconWrap}>
                 <Ionicons name="warning-outline" size={26} color="#A34A38" />
               </View>
@@ -902,7 +890,7 @@ function RootLayoutContent() {
         <Modal
           visible={ratingSuccessVisible}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={() => setRatingSuccessVisible(false)}
         >
           <View style={styles.celebrationOverlay}>
@@ -935,6 +923,7 @@ function RootLayoutContent() {
               />
             ))}
             <View style={styles.celebrationCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <Text style={styles.celebrationEmoji}>🎉</Text>
               <Text style={styles.celebrationTitle}>Randevunuz tamamlandı</Text>
               <Text style={styles.celebrationSubtitle}>
@@ -949,7 +938,7 @@ function RootLayoutContent() {
             </View>
           </View>
         </Modal>
-        <AndroidAlertBridge />
+        <FeedbackHost />
         <GlobalRoomSessionLayer />
       </GestureHandlerRootView>
     </>
@@ -1227,26 +1216,30 @@ const styles = StyleSheet.create({
   plannedPromptOverlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 1200,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 22,
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0, backgroundColor: "rgba(15,23,42,0.28)",
   },
   plannedPromptBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(15,23,42,0.34)",
+    backgroundColor: "transparent",
   },
   plannedPromptCard: {
     width: "100%",
-    maxWidth: 360,
-    borderRadius: 24,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingVertical: 22,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 22,
-    elevation: 16,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
   plannedPromptTitle: {
     color: "#1F2937",
@@ -1307,10 +1300,12 @@ const styles = StyleSheet.create({
   },
   celebrationOverlay: {
     flex: 1,
-    backgroundColor: "rgba(17,24,39,0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0,
   },
   confettiPiece: {
     position: "absolute",
@@ -1321,18 +1316,20 @@ const styles = StyleSheet.create({
   },
   celebrationCard: {
     width: "100%",
-    maxWidth: 320,
-    borderRadius: 28,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#fff",
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 22,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0,
     shadowRadius: 22,
-    elevation: 12,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0,
   },
   celebrationEmoji: {
     fontSize: 40,

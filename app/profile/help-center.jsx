@@ -1,3 +1,4 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -50,7 +51,7 @@ const FAQ = [
   {
     soru: "Uygunsuz içerik veya kullanıcıyı nasıl bildiririm?",
     cevap:
-      "Her gönderi, yorum ve profil üzerinde bulunan üç nokta menüsünden Şikayet Et, Engelle ve Gizle seçeneklerini kullanabilirsin. Güvenlik ekibimiz gelen bildirimleri öncelikli inceler ve en geç 24 saat içinde aksiyon alır.",
+      "Her gönderi, yorum ve profil üzerinde bulunan üç nokta menüsünden Bildir, Engelle ve Gizle seçeneklerini kullanabilirsin. Güvenlik ekibimiz gelen bildirimleri öncelikli inceler ve en geç 24 saat içinde aksiyon alır.",
   },
 ];
 
@@ -102,7 +103,7 @@ export default function HelpCenterScreen() {
   }, [query]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Yardım Merkezi"
@@ -224,7 +225,7 @@ export default function HelpCenterScreen() {
                   Uygunsuz içerikleri akıştan anında kaldırmak için gönderi menüsündeki{" "}
                   <Text style={styles.safetyStrong}>Gizle</Text>, kullanıcıyı tamamen kesmek için{" "}
                   <Text style={styles.safetyStrong}>Engelle</Text>, inceleme başlatmak için{" "}
-                  <Text style={styles.safetyStrong}>Şikayet Et</Text> seçeneklerini kullanabilirsin.
+                  <Text style={styles.safetyStrong}>Bildir</Text> seçeneklerini kullanabilirsin.
                 </Text>
                 <Text style={styles.safetyText}>
                   Moderasyon talepleri en geç 24 saat içinde incelenir. Ek destek için{" "}
@@ -580,7 +581,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: "#EEF2F7",
-  },
+   ...EMPTY_LAYOUT },
   faqList: {
     gap: 8,
   },

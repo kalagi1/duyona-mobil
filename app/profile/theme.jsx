@@ -1,3 +1,4 @@
+import { setFeedAppearance } from "../src/theme/feedAppearance";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -22,13 +23,13 @@ export default function ThemeScreen() {
 
   const choose = async (value) => {
     setSelected(value);
-    await AsyncStorage.setItem(KEY, value);
+    await setFeedAppearance(value);
   };
 
   const darkModeEnabled = selected === "Koyu";
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Görünüm"

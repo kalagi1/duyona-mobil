@@ -1,3 +1,4 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
@@ -19,8 +20,8 @@ const FAVORITE_MANAGERS_KEY = "@duyona_favorite_managers";
 const getInitials = (name = "") => {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "MY";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase("tr-TR");
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr-TR");
 };
 
 const AVATAR_COLORS = ["#8B5CF6", "#0EA5E9", "#F59E0B", "#EC4899", "#22C55E"];
@@ -62,7 +63,7 @@ export default function FavoriteManagersScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Favori Masa Yöneticileri"
@@ -246,12 +247,12 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     padding: 10,
-  },
+   ...EMPTY_LAYOUT },
   emptyState: {
     paddingVertical: 28,
     paddingHorizontal: 14,
-  },
+   ...EMPTY_LAYOUT },
   emptyStateIcon: {
     backgroundColor: `${PRIMARY}12`,
-  },
+   ...EMPTY_LAYOUT },
 });

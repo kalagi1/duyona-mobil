@@ -1,5 +1,7 @@
+import { formContainerStyle } from "../src/theme/formInput";
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SettingsPage, SectionCard, sharedStyles } from "./_settingsShared";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
@@ -62,7 +64,7 @@ export default function EarningsScreen() {
 
       <SectionCard style={styles.formCard}>
         <Text style={sharedStyles.label}>IBAN</Text>
-        <View style={styles.inputWrap}>
+        <View style={formContainerStyle(styles.inputWrap)}>
           <TextInput
             value={iban}
             onChangeText={(value) => setIban(normalizeIban(value))}

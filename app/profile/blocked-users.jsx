@@ -1,17 +1,9 @@
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Animated,
-  Image,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppButton from "../components/AppButton";
 import AppHeader from "../components/AppHeader";
@@ -137,7 +129,7 @@ export default function BlockedUsersScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Engellenen Kişiler"
@@ -330,14 +322,14 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     padding: 10,
-  },
+   ...EMPTY_LAYOUT },
   emptyState: {
     paddingVertical: 28,
     paddingHorizontal: 14,
-  },
+   ...EMPTY_LAYOUT },
   emptyStateIcon: {
     backgroundColor: `${PRIMARY}12`,
-  },
+   ...EMPTY_LAYOUT },
   skeletonBlock: {
     backgroundColor: "#E9EDF3",
     borderRadius: 12,

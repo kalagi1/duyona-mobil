@@ -1,15 +1,10 @@
+import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AppButton from "../components/AppButton";
@@ -86,7 +81,7 @@ export default function AccountScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.headerShell}>
         <AppHeader title="E-posta ve Şifre" showBack onBackPress={() => router.back()} />
       </View>
@@ -111,7 +106,7 @@ export default function AccountScreen() {
           </View>
 
           <View style={styles.currentBox}>
-            <Text style={styles.currentLabel}>Şu an kayıtlı</Text>
+            <TurkishUppercaseText style={styles.currentLabel}>Şu an kayıtlı</TurkishUppercaseText>
             <Text style={styles.currentValue}>{email || "E-posta eklenmedi"}</Text>
           </View>
 
@@ -197,7 +192,7 @@ function Field({
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
-        style={styles.input}
+        style={formFieldStyle(styles.input, false)}
       />
     </View>
   );
@@ -207,7 +202,7 @@ function PasswordField({ label, value, onChangeText, visible, setVisible }) {
   return (
     <View style={styles.fieldGroup}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={styles.passwordWrap}>
+      <View style={formContainerStyle(styles.passwordWrap)}>
         <TextInput
           value={value}
           onChangeText={onChangeText}

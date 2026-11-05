@@ -1,3 +1,12 @@
+import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
+import { formFieldStyle } from "../src/theme/formInput";
+import { storyFrameLayout, STORY_EXPORT_SIZE } from "../src/lib/storyLayout";
+import { resolvePhotoSelection, resolvePhotoWithTimeout } from "../src/lib/photoSelection";
+import SearchInput from "../components/SearchInput";
+import AppHeader from "../components/AppHeader";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
+import MenuBottomSheet from "../components/MenuBottomSheet";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -19,25 +28,9 @@ import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Animated,
-  Dimensions,
-  FlatList,
-  Image,
-  Keyboard,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  View,
-} from "react-native";
+import { useWindowDimensions, ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import ViewShot from "react-native-view-shot";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import StoryCanvasEditor from "../../Story/StoryCanvasEditor";
@@ -343,6 +336,9 @@ const buildOptimisticStoryGroup = (existingGroup, currentUser, createdStory) => 
 
 export default function PostCreateScreen() {
   const insets = useSafeAreaInsets();
+  const storyWindow = useWindowDimensions();
+  const [storyViewport, setStoryViewport] = useState(null);
+  const storyFrame = storyFrameLayout(storyViewport?.width || storyWindow.width, storyViewport?.height || storyWindow.height, insets);
   const params = useLocalSearchParams();
   const shareType = String(params?.share_type || "post");
   const isStoryMode = shareType === "story";
@@ -468,8 +464,8 @@ export default function PostCreateScreen() {
   const [audioPreviewPlaying, setAudioPreviewPlaying] = useState(false);
   const [waveLevels, setWaveLevels] = useState([18, 26, 34, 24, 32, 22, 28, 36, 20]);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const [galleryAssets, setGalleryAssets] = useState([]);
-  const [galleryDenied, setGalleryDenied] = useState(false);
+  const [pickingPhotos, setPickingPhotos] = useState(false);
+  const pickingPhotosRef = useRef(false);
   const waveTickRef = useRef(0);
   const [storyTextEditorOpen, setStoryTextEditorOpen] = useState(false);
   const [storyAudience, setStoryAudience] = useState("public");
@@ -507,6 +503,112 @@ export default function PostCreateScreen() {
   const tagEditorScrollRef = useRef(null);
   const fileCacheDirectory =
     Reflect.get(FileSystem, "cacheDirectory") || Reflect.get(FileSystem, "documentDirectory") || null;
+
+  const normalizeImageUpload = useCallback(async (asset, fallbackPrefix = "image") => {
+    const originalUri = String(asset?.uri || "");
+    if (!originalUri) return null;
+
+    const originalName =
+      String(asset?.fileName || asset?.filename || asset?.name || "")
+        .split("/")
+        .pop()
+        ?.split("?")[0] || "";
+    const lowerUri = originalUri.toLowerCase();
+    const lowerName = originalName.toLowerCase();
+    const inferredExt = lowerName.endsWith(".png") || lowerUri.endsWith(".png")
+      ? "png"
+      : lowerName.endsWith(".webp") || lowerUri.endsWith(".webp")
+        ? "webp"
+        : lowerName.endsWith(".heic") || lowerUri.endsWith(".heic")
+          ? "heic"
+          : lowerName.endsWith(".heif") || lowerUri.endsWith(".heif")
+            ? "heif"
+        : "jpg";
+    const safeName =
+      originalName || originalUri.split("/").pop()?.split("?")[0] || `${fallbackPrefix}-${Date.now()}.${inferredExt}`;
+
+    let uploadUri = originalUri;
+    const needsLocalCopy =
+      Platform.OS === "ios" &&
+      (lowerUri.startsWith("ph://") ||
+        lowerUri.startsWith("ph-upload://") ||
+        lowerUri.startsWith("assets-library://"));
+
+    if (needsLocalCopy && fileCacheDirectory) {
+      const targetUri = `${fileCacheDirectory}${fallbackPrefix}-${Date.now()}-${safeName}`;
+      try {
+        await resolvePhotoWithTimeout(() => FileSystem.copyAsync({ from: originalUri, to: targetUri }));
+        uploadUri = targetUri;
+      } catch {
+        uploadUri = originalUri;
+      }
+    }
+
+    return {
+      uri: uploadUri,
+      name: safeName,
+      type:
+        inferredExt === "png"
+          ? "image/png"
+          : inferredExt === "webp"
+            ? "image/webp"
+            : inferredExt === "heic"
+              ? "image/heic"
+              : inferredExt === "heif"
+                ? "image/heif"
+            : "image/jpeg",
+    };
+  }, [fileCacheDirectory]);
+
+  const resolveImageAsset = useCallback(async (asset, fallbackPrefix = "image") => {
+    if (!asset) return null;
+
+    const rawAssetId = asset?.assetId || asset?.id;
+    const assetId = rawAssetId ? String(rawAssetId) : "";
+    let assetUri = String(asset?.uri || "");
+    const lowerUri = assetUri.toLowerCase();
+    const needsLibraryResolve =
+      Platform.OS === "ios" &&
+      assetId &&
+      (lowerUri.startsWith("ph://") ||
+        lowerUri.startsWith("ph-upload://") ||
+        lowerUri.startsWith("assets-library://"));
+
+    if (needsLibraryResolve) {
+      try {
+        const info = await resolvePhotoWithTimeout(() => MediaLibrary.getAssetInfoAsync(assetId));
+        assetUri = String(info?.localUri || info?.uri || assetUri);
+      } catch {
+        // ignore and keep original uri
+      }
+    }
+
+    const upload = await normalizeImageUpload(
+      {
+        uri: assetUri,
+        fileName: asset?.fileName || asset?.filename || "",
+        filename: asset?.filename || asset?.fileName || "",
+        name: asset?.name || asset?.fileName || asset?.filename || "",
+      },
+      fallbackPrefix
+    );
+    if (!upload?.uri) return null;
+    if (/^(ph|ph-upload|assets-library):\/\//i.test(upload.uri)) {
+      throw new Error("Fotoğrafın yerel dosyası alınamadı. Fotoğrafı cihazına indirip tekrar seç.");
+    }
+
+    return {
+      id: assetId || String(upload.uri),
+      uri: upload.uri,
+      fileName: String(asset?.fileName || asset?.filename || upload?.name || ""),
+      filename: String(asset?.filename || asset?.fileName || upload?.name || ""),
+      scale: Number(asset?.scale || 1) || 1,
+      translateX: Number(asset?.translateX || 0) || 0,
+      translateY: Number(asset?.translateY || 0) || 0,
+      rotation: Number(asset?.rotation || 0) || 0,
+    };
+  }, [normalizeImageUpload]);
+
 
   const buildCompactStoryMetadata = (overlayTexts, audience) => {
     const compact = {
@@ -1012,6 +1114,7 @@ export default function PostCreateScreen() {
   }, [assets, getAssetTagKey, tagEditorIndex]);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       if (isStoryMode && draftId && loadedDraftIdRef.current !== draftId) {
         const draft = await getStoryDraftById(draftId);
@@ -1052,17 +1155,18 @@ export default function PostCreateScreen() {
       const collected = [];
 
       if (selectedAssetsParam.length) {
-        const selected = await Promise.all(
-          selectedAssetsParam
-            .filter((a) => a?.uri)
-            .map((a, idx) => resolveImageAsset({ id: a.id, uri: a.uri }, `selected-${idx}`))
+        const { selected, failedCount } = await resolvePhotoSelection(
+          selectedAssetsParam.filter((a) => a?.uri),
+          (a, idx) => resolveImageAsset(a, `selected-${idx}`)
         );
-        collected.push(...selected.filter((a) => a?.uri));
+        if (cancelled) return;
+        collected.push(...selected);
+        if (failedCount) Alert.alert("Bazı fotoğraflar alınamadı", `${failedCount} fotoğraf açılamadı. Galeriden yeniden seçebilirsin.`);
       } else if (ids.length) {
         const selected = await Promise.all(
           ids.map(async (id) => {
             try {
-              const info = await MediaLibrary.getAssetInfoAsync(id);
+              const info = await resolvePhotoWithTimeout(() => MediaLibrary.getAssetInfoAsync(id));
               return resolveImageAsset({ id, uri: info?.localUri || info?.uri }, `library-${id}`);
             } catch {
               return null;
@@ -1082,8 +1186,11 @@ export default function PostCreateScreen() {
         }
       }
 
-      setAssets(collected);
-    })();
+      if (!cancelled) setAssets(collected);
+    })().catch(() => {
+      if (!cancelled) Alert.alert("Fotoğraf açılamadı", "Fotoğrafı galeriden yeniden seçebilirsin.");
+    });
+    return () => { cancelled = true; };
   }, [cameraUri, draftId, ids, isStoryMode, resolveImageAsset, selectedAssetsParam]);
 
   const loadMutualUsers = useCallback(async () => {
@@ -1194,18 +1301,36 @@ export default function PostCreateScreen() {
     setPostUserTags((prev) => prev.filter((item) => item.id !== tagId));
   }, []);
 
-  const toggleGalleryAsset = async (asset) => {
-    const key = String(asset?.id || asset?.uri || "");
-    if (!key) return;
-    const alreadySelected = assets.some((x) => String(x?.id || x?.uri || "") === key);
-    if (alreadySelected) {
-      setAssets((prev) => prev.filter((x) => String(x?.id || x?.uri || "") !== key));
-      return;
+  const pickPostPhotos = async () => {
+    if (pickingPhotosRef.current) return;
+    pickingPhotosRef.current = true;
+    setPickingPhotos(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: true,
+        orderedSelection: true,
+        quality: 1,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      });
+      if (result.canceled) return;
+      const { selected, failedCount } = await resolvePhotoSelection(result.assets || [], (asset) =>
+        resolveImageAsset({ ...asset, fileName: asset.uri.split("/").pop() || asset.fileName }, "selected")
+      );
+      if (failedCount) Alert.alert("Bazı fotoğraflar alınamadı", `${failedCount} fotoğraf açılamadı. iCloud'daki fotoğrafı cihazına indirip tekrar seçebilirsin.`);
+      setAssets((prev) => {
+        const next = [...prev];
+        for (const asset of selected) {
+          if (asset?.uri && !next.some((item) => item.id === asset.id || item.uri === asset.uri)) next.push(asset);
+        }
+        return next;
+      });
+    } catch {
+      Alert.alert("Galeri açılamadı", "Fotoğraf seçici açılamadı. Lütfen tekrar dene.");
+    } finally {
+      pickingPhotosRef.current = false;
+      setPickingPhotos(false);
     }
-
-    const resolved = await resolveImageAsset(asset, `gallery-${key}`);
-    if (!resolved?.uri) return;
-    setAssets((prev) => [...prev, resolved]);
   };
 
   const pickMusic = async () => {
@@ -1314,107 +1439,6 @@ export default function PostCreateScreen() {
     };
   };
 
-  const normalizeImageUpload = useCallback(async (asset, fallbackPrefix = "image") => {
-    const originalUri = String(asset?.uri || "");
-    if (!originalUri) return null;
-
-    const originalName =
-      String(asset?.fileName || asset?.filename || asset?.name || "")
-        .split("/")
-        .pop()
-        ?.split("?")[0] || "";
-    const lowerUri = originalUri.toLowerCase();
-    const lowerName = originalName.toLowerCase();
-    const inferredExt = lowerName.endsWith(".png") || lowerUri.endsWith(".png")
-      ? "png"
-      : lowerName.endsWith(".webp") || lowerUri.endsWith(".webp")
-        ? "webp"
-        : lowerName.endsWith(".heic") || lowerUri.endsWith(".heic")
-          ? "heic"
-          : lowerName.endsWith(".heif") || lowerUri.endsWith(".heif")
-            ? "heif"
-        : "jpg";
-    const safeName =
-      originalName || originalUri.split("/").pop()?.split("?")[0] || `${fallbackPrefix}-${Date.now()}.${inferredExt}`;
-
-    let uploadUri = originalUri;
-    const needsLocalCopy =
-      Platform.OS === "ios" &&
-      (lowerUri.startsWith("ph://") ||
-        lowerUri.startsWith("ph-upload://") ||
-        lowerUri.startsWith("assets-library://"));
-
-    if (needsLocalCopy && fileCacheDirectory) {
-      const targetUri = `${fileCacheDirectory}${fallbackPrefix}-${Date.now()}-${safeName}`;
-      try {
-        await FileSystem.copyAsync({ from: originalUri, to: targetUri });
-        uploadUri = targetUri;
-      } catch {
-        uploadUri = originalUri;
-      }
-    }
-
-    return {
-      uri: uploadUri,
-      name: safeName,
-      type:
-        inferredExt === "png"
-          ? "image/png"
-          : inferredExt === "webp"
-            ? "image/webp"
-            : inferredExt === "heic"
-              ? "image/heic"
-              : inferredExt === "heif"
-                ? "image/heif"
-            : "image/jpeg",
-    };
-  }, [fileCacheDirectory]);
-
-  const resolveImageAsset = useCallback(async (asset, fallbackPrefix = "image") => {
-    if (!asset) return null;
-
-    const rawAssetId = asset?.assetId || asset?.id;
-    const assetId = rawAssetId ? String(rawAssetId) : "";
-    let assetUri = String(asset?.uri || "");
-    const lowerUri = assetUri.toLowerCase();
-    const needsLibraryResolve =
-      Platform.OS === "ios" &&
-      assetId &&
-      (lowerUri.startsWith("ph://") ||
-        lowerUri.startsWith("ph-upload://") ||
-        lowerUri.startsWith("assets-library://"));
-
-    if (needsLibraryResolve) {
-      try {
-        const info = await MediaLibrary.getAssetInfoAsync(assetId);
-        assetUri = String(info?.localUri || info?.uri || assetUri);
-      } catch {
-        // ignore and keep original uri
-      }
-    }
-
-    const upload = await normalizeImageUpload(
-      {
-        uri: assetUri,
-        fileName: asset?.fileName || asset?.filename || "",
-        filename: asset?.filename || asset?.fileName || "",
-        name: asset?.name || asset?.fileName || asset?.filename || "",
-      },
-      fallbackPrefix
-    );
-    if (!upload?.uri) return null;
-
-    return {
-      id: assetId || String(upload.uri),
-      uri: upload.uri,
-      fileName: String(asset?.fileName || asset?.filename || upload?.name || ""),
-      filename: String(asset?.filename || asset?.fileName || upload?.name || ""),
-      scale: Number(asset?.scale || 1) || 1,
-      translateX: Number(asset?.translateX || 0) || 0,
-      translateY: Number(asset?.translateY || 0) || 0,
-      rotation: Number(asset?.rotation || 0) || 0,
-    };
-  }, [normalizeImageUpload]);
 
   const updateWaveFromMeter = (meteringValue) => {
     const tick = waveTickRef.current + 1;
@@ -1495,43 +1519,6 @@ export default function PostCreateScreen() {
     };
   }, []);
 
-  useEffect(() => {
-    if (isStoryMode || isTextOnlyMode) return;
-    let mounted = true;
-    (async () => {
-      try {
-        const perm = await MediaLibrary.requestPermissionsAsync();
-        if (!mounted) return;
-        if (!perm?.granted) {
-          setGalleryDenied(true);
-          setGalleryAssets([]);
-          return;
-        }
-        setGalleryDenied(false);
-        const res = await MediaLibrary.getAssetsAsync({
-          mediaType: [MediaLibrary.MediaType.photo],
-          first: 120,
-          sortBy: [MediaLibrary.SortBy.creationTime],
-        });
-        if (!mounted) return;
-        const next = (Array.isArray(res?.assets) ? res.assets : [])
-          .filter((asset) => asset?.uri)
-          .map((asset) => ({
-            id: String(asset?.id || asset?.assetId || asset?.uri || ""),
-            uri: String(asset?.uri || ""),
-            fileName: String(asset?.filename || asset?.fileName || ""),
-            filename: String(asset?.filename || asset?.fileName || ""),
-          }));
-        setGalleryAssets(next);
-      } catch {
-        if (!mounted) return;
-        setGalleryAssets([]);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, [isStoryMode, isTextOnlyMode]);
 
   useEffect(() => {
     if (!isStoryMode) return;
@@ -1766,13 +1753,13 @@ export default function PostCreateScreen() {
         }
 
         const capturedStoryUri = await storyCanvasShotRef.current?.capture?.({
+          ...STORY_EXPORT_SIZE,
           format: "jpg",
           quality: 0.92,
           result: "tmpfile",
         });
-        const storyAsset = capturedStoryUri
-          ? { uri: capturedStoryUri, fileName: `story-${Date.now()}.jpg` }
-          : assets[0];
+        if (!capturedStoryUri) throw new Error("Hikâye önizlemesi kaydedilemedi. Lütfen tekrar dene.");
+        const storyAsset = { uri: capturedStoryUri, fileName: `story-${Date.now()}.jpg` };
         const storyUpload = await normalizeImageUpload(storyAsset, "story");
         const storyUri = storyUpload?.uri;
         if (!storyUri || !storyUpload) return;
@@ -2120,11 +2107,9 @@ export default function PostCreateScreen() {
   }, [currentUser?.avatar_url, currentUser?.profile_image, currentUser?.profile_photo]);
   const currentUserLabel =
     currentUser?.full_name || currentUser?.name || currentUser?.username || "Kullanıcı";
-  const storyBottomDockHeight = Math.max(insets.bottom + 54, 62);
-  const storyCanvasTopOffset = Math.max(insets.top + 6, 18);
-  const storyCanvasBottomGap = 8;
   const storyDeleteZoneBottomOffset = Math.max(insets.bottom + STORY_DELETE_ZONE_BOTTOM_GAP, 18);
   const storyToolbarItems = [
+    ...(storyHasGrid ? [{ key: "grid", icon: "grid-outline", label: "Kolaj düzeni", active: storyGridOpen, onPress: () => setStoryGridOpen(true) }] : []),
     {
       key: "text",
       icon: "text-outline",
@@ -2152,21 +2137,11 @@ export default function PostCreateScreen() {
     <RootWrapper
       style={[styles.container, isStoryMode && styles.storyScreenContainer]}
       {...rootWrapperProps}
+      onLayout={isStoryMode ? ({ nativeEvent: { layout } }) => setStoryViewport(previous => previous?.width === layout.width && previous?.height === layout.height ? previous : layout) : undefined}
     >
-      {isStoryMode ? <StatusBar style="light" backgroundColor="#000000" translucent={false} /> : null}
+      {isStoryMode ? <StatusBar style="light" backgroundColor="#000000" translucent /> : null}
       {!isStoryMode ? (
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons
-              name={isTextOnlyMode ? "chevron-back" : "close"}
-              size={isTextOnlyMode ? 22 : 30}
-              color="#111827"
-            />
-          </TouchableOpacity>
-          <Text style={styles.topTitle}>
-            {isTextOnlyMode ? activeTextCategoryUi.screenTitle : "Yeni Gönderi"}
-          </Text>
-          {isTextOnlyMode ? (
+        <AppHeader title={isTextOnlyMode ? activeTextCategoryUi.screenTitle : "Yeni Gönderi"} showBack onBackPress={() => router.back()} rightContent={<>{isTextOnlyMode ? (
             textCategory === "book" ? (
               <View style={styles.topBarSpacer} />
             ) : (
@@ -2183,8 +2158,7 @@ export default function PostCreateScreen() {
                 {sending ? "Paylaşılıyor" : "Paylaş"}
               </Text>
             </TouchableOpacity>
-          )}
-        </View>
+          )}</>} />
       ) : null}
 
       <ScrollView
@@ -2192,8 +2166,9 @@ export default function PostCreateScreen() {
           styles.content,
           isStoryMode && styles.contentStoryMode,
           isStoryMode && !storyHasMedia && styles.storyEmptyContent,
-          isStoryMode && { minHeight: SCREEN.height - insets.top - insets.bottom },
+          isStoryMode && { minHeight: 0, height: storyViewport?.height || storyWindow.height },
         ]}
+        contentInsetAdjustmentBehavior={isStoryMode ? "never" : "automatic"}
         scrollEnabled={!isStoryMode}
       >
         {isStoryMode ? (
@@ -2206,8 +2181,7 @@ export default function PostCreateScreen() {
             style={[
               styles.storyEditorStage,
               {
-                paddingHorizontal: 6,
-                paddingBottom: storyBottomDockHeight + storyCanvasBottomGap,
+                paddingHorizontal: 0,
               },
             ]}
           >
@@ -2215,8 +2189,8 @@ export default function PostCreateScreen() {
               style={[
                 styles.storyComposerWrap,
                 {
-                  top: storyCanvasTopOffset,
-                  bottom: storyBottomDockHeight + storyCanvasBottomGap,
+                  ...storyFrame,
+                  right: undefined,
                   marginBottom: 0,
                 },
               ]}
@@ -2229,7 +2203,7 @@ export default function PostCreateScreen() {
             <ViewShot
               ref={storyCanvasShotRef}
               style={styles.storyCanvasShot}
-              options={{ format: "jpg", quality: 0.92, result: "tmpfile" }}
+              options={{ format: "jpg", quality: 0.92, result: "tmpfile", ...STORY_EXPORT_SIZE }}
             >
               <View style={styles.storyCanvasSurface} collapsable={false}>
                 {storyHasGrid ? (
@@ -2273,7 +2247,7 @@ export default function PostCreateScreen() {
                         </View>
                       );
                     })}
-                    <View style={styles.storyComposerOverlay} />
+                    <View pointerEvents="none" style={styles.storyComposerOverlay} />
                   </View>
                 ) : storyHasMedia ? (
                   <>
@@ -2287,7 +2261,7 @@ export default function PostCreateScreen() {
                       initialRotation={Number(storyMediaTransform.rotation || 0)}
                       onTransformCommit={setStoryMediaTransform}
                     />
-                    <View style={styles.storyComposerOverlay} />
+                    <View pointerEvents="none" style={styles.storyComposerOverlay} />
                   </>
                 ) : (
                   <View style={styles.storyComposerFallback}>
@@ -2473,11 +2447,8 @@ export default function PostCreateScreen() {
                           setActiveStoryTextId(null);
                         }
                       }}
-                      screen={{ width: SCREEN.width, height: SCREEN.height }}
-                      editBounds={{
-                        top: storyCanvasTopOffset,
-                        bottom: SCREEN.height - storyBottomDockHeight,
-                      }}
+                      screen={{ width: storyFrame.width, height: storyFrame.height }}
+                      editBounds={{ top: 0, bottom: storyFrame.height }}
                     />
                   );
                 })}
@@ -2494,10 +2465,8 @@ export default function PostCreateScreen() {
               </View>
             </ViewShot>
 
-            <View style={styles.storyComposerTopRow}>
-              <TouchableOpacity style={styles.storyRoundBtn} onPress={() => router.back()}>
-                <Ionicons name="close" size={26} color="#fff" />
-              </TouchableOpacity>
+            <View pointerEvents="box-none" style={styles.storyComposerTopRow}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Geri" style={styles.storyTopMiniBtn} onPress={() => router.back()}><Ionicons name="chevron-back" size={26} color="#fff" /></TouchableOpacity>
               {storyDrawMode ? (
                 <View style={styles.storyTopDrawActions}>
                   <TouchableOpacity
@@ -2526,14 +2495,16 @@ export default function PostCreateScreen() {
 
             {!storyDrawMode ? (
               <View
+                pointerEvents="box-none"
                 style={[
                   styles.storyRightRail,
-                  { top: storyCanvasTopOffset + 14, right: 14 },
+                  { top: 14, right: 14 },
                 ]}
               >
                 {storyToolbarItems.map((item) => (
                   <TouchableOpacity
                     key={item.key}
+                    accessibilityRole="button" accessibilityLabel={item.label}
                     style={[styles.storyToolPill, item.active && styles.storyToolPillActive]}
                     activeOpacity={0.88}
                     onPress={item.onPress}
@@ -2621,7 +2592,7 @@ export default function PostCreateScreen() {
               {!storyDrawMode ? (
                 <View style={styles.storyBottomActionRow}>
                   <TouchableOpacity
-                    style={styles.storyAudienceSelectBtn}
+                    style={[styles.storyAudienceSelectBtn, storyAudience === "close_friends" && { backgroundColor: CLOSE_FRIENDS.primary, borderColor: CLOSE_FRIENDS.border }]}
                     activeOpacity={0.9}
                     onPress={() => {
                       if (storyAudience === "public") {
@@ -2648,7 +2619,7 @@ export default function PostCreateScreen() {
 
                   <TouchableOpacity
                     style={[styles.storyShareArrow, (!canSubmit || sending) && storyHasMedia ? { opacity: 0.5 } : null]}
-                    onPress={storyHasMedia ? submitPost : () => router.push("/post/story-camera")}
+                    onPress={storyHasMedia ? submitPost : () => router.push("/story/create")}
                     disabled={storyHasMedia ? !canSubmit || sending : false}
                   >
                     <Ionicons name="share-outline" size={19} color="#fff" />
@@ -2858,7 +2829,7 @@ export default function PostCreateScreen() {
                             <Ionicons name="search" size={17} color="#9ca3af" />
                           ) : null}
                           <TextInput
-                            style={[styles.fieldInput, { flex: 1 }]}
+                            style={formFieldStyle([styles.fieldInput, { flex: 1 }], false)}
                             placeholder={
                               textCategory === "poem"
                                 ? "Şiir başlığı"
@@ -2926,7 +2897,7 @@ export default function PostCreateScreen() {
                             {textCategory === "poem" ? "Yazar" : "Yazar"}
                           </Text>
                           <TextInput
-                            style={styles.fieldInput}
+                            style={formFieldStyle(styles.fieldInput, false)}
                             placeholder={
                               textCategory === "poem" ? "Kimin şiiri?" : "Yazar adı"
                             }
@@ -3536,13 +3507,8 @@ export default function PostCreateScreen() {
             <View style={styles.postQuickActionsRow}>
               <TouchableOpacity
                 style={styles.postQuickActionCard}
-                onPress={() =>
-                  router.push(
-                    shareType === "story"
-                      ? "/post/story-camera"
-                      : { pathname: "/post/select", params: { share_type: shareType } }
-                  )
-                }
+                onPress={pickPostPhotos}
+                disabled={pickingPhotos}
               >
                 <View style={styles.postQuickActionIcon}>
                   <Ionicons name="images-outline" size={20} color={PRIMARY} />
@@ -3550,7 +3516,7 @@ export default function PostCreateScreen() {
                 <View style={styles.postQuickActionCopy}>
                   <Text style={styles.postQuickActionTitle}>Medya ekle</Text>
                   <Text style={styles.postQuickActionSub}>
-                    {assets.length ? `${assets.length} secili` : "Foto veya video sec"}
+                    {assets.length ? `${assets.length} seçili` : "Galeriden fotoğraf seç"}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -3578,8 +3544,13 @@ export default function PostCreateScreen() {
                 {assets.map((a, idx) => {
                   const order = selectedOrderById[String(a?.id || a?.uri || idx)] || idx + 1;
                   return (
-                    <TouchableOpacity key={String(a?.id || a?.uri || idx)} style={styles.postSelectedCard}>
+                    <TouchableOpacity key={String(a?.id || a?.uri || idx)} style={styles.postSelectedCard}
+                      accessibilityLabel={`Seçili fotoğraf ${idx + 1}, kaldır`}
+                      onPress={() => setAssets((prev) => prev.filter((_, index) => index !== idx))}>
                       <Image source={{ uri: a.uri }} style={styles.postSelectedImg} />
+                      <View style={{ position: "absolute", bottom: 5, right: 5, borderRadius: 12, padding: 3, backgroundColor: "rgba(0,0,0,0.6)" }}>
+                        <Ionicons name="close" size={16} color="#fff" />
+                      </View>
                       <View style={styles.postSelectedBadge}>
                         <Text style={styles.postSelectedBadgeText}>{order}</Text>
                       </View>
@@ -3589,51 +3560,13 @@ export default function PostCreateScreen() {
               </ScrollView>
             ) : null}
 
-            <TouchableOpacity style={styles.postTagRow}>
+            <TouchableOpacity style={styles.postTagRow} onPress={pickPostPhotos} disabled={pickingPhotos}>
               <View style={styles.postTagLeft}>
-                <Ionicons name="albums-outline" size={20} color={PRIMARY} />
-                <Text style={styles.postTagText}>Galeri</Text>
+                <Ionicons name="images-outline" size={20} color={PRIMARY} />
+                <Text style={styles.postTagText}>Galeriden fotoğraf seç</Text>
               </View>
-              <Text style={styles.postTagCount}>{galleryAssets.length || 0} oge</Text>
+              {pickingPhotos ? <ActivityIndicator color={PRIMARY} /> : <Ionicons name="chevron-forward" size={20} color={PRIMARY} />}
             </TouchableOpacity>
-
-            <View style={styles.postGalleryWrap}>
-              <View style={styles.postGalleryHeader}>
-                <Text style={styles.postGalleryTitle}>GALERİ</Text>
-                <View style={styles.postGalleryFilter}>
-                  <Text style={styles.postGalleryFilterText}>Son Kullanılanlar</Text>
-                  <Ionicons name="chevron-down" size={14} color={PRIMARY} />
-                </View>
-              </View>
-
-              {galleryDenied ? (
-                <Text style={styles.postGalleryDenied}>Galeri izni verilmedi.</Text>
-              ) : (
-                <View style={styles.postGrid}>
-                  {(galleryAssets || []).map((item) => {
-                    const key = String(item?.id || item?.uri || "");
-                    const order = selectedOrderById[key];
-                    return (
-                      <TouchableOpacity
-                        key={key}
-                        style={[styles.postGridItem, order ? styles.postGridItemSelected : null]}
-                        activeOpacity={0.85}
-                        onPress={() => toggleGalleryAsset(item)}
-                      >
-                        <Image source={{ uri: item.uri }} style={styles.postGridImage} />
-                        {order ? (
-                          <View style={styles.postGridBadge}>
-                            <Text style={styles.postGridBadgeText}>{order}</Text>
-                          </View>
-                        ) : (
-                          <View style={styles.postGridUnselectedCircle} />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -3653,7 +3586,7 @@ export default function PostCreateScreen() {
         </View>
       ) : null}
 
-      <Modal transparent visible={privacyOpen} animationType="fade" onRequestClose={() => setPrivacyOpen(false)}>
+      <Modal transparent visible={privacyOpen} animationType="slide" onRequestClose={() => setPrivacyOpen(false)}>
         <TouchableWithoutFeedback onPress={() => setPrivacyOpen(false)}>
           <View style={styles.privacyOverlay}>
             <SafeAreaView edges={["bottom"]} style={styles.bottomSheetSafeArea}>
@@ -3682,7 +3615,7 @@ export default function PostCreateScreen() {
       <Modal
         transparent
         visible={anonymousPromptVisible}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setAnonymousPromptVisible(false)}
       >
         <TouchableWithoutFeedback onPress={() => setAnonymousPromptVisible(false)}>
@@ -3842,20 +3775,14 @@ export default function PostCreateScreen() {
                         <View style={styles.optionsHandle} />
                         <Text style={styles.tagPickerTitle}>Kişi Seç</Text>
                         <Text style={styles.tagPickerSub}>Sadece karşılıklı takipte olduğun kişiler listelenir.</Text>
-                        <View style={styles.tagPickerSearchWrap}>
-                          <Ionicons name="search-outline" size={18} color="#94A3B8" />
-                          <TextInput
-                            value={mutualUsersQuery}
-                            onChangeText={(value) => {
-                              setMutualUsersQuery(value);
-                              setMutualUsersVisibleCount(10);
-                            }}
-                            placeholder="İsim veya kullanıcı adı ara"
-                            placeholderTextColor="#94A3B8"
-                            style={styles.tagPickerSearchInput}
-                            autoCapitalize="none"
-                          />
-                        </View>
+                        <SearchInput
+                          value={mutualUsersQuery}
+                          onChangeText={(value) => {
+                            setMutualUsersQuery(value);
+                            setMutualUsersVisibleCount(10);
+                          }}
+                          placeholder="İsim veya kullanıcı adı ara"
+                        />
 
                         {mutualUsersLoading ? (
                           <ActivityIndicator style={{ marginVertical: 32 }} color={PRIMARY} />
@@ -3922,9 +3849,9 @@ export default function PostCreateScreen() {
       <Modal
         transparent
         visible={storyLocationOpen}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setStoryLocationOpen(false)}
-      >
+       avoidKeyboard>
         <TouchableWithoutFeedback onPress={() => setStoryLocationOpen(false)}>
           <View style={styles.privacyOverlay}>
             <TouchableWithoutFeedback onPress={() => {}}>
@@ -3937,7 +3864,7 @@ export default function PostCreateScreen() {
                     onChangeText={setStoryLocationDraft}
                     placeholder="Konum adı gir"
                     placeholderTextColor="#94a3b8"
-                    style={styles.storyLocationInput}
+                    style={formFieldStyle(styles.storyLocationInput, false)}
                   />
                   <View style={styles.storyLocationPresetWrap}>
                     {["Nişantaşı", "Kadıköy", "Bebek", "Moda", "Galataport"].map((item) => (
@@ -3964,7 +3891,7 @@ export default function PostCreateScreen() {
       <Modal
         transparent
         visible={storyGridOpen}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setStoryGridOpen(false)}
       >
         <TouchableWithoutFeedback onPress={() => setStoryGridOpen(false)}>
@@ -4018,16 +3945,7 @@ export default function PostCreateScreen() {
         </TouchableWithoutFeedback>
       </Modal>
 
-      <Modal
-        transparent
-        visible={optionsOpen}
-        animationType="fade"
-        onRequestClose={() => setOptionsOpen(false)}
-      >
-        <TouchableWithoutFeedback onPress={() => setOptionsOpen(false)}>
-          <View style={styles.centerOptionsOverlay}>
-            <TouchableWithoutFeedback onPress={() => {}}>
-              <View style={styles.centerOptionsCard}>
+      <MenuBottomSheet visible={optionsOpen} onClose={() => setOptionsOpen(false)}>
                   <Text style={styles.centerOptionsTitle}>Seçenekler</Text>
 
                   <TouchableOpacity style={styles.optionItem} onPress={saveDraft}>
@@ -4063,11 +3981,7 @@ export default function PostCreateScreen() {
                   <TouchableOpacity style={styles.centerOptionsCloseBtn} onPress={() => setOptionsOpen(false)}>
                     <Text style={styles.centerOptionsCloseText}>Vazgeç</Text>
                   </TouchableOpacity>
-                </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+                </MenuBottomSheet>
 
       <StoryTextEditorModal
         visible={storyTextEditorOpen}
@@ -4485,14 +4399,9 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 12,
   },
-  tagEditorHeaderBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  tagEditorHeaderBtn: { ...HEADER_BUTTON_SHAPE,
     backgroundColor: "rgba(255,255,255,0.12)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    },
   tagEditorHeaderCopy: {
     flex: 1,
   },
@@ -4621,8 +4530,8 @@ const styles = StyleSheet.create({
   },
   tagPickerSheet: {
     backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 8,
@@ -4642,38 +4551,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
   },
-  tagPickerSearchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    height: 48,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  tagPickerSearchInput: {
-    flex: 1,
-    color: "#0F172A",
-    fontSize: 14,
-  },
   tagPickerEmpty: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 36,
     gap: 8,
-  },
+   ...EMPTY_LAYOUT },
   tagPickerEmptyTitle: {
     color: "#0F172A",
     fontSize: 15,
     fontWeight: "800",
-  },
+   ...EMPTY_TITLE },
   tagPickerEmptySub: {
     color: "#64748B",
     fontSize: 13,
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   tagPickerListContent: {
     paddingTop: 12,
     paddingBottom: 10,
@@ -4735,7 +4628,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     position: "relative",
   },
-  storyEmptyContent: { justifyContent: "center" },
+  storyEmptyContent: { justifyContent: "center" , ...EMPTY_LAYOUT },
   storyComposerWrap: {
     position: "absolute",
     left: 0,
@@ -4744,33 +4637,33 @@ const styles = StyleSheet.create({
     minHeight: 0,
     marginTop: 0,
     marginHorizontal: 0,
-    borderRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderRadius: 24,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     overflow: "hidden",
     backgroundColor: "#0a0f18",
   },
   storyCanvasShot: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
     overflow: "hidden",
   },
   storyCanvasSurface: {
     flex: 1,
     backgroundColor: "#000000",
-    borderRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
     overflow: "hidden",
   },
   storyGridCanvas: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "#0a0f18",
-    borderRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
     overflow: "hidden",
   },
   storyGridCell: {
@@ -4792,15 +4685,15 @@ const styles = StyleSheet.create({
   },
   storyModuleCanvas: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 28,
+    borderRadius: 0,
     overflow: "hidden",
   },
   storyComposerOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(5, 8, 13, 0.24)",
-    borderRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    backgroundColor: "transparent",
+    borderRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
   },
   storyComposerFallback: {
     ...StyleSheet.absoluteFill,
@@ -4867,16 +4760,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  storyTopMiniBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+  storyTopMiniBtn: { ...HEADER_BUTTON_SHAPE,
+    width: 44, height: 44, borderRadius: 22,
     backgroundColor: "rgba(32,24,20,0.58)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.05)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    },
   storyTopDoneBtn: {
     minWidth: 66,
     height: 40,
@@ -5303,7 +5192,7 @@ const styles = StyleSheet.create({
     color: "#64748b",
     fontSize: 13,
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   storyGridPickerList: {
     marginTop: 14,
     flexDirection: "row",
@@ -6459,15 +6348,15 @@ const styles = StyleSheet.create({
   },
   privacyCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingVertical: 8,
     paddingHorizontal: 14,
   },
   anonymousPromptCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 18,
@@ -6553,36 +6442,34 @@ const styles = StyleSheet.create({
   },
   centerOptionsOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.32)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 22,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   centerOptionsCard: {
     width: "100%",
-    maxWidth: 340,
-    borderRadius: 26,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 14,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
     shadowColor: "#000",
-    shadowOpacity: 0.16,
+    shadowOpacity: 0,
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 12 },
-    elevation: 10,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0,
   },
-  centerOptionsTitle: {
-    textAlign: "center",
-    color: "#0F172A",
-    fontSize: 17,
-    fontWeight: "800",
-    marginBottom: 14,
-  },
+  centerOptionsTitle: { fontSize: 18, fontWeight: "800", color: "#111827", marginBottom: 10 },
   optionsSheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 20,
@@ -6603,18 +6490,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2.2,
     marginBottom: 14,
   },
-  optionItem: {
-    height: 86,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#eeded9",
-    backgroundColor: "#fff",
-    marginBottom: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    gap: 12,
-  },
+  optionItem: { minHeight: 48, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
   optionItemIcon: {
     width: 52,
     height: 52,
@@ -6623,12 +6499,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  optionItemText: {
-    flex: 1,
-    color: "#0f172a",
-    fontSize: 18,
-    fontWeight: "500",
-  },
+  optionItemText: { fontSize: 15, fontWeight: "600", color: "#111827", flex: 1 },
   cancelBtn: {
     marginTop: 8,
     height: 70,
@@ -6642,14 +6513,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "500",
   },
-  centerOptionsCloseBtn: {
-    marginTop: 4,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  centerOptionsCloseBtn: { minHeight: 48, justifyContent: "center", marginTop: 6 },
   centerOptionsCloseText: {
     color: "#334155",
     fontSize: 15,

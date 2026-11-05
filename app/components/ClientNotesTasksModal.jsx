@@ -1,6 +1,8 @@
+import AppHeader from "./AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Modal from "./AppModal";
 
 const PRIMARY = "#A34A38";
 
@@ -11,12 +13,7 @@ export default function ClientNotesTasksModal({ visible, onClose, client }) {
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <View style={styles.header}>
-            <Text style={styles.title}>{client.name || "Danışan"}</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={20} color="#666" />
-            </TouchableOpacity>
-          </View>
+          <AppHeader title={client.name || "Danışan"} showBack onBackPress={onClose} />
 
           <TouchableOpacity
             style={styles.primaryButton}
@@ -51,8 +48,8 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: 16,
     maxHeight: "85%",
   },

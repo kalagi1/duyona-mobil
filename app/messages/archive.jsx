@@ -1,21 +1,14 @@
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import MenuBottomSheet from "../components/MenuBottomSheet";
+import ArchivedRow from "../components/MessageConversationRow";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   deleteConversation,
@@ -34,8 +27,8 @@ const getInitials = (name) => {
     .replace(/Dr\.\s*|Psk\.\s*/gi, "")
     .trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  return (parts[0]?.[0] || "K").toUpperCase();
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr-TR");
+  return (parts[0]?.[0] || "K").toLocaleUpperCase("tr-TR");
 };
 
 const inferConversationType = (item) => {
@@ -57,60 +50,6 @@ const avatarColorFor = (type, index) => {
   return palette[index % palette.length];
 };
 
-function ArchivedRow({ item, index, pinned, onPress, onLongPress }) {
-  const unread = Number(item?.unreadCount || 0) > 0;
-  const type = inferConversationType(item);
-  const avatarColor = avatarColorFor(type, index + 2);
-
-  return (
-    <TouchableOpacity activeOpacity={0.55} onPress={onPress} onLongPress={onLongPress} delayLongPress={400} style={styles.row}>
-      <View style={styles.rowAvatarBox}>
-        {item?.participant?.avatar_url ? (
-          <Image source={{ uri: item.participant.avatar_url }} style={styles.rowAvatarImage} />
-        ) : (
-          <View style={[styles.rowAvatarFallback, { backgroundColor: avatarColor }]}>
-            {type === "destek" ? (
-              <MaterialIcons name="support-agent" size={25} color="#fff" />
-            ) : (
-              <Text style={styles.rowAvatarInitials}>{getInitials(item?.participant?.name)}</Text>
-            )}
-          </View>
-        )}
-        {item?.isOnline ? <View style={styles.rowOnlineDot} /> : null}
-      </View>
-
-      <View style={styles.rowBody}>
-        <View style={styles.rowTop}>
-          <Text style={styles.rowName} numberOfLines={1}>
-            {item?.participant?.name || "Kullanıcı"}
-          </Text>
-          <View style={styles.rowTopMeta}>
-            {pinned ? <MaterialIcons name="push-pin" size={12} color="#9CA3AF" /> : null}
-            <Text style={[styles.rowTime, unread && styles.rowTimeUnread]}>
-              {formatMessageTime(item?.lastMessageAt)}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.rowBottom}>
-          {type === "psikolog" && !unread ? (
-            <MaterialIcons name="done-all" size={14} color="#9CA3AF" style={{ marginRight: 4 }} />
-          ) : null}
-          <Text style={[styles.rowPreview, unread && styles.rowPreviewUnread]} numberOfLines={1}>
-            {item?.lastMessage || "Sohbet"}
-          </Text>
-          {unread ? (
-            <View style={styles.rowUnreadBadge}>
-              <Text style={styles.rowUnreadBadgeText}>{Number(item.unreadCount || 0)}</Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-
-      <MaterialIcons name="chevron-right" size={18} color="#D1D5DB" style={{ marginLeft: 4 }} />
-    </TouchableOpacity>
-  );
-}
 
 export default function ArchivedConversationsScreen() {
   const insets = useSafeAreaInsets();
@@ -213,6 +152,7 @@ export default function ArchivedConversationsScreen() {
         pathname: "/messages/chat",
         params: {
           conversationId: String(item.id),
+          isGroup: item.isGroup ? "1" : "0",
           targetUserId: String(item.participant.id),
           targetName: String(item.participant.name || "Kullanıcı"),
           targetAvatar: String(item.participant.avatar_url || item.participant.profile_image || ""),
@@ -227,7 +167,7 @@ export default function ArchivedConversationsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <View style={styles.container}>
-        <AppHeader title="Sohbet Arşivi" showBack onBackPress={() => router.back()} />
+        <AppHeader title="Sohbet Arşivi" showBack onBackPress={() => router.dismissTo("/messages")} />
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
@@ -257,7 +197,7 @@ export default function ArchivedConversationsScreen() {
               <>
                 <View style={styles.sectionHeader}>
                   <MaterialIcons name="archive" size={13} color="#9CA3AF" />
-                  <Text style={styles.sectionHeaderText}>Arşivlenmiş Sohbetler</Text>
+                  <TurkishUppercaseText style={styles.sectionHeaderText}>Arşivlenmiş Sohbetler</TurkishUppercaseText>
                 </View>
                 {archivedConversations.map((item, index) => (
                   <ArchivedRow
@@ -274,72 +214,59 @@ export default function ArchivedConversationsScreen() {
           </ScrollView>
         )}
 
-        <Modal
+        <MenuBottomSheet
           visible={!!longPressConversation}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setLongPressConversation(null)}
+          onClose={() => setLongPressConversation(null)}
+          showCancel
         >
-          <View style={styles.longPressOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setLongPressConversation(null)}
-            />
-            <Pressable style={[styles.longPressSheet, { paddingBottom: Math.max(insets.bottom, 20) }]} onPress={() => {}}>
-              <View style={styles.sheetHandleWrap}>
-                <View style={styles.sheetHandle} />
+          {longPressConversation ? (
+            <View style={styles.longPressHeader}>
+              <View
+                style={[
+                  styles.longPressAvatar,
+                  {
+                    backgroundColor: avatarColorFor(
+                      inferConversationType(longPressConversation),
+                      0
+                    ),
+                  },
+                ]}
+              >
+                {longPressConversation?.participant?.avatar_url ? (
+                  <Image source={{ uri: longPressConversation.participant.avatar_url }} style={styles.longPressAvatarImage} />
+                ) : inferConversationType(longPressConversation) === "destek" ? (
+                  <MaterialIcons name="support-agent" size={22} color="#fff" />
+                ) : (
+                  <Text style={styles.longPressAvatarInitials}>
+                    {getInitials(longPressConversation?.participant?.name)}
+                  </Text>
+                )}
               </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.longPressName}>{longPressConversation?.participant?.name || "Kullanıcı"}</Text>
+                <Text style={styles.longPressPreview} numberOfLines={1}>
+                  {longPressConversation?.lastMessage || "Sohbet"}
+                </Text>
+              </View>
+            </View>
+          ) : null}
 
-              {longPressConversation ? (
-                <View style={styles.longPressHeader}>
-                  <View
-                    style={[
-                      styles.longPressAvatar,
-                      {
-                        backgroundColor: avatarColorFor(
-                          inferConversationType(longPressConversation),
-                          0
-                        ),
-                      },
-                    ]}
-                  >
-                    {longPressConversation?.participant?.avatar_url ? (
-                      <Image source={{ uri: longPressConversation.participant.avatar_url }} style={styles.longPressAvatarImage} />
-                    ) : inferConversationType(longPressConversation) === "destek" ? (
-                      <MaterialIcons name="support-agent" size={22} color="#fff" />
-                    ) : (
-                      <Text style={styles.longPressAvatarInitials}>
-                        {getInitials(longPressConversation?.participant?.name)}
-                      </Text>
-                    )}
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.longPressName}>{longPressConversation?.participant?.name || "Kullanıcı"}</Text>
-                    <Text style={styles.longPressPreview} numberOfLines={1}>
-                      {longPressConversation?.lastMessage || "Sohbet"}
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
+          <TouchableOpacity
+            onPress={() => unarchiveConversation(longPressConversation?.id)}
+            style={styles.longPressAction}
+          >
+            <MaterialIcons name="unarchive" size={20} color="#6B7280" />
+            <Text style={styles.longPressActionText}>Arşivden Çıkar</Text>
+          </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={() => unarchiveConversation(longPressConversation?.id)}
-                style={styles.longPressAction}
-              >
-                <MaterialIcons name="unarchive" size={20} color="#6B7280" />
-                <Text style={styles.longPressActionText}>Arşivden Çıkar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => deleteOneConversation(longPressConversation?.id)}
-                style={styles.longPressAction}
-              >
-                <MaterialIcons name="delete-outline" size={20} color="#EF4444" />
-                <Text style={[styles.longPressActionText, { color: "#EF4444" }]}>Sil</Text>
-              </TouchableOpacity>
-            </Pressable>
-          </View>
-        </Modal>
+          <TouchableOpacity
+            onPress={() => deleteOneConversation(longPressConversation?.id)}
+            style={styles.longPressAction}
+          >
+            <MaterialIcons name="delete-outline" size={20} color="#EF4444" />
+            <Text style={[styles.longPressActionText, { color: "#EF4444" }]}>Sil</Text>
+          </TouchableOpacity>
+        </MenuBottomSheet>
       </View>
     </SafeAreaView>
   );
@@ -459,7 +386,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   rowUnreadBadgeText: { color: "#fff", fontSize: 11, fontWeight: "800" },
-  emptyBox: { alignItems: "center", paddingTop: 80 },
+  emptyBox: { alignItems: "center", paddingTop: 80 , ...EMPTY_LAYOUT },
   emptyIconBox: {
     width: 72,
     height: 72,
@@ -468,36 +395,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
-  },
-  emptyTitle: { color: "#6B7280", fontSize: 16, fontWeight: "600" },
+   ...EMPTY_LAYOUT },
+  emptyTitle: { color: "#6B7280", fontSize: 16, fontWeight: "600" , ...EMPTY_TITLE },
   emptySub: {
     color: "#9CA3AF",
     fontSize: 13,
     marginTop: 4,
     textAlign: "center",
     paddingHorizontal: 24,
-  },
-  longPressOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
-  longPressSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-  },
-  sheetHandleWrap: {
-    alignItems: "center",
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  sheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#E5E7EB",
-  },
+   ...EMPTY_DESCRIPTION },
   longPressHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -519,10 +425,12 @@ const styles = StyleSheet.create({
   longPressName: { fontSize: 16, fontWeight: "700", color: "#1F2937" },
   longPressPreview: { fontSize: 12, color: "#9CA3AF", marginTop: 1 },
   longPressAction: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 20,
     paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#F0F1F4",
     gap: 12,
   },
   longPressActionText: {

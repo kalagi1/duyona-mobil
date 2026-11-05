@@ -1,10 +1,11 @@
+import AppHeader from "../AppHeader";
+import { HEADER_BUTTON_SHAPE } from "../../src/theme/header";
+import TurkishUppercaseText from "../TurkishUppercaseText";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity, Dimensions, Animated,
-  StatusBar, Modal, Easing, Vibration,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Animated, StatusBar, Easing, Vibration } from "react-native";
+import Modal from "../AppModal";
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, createAudioPlayer, RecordingPresets, type AudioPlayer } from 'expo-audio';
 import { onPlaybackStatus } from '../../src/lib/audioCompat';
@@ -842,6 +843,7 @@ function AnimatedModal({ visible, children }: { visible: boolean; children: Reac
         <Animated.View style={[sty.modalCard, {
           transform: [{ scale: sc }, { perspective: 800 }, { rotateX: rotY.interpolate({ inputRange: [0, 15], outputRange: ['0deg', '15deg'] }) }],
         }]}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
           {children}
         </Animated.View>
       </Animated.View>
@@ -1952,7 +1954,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   // ─── MENÜ ───
   if (mode === 'menu') {
     return (
-      <SafeAreaView style={sty.safeArea} edges={['top', 'bottom']}>
+      <SafeAreaView style={sty.safeArea} edges={["top"]}>
         <View style={sty.menuBg}>
           {/* Gün doğuşu overlay — gradient + dağlar + zemin */}
           <Animated.View style={{
@@ -1978,13 +1980,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
 
           {/* Menü UI — fade out */}
           <Animated.View style={{ flex: 1, opacity: menuFadeAnim }}>
-            <View style={sty.menuHeader}>
-              <TouchableOpacity onPress={onBack} style={sty.backBtn}>
-                <MaterialIcons name="arrow-back" size={26} color="#fff" />
-              </TouchableOpacity>
-              <Text style={sty.menuTitle}>Son Yaprak</Text>
-              <View style={{ width: 40 }} />
-            </View>
+            <AppHeader style={{ marginHorizontal: -20 }} title="Son Yaprak" showBack onBackPress={onBack} />
 
             <FadeInCard delay={0}>
               <View style={sty.menuLeafWrap}>
@@ -1996,15 +1992,15 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
             <FadeInCard delay={120} style={sty.statsRow}>
               <View style={sty.statBox}>
                 <Text style={sty.statNum}>{stats.bestCycles}</Text>
-                <Text style={sty.statLabel}>En İyi Döngü</Text>
+                <TurkishUppercaseText style={sty.statLabel}>En İyi Döngü</TurkishUppercaseText>
               </View>
               <View style={sty.statBox}>
                 <Text style={sty.statNum}>{stats.totalSessions}</Text>
-                <Text style={sty.statLabel}>Seans</Text>
+                <TurkishUppercaseText style={sty.statLabel}>Seans</TurkishUppercaseText>
               </View>
               <View style={sty.statBox}>
                 <Text style={sty.statNum}>{formatTime(stats.totalBreathTime)}</Text>
-                <Text style={sty.statLabel}>Toplam</Text>
+                <TurkishUppercaseText style={sty.statLabel}>Toplam</TurkishUppercaseText>
               </View>
             </FadeInCard>
 
@@ -2065,7 +2061,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
 
   // ─── OYUN EKRANI ───
   return (
-    <SafeAreaView style={sty.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={sty.safeArea} edges={["top"]}>
       <Animated.View style={[sty.gameBg, { opacity: gameScreenOpacity }]}>
         {/* Gökyüzü gradient */}
         <LinearGradient
@@ -2184,11 +2180,11 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
         <View style={sty.goStatsRow}>
           <View style={sty.goStatBox}>
             <Text style={sty.goStatNum}>{cycleCount}</Text>
-            <Text style={sty.goStatLabel}>Döngü</Text>
+            <TurkishUppercaseText style={sty.goStatLabel}>Döngü</TurkishUppercaseText>
           </View>
           <View style={sty.goStatBox}>
             <Text style={sty.goStatNum}>{formatTime(timer)}</Text>
-            <Text style={sty.goStatLabel}>Süre</Text>
+            <TurkishUppercaseText style={sty.goStatLabel}>Süre</TurkishUppercaseText>
           </View>
         </View>
         {cycleCount > 0 && cycleCount >= stats.bestCycles && (
@@ -2230,7 +2226,7 @@ const sty = StyleSheet.create({
   menuBg: { flex: 1, backgroundColor: BG_TOP, paddingHorizontal: 20 },
   menuHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
   menuTitle: { fontSize: 24, fontWeight: '900', color: '#fff', letterSpacing: 1 },
-  backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  backBtn: { ...HEADER_BUTTON_SHAPE,  backgroundColor: 'rgba(255,255,255,0.08)', },
   menuLeafWrap: { alignItems: 'center', marginTop: 16, marginBottom: 16 },
   menuSubtitle: { color: '#94a3b8', fontSize: 14, marginTop: 12, fontWeight: '500' },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16, gap: 8 },
@@ -2259,8 +2255,12 @@ const sty = StyleSheet.create({
   phaseHint: { position: 'absolute', bottom: H - GROUND_Y + 40, left: 0, right: 0, alignItems: 'center' },
   phaseHintText: { fontSize: 13, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center' },
-  modalCard: { backgroundColor: '#1a1932', borderRadius: 26, padding: 30, alignItems: 'center', width: W - 52, maxWidth: 380, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.28)", justifyContent: "flex-end", alignItems: "stretch" ,
+    padding: 0, paddingHorizontal: 0, paddingBottom: 0,
+  },
+  modalCard: { backgroundColor: '#1a1932', borderRadius: 0, padding: 30, alignItems: 'center', width: "100%", maxWidth: 560, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' ,
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
+  },
   modalTitle: { fontSize: 22, fontWeight: '900', color: '#fff', marginBottom: 6 },
   modalDesc: { fontSize: 14, color: '#94a3b8', textAlign: 'center', lineHeight: 22, marginBottom: 14 },
   modalBtnPrimary: { flexDirection: 'row', alignItems: 'center', backgroundColor: LEAF_CLR, paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14, width: '100%', justifyContent: 'center', marginBottom: 8 },

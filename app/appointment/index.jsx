@@ -1,3 +1,6 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -5,22 +8,8 @@ import { useRoute } from "../src/lib/safeNavigation";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Animated,
-  Image,
-  Modal,
-  PanResponder,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Animated, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import PsychologistHomeworkPanel from "../components/PsychologistHomeworkPanel";
@@ -332,7 +321,7 @@ export default function PsychologistScreen() {
       .slice(0, 2)
       .map((part) => part[0])
       .join("")
-      .toUpperCase() || "PS";
+      .toLocaleUpperCase("tr-TR") || "PS";
 
   const openFilterModal = () => {
     filterSheetTranslateY.setValue(0);
@@ -780,7 +769,7 @@ export default function PsychologistScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["left", "right", "bottom"]}>
+    <SafeAreaView style={styles.container} edges={["left","right"]}>
       <StatusBar
         style="dark"
         backgroundColor={BG_COLOR}
@@ -1162,7 +1151,7 @@ export default function PsychologistScreen() {
             </>
           ) : (
             <>
-           
+
 
               <View style={styles.offerStepperCard}>
                 <Text style={styles.offerStepperCaption}>Adım {offerStep + 1} / {offerStepCount}</Text>
@@ -1221,7 +1210,7 @@ export default function PsychologistScreen() {
                     <Text style={styles.offerSectionHint}>Kendini rahat hissettiğin kadarını paylaşman yeterli.</Text>
                     <TextInput
                       placeholder="Ne hissediyorsun? Ne zamandır bu sorunu yaşıyorsun? Daha önce terapi aldın mı?"
-                      style={[styles.input, styles.textarea, styles.offerTextarea]}
+                      style={formFieldStyle([styles.input, styles.textarea, styles.offerTextarea], true)}
                       placeholderTextColor="#94A3B8"
                       value={complaintDesc}
                       onChangeText={setComplaintDesc}
@@ -1262,7 +1251,7 @@ export default function PsychologistScreen() {
                       <TextInput
                         placeholder="Kaç seans?"
                         placeholderTextColor="#94A3B8"
-                        style={styles.budgetInput}
+                        style={formFieldStyle(styles.budgetInput, false)}
                         keyboardType="number-pad"
                         value={offerSessionCount}
                         onChangeText={(value) => setOfferSessionCount(value.replace(/[^0-9]/g, "").slice(0, 2))}
@@ -1476,7 +1465,7 @@ export default function PsychologistScreen() {
                   onPress={() => setSelectedDate(day)}
                 >
                   <Text style={[styles.dayLabel, active && styles.dayLabelActive]}>
-                    {day.toLocaleDateString("tr-TR", { weekday: "short" }).toUpperCase()}
+                    {day.toLocaleDateString("tr-TR", { weekday: "short" }).toLocaleUpperCase("tr-TR")}
                   </Text>
                   <Text style={[styles.dayNumber, active && styles.dayNumberActive]}>
                     {day.getDate()}
@@ -1515,7 +1504,7 @@ export default function PsychologistScreen() {
 
           {hasTasks ? (
             <View style={styles.taskSectionHeader}>
-              <Text style={styles.taskSectionEyebrow}>Görev Listesi</Text>
+              <TurkishUppercaseText style={styles.taskSectionEyebrow}>Görev Listesi</TurkishUppercaseText>
               <TouchableOpacity
                 onPress={() => setTaskGrouping((prev) => (prev === "liste" ? "psikolog" : "liste"))}
                 style={[
@@ -1578,7 +1567,7 @@ export default function PsychologistScreen() {
       <Modal
         visible={filterModalVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={closeFilterModal}
       >
         <View style={styles.filterModalBackdrop}>
@@ -1641,7 +1630,7 @@ export default function PsychologistScreen() {
                   ios_backgroundColor="#E2E8F0"
                 />
               </TouchableOpacity>
-              
+
               <View style={styles.filterSection}>
                 <Text style={styles.filterSectionTitle}>Minimum Puan</Text>
                 <View style={styles.filterRatingRow}>
@@ -1750,11 +1739,12 @@ export default function PsychologistScreen() {
       <Modal
         visible={reminderModalVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={closeTaskReminderModal}
       >
         <View style={styles.reminderModalBackdrop}>
           <View style={styles.reminderModalCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             {(() => {
               const derivedMode = reminderTask ? getTaskReminderMode(reminderTask) : "daily";
               const timeValue = new Date(2026, 0, 1, reminderHour, reminderMinute, 0);
@@ -1859,7 +1849,7 @@ export default function PsychologistScreen() {
       <Modal
         visible={cancelOfferConfirmVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setCancelOfferConfirmVisible(false)}
       >
         <TouchableOpacity
@@ -2063,8 +2053,8 @@ const styles = StyleSheet.create({
   },
   filterModalCard: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: 18,
     paddingHorizontal: 18,
     paddingBottom: 24,
@@ -3119,7 +3109,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#EEF2F6",
     alignItems: "center",
-  },
+   ...EMPTY_LAYOUT },
   tasksEmptyIconWrap: {
     width: 48,
     height: 48,
@@ -3128,19 +3118,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
-  },
+   ...EMPTY_LAYOUT },
   tasksEmptyTitle: {
     fontSize: 15,
     fontWeight: "800",
     color: "#1F2937",
-  },
+   ...EMPTY_TITLE },
   tasksEmptyText: {
     marginTop: 6,
     fontSize: 12,
     lineHeight: 18,
     color: "#8A93A5",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   taskSectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -3410,15 +3400,19 @@ const styles = StyleSheet.create({
   },
   reminderModalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-    justifyContent: "center",
-    padding: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    justifyContent: "flex-end",
+    padding: 0,
+
+    paddingHorizontal: 0, paddingBottom: 0, alignItems: "stretch",
   },
   reminderModalCard: {
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     padding: 20,
     ...softShadow,
+
+    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   reminderModalHeader: {
     flexDirection: "row",
@@ -3555,20 +3549,24 @@ const styles = StyleSheet.create({
   },
   confirmOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.38)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   confirmCard: {
     width: "100%",
-    maxWidth: 360,
+    maxWidth: 560,
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    borderRadius: 0,
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   confirmIconWrap: {
     width: 52,
@@ -3628,5 +3626,5 @@ const styles = StyleSheet.create({
     marginTop: 24,
     color: "#8A93A5",
     fontSize: 13,
-  },
+   ...EMPTY_DESCRIPTION },
 });

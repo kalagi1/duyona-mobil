@@ -1,17 +1,9 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import AppHeader from "./AppHeader";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Dimensions,
-  Keyboard,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Dimensions, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getAblyClient } from "../src/services/ablyClient";
 
@@ -115,13 +107,7 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
         >
           <View style={styles.handle} />
 
-          <View style={styles.header}>
-            <View style={styles.headerSpacer} />
-            <Text style={styles.title}>Anket Oluştur</Text>
-            <TouchableOpacity style={styles.closeBtn} onPress={() => closeModel(false)}>
-              <MaterialIcons name="close" size={22} color="#7A7A7A" />
-            </TouchableOpacity>
-          </View>
+          <AppHeader title="Anket Oluştur" showBack onBackPress={() => closeModel(false)} />
           <View style={styles.divider} />
 
           <View style={styles.infoChip}>
@@ -141,7 +127,7 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
               onChangeText={setQuestion}
               placeholder="Anket sorusunu yazın..."
               placeholderTextColor="#94A3B8"
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
             />
 
             <Text style={styles.label}>Seçenekler</Text>
@@ -155,7 +141,7 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
                   onChangeText={(value) => updateOption(index, value)}
                   placeholder={`Seçenek ${index + 1}`}
                   placeholderTextColor="#94A3B8"
-                  style={styles.optionInput}
+                  style={formFieldStyle(styles.optionInput, false)}
                 />
                 {options.length > 2 ? (
                   <TouchableOpacity onPress={() => removeOption(index)}>
@@ -215,8 +201,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: "#fff",
-    borderTopLeftRadius: 34,
-    borderTopRightRadius: 34,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: 10,
     paddingBottom: 0,
     minHeight: 320,

@@ -1,17 +1,13 @@
+import { formFieldStyle } from "../../src/theme/formInput";
+import AppHeader from "../../components/AppHeader";
+import { HEADER_BUTTON_SHAPE } from "../../src/theme/header";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getAblyClient } from "../../src/services/ablyClient";
 
@@ -227,17 +223,11 @@ export default function ScrabbleRoomScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top", "bottom"]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: topBarBg }]} edges={["top"]}>
       <StatusBar style={statusStyle} backgroundColor={topBarBg} translucent={false} />
       <View style={styles.container}>
 
-      <View style={styles.header}>
-        <TouchableOpacity onPress={leaveRoom}>
-          <Ionicons name="chevron-back" size={22} color={PRIMARY} />
-        </TouchableOpacity>
-        <Text style={styles.title} numberOfLines={1}>{roomMeta?.name || roomNameParam}</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <AppHeader title={roomMeta?.name || roomNameParam} showBack onBackPress={leaveRoom} />
 
       <View style={styles.playersCard}>
         <Text style={styles.playersTitle}>Odadaki Oyuncular ({players.length})</Text>
@@ -276,7 +266,7 @@ export default function ScrabbleRoomScreen() {
             onChangeText={setInput}
             placeholder="Mesaj yaz"
             placeholderTextColor="#9ca3af"
-            style={styles.input}
+            style={formFieldStyle(styles.input, false)}
           />
           <TouchableOpacity style={styles.sendBtn} onPress={sendMessage}>
             <Ionicons name="send" size={15} color="#fff" />

@@ -1,3 +1,5 @@
+import { formContainerStyle } from "../src/theme/formInput";
+import AuthBrandIntro from "../components/auth/AuthBrandIntro";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
@@ -5,10 +7,8 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   findNodeHandle,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -43,7 +43,7 @@ const TERMS_MODAL_CONTENT = `İşbu Kullanım Koşulları, Duyona platformunun k
 2. Kullanıcı; gönderi, yorum, hikaye, oda içeriği ve mesajlarında hukuka uygun davranmakla yükümlüdür.
 3. Taciz, tehdit, cinsel içerik, nefret söylemi, sahte kimlik, dolandırıcılık ve izinsiz kayıt alma kesinlikle yasaktır.
 4. Duyona, sakıncalı içerik ve kötü niyetli kullanıcı davranışlarına karşı sıfır tolerans politikası uygular.
-5. Kullanıcı; içerik şikayet etme, kullanıcı engelleme ve gönderileri akıştan gizleme araçlarını kullanabileceğini kabul eder.
+5. Kullanıcı; içerik bildirme, kullanıcı engelleme ve gönderileri akıştan gizleme araçlarını kullanabileceğini kabul eder.
 6. Şikayet edilen içerikler en geç 24 saat içinde incelenir; ihlal tespit edilirse içerik kaldırılabilir ve ilgili kullanıcı askıya alınabilir.
 7. Psikolog randevu sistemi ve uzman görüşmeleri için Duyona yalnızca aracılık sağlar, doğrudan sağlık hizmeti sunmaz.
 8. Ödeme, randevu, iptal ve iade süreçleri ilgili satış ve hizmet koşullarına tabidir.
@@ -90,16 +90,17 @@ function Field({
           ) : null}
         </View>
       ) : null}
-      <View style={[styles.inputWrap, focused && styles.inputWrapFocused]}>
+      <View style={[formContainerStyle(styles.inputWrap), focused && styles.inputWrapFocused]}>
         <Ionicons
           name={icon}
-          size={22}
+          size={20}
           color={focused ? PRIMARY : "#98A2B3"}
           style={styles.inputIcon}
         />
         <TextInput
           ref={inputRef}
           style={styles.input}
+          accessibilityLabel={label}
           placeholder={placeholder}
           placeholderTextColor="#98A2B3"
           value={value}
@@ -115,6 +116,8 @@ function Field({
         />
         {secureTextEntry ? (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={show ? "Şifreyi gizle" : "Şifreyi göster"}
             onPress={() => setShow((prev) => !prev)}
             style={styles.eyeBtn}
           >
@@ -188,7 +191,6 @@ export default function RegisterScreen() {
   const activeFieldKeyRef = useRef(null);
   const fieldPositionsRef = useRef({});
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -353,10 +355,8 @@ export default function RegisterScreen() {
     const hideEvent =
       Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      const keyboardHeight = Math.max(0, event?.endCoordinates?.height || 0);
+    const showSub = Keyboard.addListener(showEvent, () => {
       setKeyboardVisible(true);
-      setKeyboardOffset(Math.max(0, keyboardHeight - insets.bottom));
       const activeFieldKey = activeFieldKeyRef.current;
       if (activeFieldKey) {
         const delay = Platform.OS === "ios" ? 60 : 100;
@@ -372,14 +372,13 @@ export default function RegisterScreen() {
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
       setKeyboardVisible(false);
-      setKeyboardOffset(0);
     });
 
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, [insets.bottom, scrollInputIntoView, scrollToField]);
+  }, [scrollInputIntoView, scrollToField]);
 
   useEffect(() => {
     setAgreementAccepted(false);
@@ -579,13 +578,13 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
       <StatusBar style="dark" backgroundColor={BG} translucent={false} />
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 8 : 0}
+          keyboardVerticalOffset={0}
         >
           <ScrollView
             ref={scrollViewRef}
@@ -593,10 +592,8 @@ export default function RegisterScreen() {
             contentContainerStyle={[
               styles.scrollContent,
               {
-                paddingTop: Math.max(insets.top, 18),
-                paddingBottom: keyboardVisible
-                  ? keyboardOffset + Math.max(insets.bottom, 20) + 56
-                  : Math.max(insets.bottom, 20) + 16,
+                paddingTop: 24,
+                paddingBottom: Math.max(insets.bottom, 12),
               },
             ]}
             scrollEnabled
@@ -604,22 +601,10 @@ export default function RegisterScreen() {
             nestedScrollEnabled
             keyboardShouldPersistTaps="always"
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
-            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+            automaticallyAdjustKeyboardInsets={false}
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.topSection}>
-              <Image
-                source={
-                  authBranding.logoUrl
-                    ? { uri: authBranding.logoUrl }
-                    : require("../../image.png")
-                }
-                style={styles.logoImage}
-                accessibilityLabel={authBranding.logoAlt}
-                resizeMode="contain"
-              />
-              <Text style={styles.brandText}>Duyona</Text>
-            </View>
+            <AuthBrandIntro branding={authBranding} title="Kayıt Ol" />
 
             <View style={styles.formInner}>
               <View style={styles.fieldRow}>
@@ -848,7 +833,7 @@ export default function RegisterScreen() {
                   </View>
                   <View style={styles.agreementMeta}>
                     <Text style={styles.agreementTitle}>
-                      18 yaşından büyüğüm ve Kullanım Koşulları'nı kabul ediyorum
+                      18 yaşından büyüğüm ve Kullanım Koşulları&apos;nı kabul ediyorum
                     </Text>
                     <Text style={styles.agreementHint}>
                       Metni görüntülemek için dokun. Onay olmadan kayıt tamamlanamaz.
@@ -881,7 +866,7 @@ export default function RegisterScreen() {
                   </View>
                   <View style={styles.agreementMeta}>
                     <Text style={styles.agreementTitle}>
-                      Gizlilik Politikası'nı kabul ediyorum
+                      Gizlilik Politikası&apos;nı kabul ediyorum
                     </Text>
                     <Text style={styles.agreementHint}>
                       Metni görüntülemek için dokun. Onay olmadan kayıt tamamlanamaz.
@@ -905,7 +890,7 @@ export default function RegisterScreen() {
                   <Text style={styles.primaryBtnText}>
                     {loading ? "Kaydediliyor..." : "Kayıt Ol"}
                   </Text>
-                  <Ionicons name="arrow-forward" size={22} color="#fff" />
+                  <View style={styles.buttonArrow}><Ionicons name="arrow-forward" size={20} color="#fff" /></View>
                 </TouchableOpacity>
 
                 <View style={styles.loginRow}>
@@ -962,29 +947,13 @@ const styles = StyleSheet.create({
     backgroundColor: BG,
   },
   scrollContent: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingBottom: 40,
+    justifyContent: "center",
     backgroundColor: BG,
-  },
-  topSection: {
-    alignItems: "stretch",
-    marginTop: -22,
-    marginBottom: 20,
-  },
-  logoImage: {
-    width: "100%",
-    height: 110,
-    alignSelf: "center",
-  },
-  brandText: {
-    marginTop: -4,
-    textAlign: "center",
-    fontSize: 24,
-    lineHeight: 33,
-    includeFontPadding: false,
-    color: PRIMARY,
-    fontFamily: "TanPearl",
   },
   subtitle: {
     fontSize: 12,
@@ -998,16 +967,9 @@ const styles = StyleSheet.create({
     color: "#344054",
     fontWeight: "800",
   },
-  formInner: { gap: 10 },
-  fieldRow: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "flex-start",
-  },
-  fieldHalf: {
-    flex: 1,
-    minWidth: 0,
-  },
+  formInner: { gap: 16 },
+  fieldRow: { gap: 16 },
+  fieldHalf: { width: "100%", minWidth: 0 },
   footerInline: {
     marginTop: 12,
     paddingBottom: 8,
@@ -1022,37 +984,17 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#344054",
-  },
+  inputLabel: { fontSize: 13, fontWeight: "600", color: "#344054" },
   inputOptionalLabel: {
     fontSize: 11,
     fontWeight: "600",
     color: "#98A2B3",
   },
-  inputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#D9DEE7",
-    paddingHorizontal: 12,
-    minHeight: 52,
-  },
-  inputWrapFocused: {
-    borderColor: PRIMARY,
-  },
-  inputIcon: { marginRight: 8 },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: "#0F172A",
-    paddingVertical: 11,
-  },
-  eyeBtn: { padding: 6 },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#F8F9FB", borderRadius: 16, borderWidth: 1, borderColor: "#E4E7EC", paddingHorizontal: 14, minHeight: 54 },
+  inputWrapFocused: { borderColor: PRIMARY, backgroundColor: "#FFFAF8" },
+  inputIcon: { marginRight: 10 },
+  input: { flex: 1, minWidth: 0, fontSize: 15, color: "#121826", paddingVertical: 14 },
+  eyeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   errorText: {
     backgroundColor: "#FDECEC",
     color: "#B42318",
@@ -1129,15 +1071,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     borderWidth: 1,
-    borderColor: "#E7D8D3",
-    backgroundColor: "#FFF8F6",
+    borderColor: "#E4E7EC",
+    backgroundColor: "#F8F9FB",
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 13,
   },
   agreementRowActive: {
     borderColor: PRIMARY,
-    backgroundColor: "#FFF1EB",
+    backgroundColor: "#FFF7F3",
   },
   agreementCheckbox: {
     width: 24,
@@ -1159,7 +1101,7 @@ const styles = StyleSheet.create({
   },
   agreementTitle: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
     color: "#111827",
     lineHeight: 18,
   },
@@ -1180,24 +1122,11 @@ const styles = StyleSheet.create({
     color: PRIMARY,
     fontWeight: "700",
   },
-  primaryBtn: {
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 10,
-  },
+  primaryBtn: { minHeight: 52, borderRadius: 18, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: 20, paddingVertical: 12, marginTop: 12 },
   primaryBtnDisabled: {
     opacity: 0.7,
   },
-  primaryBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "800",
-  },
+  primaryBtnText: { color: "#fff", fontSize: 16, fontWeight: "700", flexShrink: 1 },
   loginRow: {
     flexDirection: "row",
     justifyContent: "center",

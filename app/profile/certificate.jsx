@@ -1,16 +1,10 @@
+import AppHeader from "../components/AppHeader";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Modal from "../components/AppModal";
 import { Swipeable } from "react-native-gesture-handler";
 import CertificateForm from "../components/CreateCertificate";
 import Header from "../components/Header";
@@ -138,12 +132,7 @@ export default function CertificatesScreen() {
         />
 
         <View style={styles.modal}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Sertifika Ekle</Text>
-            <TouchableOpacity onPress={() => setVisible(false)}>
-              <Ionicons name="close" size={24} />
-            </TouchableOpacity>
-          </View>
+          <AppHeader title="Sertifika Ekle" showBack onBackPress={() => setVisible(false)} />
 
           <CertificateForm
             data={selectedCert}
@@ -205,7 +194,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#999",
     marginTop: 60,
-  },
+   ...EMPTY_DESCRIPTION },
 
   addBtn: {
     position: "absolute",
@@ -234,8 +223,8 @@ const styles = StyleSheet.create({
   modal: {
     backgroundColor: "#F7F7F7",
     paddingTop: 12,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
   },
 
   modalHeader: {

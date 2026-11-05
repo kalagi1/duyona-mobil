@@ -1,21 +1,11 @@
 import React, { useMemo, useRef, useState, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  Modal,
-  TouchableOpacity,
-  Pressable,
-  TextInput,
-  StyleSheet,
-  Dimensions,
-  ScrollView,
-  Image,
-} from "react-native";
+import { View, Text, TouchableOpacity, Pressable, TextInput, StyleSheet, Dimensions, ScrollView, Image } from "react-native";
+import Modal from "../app/components/AppModal";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { computeContrastColor } from "./editorUtils";
 import { DEFAULT_STORY_TEXT_PRESET, STORY_TEXT_PRESETS } from "./storyTextFonts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { runOnJS, useSharedValue, withTiming, useAnimatedStyle } from "react-native-reanimated";
 import apiClient from "../app/src/lib/apiClient";
 
@@ -162,6 +152,7 @@ export default function TextEditorModal({
   const sizeBarHeight = useSharedValue(0);
   const maxHeightRef = useRef(0);
   const inputRef = useRef(null);
+  const editorInitializedRef = useRef(false);
   const selectionRef = useRef({ start: 0, end: 0 });
   const draftRef = useRef(initialValue ?? {});
   const mentionTimerRef = useRef(null);
@@ -278,7 +269,14 @@ export default function TextEditorModal({
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      editorInitializedRef.current = false;
+      return;
+    }
+    // The parent rebuilds initialValue when keyboard/layout state changes.
+    // Initialize once per opening so those updates cannot erase the draft.
+    if (editorInitializedRef.current) return;
+    editorInitializedRef.current = true;
     const nextInitial = {
       ...DEFAULT_MODAL_TEXT_STATE,
       ...(initialValue ?? {}),
@@ -410,12 +408,6 @@ export default function TextEditorModal({
     });
     return list;
   }, [mentionUsers, mentionBusinesses]);
-
-  useEffect(() => {
-    if (visible) {
-      setTimeout(() => inputRef.current?.focus?.(), 0);
-    }
-  }, [visible]);
 
   const keepFocus = () => {
     inputRef.current?.focus?.();
@@ -720,8 +712,14 @@ export default function TextEditorModal({
     });
 
   return (
-    <Modal visible={visible} animationType="fade" transparent>
-      <View style={styles.backdrop}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onShow={() => inputRef.current?.focus()}
+      onRequestClose={onCancel}
+     avoidKeyboard>
+      <GestureHandlerRootView style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFillObject} onPress={commitDraft} />
         <TouchableOpacity
           style={[styles.doneBtn, { top: insets.top + 16 }]}
@@ -794,7 +792,6 @@ export default function TextEditorModal({
                 caretColor="#2F80FF"
                 multiline
                 scrollEnabled={false}
-                autoFocus
                 blurOnSubmit={false}
                 onContentSizeChange={handleContentSizeChange}
                 style={[
@@ -1095,7 +1092,7 @@ export default function TextEditorModal({
             </View>
           </Animated.View>
         </GestureDetector>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

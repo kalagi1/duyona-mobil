@@ -1,11 +1,6 @@
-import {
-  Alert,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from "react-native";
+import AppHeader from "../AppHeader";
+import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../../src/lib/feedback/store";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 const ANA_RENK = "#A34A38";
@@ -34,10 +29,7 @@ export default function GenderScreen({
   return (
     <SafeAreaView style={styles.container}>
       {/* HEADER */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Hesap Kurulumu</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <AppHeader title="Hesap Kurulumu" />
 
       {/* PROGRESS */}
       <View style={styles.progressRow}>

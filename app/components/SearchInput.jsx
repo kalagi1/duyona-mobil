@@ -1,29 +1,36 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
+import { useRef } from "react";
 import { StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import { SEARCH_ACTION_STYLE, SEARCH_COLORS, SEARCH_FIELD_STYLE } from "../src/theme/search";
 
 export default function SearchInput({
   value,
   onChangeText,
   placeholder = "Ara...",
   inputRef,
+  accessibilityLabel = placeholder,
   autoFocus = false,
-  returnKeyType = "default",
+  returnKeyType = "search",
   onSubmitEditing,
   containerStyle,
   fieldStyle,
   inputStyle,
-  iconColor = "#94A3B8",
-  clearIconColor = "#94A3B8",
-  placeholderTextColor = "#94A3B8",
+  actionStyle,
+  iconColor = SEARCH_COLORS.accent,
+  clearIconColor = SEARCH_COLORS.accent,
+  placeholderTextColor = SEARCH_COLORS.placeholder,
 }) {
+  const localRef = useRef(null);
+  const resolvedRef = inputRef || localRef;
   const hasValue = String(value || "").length > 0;
 
   return (
     <View style={[styles.wrap, containerStyle]}>
       <View style={[styles.field, fieldStyle]}>
-        <MaterialIcons name="search" size={20} color={iconColor} />
+        <Ionicons name="search-outline" size={21} color={iconColor} />
         <TextInput
-          ref={inputRef}
+          ref={resolvedRef}
+          accessibilityLabel={accessibilityLabel}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -36,43 +43,33 @@ export default function SearchInput({
           onSubmitEditing={onSubmitEditing}
           textAlignVertical="center"
         />
-        {hasValue ? (
-          <TouchableOpacity onPress={() => onChangeText("")} style={styles.clearBtn} hitSlop={8}>
-            <MaterialIcons name="close" size={18} color={clearIconColor} />
-          </TouchableOpacity>
-        ) : null}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={hasValue ? "Aramayı temizle" : "Arama alanına yaz"}
+          onPress={() => {
+            if (hasValue) onChangeText("");
+            resolvedRef.current?.focus();
+          }}
+          style={[styles.action, actionStyle]}
+          hitSlop={6}
+        >
+          <Ionicons name={hasValue ? "close" : "arrow-forward"} size={hasValue ? 18 : 16} color={clearIconColor} />
+        </TouchableOpacity>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    width: "100%",
-  },
-  field: {
-    minHeight: 52,
-    borderRadius: 18,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
+  wrap: { width: "100%" },
+  field: SEARCH_FIELD_STYLE,
   input: {
     flex: 1,
-    color: "#0F172A",
-    fontSize: 14,
-    paddingVertical: 0,
+    minWidth: 0,
+    color: SEARCH_COLORS.text,
+    fontSize: 12,
+    paddingVertical: 10,
     includeFontPadding: false,
   },
-  clearBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  action: SEARCH_ACTION_STYLE,
 });

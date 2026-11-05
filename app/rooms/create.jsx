@@ -1,3 +1,6 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_LAYOUT, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -5,21 +8,9 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { useRoomSession } from "../src/context/RoomSessionContext";
@@ -738,9 +729,9 @@ export default function CreateRoomScreen() {
             <Text style={styles.cardHeaderTitle}>Oda Bilgileri</Text>
           </View>
 
-          <Text style={styles.fieldLabel}>Başlık</Text>
+          <TurkishUppercaseText style={styles.fieldLabel}>Başlık</TurkishUppercaseText>
           <TextInput
-            style={styles.cardInput}
+            style={formFieldStyle(styles.cardInput, false)}
             placeholder="Odanıza bir isim verin..."
             placeholderTextColor="#C1C9D4"
             value={title}
@@ -748,9 +739,9 @@ export default function CreateRoomScreen() {
             maxLength={60}
           />
 
-          <Text style={styles.fieldLabel}>Açıklama</Text>
+          <TurkishUppercaseText style={styles.fieldLabel}>Açıklama</TurkishUppercaseText>
           <TextInput
-            style={[styles.cardInput, styles.cardTextArea]}
+            style={formFieldStyle([styles.cardInput, styles.cardTextArea], true)}
             placeholder="Neler konuşulacak?"
             placeholderTextColor="#C1C9D4"
             multiline
@@ -774,7 +765,7 @@ export default function CreateRoomScreen() {
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.fieldLabel}>Ana Etiketler</Text>
+          <TurkishUppercaseText style={styles.fieldLabel}>Ana Etiketler</TurkishUppercaseText>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -801,7 +792,7 @@ export default function CreateRoomScreen() {
 
           {selectedMainTagGroup ? (
             <>
-              <Text style={[styles.fieldLabel, { marginTop: 18 }]}>{selectedMainTagGroup.title}</Text>
+              <TurkishUppercaseText style={[styles.fieldLabel, { marginTop: 18 }]}>{selectedMainTagGroup.title}</TurkishUppercaseText>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -908,7 +899,7 @@ export default function CreateRoomScreen() {
 
           <View style={styles.inlineDivider} />
 
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Maksimum Kişi</Text>
+          <TurkishUppercaseText style={[styles.fieldLabel, { marginTop: 12 }]}>Maksimum Kişi</TurkishUppercaseText>
           <View style={styles.personRow}>
             {PERSON_OPTIONS.map((count) => {
               const selected = count === personLimit;
@@ -1052,7 +1043,7 @@ export default function CreateRoomScreen() {
       <Modal
         visible={showPlannedSuccessModal}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => {
           setShowPlannedSuccessModal(false);
           router.replace("/");
@@ -1067,6 +1058,7 @@ export default function CreateRoomScreen() {
             }}
           />
           <View style={styles.successCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.successIconWrap}>
               <Ionicons name="calendar-outline" size={28} color="#fff" />
             </View>
@@ -1474,14 +1466,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
-  },
+   ...EMPTY_LAYOUT },
   subTagEmptyText: {
     color: TEXT_MUTED,
     fontSize: 12,
     lineHeight: 18,
     fontWeight: "600",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
   scrollTrack: {
     marginTop: 8,
     height: 3,
@@ -1699,8 +1691,8 @@ const styles = StyleSheet.create({
   modalCard: {
     maxHeight: "70%",
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
@@ -1746,27 +1738,31 @@ const styles = StyleSheet.create({
   },
   successOverlay: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-    backgroundColor: "rgba(15,23,42,0.36)",
+    justifyContent: "flex-end",
+    alignItems: "stretch",
+    paddingHorizontal: 0,
+    backgroundColor: "rgba(15,23,42,0.28)",
+
+    padding: 0, paddingBottom: 0,
   },
   successBackdrop: {
     ...StyleSheet.absoluteFill,
   },
   successCard: {
     width: "100%",
-    borderRadius: 28,
+    borderRadius: 0,
     backgroundColor: "#fff",
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 10,
+    elevation: 0,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0,
   },
   successIconWrap: {
     width: 72,

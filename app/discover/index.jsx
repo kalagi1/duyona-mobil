@@ -1,859 +1,161 @@
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Keyboard,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AppHeader from "../components/AppHeader";
-import FeedPostCard from "../components/FeedPostCard";
-import SearchInput from "../components/SearchInput";
-import apiClient from "../src/lib/apiClient";
-import { API_CONFIG } from "../src/config/api";
+import { useQuery } from "@tanstack/react-query";
+import AvatarWithFallback from "../components/AvatarWithFallback";
+import { profileQueryOptions } from "../src/services/queryOptions";
+import { resolveMediaUrl } from "../src/lib/mediaUrl";
+import { SEARCH_ACTION_STYLE, SEARCH_COLORS, SEARCH_FIELD_STYLE } from "../src/theme/search";
 
 const PRIMARY = "#A34A38";
-const BG = "#F6F7F9";
-const HISTORY_KEY = "discover_recent_searches";
-const DEFAULT_HISTORY = [];
-const LEGACY_DEFAULT_HISTORY = ["Dr. Ayşe Yılmaz", "Kaygı Yönetimi", "Grup Terapisi"];
-
 const DISCOVER_CARDS = [
   {
-    id: "liked",
-    title: "En Çok Beğenilenler",
-    subtitle: "Popüler Gönderiler",
-    icon: "favorite",
-    color: "#e11d48",
-    route: "/discover/liked",
+    id: "games", title: "Oyunlar", subtitle: "Zihnine küçük bir mola.",
+    icon: "game-controller-outline", route: "/games",
+    colors: ["#F0ECE6", "#E7DED3"], accent: "#89674D", tag: "BİR MOLA VER",
   },
   {
-    id: "games",
-    title: "Oyunlar",
-    subtitle: "Zihnini Dinlendir",
-    icon: "sports-esports",
-    color: "#7c3aed",
-    route: "/games",
-  },
-  {
-    id: "quotes",
-    title: "Günün Sözü",
-    subtitle: '"Her gün yeni bir başlangıçtır."',
-    icon: "format-quote",
-    color: "#0891b2",
-    route: "/discover/quotes",
-  },
-  {
-    id: "updates",
-    title: "Hikayemiz",
-    subtitle: "Duyona'yı Keşfet",
-    icon: "new-releases",
-    color: "#ea580c",
-    route: "/discover/updates",
+    id: "quotes", title: "Günün Sözü", subtitle: "Bir cümle, yeni bir bakış.",
+    icon: "chatbox-ellipses-outline", route: "/discover/quotes",
+    colors: ["#F5EBE8", "#EFDFDB"], accent: "#9C625A", tag: "İLHAM BUL",
   },
 ];
 
-function normalizeHashtag(value) {
-  return String(Array.isArray(value) ? value[0] : value || "")
-    .trim()
-    .replace(/^#+/, "")
-    .replace(/[^\p{L}\p{N}_]/gu, "");
-}
-
-function normalizeList(raw) {
-  if (Array.isArray(raw)) return raw;
-  if (!raw || typeof raw !== "object") return [];
-  const keys = ["items", "data", "results", "users"];
-  for (const key of keys) {
-    if (Array.isArray(raw?.[key])) return raw[key];
-  }
-  return [];
-}
-
-function normalizeFeedPost(post) {
-  return {
-    ...post,
-    caption: String(post?.caption ?? post?.content ?? "").trim(),
-    likes_count: Number(post?.likes_count ?? post?.like_count ?? 0),
-    comments_count: Number(
-      post?.comments_count ??
-        post?.comment_count ??
-        post?.commentsCount ??
-        post?.commentCount ??
-        (Array.isArray(post?.comments) ? post.comments.length : undefined) ??
-        (Array.isArray(post?.comments?.data) ? post.comments.data.length : undefined) ??
-        0
-    ),
-    saves_count: Number(post?.saves_count ?? post?.save_count ?? 0),
-    liked_by_me: Boolean(post?.liked_by_me ?? post?.liked ?? false),
-    saved_by_me: Boolean(post?.saved_by_me ?? post?.saved ?? false),
-    created_at: post?.created_at || post?.post_time || post?.updated_at || null,
-    updated_at: post?.updated_at || post?.created_at || post?.post_time || null,
-    images: Array.isArray(post?.images) ? post.images : [],
-  };
-}
-
-function toMediaUrl(raw) {
-  if (!raw) return null;
-  const value = String(raw);
-  if (value.startsWith("http://") || value.startsWith("https://")) return value;
-  const cleaned = value.replace(/^\/+/, "");
-  const baseFront =
-    API_CONFIG.FRONT_URL ||
-    (API_CONFIG.BASE_URL ? API_CONFIG.BASE_URL.replace(/\/api\/?$/, "/") : "");
-  if (cleaned.startsWith("storage/")) return `${baseFront}${cleaned}`;
-  return `${baseFront}storage/${cleaned}`;
-}
-
-function getAccentFromName(name = "") {
-  const palette = ["#A34A38", "#7C3AED", "#0891B2", "#E11D48", "#16A34A", "#EA580C", "#2563EB"];
-  const sum = String(name)
-    .split("")
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return palette[sum % palette.length];
-}
-
-export default function DiscoverScreen() {
+export default function DiscoverScreen({ embedded = false }) {
   const params = useLocalSearchParams();
-  const { width } = useWindowDimensions();
-  const inputRef = useRef(null);
-  const [searchText, setSearchText] = useState("");
-  const [history, setHistory] = useState(DEFAULT_HISTORY);
-  const [usersLoading, setUsersLoading] = useState(false);
-  const [userResults, setUserResults] = useState([]);
-  const [hashtagLoading, setHashtagLoading] = useState(false);
-  const [hashtagResults, setHashtagResults] = useState([]);
-  const [forcedHashtag, setForcedHashtag] = useState("");
-  const [currentUserId, setCurrentUserId] = useState(null);
-
-  useEffect(() => {
-    const nextHashtag = normalizeHashtag(params?.hashtag);
-    if (!nextHashtag) return;
-    setForcedHashtag(nextHashtag);
-    setSearchText(`#${nextHashtag}`);
-  }, [params?.hashtag]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const rawUser = await AsyncStorage.getItem("user");
-        const parsedUser = rawUser ? JSON.parse(rawUser) : null;
-        if (parsedUser?.id) {
-          setCurrentUserId(parsedUser.id);
-        }
-        const raw = await AsyncStorage.getItem(HISTORY_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-        if (Array.isArray(parsed) && parsed.length) {
-          const filtered = parsed
-            .filter(
-              (item) =>
-                !LEGACY_DEFAULT_HISTORY.some(
-                  (legacy) =>
-                    String(legacy).toLocaleLowerCase("tr-TR") ===
-                    String(item).toLocaleLowerCase("tr-TR")
-                )
-            )
-            .slice(0, 5);
-          setHistory(filtered);
-          if (filtered.length !== parsed.length) {
-            await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(filtered));
-          }
-        }
-      } catch {
-        // ignore storage read errors
-      }
-    })();
-  }, []);
-
-  const saveHistory = async (nextList) => {
-    const next = nextList.slice(0, 5);
-    setHistory(next);
-    try {
-      await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage write errors
-    }
-  };
-
-  const addRecentSearch = async (text) => {
-    const clean = String(text || "").trim();
-    if (!clean) return;
-    const next = [clean, ...history.filter((item) => item.toLowerCase() !== clean.toLowerCase())];
-    await saveHistory(next);
-  };
-
-  const deleteHistoryItem = async (index) => {
-    await saveHistory(history.filter((_, idx) => idx !== index));
-  };
-
-  useEffect(() => {
-    const q = searchText.trim();
-    if (!q || q.startsWith("#")) {
-      setUserResults([]);
-      setUsersLoading(false);
-      return;
-    }
-
-    let active = true;
-    const timer = setTimeout(async () => {
-      setUsersLoading(true);
-      const requests = [
-        () => apiClient.get("/users/search", { params: { q } }),
-        () => apiClient.get("/psychologists", { params: { q } }),
-      ];
-
-      let merged = [];
-      for (const run of requests) {
-        try {
-          const res = await run();
-          const list = normalizeList(res?.data);
-          if (list.length) merged = [...merged, ...list];
-        } catch {
-          // try next endpoint
-        }
-      }
-
-      const seen = new Set();
-      const loweredQuery = q.toLocaleLowerCase("tr-TR");
-      const normalized = merged
-        .map((item) => item?.user || item)
-        .map((user) => ({
-          id: String(user?.id || ""),
-          name: user?.name || user?.full_name || "Kullanıcı",
-          username: user?.username || `user${user?.id || ""}`,
-          role: user?.role || "user",
-          bio: user?.bio || user?.about || user?.specialization || "",
-          profile_image: user?.profile_image || user?.avatar_url || user?.profile_photo || "",
-          accent: getAccentFromName(user?.name || user?.username || ""),
-        }))
-        .filter((user) => user.id && !seen.has(user.id) && seen.add(user.id))
-        .filter((user) => {
-          const haystacks = [user.name, user.username]
-            .filter(Boolean)
-            .map((value) => String(value).toLocaleLowerCase("tr-TR"));
-          return haystacks.some((value) => value.includes(loweredQuery));
-        })
-        .slice(0, 8);
-
-      if (active) {
-        setUserResults(normalized);
-        setUsersLoading(false);
-      }
-    }, 260);
-
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [searchText]);
-
-  const activeHashtag = useMemo(() => {
-    const q = searchText.trim();
-    if (q.startsWith("#")) return normalizeHashtag(q);
-    return forcedHashtag;
-  }, [forcedHashtag, searchText]);
-
-  const hashtagMode = Boolean(activeHashtag);
-
-  useEffect(() => {
-    if (!hashtagMode || !activeHashtag) {
-      setHashtagResults([]);
-      setHashtagLoading(false);
-      return;
-    }
-
-    let mounted = true;
-    const load = async () => {
-      setHashtagLoading(true);
-      try {
-        const { data } = await apiClient.get("/posts", {
-          params: {
-            feed_scope: "hashtag",
-            public_only: 1,
-            hashtag: activeHashtag,
-            per_page: 30,
-          },
-        });
-        if (mounted) {
-          setHashtagResults(normalizeList(data).map(normalizeFeedPost));
-        }
-      } catch {
-        if (mounted) setHashtagResults([]);
-      } finally {
-        if (mounted) setHashtagLoading(false);
-      }
-    };
-
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, [activeHashtag, hashtagMode]);
-
-  const filteredUsers = useMemo(() => userResults, [userResults]);
-  const cardWidth = (width - 52) / 2;
-
-  const handleSearchChange = (value) => {
-    const next = String(value || "");
-    setSearchText(next);
-    if (!next.trim().startsWith("#")) {
-      setForcedHashtag("");
-      if (params?.hashtag) {
-        router.setParams({ hashtag: undefined });
-      }
-    }
-  };
-
-  const handleSubmitSearch = async () => {
-    const q = searchText.trim();
-    if (!q) return;
-    await addRecentSearch(q);
-    Keyboard.dismiss();
-  };
-
-  const openPostDetail = (post) => {
-    if (!post?.id) return;
-    router.push({ pathname: "/post/detail", params: { id: String(post.id) } });
-  };
-
-  const openPostProfile = (post) => {
-    const user = post?.user;
-    if (!user?.id) return;
-    router.push({
-      pathname: "/appointment/detail",
-      params: {
-        id: String(user.id),
-        role: String(user?.role || "user"),
-        name: String(user?.name || ""),
-        username: String(user?.username || ""),
-        profile_image: String(user?.profile_image || user?.avatar_url || ""),
-        avatar_url: String(user?.avatar_url || user?.profile_image || ""),
-      },
-    });
-  };
-
-  const openUser = async (user) => {
-    await addRecentSearch(user?.name || user?.username || "");
-    Keyboard.dismiss();
-    router.push({
-      pathname: "/appointment/detail",
-      params: {
-        id: String(user?.id || ""),
-        role: String(user?.role || "user"),
-        name: String(user?.name || ""),
-        username: String(user?.username || ""),
-        profile_image: String(user?.profile_image || ""),
-        avatar_url: String(user?.profile_image || ""),
-      },
-    });
-  };
+  const { data: profile } = useQuery(profileQueryOptions());
+  if (params.hashtag) return <Redirect href={{ pathname: "/discover/search", params: { hashtag: params.hashtag } }} />;
 
   return (
-    <SafeAreaView
-      style={[styles.safe, hashtagMode && styles.hashtagFeedSurface]}
-      edges={["top", "left", "right"]}
-    >
-      <View style={[styles.container, hashtagMode && styles.hashtagFeedSurface]}>
-        <AppHeader title="Arama" showBack onBackPress={() => router.back()} backgroundColor="#FFFFFF" />
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <View style={styles.header}>
+        <View style={styles.headerCopy}>
+          <Text style={styles.eyebrow}>KENDİNE BİR ALAN AÇ</Text>
+          <Text style={styles.heading}>Keşfet<Text style={styles.headingDot}>.</Text></Text>
+        </View>
+        <AvatarWithFallback
+          uri={resolveMediaUrl(profile?.profile_image || profile?.avatar_url)}
+          label={profile?.name || profile?.username}
+          style={styles.profileAvatar}
+          fallbackStyle={{ backgroundColor: "#F0E2D7" }}
+        />
+      </View>
 
-        <View style={styles.searchWrap}>
-          <SearchInput
-            inputRef={inputRef}
-            value={searchText}
-            onChangeText={handleSearchChange}
-            placeholder="Kişi, uzman veya #hashtag ara..."
-            returnKeyType="search"
-            onSubmitEditing={handleSubmitSearch}
-            iconColor={PRIMARY}
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        automaticallyAdjustsScrollIndicatorInsets={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, embedded && { paddingBottom: 120 }]}
+      >
+        <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="Kişi, uzman veya hashtag ara"
+          activeOpacity={0.75} onPress={() => router.push("/discover/search")} style={styles.searchEntry}
+        >
+          <Ionicons name="search-outline" size={21} color={PRIMARY} />
+          <Text numberOfLines={1} style={styles.searchPlaceholder}>Kişi, uzman veya #hashtag ara</Text>
+          <View style={styles.searchArrow}><Ionicons name="arrow-forward" size={16} color={PRIMARY} /></View>
+        </TouchableOpacity>
+
+        <View style={styles.banner}>
+          <Image
+            source={require("../../assets/images/kesfet-banner.png")}
+            style={styles.bannerImage} contentFit="contain" contentPosition="center"
+            accessible accessibilityLabel="Duyona. Fikirlerini paylaş, benzer ruhlarla buluş. Düşün, paylaş, keşfet, bağlan."
           />
         </View>
 
-        {searchText.trim().length > 0 ? (
-          hashtagMode ? (
-            hashtagLoading ? (
-              <View style={styles.centerState}>
-                <ActivityIndicator color={PRIMARY} />
-              </View>
-            ) : hashtagResults.length > 0 ? (
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={[styles.scrollContent, styles.hashtagFeedContent]}
-              >
-                <View style={[styles.resultsHeader, styles.hashtagResultsHeader]}>
-                  <Text style={[styles.resultsTitle, styles.hashtagResultsTitle]}>#{activeHashtag}</Text>
-                  <Text style={styles.resultsCount}>{hashtagResults.length} gönderi</Text>
-                </View>
-                <View style={styles.hashtagList}>
-                  {hashtagResults.map((post) => (
-                    <FeedPostCard
-                      key={`hashtag-post-${post?.id}`}
-                      post={post}
-                      currentUserId={currentUserId}
-                      onProfilePress={() => openPostProfile(post)}
-                      onCommentsPress={() => openPostDetail(post)}
-                      onOpenLikers={() => openPostDetail(post)}
-                      onMorePress={() => openPostDetail(post)}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
-            ) : (
-              <View style={styles.centerState}>
-                <MaterialIcons name="tag" size={56} color="#CBD5E1" />
-                <Text style={styles.emptyTitle}>Bu etiket için içerik yok</Text>
-                <Text style={styles.emptyText}>#{activeHashtag} etiketiyle henüz herkese açık gönderi bulunamadı</Text>
-              </View>
-            )
-          ) : usersLoading ? (
-            <View style={styles.centerState}>
-              <ActivityIndicator color={PRIMARY} />
-            </View>
-          ) : filteredUsers.length > 0 ? (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.scrollContent}
-            >
-              <View style={styles.resultsHeader}>
-                <Text style={styles.resultsTitle}>Kişiler</Text>
-                <Text style={styles.resultsCount}>{filteredUsers.length} sonuç</Text>
-              </View>
-              <View style={styles.resultsList}>
-                {filteredUsers.map((user) => {
-                  const avatar = toMediaUrl(user.profile_image);
-                  return (
-                    <TouchableOpacity
-                      key={`${user.id}-${user.username}`}
-                      activeOpacity={0.84}
-                      onPress={() => openUser(user)}
-                      style={styles.userCard}
-                    >
-                      <View style={[styles.userAvatarFallback, { backgroundColor: `${user.accent}14` }]}>
-                        {avatar ? (
-                          <Image source={{ uri: avatar }} style={styles.userAvatar} />
-                        ) : (
-                          <Text style={[styles.userAvatarLetter, { color: user.accent }]}>
-                            {String(user.name || "K").charAt(0).toUpperCase()}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.userContent}>
-                        <Text style={styles.userName}>{user.name}</Text>
-                        <Text style={styles.userUsername}>@{user.username}</Text>
-                      </View>
-                      <MaterialIcons name="chevron-right" size={20} color="#CBD5E1" />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          ) : (
-            <View style={styles.centerState}>
-              <MaterialIcons name="search-off" size={56} color="#CBD5E1" />
-              <Text style={styles.emptyTitle}>Sonuç bulunamadı</Text>
-              <Text style={styles.emptyText}>Farklı bir isim veya kullanıcı adı dene</Text>
-            </View>
-          )
-        ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            {history.length > 0 ? (
-              <View style={styles.historySection}>
-                <View style={styles.historyHeader}>
-                  <Text style={styles.sectionTitle}>Son Aramalar</Text>
-                  <TouchableOpacity onPress={() => saveHistory([])} activeOpacity={0.75}>
-                    <Text style={styles.clearText}>Temizle</Text>
-                  </TouchableOpacity>
-                </View>
-                {history.map((item, index) => (
-                  <TouchableOpacity
-                    key={`${item}-${index}`}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      setSearchText(item);
-                      inputRef.current?.focus();
-                    }}
-                    style={styles.historyRow}
-                  >
-                    <View style={styles.historyLeft}>
-                      <View style={styles.historyIcon}>
-                        <Ionicons name="time-outline" size={20} color={PRIMARY} />
-                      </View>
-                      <Text style={styles.historyText}>{item}</Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => deleteHistoryItem(index)}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      activeOpacity={0.7}
-                    >
-                      <MaterialIcons name="close" size={18} color="#94A3B8" />
-                    </TouchableOpacity>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : null}
+        <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>İyi gelen keşifler</Text>
+          <View style={styles.sectionMark}><Ionicons name="sparkles-outline" size={17} color={PRIMARY} /></View>
+        </View>
 
-            <View style={styles.discoverSection}>
-              <Text style={styles.sectionTitle}>Keşfet</Text>
-              <View style={styles.cardsGrid}>
-                {DISCOVER_CARDS.map((card) => (
-                  <TouchableOpacity
-                    key={card.id}
-                    activeOpacity={0.88}
-                    onPress={() => router.push(card.route)}
-                    style={[
-                      styles.discoverCard,
-                      { width: cardWidth, backgroundColor: card.color, shadowColor: card.color },
-                    ]}
-                  >
-                    <View style={styles.cardBubbleTop} />
-                    <View style={styles.cardBubbleBottom} />
-                    <View style={styles.cardIconWrap}>
-                      <MaterialIcons name={card.icon} size={26} color="#fff" />
-                    </View>
-                    <View>
-                      <Text style={styles.cardTitle}>{card.title}</Text>
-                      <Text style={styles.cardSubtitle}>{card.subtitle}</Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
+        <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="En Çok Beğenilenler, Popüler Gönderiler"
+          activeOpacity={0.88} onPress={() => router.push("/discover/liked")} style={styles.popularCard}
+        >
+          <LinearGradient colors={["#F5E9DC", "#EBD6C0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <View pointerEvents="none" style={styles.popularCircle} />
+          <View style={styles.popularIcon}><Ionicons name="heart" size={25} color={PRIMARY} /></View>
+          <View style={styles.popularCopy}>
+            <Text style={styles.popularTag}>TOPLULUĞUN SEVDİKLERİ</Text>
+            <Text style={styles.popularTitle}>En Çok Beğenilenler</Text>
+            <Text style={styles.popularSubtitle}>Sana da iyi gelecek paylaşımları keşfet.</Text>
+          </View>
+          <Ionicons name="arrow-forward" size={21} color={PRIMARY} />
+        </TouchableOpacity>
+
+        <View style={styles.cardGrid}>
+          {DISCOVER_CARDS.map(card => (
+            <TouchableOpacity
+              key={card.id} accessibilityRole="button" accessibilityLabel={`${card.title}, ${card.subtitle}`}
+              activeOpacity={0.8} onPress={() => router.push(card.route)} style={styles.discoverCard}
+            >
+              <LinearGradient colors={card.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+              <View style={styles.cardTop}>
+                <View style={styles.cardIcon}><Ionicons name={card.icon} size={25} color={card.accent} /></View>
+                <Ionicons name="arrow-forward" size={19} color={card.accent} style={{ transform: [{ rotate: "-45deg" }] }} />
               </View>
-            </View>
-          </ScrollView>
-        )}
-      </View>
+              <Text style={[styles.cardTag, { color: card.accent }]}>{card.tag}</Text>
+              <Text style={styles.cardTitle}>{card.title}</Text>
+              <Text style={styles.cardSubtitle}>{card.subtitle}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="Hikayemiz, Duyona'yı keşfet"
+          activeOpacity={0.8} onPress={() => router.push("/discover/updates")} style={styles.storyCard}
+        >
+          <View style={styles.storyIcon}><Ionicons name="leaf-outline" size={25} color={PRIMARY} /></View>
+          <View style={styles.storyCopy}>
+            <Text style={styles.storyTitle}>Hikayemiz</Text>
+            <Text style={styles.cardSubtitle}>Birbirimizi duyarak başladık.</Text>
+          </View>
+          <View style={styles.storyArrow}><Ionicons name="arrow-forward" size={19} color={PRIMARY} /></View>
+        </TouchableOpacity>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: BG,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: BG,
-  },
-  hashtagFeedSurface: {
-    backgroundColor: "#FFFFFF",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1E293B",
-    marginRight: 40,
-  },
-  searchWrap: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: "#1E293B",
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
-  hashtagFeedContent: {
-    paddingBottom: 22,
-  },
-  resultsHeader: {
-    paddingHorizontal: 20,
-    marginBottom: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  resultsTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#94A3B8",
-  },
-  hashtagResultsHeader: {
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  hashtagResultsTitle: {
-    color: "#64748B",
-  },
-  resultsCount: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#CBD5E1",
-  },
-  resultsList: {
-    paddingHorizontal: 20,
-    gap: 10,
-  },
-  hashtagList: {
-    paddingHorizontal: 16,
-    gap: 0,
-  },
-  hashtagCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  hashtagCardTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  hashtagBadge: {
-    backgroundColor: "#FFF3EC",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  hashtagBadgeText: {
-    color: PRIMARY,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  hashtagAuthor: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#0F172A",
-    marginBottom: 6,
-  },
-  hashtagCaption: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: "#475569",
-  },
-  hashtagMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 12,
-  },
-  hashtagMetaText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#94A3B8",
-  },
-  hashtagMetaDot: {
-    marginHorizontal: 8,
-    color: "#CBD5E1",
-  },
-  userCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 12,
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  userAvatarFallback: {
-    width: 50,
-    height: 50,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  userAvatar: {
-    width: "100%",
-    height: "100%",
-  },
-  userAvatarLetter: {
-    fontSize: 20,
-    fontWeight: "800",
-  },
-  userContent: {
-    flex: 1,
-  },
-  userName: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-  userUsername: {
-    fontSize: 12,
-    color: "#94A3B8",
-    fontWeight: "500",
-    marginTop: 1,
-  },
-  centerState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#94A3B8",
-    marginTop: 12,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: "#CBD5E1",
-    marginTop: 4,
-  },
-  historySection: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  historyHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  clearText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: PRIMARY,
-  },
-  historyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    marginBottom: 4,
-    borderRadius: 14,
-  },
-  historyLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    flex: 1,
-  },
-  historyIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: `${PRIMARY}14`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  historyText: {
-    fontSize: 15,
-    fontWeight: "500",
-    color: "#1E293B",
-    flex: 1,
-  },
-  discoverSection: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  cardsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginTop: 16,
-  },
-  discoverCard: {
-    aspectRatio: 1,
-    borderRadius: 24,
-    overflow: "hidden",
-    padding: 16,
-    justifyContent: "space-between",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  cardBubbleTop: {
-    position: "absolute",
-    top: -20,
-    right: -20,
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  cardBubbleBottom: {
-    position: "absolute",
-    bottom: -30,
-    left: -20,
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "rgba(255,255,255,0.06)",
-  },
-  cardIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#fff",
-    marginBottom: 4,
-    letterSpacing: 0.2,
-  },
-  cardSubtitle: {
-    fontSize: 11,
-    color: "rgba(255,255,255,0.72)",
-    fontWeight: "500",
-    lineHeight: 15,
-  },
+  safe: { flex: 1, backgroundColor: "#FAF8F5" },
+  header: { width: "100%", maxWidth: 760, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 22, paddingTop: 14, paddingBottom: 18, gap: 16 },
+  headerCopy: { flex: 1 },
+  eyebrow: { color: "#95877D", fontSize: 9, fontWeight: "700", letterSpacing: 2, marginBottom: 5 },
+  heading: { color: "#382C27", fontSize: 34, lineHeight: 41, fontWeight: "700", letterSpacing: -1.4 },
+  headingDot: { color: PRIMARY },
+  profileAvatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 3, borderColor: "#FFFFFF", flexShrink: 0 },
+  scrollContent: { width: "100%", alignSelf: "center", paddingHorizontal: 20, paddingBottom: 28 },
+  searchEntry: { ...SEARCH_FIELD_STYLE, marginBottom: 20 },
+  searchPlaceholder: { flex: 1, minWidth: 0, fontSize: 12, color: SEARCH_COLORS.placeholder, paddingVertical: 10 },
+  searchArrow: SEARCH_ACTION_STYLE,
+  banner: { alignSelf: "stretch", aspectRatio: 1884 / 835, borderRadius: 22, overflow: "hidden", backgroundColor: "#F3DFCF" },
+  bannerImage: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
+  sectionHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 26, marginBottom: 13 },
+  sectionTitle: { color: "#382C27", fontSize: 19, fontWeight: "600", letterSpacing: -0.5 },
+  sectionMark: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
+  popularCard: { minHeight: 124, padding: 18, borderRadius: 22, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 12 },
+  popularCircle: { position: "absolute", width: 180, height: 180, borderRadius: 90, top: -100, right: -35, borderWidth: 28, borderColor: "rgba(163,74,56,0.05)" },
+  popularIcon: { width: 44, height: 50, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.6)", justifyContent: "center", alignItems: "center" },
+  popularCopy: { flex: 1, minWidth: 0, gap: 6 },
+  popularTag: { color: "#9A7056", fontSize: 8, fontWeight: "700", letterSpacing: 1.2 },
+  popularTitle: { color: "#493327", fontSize: 17, lineHeight: 23, fontWeight: "700", letterSpacing: -0.4 },
+  popularSubtitle: { color: "#8C6C56", fontSize: 11, lineHeight: 17 },
+  cardGrid: { flexDirection: "row", gap: 12, marginTop: 12 },
+  discoverCard: { flex: 1, minWidth: 0, minHeight: 181, borderRadius: 22, padding: 16, overflow: "hidden" },
+  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 19 },
+  cardIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.6)", alignItems: "center", justifyContent: "center" },
+  cardTag: { fontSize: 8, fontWeight: "700", letterSpacing: 1.1, marginBottom: 7 },
+  cardTitle: { color: "#382F29", fontSize: 18, lineHeight: 25, fontWeight: "600", letterSpacing: -0.5 },
+  cardSubtitle: { fontSize: 11, lineHeight: 17, color: "#8D7F74", marginTop: 4 },
+  storyCard: { flexDirection: "row", alignItems: "center", gap: 13, backgroundColor: "#F1EAE2", borderRadius: 22, padding: 17, marginTop: 12 },
+  storyIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: "#FAF7F3", alignItems: "center", justifyContent: "center" },
+  storyCopy: { flex: 1, minWidth: 0 },
+  storyTitle: { color: "#49382E", fontSize: 17, fontWeight: "600", letterSpacing: -0.3 },
+  storyArrow: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
 });

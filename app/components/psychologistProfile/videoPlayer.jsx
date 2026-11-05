@@ -1,3 +1,4 @@
+import { EMPTY_LAYOUT, EMPTY_DESCRIPTION } from "../../src/theme/emptyState";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useEventListener } from "expo";
 import { useMemo, useState } from "react";
@@ -86,11 +87,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#111",
-  },
+   ...EMPTY_LAYOUT },
   emptyText: {
     color: "#fff",
     fontSize: 13,
-  },
+   ...EMPTY_DESCRIPTION },
   statusOverlay: {
     position: "absolute",
     inset: 0,

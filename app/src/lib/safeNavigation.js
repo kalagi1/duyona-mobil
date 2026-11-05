@@ -50,18 +50,21 @@ export function useFocusEffect(effect) {
   }
 
   useEffect(() => {
-    let cleanup = effect();
-    let unsub;
-    if (navigation && typeof navigation.addListener === "function") {
-      unsub = navigation.addListener("focus", () => {
-        if (typeof cleanup === "function") cleanup();
-        cleanup = effect();
-      });
-    }
-    return () => {
-      if (typeof cleanup === "function") cleanup();
-      if (typeof unsub === "function") unsub();
+    let cleanup;
+    let active = false;
+    const enter = () => {
+      if (active) return;
+      active = true;
+      cleanup = effect();
     };
-    // effect zaten useCallback ile memoize edilmeli (react-navigation kurali)
+    const leave = () => {
+      active = false;
+      if (typeof cleanup === "function") cleanup();
+      cleanup = undefined;
+    };
+    const offFocus = navigation?.addListener?.("focus", enter);
+    const offBlur = navigation?.addListener?.("blur", leave);
+    if (!navigation || navigation.isFocused?.()) enter();
+    return () => { leave(); offFocus?.(); offBlur?.(); };
   }, [navigation, effect]);
 }

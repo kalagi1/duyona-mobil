@@ -1,21 +1,16 @@
+import { formFieldStyle } from "../../src/theme/formInput";
+import AppHeader from "../AppHeader";
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../../src/theme/emptyState";
+import { HEADER_BUTTON_SHAPE } from "../../src/theme/header";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Dimensions,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../../src/lib/feedback/store";
+import Modal from "../AppModal";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -726,24 +721,13 @@ export default function ColorGame({ onBack }) {
   const gesture = Gesture.Simultaneous(drawGesture, panGesture, pinchGesture);
 
   return (
-      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.backgroundGlowOne} />
         <View style={styles.backgroundGlowTwo} />
 
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.iconButton} onPress={onBack}>
-            <MaterialIcons name="arrow-back-ios-new" size={18} color="#30404D" />
-          </TouchableOpacity>
-
-          <View style={styles.headerCenter}>
-            <Text style={styles.title}>Renk Terapisi</Text>
-            <Text style={styles.subtitle}>Grid tabanli cizim, kaydetme ve PNG paylasim</Text>
-          </View>
-
-          <TouchableOpacity style={styles.iconButton} onPress={() => setLibraryVisible(true)}>
+        <AppHeader title="Renk Terapisi" subtitle="Grid tabanli cizim, kaydetme ve PNG paylasim" showBack onBackPress={onBack} rightContent={<><TouchableOpacity style={styles.iconButton} onPress={() => setLibraryVisible(true)}>
             <MaterialIcons name="folder-open" size={20} color="#30404D" />
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity></>} />
 
         <View style={styles.heroCard}>
           <View>
@@ -856,7 +840,7 @@ export default function ColorGame({ onBack }) {
           </View>
         </View>
 
-        <Modal transparent animationType="slide" visible={sheetVisible} onRequestClose={() => setSheetVisible(false)}>
+        <Modal transparent animationType="slide" visible={sheetVisible} onRequestClose={() => setSheetVisible(false)} avoidKeyboard>
           <Pressable style={styles.modalOverlay} onPress={() => setSheetVisible(false)}>
             <Pressable style={styles.sheetCard}>
               <View style={styles.sheetHandle} />
@@ -952,7 +936,7 @@ export default function ColorGame({ onBack }) {
                 onChangeText={setDrawingName}
                 placeholder="Cizime bir isim ver"
                 placeholderTextColor="#A8B3C0"
-                style={styles.input}
+                style={formFieldStyle(styles.input, false)}
               />
 
               <View style={styles.saveRow}>
@@ -969,7 +953,7 @@ export default function ColorGame({ onBack }) {
           </Pressable>
         </Modal>
 
-        <Modal transparent animationType="fade" visible={libraryVisible} onRequestClose={() => setLibraryVisible(false)}>
+        <Modal transparent animationType="slide" visible={libraryVisible} onRequestClose={() => setLibraryVisible(false)}>
           <Pressable style={styles.modalOverlay} onPress={() => setLibraryVisible(false)}>
             <Pressable style={styles.libraryCard}>
               <View style={styles.sheetHeader}>
@@ -1037,12 +1021,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 6,
   },
-  iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
+  iconButton: { ...HEADER_BUTTON_SHAPE,
     backgroundColor: "rgba(255,255,255,0.76)",
     borderWidth: 1,
     borderColor: "rgba(203,213,225,0.7)",
@@ -1311,8 +1290,8 @@ const styles = StyleSheet.create({
   },
   sheetCard: {
     backgroundColor: "#F8F5F1",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 22,
@@ -1587,18 +1566,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 36,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     marginTop: 10,
     fontFamily: FONT_BOLD,
     fontSize: 15,
     color: "#43505E",
-  },
+   ...EMPTY_TITLE },
   emptyText: {
     marginTop: 6,
     fontFamily: FONT,
     fontSize: 12,
     color: "#7A8594",
     textAlign: "center",
-  },
+   ...EMPTY_DESCRIPTION },
 });

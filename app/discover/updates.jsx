@@ -1,20 +1,14 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import AppHeader from "../components/AppHeader";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Image, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const BG = "#F6F7F9";
 const PRIMARY = "#A34A38";
+const INK = "#242725";
+const MUTED = "#70746F";
+const LINE = "#E9E9E5";
+const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "serif" });
 
 const STORY_CARDS = [
   {
@@ -128,819 +122,184 @@ const PLANNED_EVENTS = [
   },
 ];
 
-function StoryPager() {
-  const { width } = useWindowDimensions();
-  const cardWidth = width - 32;
-  const [activeIndex, setActiveIndex] = useState(0);
+function SectionTitle({ children }) {
+  return <Text accessibilityRole="header" style={styles.sectionTitle}>{children}</Text>;
+}
 
-  return (
-    <View style={styles.storySection}>
-      <ScrollView
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={(event) => {
-          const nextIndex = Math.round(event.nativeEvent.contentOffset.x / cardWidth);
-          if (nextIndex !== activeIndex) {
-            setActiveIndex(nextIndex);
-          }
-        }}
-      >
-        {STORY_CARDS.map((card) => (
-          <View
-            key={card.key}
-            style={[
-              styles.storyCard,
-              {
-                width: cardWidth,
-                backgroundColor: card.backgroundColor,
-                shadowOpacity: card.dark ? 0 : 0.06,
-                elevation: card.dark ? 0 : 2,
-                borderWidth: card.key === "why" ? 1 : 0,
-                borderColor: card.key === "why" ? "#FFD6BA" : "transparent",
-              },
-            ]}
-          >
-            <Text style={[styles.storyCardTitle, card.dark && styles.storyCardTitleDark]}>{card.title}</Text>
-            {card.body ? (
-              <Text style={[styles.storyCardBody, card.dark && styles.storyCardBodyDark]}>{card.body}</Text>
-            ) : null}
-            {card.emphasis ? (
-              <Text style={styles.storyCardEmphasis}>{card.emphasis}</Text>
-            ) : null}
-            {card.items ? (
-              <View style={styles.storyList}>
-                {card.items.map((item) => (
-                  <View key={item} style={styles.storyListRow}>
-                    {card.bulletMode === "heart" ? (
-                      <MaterialIcons name="favorite" size={14} color={PRIMARY} style={styles.storyListHeart} />
-                    ) : (
-                      <View style={styles.storyListCheckWrap}>
-                        <MaterialIcons name="check" size={13} color={PRIMARY} />
-                      </View>
-                    )}
-                    <Text style={styles.storyListText}>{item}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ))}
-      </ScrollView>
+function Story() {
+  const opening = STORY_CARDS[0];
+  return <>
+    <View style={styles.intro}>
+      <View style={styles.brand}>
+        <Image source={require("../../image.png")} style={styles.brandMark} resizeMode="contain" />
+        <Text allowFontScaling={false} style={styles.brandName}>Duyona</Text>
+      </View>
+      <Text style={styles.statement}>{opening.emphasis}</Text>
+      <View style={styles.accentRule} />
+      <SectionTitle>{opening.title}</SectionTitle>
+      <Text style={styles.body}>{opening.body}</Text>
+    </View>
+    {STORY_CARDS.slice(1).map(card => <View key={card.key} style={styles.section}>
+      <SectionTitle>{card.title}</SectionTitle>
+      {card.body && <Text style={styles.body}>{card.body}</Text>}
+      {card.items?.map((item, index) => <View key={item} style={[styles.principle, index > 0 && styles.rule]}>
+        <View style={styles.smallDash} />
+        <Text style={styles.principleText}>{item}</Text>
+      </View>)}
+    </View>)}
+  </>;
+}
 
-      <View style={styles.dotsRow}>
-        {STORY_CARDS.map((card, index) => (
-          <View
-            key={card.key}
-            style={[
-              styles.dot,
-              activeIndex === index && styles.dotActive,
-            ]}
-          />
-        ))}
+function Goals() {
+  return <View style={styles.section}>
+    <SectionTitle>Hedeflerimiz</SectionTitle>
+    {GOALS.map(goal => <View key={goal.no} style={styles.goalRow}>
+      <Text style={styles.goalNumber}>{goal.no}</Text>
+      <View style={styles.flex}>
+        <Text style={styles.rowTitle}>{goal.title}</Text>
+        <Text style={styles.description}>{goal.text}</Text>
+        {goal.done && <View style={styles.completed}>
+          <Ionicons name="checkmark" size={14} color={PRIMARY} />
+          <Text style={styles.completedText}>TAMAMLANDI</Text>
+        </View>}
+      </View>
+    </View>)}
+  </View>;
+}
+
+function Investment() {
+  const projections = [
+    { year: "Yıl 1", users: "50.000", income: "₺800K", width: "15%" },
+    { year: "Yıl 3", users: "500.000", income: "₺12M", width: "55%" },
+    { year: "Yıl 5", users: "2.000.000", income: "₺75M", width: "100%" },
+  ];
+  return <>
+    <View style={styles.investment}>
+      <Text style={styles.eyebrow}>YATIRIM FIRSATI</Text>
+      <Text accessibilityRole="header" style={styles.investmentTitle}>{"Türkiye'nin ruh sağlığı krizi büyüyor. Duyona çözümü hazır."}</Text>
+      <Text style={styles.body}>{"Her 3 Türk'ten 1'i psikolojik destek ihtiyacı duyuyor. Yalnızca %8'i profesyonel yardım alabiliyor. Bu uçurum, Duyona'nın fırsatıdır."}</Text>
+      <View style={styles.metrics}>
+        {[
+          ["25M+", "Potansiyel\nKullanıcı"],
+          ["$17B", "Global Pazar\n(2030)"],
+          ["%193", "Sektör\nBüyümesi"],
+        ].map(([value, label], index) => <View key={value} style={[styles.metric, index > 0 && styles.metricDivider]}>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricValue}>{value}</Text>
+          <Text style={styles.metricLabel}>{label}</Text>
+        </View>)}
       </View>
     </View>
-  );
-}
-
-function GoalsTimeline() {
-  return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Hedeflerimiz</Text>
-      {GOALS.map((goal, index) => (
-        <View key={goal.no} style={styles.goalRow}>
-          <View style={styles.goalRail}>
-            <View style={[styles.goalBadge, goal.done ? styles.goalBadgeDone : styles.goalBadgePending]}>
-              {goal.done ? (
-                <MaterialIcons name="check" size={18} color="#FFFFFF" />
-              ) : (
-                <Text style={styles.goalNo}>{goal.no}</Text>
-              )}
-            </View>
-            {index < GOALS.length - 1 ? (
-              <View style={[styles.goalLine, goal.done ? styles.goalLineDone : null]} />
-            ) : null}
-          </View>
-
-          <View style={[styles.goalCard, goal.done && styles.goalCardDone]}>
-            <View style={styles.goalCardHeader}>
-              <Text style={[styles.goalCardTitle, goal.done && styles.goalCardTitleDone]}>{goal.title}</Text>
-              {goal.done ? (
-                <View style={styles.goalDoneBadge}>
-                  <Text style={styles.goalDoneBadgeText}>TAMAMLANDI</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.goalCardText, goal.done && styles.goalCardTextDone]}>{goal.text}</Text>
-          </View>
+      <SectionTitle>Büyüme Projeksiyonu</SectionTitle>
+      <Text style={styles.sectionSubtitle}>Hedef kullanıcı sayısı ve gelir görünümü</Text>
+      {projections.map(item => <View key={item.year} style={styles.projection}>
+        <View style={styles.projectionRow}>
+          <Text style={styles.year}>{item.year}</Text>
+          <Text style={styles.users}>{item.users} kullanıcı</Text>
+          <Text style={styles.income}>{item.income}</Text>
         </View>
-      ))}
+        <View style={styles.track}><View style={[styles.bar, { width: item.width }]} /></View>
+      </View>)}
     </View>
-  );
+  </>;
 }
 
-function GrowthProjection() {
-  const projections = [
-    { year: "Yıl 1", users: "50.000", income: "₺800K", width: "15%", color: `${PRIMARY}99` },
-    { year: "Yıl 3", users: "500.000", income: "₺12M", width: "55%", color: `${PRIMARY}CC` },
-    { year: "Yıl 5", users: "2.000.000", income: "₺75M", width: "100%", color: PRIMARY },
-  ];
-
-  return (
-    <View style={styles.metricCard}>
-      <Text style={styles.metricTitle}>Büyüme Projeksiyonu</Text>
-      <Text style={styles.metricSubtitle}>Hedef kullanıcı sayısı ve gelir görünümü</Text>
-      {projections.map((item) => (
-        <View key={item.year} style={styles.progressBlock}>
-          <View style={styles.progressHeader}>
-            <View style={styles.progressHeaderLeft}>
-              <Text style={styles.progressYear}>{item.year}</Text>
-              <Text style={styles.progressUsers}>{item.users} kullanıcı</Text>
-            </View>
-            <Text style={[styles.progressIncome, item.color === PRIMARY && styles.progressIncomePrimary]}>
-              {item.income}
-            </Text>
-          </View>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressBar, { width: item.width, backgroundColor: item.color }]} />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+function Team() {
+  return <View style={styles.section}>
+    <SectionTitle>Kurucu Ekip</SectionTitle>
+    {TEAM.map((member, index) => <View key={member.name} style={[styles.teamRow, index > 0 && styles.rule]}>
+      <View style={styles.avatar}><Text style={styles.initials}>{member.initials}</Text></View>
+      <View style={styles.flex}>
+        <Text style={styles.rowTitle}>{member.name}</Text>
+        <Text style={styles.role}>{member.role}</Text>
+        <Text style={styles.description}>{member.text}</Text>
+      </View>
+    </View>)}
+  </View>;
 }
 
-function TeamCard() {
-  return (
-    <View style={styles.metricCard}>
-      <Text style={styles.metricTitle}>Kurucu Ekip</Text>
-      {TEAM.map((member, index) => (
-        <View key={member.name} style={[styles.teamRow, index < TEAM.length - 1 && styles.teamRowGap]}>
-          <View style={[styles.teamAvatar, { backgroundColor: `${member.color}18`, borderColor: `${member.color}33` }]}>
-            <Text style={[styles.teamAvatarText, { color: member.color }]}>{member.initials}</Text>
-          </View>
-          <View style={styles.teamBody}>
-            <View style={styles.teamHeader}>
-              <Text style={styles.teamName}>{member.name}</Text>
-              <View style={[styles.teamRoleBadge, { backgroundColor: `${member.color}14` }]}>
-                <Text style={[styles.teamRoleText, { color: member.color }]}>{member.role}</Text>
-              </View>
-            </View>
-            <Text style={styles.teamDesc}>{member.text}</Text>
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function PlannedEventsCard() {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Planlanan Etkinlikler</Text>
-      {PLANNED_EVENTS.map((event) => (
-        <View key={`${event.year}-${event.title}`} style={styles.eventCard}>
-          <View style={styles.eventBadge}>
-            <Text style={styles.eventBadgeYear}>{event.year}</Text>
-            <Text style={styles.eventBadgeDay}>{event.day}</Text>
-          </View>
-          <View style={styles.eventBody}>
-            <Text style={styles.eventTitle}>{event.title}</Text>
-            <View style={styles.eventMetaRow}>
-              <MaterialIcons name="schedule" size={12} color="#94A3B8" />
-              <Text style={styles.eventMetaText}>{event.time}</Text>
-              <Text style={styles.eventMetaDivider}>·</Text>
-              <MaterialIcons name="location-on" size={12} color="#94A3B8" />
-              <Text style={styles.eventMetaText}>{event.location}</Text>
-            </View>
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+function Events() {
+  return <View style={styles.section}>
+    <SectionTitle>Planlanan Etkinlikler</SectionTitle>
+    {PLANNED_EVENTS.map(event => <View key={event.title} style={styles.event}>
+      <View style={styles.eventDate}>
+        <Text style={styles.eventYear}>{event.year}</Text>
+        <Text style={styles.eventDay}>{event.day}</Text>
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.rowTitle}>{event.title}</Text>
+        <Text style={styles.description}>{event.time}</Text>
+        <Text style={styles.eventLocation}>{event.location}</Text>
+      </View>
+    </View>)}
+  </View>;
 }
 
 export default function DiscoverUpdatesScreen() {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(18)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 380, useNativeDriver: true }),
-      Animated.spring(slideAnim, { toValue: 0, tension: 90, friction: 13, useNativeDriver: true }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
-
-  return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.8}>
-            <MaterialIcons name="arrow-back" size={22} color="#1E293B" />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Hikayemiz</Text>
-          </View>
-          <Image
-            source={require("../../assets/images/logo-duyona.png")}
-            style={styles.headerLogo}
-            resizeMode="contain"
-          />
-        </View>
-
-        <Animated.ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-          style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
-        >
-          <StoryPager />
-          <GoalsTimeline />
-
-          <View style={styles.investCard}>
-            <View style={styles.investBubbleLarge} />
-            <View style={styles.investBubbleSmall} />
-            <View style={styles.investStatusRow}>
-              <View style={styles.investStatusDot} />
-              <Text style={styles.investStatusText}>YATIRIM FIRSATI</Text>
-            </View>
-            <Text style={styles.investTitle}>
-              {"Türkiye'nin ruh sağlığı krizi büyüyor. Duyona çözümü hazır."}
-            </Text>
-            <Text style={styles.investBody}>
-              {"Her 3 Türk'ten 1'i psikolojik destek ihtiyacı duyuyor. Yalnızca %8'i profesyonel yardım alabiliyor. Bu uçurum, Duyona'nın fırsatıdır."}
-            </Text>
-          </View>
-
-          <View style={styles.marketRow}>
-            <View style={styles.marketPrimaryCard}>
-              <Text style={styles.marketPrimaryValue}>25M+</Text>
-              <Text style={styles.marketPrimaryLabel}>Potansiyel{"\n"}Kullanıcı</Text>
-            </View>
-            <View style={styles.marketSideColumn}>
-              <View style={styles.marketSideCard}>
-                <Text style={styles.marketSideValue}>$17B</Text>
-                <Text style={styles.marketSideLabel}>Global Pazar{"\n"}(2030)</Text>
-              </View>
-              <View style={styles.marketSideCard}>
-                <Text style={[styles.marketSideValue, { color: "#059669" }]}>%193</Text>
-                <Text style={styles.marketSideLabel}>Sektör{"\n"}Büyümesi</Text>
-              </View>
-            </View>
-          </View>
-
-          <GrowthProjection />
-          <TeamCard />
-          <PlannedEventsCard />
-        </Animated.ScrollView>
-      </View>
-    </SafeAreaView>
-  );
+  return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+    <AppHeader
+      title="Hikâyemiz"
+      variant="standard"
+      showBack
+      onBackPress={() => router.back()}
+    />
+    <ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}
+      contentContainerStyle={styles.content}>
+      <Story />
+      <Goals />
+      <Investment />
+      <Team />
+      <Events />
+    </ScrollView>
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: BG,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: BG,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  headerCenter: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: "#1E293B",
-    letterSpacing: -0.5,
-  },
-  headerLogo: {
-    width: 28,
-    height: 28,
-    marginLeft: "auto",
-    tintColor: PRIMARY,
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-  },
-  storySection: {
-    marginBottom: 24,
-  },
-  storyCard: {
-    borderRadius: 20,
-    padding: 22,
-    marginRight: 0,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-  },
-  storyCardTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#1E293B",
-    marginBottom: 16,
-    letterSpacing: -0.3,
-  },
-  storyCardTitleDark: {
-    color: "#FFFFFF",
-  },
-  storyCardBody: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: "#475569",
-  },
-  storyCardBodyDark: {
-    color: "rgba(255,255,255,0.9)",
-  },
-  storyCardEmphasis: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginTop: 14,
-    lineHeight: 21,
-    fontStyle: "italic",
-  },
-  storyList: {
-    gap: 12,
-  },
-  storyListRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  storyListCheckWrap: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: `${PRIMARY}18`,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 1,
-  },
-  storyListHeart: {
-    marginTop: 3,
-  },
-  storyListText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
-    color: "#475569",
-  },
-  dotsRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: 12,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: `${PRIMARY}35`,
-  },
-  dotActive: {
-    width: 20,
-    backgroundColor: PRIMARY,
-  },
-  section: {
-    marginBottom: 22,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#1E293B",
-    marginBottom: 14,
-    letterSpacing: -0.3,
-  },
-  goalRow: {
-    flexDirection: "row",
-    gap: 14,
-    marginBottom: 12,
-  },
-  goalRail: {
-    alignItems: "center",
-    width: 36,
-  },
-  goalBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  goalBadgeDone: {
-    backgroundColor: PRIMARY,
-  },
-  goalBadgePending: {
-    backgroundColor: "#F1F5F9",
-    borderWidth: 2,
-    borderColor: "#E2E8F0",
-    borderStyle: "dashed",
-  },
-  goalNo: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#94A3B8",
-  },
-  goalLine: {
-    width: 2,
-    flex: 1,
-    backgroundColor: "#E2E8F0",
-    marginTop: 6,
-  },
-  goalLineDone: {
-    backgroundColor: `${PRIMARY}40`,
-  },
-  goalCard: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  goalCardDone: {
-    opacity: 0.85,
-  },
-  goalCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
-  },
-  goalCardTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#1E293B",
-  },
-  goalCardTitleDone: {
-    color: "#94A3B8",
-    textDecorationLine: "line-through",
-  },
-  goalDoneBadge: {
-    backgroundColor: "#ECFDF5",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  goalDoneBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#059669",
-  },
-  goalCardText: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: "#64748B",
-  },
-  goalCardTextDone: {
-    color: "#CBD5E1",
-    textDecorationLine: "line-through",
-  },
-  investCard: {
-    backgroundColor: "#0F172A",
-    borderRadius: 22,
-    padding: 24,
-    marginBottom: 12,
-    overflow: "hidden",
-  },
-  investBubbleLarge: {
-    position: "absolute",
-    top: -40,
-    right: -40,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: `${PRIMARY}20`,
-  },
-  investBubbleSmall: {
-    position: "absolute",
-    bottom: -30,
-    left: -20,
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "#A34A3815",
-  },
-  investStatusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 14,
-  },
-  investStatusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#22C55E",
-  },
-  investStatusText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#64748B",
-    letterSpacing: 2,
-  },
-  investTitle: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    lineHeight: 30,
-    marginBottom: 10,
-    letterSpacing: -0.5,
-  },
-  investBody: {
-    fontSize: 13,
-    color: "#94A3B8",
-    lineHeight: 20,
-  },
-  marketRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 12,
-  },
-  marketPrimaryCard: {
-    flex: 1,
-    backgroundColor: PRIMARY,
-    borderRadius: 18,
-    padding: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  marketPrimaryValue: {
-    fontSize: 28,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    letterSpacing: -1,
-  },
-  marketPrimaryLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "rgba(255,255,255,0.75)",
-    marginTop: 4,
-    textAlign: "center",
-    lineHeight: 16,
-  },
-  marketSideColumn: {
-    flex: 1,
-    gap: 10,
-  },
-  marketSideCard: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  marketSideValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#1E293B",
-    letterSpacing: -0.5,
-  },
-  marketSideLabel: {
-    fontSize: 10,
-    color: "#94A3B8",
-    fontWeight: "600",
-    textAlign: "center",
-    marginTop: 2,
-    lineHeight: 14,
-  },
-  metricCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  metricTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#1E293B",
-    marginBottom: 4,
-    letterSpacing: -0.3,
-  },
-  metricSubtitle: {
-    fontSize: 11,
-    color: "#94A3B8",
-    marginBottom: 18,
-  },
-  progressBlock: {
-    marginBottom: 16,
-  },
-  progressHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 6,
-  },
-  progressHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  progressYear: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#1E293B",
-  },
-  progressUsers: {
-    fontSize: 12,
-    color: "#64748B",
-  },
-  progressIncome: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#64748B",
-  },
-  progressIncomePrimary: {
-    color: PRIMARY,
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: "#F1F5F9",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressBar: {
-    height: "100%",
-    borderRadius: 4,
-  },
-  compareHeaderRow: {
-    flexDirection: "row",
-    marginBottom: 10,
-  },
-  compareHeaderCell: {
-    flex: 1,
-    alignItems: "center",
-  },
-  compareHeaderText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#94A3B8",
-    textAlign: "center",
-  },
-  compareHeaderTextPrimary: {
-    color: PRIMARY,
-  },
-  compareRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  compareLabelCell: {
-    flex: 2,
-  },
-  compareLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#475569",
-  },
-  compareValueCell: {
-    flex: 1,
-    alignItems: "center",
-  },
-  teamRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-  teamRowGap: {
-    marginBottom: 16,
-  },
-  teamAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-  },
-  teamAvatarText: {
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  teamBody: {
-    flex: 1,
-  },
-  teamHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  teamName: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#1E293B",
-    flexShrink: 1,
-  },
-  teamRoleBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  teamRoleText: {
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  teamDesc: {
-    fontSize: 12,
-    color: "#64748B",
-    marginTop: 3,
-    lineHeight: 17,
-  },
-  eventCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 14,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  eventBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eventBadgeYear: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#94A3B8",
-    letterSpacing: 0.5,
-  },
-  eventBadgeDay: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#475569",
-    lineHeight: 21,
-  },
-  eventBody: {
-    flex: 1,
-  },
-  eventTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E293B",
-  },
-  eventMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 4,
-  },
-  eventMetaText: {
-    fontSize: 11,
-    color: "#64748B",
-  },
-  eventMetaDivider: {
-    color: "#CBD5E1",
-  },
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
+  content: { width: "100%", maxWidth: 660, alignSelf: "center", paddingHorizontal: 24 },
+  intro: { paddingTop: 28, paddingBottom: 30 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 26 },
+  brandMark: { width: 36, height: 36 },
+  brandName: { fontFamily: "TanPearl", fontSize: 22, color: PRIMARY, paddingRight: 5, paddingVertical: 3 },
+  statement: { fontFamily: SERIF, fontSize: 29, lineHeight: 39, letterSpacing: -0.8, color: INK },
+  accentRule: { width: 34, height: 2, backgroundColor: PRIMARY, marginTop: 26, marginBottom: 28 },
+  section: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE, paddingVertical: 28 },
+  sectionTitle: { fontSize: 19, lineHeight: 26, fontWeight: "600", letterSpacing: -0.4, color: INK, marginBottom: 14 },
+  sectionSubtitle: { fontSize: 13, lineHeight: 20, color: MUTED, marginTop: -7, marginBottom: 22 },
+  body: { fontSize: 15, lineHeight: 25, color: "#565B56" },
+  principle: { flexDirection: "row", alignItems: "flex-start", gap: 13, paddingVertical: 13 },
+  smallDash: { width: 12, height: 1, backgroundColor: PRIMARY, marginTop: 12 },
+  principleText: { flex: 1, fontSize: 15, lineHeight: 24, color: "#444A45" },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE },
+  flex: { flex: 1, minWidth: 0 },
+  goalRow: { flexDirection: "row", gap: 18, paddingVertical: 14 },
+  goalNumber: { width: 30, fontFamily: SERIF, fontSize: 25, color: PRIMARY, lineHeight: 28 },
+  rowTitle: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: INK },
+  description: { fontSize: 13, lineHeight: 21, color: MUTED, marginTop: 5 },
+  completed: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 8 },
+  completedText: { fontSize: 10, letterSpacing: 0.6, fontWeight: "600", color: PRIMARY },
+  investment: { padding: 22, marginHorizontal: -8, marginTop: 4, marginBottom: 28, backgroundColor: "#F6F3EF", borderRadius: 4 },
+  eyebrow: { fontSize: 10, fontWeight: "600", letterSpacing: 1.5, color: PRIMARY, marginBottom: 18 },
+  investmentTitle: { fontFamily: SERIF, fontSize: 25, lineHeight: 34, letterSpacing: -0.5, color: INK, marginBottom: 16 },
+  metrics: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#DCD8D1", marginTop: 25, paddingTop: 22 },
+  metric: { flex: 1, paddingHorizontal: 8 },
+  metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: "#DCD8D1" },
+  metricValue: { fontFamily: SERIF, fontSize: 26, color: PRIMARY, marginBottom: 7 },
+  metricLabel: { fontSize: 11, lineHeight: 17, color: "#666A63" },
+  projection: { marginBottom: 20 },
+  projectionRow: { flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 10 },
+  year: { fontSize: 12, color: MUTED, width: 40 },
+  users: { fontSize: 13, color: INK, flexGrow: 1 },
+  income: { fontSize: 13, fontWeight: "600", color: PRIMARY, fontVariant: ["tabular-nums"] },
+  track: { height: 3, backgroundColor: "#EEECE8", overflow: "hidden" },
+  bar: { height: "100%", backgroundColor: PRIMARY },
+  teamRow: { flexDirection: "row", alignItems: "flex-start", gap: 14, paddingVertical: 18 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#F4F1ED", alignItems: "center", justifyContent: "center" },
+  initials: { fontFamily: SERIF, fontSize: 15, color: PRIMARY },
+  role: { fontSize: 12, lineHeight: 19, color: PRIMARY, marginTop: 2 },
+  event: { flexDirection: "row", gap: 18, paddingTop: 8 },
+  eventDate: { width: 64, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: LINE, paddingRight: 12 },
+  eventYear: { fontFamily: SERIF, fontSize: 24, color: PRIMARY },
+  eventDay: { fontSize: 18, marginTop: 8 },
+  eventLocation: { fontSize: 12, lineHeight: 20, color: PRIMARY, marginTop: 5 },
 });

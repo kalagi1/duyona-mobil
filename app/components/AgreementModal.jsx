@@ -1,6 +1,8 @@
+import { AppHeaderIconButton } from "./AppHeader";
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import Modal from "./AppModal";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const PRIMARY = "#A34A38";
 
@@ -16,8 +18,10 @@ export default function AgreementModal({
   confirmLabel = "Onayla",
   checkboxLabel = "Sözleşmeyi okudum, anladım ve onaylıyorum.",
   loading = false,
+  readOnly = false,
 }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
 
   return (
     <Modal
@@ -25,21 +29,19 @@ export default function AgreementModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View style={styles.backdrop}>
-        <SafeAreaView
-          style={[styles.sheetWrap, { paddingBottom: Math.max(insets.bottom, 16) }]}
-          edges={["bottom"]}
-        >
-          <View style={styles.sheet}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Sözleşmeyi kapat" />
+          <View style={[styles.sheet, { height: Math.min(height * 0.86, height - insets.top - 12), paddingBottom: Math.max(insets.bottom, 12) }]} accessibilityViewIsModal>
+            <View style={styles.handleWrap}><View style={styles.handle} /></View>
             <View style={styles.header}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.title}>{title}</Text>
+                <Text style={styles.title} accessibilityRole="header">{title}</Text>
                 {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
               </View>
-              <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
+              <AppHeaderIconButton icon="close" onPress={onClose} accessibilityLabel="Sözleşmeyi kapat" />
             </View>
 
             <ScrollView
@@ -57,8 +59,11 @@ export default function AgreementModal({
               )}
             </ScrollView>
 
-            <TouchableOpacity
+            {!readOnly && <TouchableOpacity
               activeOpacity={0.9}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: Boolean(accepted), disabled: loading }}
+              disabled={loading}
               style={styles.checkboxRow}
               onPress={onToggleAccepted}
             >
@@ -66,25 +71,25 @@ export default function AgreementModal({
                 {accepted ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
               </View>
               <Text style={styles.checkboxText}>{checkboxLabel}</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
 
             <View style={styles.footer}>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={onClose}>
+              {!readOnly && <TouchableOpacity accessibilityRole="button" style={styles.secondaryBtn} onPress={onClose}>
                 <Text style={styles.secondaryBtnText}>Vazgeç</Text>
-              </TouchableOpacity>
+              </TouchableOpacity>}
               <TouchableOpacity
                 style={[
                   styles.primaryBtn,
-                  (!accepted || loading) && styles.primaryBtnDisabled,
+                  (!readOnly && !accepted || loading) && styles.primaryBtnDisabled,
                 ]}
-                disabled={!accepted || loading}
+                accessibilityRole="button"
+                disabled={(!readOnly && !accepted) || loading}
                 onPress={onConfirm}
               >
                 <Text style={styles.primaryBtnText}>{confirmLabel}</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </SafeAreaView>
       </View>
     </Modal>
   );
@@ -96,20 +101,15 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.35)",
     justifyContent: "flex-end",
   },
-  sheetWrap: {
-    paddingHorizontal: 12,
-  },
   sheet: {
     backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    maxHeight: "86%",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
     overflow: "hidden",
   },
+  handleWrap: { alignItems: "center", paddingTop: 10, paddingBottom: 18 },
+  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: "#D0D5DD" },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: "800",
-    color: "#172033",
+    fontWeight: "700",
+    color: "#121826",
   },
   subtitle: {
     marginTop: 4,
@@ -140,7 +140,8 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
     borderRadius: 18,
     backgroundColor: "#FCFCFD",
-    maxHeight: 360,
+    flex: 1,
+    minHeight: 0,
   },
   contentInner: {
     padding: 16,
@@ -191,11 +192,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     marginTop: 16,
-    marginBottom: 10,
+    marginBottom: 0,
   },
   secondaryBtn: {
     flex: 1,
-    height: 50,
+    minHeight: 52,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: "#E5E7EB",
@@ -210,7 +213,9 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     flex: 1,
-    height: 50,
+    minHeight: 52,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",

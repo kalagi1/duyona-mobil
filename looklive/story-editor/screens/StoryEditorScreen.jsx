@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Alert } from "../../../app/src/lib/feedback/store";
+import Modal from "../../../app/components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ViewShot from "react-native-view-shot";
 import { useTranslation } from "react-i18next";
@@ -851,7 +853,7 @@ export default function StoryEditorScreen({ navigation, route }) {
       <Modal
         visible={exitConfirmVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         onRequestClose={() => setExitConfirmVisible(false)}
       >
@@ -983,20 +985,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.56)",
     alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
   },
   exitModalCard: {
     width: "100%",
-    maxWidth: 340,
-    borderRadius: 24,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#0F1720",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
     paddingHorizontal: 18,
     paddingTop: 18,
-    paddingBottom: 16,
-  },
+    paddingBottom: 36,
+  alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24,
+},
   exitModalTitle: {
     color: "#FFFFFF",
     fontSize: 18,

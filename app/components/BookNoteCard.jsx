@@ -1,3 +1,5 @@
+import { useFeedStyles } from "../src/theme/feedAppearance";
+import { FEED } from "../src/theme/feed";
 import { useState } from "react";
 import { Image, Text, TouchableOpacity, View, StyleSheet } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -9,6 +11,7 @@ const PRIMARY = "#A34A38";
 // uzerinde durur - parsomen/cerceve/cilt seridi YOK.
 export default function BookNoteCard({
   meta,
+  onCoverPress,
   title,
   author,
   body,
@@ -23,6 +26,7 @@ export default function BookNoteCard({
   postTextStyle,
   collapsedLines = 6,
 }) {
+  const styles = useFeedStyles(baseStyles);
   const [localReveal, setLocalReveal] = useState(false);
   const spoilerRevealed = spoilerRevealedProp ?? localReveal;
   const revealSpoiler = () => {
@@ -45,7 +49,7 @@ export default function BookNoteCard({
     <View style={styles.wrap}>
       <View style={styles.headRow}>
         {cover ? (
-          <Image source={{ uri: cover }} style={styles.cover} resizeMode="cover" />
+          <TouchableOpacity disabled={!onCoverPress} accessibilityRole="button" accessibilityLabel="Kitap kapağını aç" onPress={onCoverPress}><Image accessibilityLabel={title ? `${title} kapağı` : "Kitap kapağı"} source={{ uri: cover }} style={styles.cover} resizeMode="contain" /></TouchableOpacity>
         ) : (
           <View style={[styles.cover, styles.coverEmpty]}>
             <MaterialIcons name="menu-book" size={24} color={`${PRIMARY}55`} />
@@ -66,15 +70,16 @@ export default function BookNoteCard({
           {genre ? <Text style={styles.genre}>{genre}</Text> : null}
 
           {rating > 0 ? (
-            <View style={styles.starsRow}>
+            <View accessible accessibilityLabel={`Kitap puanı ${rating} / 5`} style={styles.starsRow}>
               {[1, 2, 3, 4, 5].map((s) => (
                 <MaterialIcons
                   key={s}
-                  name={s <= rating ? "star" : "star-border"}
+                  name={s <= rating ? "star" : s - 1 < rating ? "star-half" : "star-border"}
                   size={14}
                   color={s <= rating ? "#F59E0B" : "#D1D5DB"}
                 />
               ))}
+              <Text style={styles.genre}>{rating}/5</Text>
             </View>
           ) : null}
 
@@ -104,6 +109,7 @@ export default function BookNoteCard({
 
       {isSpoiler ? (
         <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel={hideBody ? "Spoiler içeriğini göster" : "Spoiler gösteriliyor"}
           activeOpacity={hideBody ? 0.8 : 1}
           onPress={hideBody ? revealSpoiler : undefined}
           style={styles.spoilerStrip}
@@ -125,7 +131,7 @@ export default function BookNoteCard({
                   borderLeftWidth: 3,
                   borderLeftColor: `${PRIMARY}45`,
                 }
-              : { backgroundColor: "#FAFAFA", borderWidth: 1, borderColor: "#F0F0F0" },
+              : { backgroundColor: "transparent" },
           ]}
         >
           <HashtagText
@@ -154,7 +160,7 @@ export default function BookNoteCard({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     marginBottom: 4,
   },
@@ -178,12 +184,13 @@ const styles = StyleSheet.create({
   },
   headInfo: {
     flex: 1,
+    minWidth: 0,
     justifyContent: "center",
     gap: 4,
   },
   title: {
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     color: "#1E293B",
     lineHeight: 22,
   },
@@ -193,8 +200,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   genre: {
-    fontSize: 11,
-    color: "#94A3B8",
+    fontSize: FEED.text.meta,
+    color: FEED.colors.secondary,
     fontWeight: "600",
   },
   starsRow: {
@@ -232,17 +239,18 @@ const styles = StyleSheet.create({
     borderColor: "#FED7AA",
   },
   spoilerText: {
-    fontSize: 11,
+    fontSize: FEED.text.meta,
     color: "#D97706",
     fontWeight: "700",
   },
   noteBox: {
     borderRadius: 10,
-    padding: 12,
+    paddingVertical: FEED.space.sm,
+    paddingHorizontal: FEED.space.xs,
   },
   bodyText: {
-    fontSize: 13,
-    lineHeight: 22,
+    fontSize: FEED.text.body,
+    lineHeight: FEED.text.line,
     color: "#334155",
     marginBottom: 0,
   },

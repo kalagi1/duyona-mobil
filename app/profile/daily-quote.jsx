@@ -1,24 +1,18 @@
+import { formFieldStyle } from "../src/theme/formInput";
+import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Modal,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppButton from "../components/AppButton";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
 
 const PRIMARY = "#A34A38";
-const BG = "#F8FAFC";
+const BG = "#FFFFFF";
 
 function getStatusLabel(status) {
   if (status === "published") return "Yayında";
@@ -85,7 +79,7 @@ export default function DailyQuoteScreen() {
           onBackPress={() => router.back()}
           backgroundColor={BG}
           rightContent={
-            <AppHeader.IconButton icon="add" onPress={() => setComposerVisible(true)} chromeless />
+            <AppHeader.IconButton accessibilityLabel="Yeni günün sözü ekle" icon="add" onPress={() => setComposerVisible(true)} chromeless />
           }
         />
       </SafeAreaView>
@@ -95,7 +89,7 @@ export default function DailyQuoteScreen() {
           <Text style={styles.loadingText}>Günün sözleri yükleniyor...</Text>
         </View>
       ) : (
-        <ScrollView
+        <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
           refreshControl={
@@ -120,8 +114,8 @@ export default function DailyQuoteScreen() {
               </Text>
             </View>
           ) : (
-            sortedQuotes.map((item) => (
-              <View key={String(item.id)} style={styles.card}>
+            sortedQuotes.map((item, index) => (
+              <View key={String(item.id)} style={[styles.card, index === 0 && styles.featuredCard]}>
                 <View style={styles.cardTop}>
                   <View
                     style={[
@@ -153,29 +147,24 @@ export default function DailyQuoteScreen() {
         animationType="slide"
         transparent
         onRequestClose={() => setComposerVisible(false)}
-      >
+       avoidKeyboard>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Yeni Günün Sözü</Text>
-              <TouchableOpacity onPress={() => setComposerVisible(false)}>
-                <MaterialIcons name="close" size={22} color="#64748B" />
-              </TouchableOpacity>
-            </View>
+            <AppHeader title="Yeni Günün Sözü" showBack onBackPress={() => setComposerVisible(false)} />
             <TextInput
               value={quoteText}
               onChangeText={setQuoteText}
               placeholder="Bugünün sözünü yaz..."
               placeholderTextColor="#94A3B8"
               multiline
-              style={styles.textarea}
+              style={formFieldStyle(styles.textarea, true)}
             />
             <TextInput
               value={author}
               onChangeText={setAuthor}
               placeholder="Kaynak / Yazar"
               placeholderTextColor="#94A3B8"
-              style={styles.input}
+              style={formFieldStyle(styles.input, false)}
             />
             <AppButton
               title="Gönder"
@@ -195,87 +184,28 @@ export default function DailyQuoteScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG },
   safeTop: { backgroundColor: BG },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: "700", color: "#0F172A", textAlign: "center" },
-  headerAddBtn: {
-    minWidth: 74,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: `${PRIMARY}12`,
-  },
-  headerAddText: { color: PRIMARY, fontSize: 12, fontWeight: "800" },
-  content: { padding: 16, paddingBottom: 40, gap: 14 },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 22, paddingTop: 16, paddingBottom: 0 },
   centerWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
-  loadingText: { color: "#64748B", fontSize: 14 },
-  emptyWrap: { alignItems: "center", paddingHorizontal: 32, paddingTop: 80 },
-  iconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    backgroundColor: `${PRIMARY}14`,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 18,
-  },
-  title: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
-  desc: { fontSize: 14, color: "#64748B", textAlign: "center", marginTop: 8, lineHeight: 22 },
-  card: { backgroundColor: "#fff", borderRadius: 20, borderWidth: 1, borderColor: "#EEF2F7", padding: 16 },
-  cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  statusPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  statusPending: { backgroundColor: "#FFF4E8" },
-  statusPublished: { backgroundColor: "#EAF8EF" },
-  statusText: { color: "#C2701B", fontSize: 12, fontWeight: "800" },
-  statusTextPublished: { color: "#14914C" },
-  dateText: { color: "#94A3B8", fontSize: 12, fontWeight: "700" },
-  quoteText: { color: "#0F172A", fontSize: 17, lineHeight: 28, fontStyle: "italic" },
-  authorText: { color: PRIMARY, fontSize: 13, fontWeight: "800", marginTop: 12 },
-  modalOverlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.32)", justifyContent: "flex-end" },
-  modalCard: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 20,
-    gap: 14,
-  },
+  loadingText: { color: "#797772", fontSize: 14 },
+  emptyWrap: { ...EMPTY_LAYOUT, alignItems: "center", paddingHorizontal: 20, paddingTop: 64 },
+  iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: "#F8F5F0", alignItems: "center", justifyContent: "center", marginBottom: 20 },
+  title: { fontSize: 19, fontWeight: "600", color: "#34302C", textAlign: "center", letterSpacing: -0.3 },
+  desc: { fontSize: 14, color: "#797772", textAlign: "center", marginTop: 10, lineHeight: 22 },
+  card: { paddingVertical: 26, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E0DA" },
+  featuredCard: { backgroundColor: "#F8F5F0", padding: 24, borderRadius: 4, borderBottomWidth: 0, marginBottom: 8 },
+  cardTop: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 24 },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 },
+  statusPending: { backgroundColor: "#EFEAE2" },
+  statusPublished: { backgroundColor: "#E8EEE7" },
+  statusText: { color: "#81705B", fontSize: 11, fontWeight: "500" },
+  statusTextPublished: { color: "#55714E" },
+  dateText: { color: "#8B8278", fontSize: 11, fontVariant: ["tabular-nums"] },
+  quoteText: { color: "#34302C", fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", fontSize: 23, lineHeight: 35 },
+  authorText: { color: "#655548", fontSize: 13, fontWeight: "500", marginTop: 24 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(35,30,26,0.35)", justifyContent: "flex-end" },
+  modalCard: { width: "100%", maxWidth: 640, alignSelf: "center", backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 36, gap: 18 },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  modalTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A" },
-  textarea: {
-    minHeight: 160,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    color: "#0F172A",
-    textAlignVertical: "top",
-    fontSize: 15,
-  },
-  input: {
-    height: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    paddingHorizontal: 16,
-    color: "#0F172A",
-    fontSize: 15,
-  },
-  submitBtn: {
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  submitText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  modalTitle: { fontSize: 19, fontWeight: "600", letterSpacing: -0.4, color: "#34302C" },
+  textarea: { minHeight: 160, borderRadius: 8, backgroundColor: "#F8F5F0", padding: 16, color: "#34302C", textAlignVertical: "top", fontSize: 17, lineHeight: 26 },
+  input: { height: 50, borderBottomWidth: 1, borderColor: "#E5E0DA", paddingHorizontal: 4, color: "#34302C", fontSize: 14 },
 });

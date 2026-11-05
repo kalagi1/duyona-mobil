@@ -1,36 +1,35 @@
+import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
+import { storyComposerRoute } from "../../modules/stories/next/navigation/featureFlag";
+import { isCancelledError } from "@tanstack/react-query";
+import { storyDeletion } from "../src/services/storyMutations";
+import { removeStoryFromGroups } from "../src/lib/storyDeletion";
+import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import { applyRepostFeedEvent } from "../src/lib/repostFeedUpdate";
+import AgendaListItem, { AgendaListSkeleton } from "../components/feed/AgendaListItem";
+import FeedSkeleton from "../components/feed/FeedSkeleton";
+import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
+import { useFeedHeaderScroll } from "../src/hooks/useFeedHeaderScroll";
+import MenuBottomSheet from "../components/MenuBottomSheet";
+import { openReportPage } from "../src/lib/reportNavigation";
+import FeedPostCard from "../components/FeedPostCard";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
+import { getAblyClient } from "../src/services/ablyClient";
+import { resolveMediaUrl } from "../src/lib/mediaUrl";
 import { subscribeReposts } from "../src/services/reposts";
-import RepostAction, { RepostBanner } from "../components/RepostAction";
-import PremiumBadge from "../components/PremiumBadge";
+import  {  } from "../components/RepostAction";
+
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useNavigation } from "../src/lib/safeNavigation";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { onPlaybackStatus } from "../src/lib/audioCompat";
-import { withAlpha as withInk } from "../src/lib/poemDecor";
-import { parseBookMeta } from "../src/lib/bookNote";
-import BookNoteCard from "../components/BookNoteCard";
+
+
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Animated,
-  AppState,
-  Dimensions,
-  Image,
-  Modal,
-  PanResponder,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
+import Modal from "../components/AppModal";
 import {
   State as GestureState,
   PinchGestureHandler,
@@ -43,14 +42,13 @@ import Svg, {
   LinearGradient as SvgLinearGradient,
 } from "react-native-svg";
 import AppAlert from "../components/AppAlert";
-import AppPageHeader from "../components/AppPageHeader";
+import ProfilePostTabs from "../components/ProfilePostTabs";
 import AvatarQuickActionsModal from "../components/AvatarQuickActionsModal";
 import CommentsSheet from "../components/comments/CommentsSheet";
-import HashtagText from "../components/HashtagText";
+
 import PostLikersSheet from "../components/PostLikersSheet";
 import StoryViewerModal from "../components/StoryViewerModal";
-import { postCommentsQueryOptions } from "../src/hooks/comments/usePostComments";
-import { API_CONFIG } from "../src/config/api";
+
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
@@ -60,16 +58,9 @@ import {
   fetchCurrentUser,
 } from "../src/services/directMessages";
 import { saveArchivedPost } from "../src/services/archivedPosts";
+
 import {
-  formatQuotedThoughtText,
-  resolvePostContentType,
-} from "../src/lib/postClassification";
-import {
-  buildTextPostLayoutAppearance,
-  parseTextPostCaption,
-} from "../src/lib/textPostLayout";
-import {
-  appointmentsMyQueryOptions,
+
   followingQueryOptions,
   profileQueryOptions,
   storiesQueryOptions,
@@ -81,7 +72,7 @@ import {
   isAppointmentCancelled,
   isAppointmentCompleted,
 } from "../src/lib/appointmentDateTime";
-import PostVideo from "../components/PostVideo";
+
 import { filterBlockedPosts } from "../src/lib/blockedUsers";
 import { fetchAgendas } from "../src/services/appData";
 
@@ -90,9 +81,8 @@ const IOS_MARKETPLACE_DISABLED = Platform.OS === "ios";
 const SCREEN = Dimensions.get("window");
 const POST_IMAGE_WIDTH = SCREEN.width - 36;
 const POST_MEDIA_THUMB_WIDTH = (POST_IMAGE_WIDTH - 4) / 3;
-const BOOK_COVER_DEFAULT_ASPECT = 1.5;
-const BOOK_COVER_MIN_ASPECT = 1.05;
-const BOOK_COVER_MAX_ASPECT = 1.95;
+
+
 const COMMENT_SHEET_HEIGHT = SCREEN.height * 0.72;
 const STORY_IMAGE_DURATION_MS = 5500;
 const STORY_VIDEO_DURATION_MS = 9000;
@@ -179,140 +169,9 @@ const formatStoryRelativeTime = (value) => {
   return date.toLocaleDateString("tr-TR", { day: "2-digit", month: "short" });
 };
 
-const resolvePostAudioTitle = (post) => {
-  const directCandidates = [
-    post?.title,
-    post?.audio_title,
-    post?.music_title,
-    post?.voice_title,
-    post?.sound_title,
-    post?.music?.title,
-    post?.audio?.title,
-  ];
-  const direct = directCandidates.find(
-    (v) => String(v || "").trim().length > 0,
-  );
-  if (direct) return String(direct).trim();
 
-  const captionLines = String(post?.caption || "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (!captionLines.length) return "Sesli gönderi";
 
-  const first = captionLines[0];
-  const second = captionLines[1];
-  if (/^\[[^\]]+\]$/.test(first) && second) return second;
-  if (first.toLowerCase() === "ses kaydı paylaşıldı." && second) return second;
-  return first;
-};
 
-const resolveDisplayCaption = (post, hasPostAudio, audioTitle) => {
-  const parsedCaption = parseTextPostCaption(post?.caption);
-  const rawCaption = String(parsedCaption?.text || "").trim();
-  if (!rawCaption) return "";
-
-  // Siir/kitap notu: satir kirilimi + kita boslugu anlamli, orijinali koru.
-  const contentType = resolvePostContentType(post);
-  if ((contentType === "poem" || contentType === "book") && !hasPostAudio) {
-    return rawCaption
-      .split("\n")
-      .filter((line) => !/^\s*\[[^\]]+\]\s*$/.test(line))
-      .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }
-
-  const lines = rawCaption
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .filter((line) => !/^\[[^\]]+\]$/.test(line));
-
-  if (!hasPostAudio) {
-    return lines.join("\n\n").trim();
-  }
-
-  const normalizedTitle = String(audioTitle || "")
-    .trim()
-    .toLowerCase();
-  const cleanedLines = lines
-    .filter((line) => line.toLowerCase() !== "ses kaydı paylaşıldı.")
-    .filter((line) => line.toLowerCase() !== "ses kaydi paylasildi.")
-    .filter((line) =>
-      normalizedTitle ? line.toLowerCase() !== normalizedTitle : true,
-    );
-
-  return cleanedLines.join("\n\n").trim();
-};
-
-const extractSpecialPostParts = (post, fallbackCaption) => {
-  const title = String(post?.title || "").trim();
-  const contentType = resolvePostContentType(post);
-  const preserveBlankLines = contentType === "poem" || contentType === "book";
-  const lines = String(fallbackCaption || "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line, idx, arr) =>
-      preserveBlankLines ? !(line === "" && arr[idx - 1] === "") : Boolean(line)
-    );
-  const sourceLine = lines.find((line) =>
-    line.toLowerCase().startsWith("kaynak:"),
-  );
-  const source = sourceLine
-    ? sourceLine.replace(/^kaynak:\s*/i, "").trim()
-    : "";
-  const titleFallback =
-    title ||
-    (contentType === "poem" || contentType === "book" ? "" : lines[0] || "");
-  const contentLines = lines.filter((line, index) => {
-    const normalizedLine = String(line || "")
-      .trim()
-      .toLowerCase();
-    const normalizedSource = String(source || "")
-      .trim()
-      .toLowerCase();
-    if (line === sourceLine) return false;
-    if (
-      index === 0 &&
-      titleFallback &&
-      normalizedLine === titleFallback.toLowerCase()
-    )
-      return false;
-    if (normalizedSource && normalizedLine === normalizedSource) return false;
-    return true;
-  });
-
-  if (title) {
-    return {
-      title,
-      source,
-      body: contentLines.join("\n").trim(),
-    };
-  }
-
-  if (contentType === "book") {
-    return {
-      title: "",
-      source,
-      body: contentLines.join("\n").trim(),
-    };
-  }
-
-  if (contentType === "poem") {
-    return {
-      title: title || "",
-      source,
-      body: contentLines.join("\n").trim(),
-    };
-  }
-
-  return {
-    title: contentLines[0] || "",
-    source,
-    body: contentLines.slice(1).join("\n").trim(),
-  };
-};
 
 const isCloseFriendsStoryItem = (item) => {
   if (
@@ -415,64 +274,6 @@ const HOME_ACTIONS = [
   },
 ];
 
-const FAB_MENU_ITEMS = [
-  {
-    icon: "share",
-    image: require("../../assets/images/fab-story.png"),
-    label: "Hikaye Paylaş",
-    subtitle: "Anını paylaş",
-    route: "/post/hikaye",
-    color: "#B22011",
-  },
-  {
-    icon: "add-box",
-    image: require("../../assets/images/fab-post.png"),
-    label: "Gönderi Oluştur",
-    subtitle: "Fikrini paylaş",
-    route: "/post/gonderi",
-    color: "#7356C8",
-  },
-  {
-    icon: "chat-bubble",
-    image: require("../../assets/images/fab-thought.png"),
-    label: "Düşünce Paylaş",
-    subtitle: "İçinden geçenleri yaz",
-    route: "/post/dusunce",
-    color: "#66B9F1",
-  },
-  {
-    icon: "mic",
-    image: require("../../assets/images/fab-audio.png"),
-    label: "Ses Paylaş",
-    subtitle: "Sesinle anlat",
-    route: "/post/ses",
-    color: "#61D4D0",
-  },
-  {
-    icon: "videocam",
-    image: require("../../assets/images/fab-story.png"),
-    label: "Video Paylaş",
-    subtitle: "Kısa bir video yükle",
-    route: "/post/video",
-    color: "#E11D48",
-  },
-  {
-    icon: "auto-stories",
-    image: require("../../assets/images/fab-poem.png"),
-    label: "Şiir Paylaş",
-    subtitle: "Duygularını dizelere dök",
-    route: "/post/siir",
-    color: "#F0B43C",
-  },
-  {
-    icon: "library-books",
-    image: require("../../assets/images/fab-book.png"),
-    label: "Kitap Notu",
-    subtitle: "Okuduklarını paylaş",
-    route: "/post/kitap",
-    color: "#CB2C1C",
-  },
-];
 const HEADER_LOGO = require("../../image.png");
 
 function getTimeGreeting() {
@@ -483,9 +284,81 @@ function getTimeGreeting() {
   return "İyi geceler";
 }
 
-// Marka sabit kalır; selamlama ile yer değiştirmez.
-function CyclingBrandGreeting({ logoStyle, brandTextStyle, rowStyle }) {
-  return <View style={rowStyle}><Image source={HEADER_LOGO} style={logoStyle} resizeMode="contain" /><Text style={brandTextStyle} allowFontScaling={false}>Duyona</Text></View>;
+// Ust bar: cogu zaman logo + "Duyona", belli araliklarla kisa sureligine
+// "Gunaydin, Berk" gibi kisisel bir selamlamaya doner.
+function CyclingBrandGreeting({ firstName, logoStyle, brandTextStyle, rowStyle }) {
+  const [showGreeting, setShowGreeting] = useState(false);
+  const fade = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    setShowGreeting(false);
+    fade.setValue(1);
+    if (!firstName) return undefined;
+    let cancelled = false;
+    let timer = null;
+
+    const swap = (toGreeting) =>
+      new Promise((resolve) => {
+        Animated.timing(fade, {
+          toValue: 0,
+          duration: 350,
+          useNativeDriver: true,
+        }).start(() => {
+          if (cancelled) return;
+          setShowGreeting(toGreeting);
+          Animated.timing(fade, {
+            toValue: 1,
+            duration: 350,
+            useNativeDriver: true,
+          }).start(resolve);
+        });
+      });
+
+    const loop = async () => {
+      timer = setTimeout(async () => {
+        if (cancelled) return;
+        await swap(true);
+        if (cancelled) return;
+        timer = setTimeout(async () => {
+          if (cancelled) return;
+          await swap(false);
+          if (!cancelled) loop();
+        }, 3800);
+      }, 12000);
+    };
+
+    loop();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      fade.stopAnimation();
+    };
+  }, [fade, firstName]);
+
+  return (
+    <Animated.View style={[rowStyle, { opacity: fade, flexShrink: 1 }]}>
+      {showGreeting && firstName ? (
+        <Text
+          style={[
+            brandTextStyle,
+            { color: "#1F2937", fontSize: 16, flexShrink: 1 },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
+          {getTimeGreeting()}, <Text style={{ color: PRIMARY }}>{firstName}</Text>
+        </Text>
+      ) : (
+        <>
+          <Image source={HEADER_LOGO} style={logoStyle} resizeMode="contain" />
+          <Text style={brandTextStyle} allowFontScaling={false}>
+            Duyona
+          </Text>
+        </>
+      )}
+    </Animated.View>
+  );
 }
 
 function AvatarFallback({
@@ -509,8 +382,8 @@ function AvatarFallback({
   );
 }
 
-function StoryGradientFrame({ children, muted = false }) {
-  const gradientId = muted ? "storyFrameGradientMuted" : "storyFrameGradient";
+function StoryGradientFrame({ children, muted = false, closeFriends = false }) {
+  const gradientId = closeFriends ? "storyFrameGradientClose" : muted ? "storyFrameGradientMuted" : "storyFrameGradient";
   return (
     <View style={styles.storyGradientShell}>
       <Svg
@@ -521,6 +394,9 @@ function StoryGradientFrame({ children, muted = false }) {
         style={styles.storyGradientSvg}
       >
         <Defs>
+          <SvgLinearGradient id="storyFrameGradientClose" x1="0%" y1="0%" x2="100%" y2="100%">
+            {CLOSE_FRIENDS.ring.map((color, index) => <Stop key={color} offset={`${index * 50}%`} stopColor={color} stopOpacity={muted ? 0.5 : 1} />)}
+          </SvgLinearGradient>
           <SvgLinearGradient
             id="storyFrameGradient"
             x1="0%"
@@ -528,11 +404,11 @@ function StoryGradientFrame({ children, muted = false }) {
             x2="100%"
             y2="100%"
           >
-            <Stop offset="0%" stopColor="#FFD08C" />
-            <Stop offset="18%" stopColor="#FFAA58" />
-            <Stop offset="52%" stopColor="#F07A3A" />
-            <Stop offset="78%" stopColor="#A34A38" />
-            <Stop offset="100%" stopColor="#C94F1C" />
+            <Stop offset="0%" stopColor="#D5A98C" />
+            <Stop offset="18%" stopColor="#CA8B68" />
+            <Stop offset="52%" stopColor="#B55239" />
+            <Stop offset="78%" stopColor="#B55239" />
+            <Stop offset="100%" stopColor="#9C4935" />
           </SvgLinearGradient>
           <SvgLinearGradient
             id="storyFrameGradientMuted"
@@ -541,8 +417,8 @@ function StoryGradientFrame({ children, muted = false }) {
             x2="100%"
             y2="100%"
           >
-            <Stop offset="0%" stopColor="#D4D8E0" />
-            <Stop offset="100%" stopColor="#BFC5CF" />
+            <Stop offset="0%" stopColor="#D3C9C1" />
+            <Stop offset="100%" stopColor="#BCB1A7" />
           </SvgLinearGradient>
         </Defs>
         <Rect
@@ -641,193 +517,14 @@ const sortStoryGroupsBySeenState = (groups = []) =>
     return getStoryGroupLatestTimestamp(b) - getStoryGroupLatestTimestamp(a);
   });
 
-function AudioWaveform({ playing = false }) {
-  const bars = AUDIO_WAVE_BARS.slice(0, 30);
-  const animsRef = useRef(bars.map(() => new Animated.Value(1)));
 
-  useEffect(() => {
-    const anims = animsRef.current;
-    const loops = [];
 
-    if (playing) {
-      anims.forEach((anim, index) => {
-        const target = 0.55 + (index % 5) * 0.12;
-        const loop = Animated.loop(
-          Animated.sequence([
-            Animated.timing(anim, {
-              toValue: target,
-              duration: 260 + (index % 4) * 40,
-              useNativeDriver: true,
-            }),
-            Animated.timing(anim, {
-              toValue: 1,
-              duration: 220 + (index % 3) * 35,
-              useNativeDriver: true,
-            }),
-          ]),
-        );
-        loops.push(loop);
-        loop.start();
-      });
-    } else {
-      anims.forEach((anim) => {
-        anim.stopAnimation();
-        Animated.timing(anim, {
-          toValue: 1,
-          duration: 180,
-          useNativeDriver: true,
-        }).start();
-      });
-    }
 
-    return () => {
-      loops.forEach((loop) => loop.stop());
-      anims.forEach((anim) => anim.stopAnimation());
-    };
-  }, [playing]);
 
-  return (
-    <View style={styles.postAudioWaveWrap}>
-      {bars.map((height, index) => (
-        <Animated.View
-          key={`audio-wave-${index}`}
-          style={[
-            styles.postAudioWaveBar,
-            {
-              height,
-              opacity: index % 4 === 1 ? 0.34 : index % 3 === 0 ? 0.88 : 0.58,
-              transform: [{ scaleY: animsRef.current[index] }],
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-function AudioSeekWave({
-  playing = false,
-  progress = 0,
-  onSeekPreview,
-  onSeekCommit,
-  onSeekStart,
-  onSeekEnd,
-}) {
-  const trackWidthRef = useRef(0);
-  const clampRatio = (value) => Math.max(0, Math.min(1, Number(value) || 0));
-
-  const emitSeek = useCallback(
-    (locationX, commit = false) => {
-      const width = trackWidthRef.current || 0;
-      if (!width) return;
-      const ratio = clampRatio(locationX / width);
-      if (commit) {
-        onSeekCommit?.(ratio);
-      } else {
-        onSeekPreview?.(ratio);
-      }
-    },
-    [onSeekCommit, onSeekPreview],
-  );
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => true,
-        onMoveShouldSetPanResponder: (_, gestureState) =>
-          Math.abs(Number(gestureState?.dx || 0)) > 3,
-        onMoveShouldSetPanResponderCapture: (_, gestureState) =>
-          Math.abs(Number(gestureState?.dx || 0)) > 3 &&
-          Math.abs(Number(gestureState?.dx || 0)) >=
-            Math.abs(Number(gestureState?.dy || 0)),
-        onPanResponderTerminationRequest: () => false,
-        onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: (event) => {
-          onSeekStart?.();
-          emitSeek(event?.nativeEvent?.locationX, false);
-        },
-        onPanResponderMove: (event) => {
-          emitSeek(event?.nativeEvent?.locationX, false);
-        },
-        onPanResponderRelease: (event) => {
-          emitSeek(event?.nativeEvent?.locationX, true);
-          onSeekEnd?.();
-        },
-        onPanResponderTerminate: (event) => {
-          emitSeek(event?.nativeEvent?.locationX, true);
-          onSeekEnd?.();
-        },
-      }),
-    [emitSeek, onSeekEnd, onSeekStart],
-  );
-
-  return (
-    <View
-      style={styles.postAudioSeekWrap}
-      hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-      onLayout={(event) => {
-        trackWidthRef.current = Number(event?.nativeEvent?.layout?.width || 0);
-      }}
-      {...panResponder.panHandlers}
-    >
-      <AudioWaveform playing={playing} />
-      <View style={styles.postAudioProgressTrack}>
-        <View
-          style={[
-            styles.postAudioProgressFill,
-            { width: `${clampRatio(progress) * 100}%` },
-          ]}
-        />
-      </View>
-    </View>
-  );
-}
-
-const formatPostRelativeTime = (value) => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const diffMs = Date.now() - date.getTime();
-  const diffMin = Math.max(1, Math.floor(diffMs / 60000));
-  if (diffMin < 60) return `${diffMin} dk`;
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} sa`;
-  const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay} g`;
-  return date.toLocaleDateString("tr-TR", { day: "2-digit", month: "short" });
-};
-
-const extractTrailingHashtagInfo = (captionText = "") => {
-  const rawText = String(captionText || "").trim();
-  if (!rawText) {
-    return { body: "", tags: [] };
-  }
-
-  const trailingMatch = rawText.match(
-    /(?:\n|\s)+(#[\p{L}\p{N}_]+(?:\s+#[\p{L}\p{N}_]+)*)\s*$/u,
-  );
-  if (!trailingMatch) {
-    return { body: rawText, tags: [] };
-  }
-
-  const trailingBlock = String(trailingMatch[1] || "").trim();
-  const tags = trailingBlock
-    .split(/\s+/)
-    .filter((item) => /^#[\p{L}\p{N}_]+$/u.test(item));
-  if (!tags.length) {
-    return { body: rawText, tags: [] };
-  }
-
-  const body = rawText.slice(0, trailingMatch.index).trim();
-  return { body, tags };
-};
 
 export default function HomeTasksScreen() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
-  const lastHeaderY = useRef(0);
-  const [showFloatingHeader, setShowFloatingHeader] = useState(false);
   const navigation = useNavigation();
   const [activeTab, setActiveTab] = useState("daily");
   const [homeTab, setHomeTab] = useState("discover");
@@ -841,13 +538,20 @@ export default function HomeTasksScreen() {
   const [complaints, setComplaints] = useState([]);
   const [posts, setPosts] = useState([]);
   useEffect(() => subscribeReposts((event) => {
+    if (event.createdPost) {
+      setPosts(prev => [event.createdPost, ...prev.filter(item => String(item.id) !== String(event.createdPost.id))]);
+      return;
+    }
     if (!event.data) return;
-    setPosts((prev) => prev.map((item) => String(item.id) === String(event.postId) ? { ...item, ...event.data } : item));
+    setPosts(prev => applyRepostFeedEvent(prev, event, currentUserIdRef.current));
   }), []);
   const [postsPage, setPostsPage] = useState(1);
   const [postsHasMore, setPostsHasMore] = useState(true);
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const [stories, setStories] = useState([]);
+  useEffect(() => storyDeletion.subscribe(storyId => {
+    setStories(groups => removeStoryFromGroups(groups, storyId));
+  }), []);
   const [storiesLoading, setStoriesLoading] = useState(false);
   const [agendas, setAgendas] = useState([]);
   const [agendasLoading, setAgendasLoading] = useState(false);
@@ -878,16 +582,16 @@ export default function HomeTasksScreen() {
   const [storyCommentsLoading, setStoryCommentsLoading] = useState(false);
   const [storyCommentText, setStoryCommentText] = useState("");
   const [storyLikeBusy, setStoryLikeBusy] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportPost, setReportPost] = useState(null);
-  const [reportStory, setReportStory] = useState(null);
-  const [reportText, setReportText] = useState("");
+
+
+
   const [storyMenuOpen, setStoryMenuOpen] = useState(false);
   const [storyMenuBusy, setStoryMenuBusy] = useState(false);
   const [postMenuOpen, setPostMenuOpen] = useState(false);
   const [postMenuPost, setPostMenuPost] = useState(null);
   const [postMenuBusy, setPostMenuBusy] = useState(false);
   const [feedFilter, setFeedFilter] = useState("for_you");
+  const feedHeader = useFeedHeaderScroll(`${homeTab}:${feedFilter}`);
   const { data: blockedUsersQueryData } = useUserBlocksQuery();
   const blockedUsers = blockedUsersQueryData ?? [];
 
@@ -896,7 +600,6 @@ export default function HomeTasksScreen() {
   }, [blockedUsers]);
   const [likesOpen, setLikesOpen] = useState(false);
   const [likesPostId, setLikesPostId] = useState(null);
-  const [fabMenuMounted, setFabMenuMounted] = useState(false);
   const [heartModalOpen, setHeartModalOpen] = useState(false);
   const [heartModalPhase, setHeartModalPhase] = useState("loading");
   const [heartMessages, setHeartMessages] = useState(DEFAULT_HEART_MESSAGES);
@@ -906,10 +609,6 @@ export default function HomeTasksScreen() {
   const [avatarQuickActionsProfile, setAvatarQuickActionsProfile] =
     useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [expandedThoughtPosts, setExpandedThoughtPosts] = useState({});
-  const [truncatedThoughtPosts, setTruncatedThoughtPosts] = useState({});
-  const [postMediaIndexById, setPostMediaIndexById] = useState({});
-  const [mediaAspectByKey, setMediaAspectByKey] = useState({});
   const [imageViewer, setImageViewer] = useState({
     visible: false,
     urls: [],
@@ -917,7 +616,6 @@ export default function HomeTasksScreen() {
   });
   const [imageViewerZoomed, setImageViewerZoomed] = useState(false);
   const [imageViewerPinching, setImageViewerPinching] = useState(false);
-  const mediaAspectRequestedRef = useRef({});
   const imageViewerScrollRef = useRef(null);
   const imageViewerBaseScale = useRef(new Animated.Value(1)).current;
   const imageViewerPinchScale = useRef(new Animated.Value(1)).current;
@@ -954,11 +652,6 @@ export default function HomeTasksScreen() {
   const storyViewerTranslateY = useRef(new Animated.Value(0)).current;
   const storyViewerPanActiveRef = useRef(false);
   const storyInsightsSwipeActiveRef = useRef(false);
-  const fabRotate = useRef(new Animated.Value(0)).current;
-  const fabOverlayOpacity = useRef(new Animated.Value(0)).current;
-  const fabItemAnims = useRef(
-    FAB_MENU_ITEMS.map(() => new Animated.Value(0)),
-  ).current;
   const discoverScrollRef = useRef(null);
   const psychologistDiscoverScrollRef = useRef(null);
   const offersScrollRef = useRef(null);
@@ -1132,6 +825,25 @@ export default function HomeTasksScreen() {
       // sessiz
     }
   }, [user?.id]);
+  useFocusEffect(useCallback(() => {
+    let channel;
+    const refresh = () => { if (AppState.currentState === "active") refreshMessageUnread(); };
+    const userId = user?.id || currentUserIdRef.current;
+    if (userId) {
+      try {
+        channel = getAblyClient()?.channels.get(`dm:user:${userId}`);
+        channel?.subscribe("conversation.updated", refresh).catch(() => {});
+      } catch {}
+    }
+    const timer = setInterval(refresh, 5000);
+    const subscription = AppState.addEventListener("change", state => { if (state === "active") refresh(); });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+      channel?.unsubscribe("conversation.updated", refresh);
+    };
+  }, [refreshMessageUnread, user?.id]));
+
   const resetImageViewerZoom = useCallback(() => {
     imageViewerLastScaleRef.current = 1;
     imageViewerBaseScale.setValue(1);
@@ -1514,34 +1226,6 @@ export default function HomeTasksScreen() {
       resumeStory();
     }
   }, [resumeStory, storyMenuOpen, storyViewerOpen, storyZoomed]);
-  const openFabMenu = useCallback(() => {
-    setFabMenuMounted(true);
-    fabItemAnims.forEach((anim) => anim.setValue(0));
-    Animated.parallel([
-      Animated.timing(fabOverlayOpacity, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-      Animated.timing(fabRotate, {
-        toValue: 1,
-        duration: 220,
-        useNativeDriver: true,
-      }),
-      Animated.stagger(
-        36,
-        fabItemAnims.map((anim) =>
-          Animated.spring(anim, {
-            toValue: 1,
-            friction: 7,
-            tension: 90,
-            useNativeDriver: true,
-          }),
-        ),
-      ),
-    ]).start();
-  }, [fabItemAnims, fabOverlayOpacity, fabRotate]);
-
   const openHeartModal = useCallback(() => {
     setActiveHeartMessage(pickRandomHeartMessage());
     setHeartModalOpen(true);
@@ -1560,53 +1244,6 @@ export default function HomeTasksScreen() {
     router.setParams({ open_heart: undefined, heart_text: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params?.open_heart, params?.heart_text]);
-
-  const closeFabMenu = useCallback(
-    (afterClose) => {
-      Animated.parallel([
-        Animated.timing(fabOverlayOpacity, {
-          toValue: 0,
-          duration: 150,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fabRotate, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-        ...fabItemAnims.map((anim) =>
-          Animated.timing(anim, {
-            toValue: 0,
-            duration: 120,
-            useNativeDriver: true,
-          }),
-        ),
-      ]).start(({ finished }) => {
-        if (finished) {
-          setFabMenuMounted(false);
-          if (typeof afterClose === "function") afterClose();
-        }
-      });
-    },
-    [fabItemAnims, fabOverlayOpacity, fabRotate],
-  );
-
-  const closedFabOpacity = fabOverlayOpacity.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0],
-  });
-  const closedFabScale = fabOverlayOpacity.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.9],
-  });
-  const heartFabTranslateY = fabOverlayOpacity.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 10],
-  });
-  const mainFabTranslateY = fabOverlayOpacity.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 6],
-  });
 
   const dateKey = useMemo(() => formatDateKey(selectedDate), [selectedDate]);
 
@@ -1841,18 +1478,14 @@ export default function HomeTasksScreen() {
     if (user?.role !== "psychologist" && homeTab !== "discover") {
       return;
     }
-    fetchPosts({ page: postsPage + 1, append: true });
+    return fetchPosts({ page: postsPage + 1, append: true });
   };
 
   const handlePostsScroll = (event) => {
     const { layoutMeasurement, contentOffset, contentSize } =
       event?.nativeEvent || {};
     if (!layoutMeasurement || !contentOffset || !contentSize) return;
-    const y = Math.max(0, contentOffset.y);
-    const delta = y - lastHeaderY.current;
-    if (y < 140) setShowFloatingHeader(false);
-    else if (Math.abs(delta) > 4) setShowFloatingHeader(delta < 0);
-    lastHeaderY.current = y;
+    feedHeader.onScroll({ layoutMeasurement, contentOffset, contentSize });
     postsViewportHeightRef.current = Number(layoutMeasurement.height || 0);
     maybeStopHiddenPostAudio(contentOffset.y, layoutMeasurement.height).catch(
       () => {},
@@ -1874,7 +1507,7 @@ export default function HomeTasksScreen() {
         ),
       );
       const data = await queryClient.fetchQuery(storiesQueryOptions());
-      const normalized = normalizeStoryGroups(Array.isArray(data) ? data : []);
+      const normalized = normalizeStoryGroups(storyDeletion.prune(Array.isArray(data) ? data : []));
       const filtered = normalized.filter((group) => {
         const ownerId = Number(group?.user?.id || group?.user_id || 0);
         if (!ownerId) return false;
@@ -1900,8 +1533,8 @@ export default function HomeTasksScreen() {
           }
         });
       });
-    } catch {
-      setStories([]);
+    } catch (error) {
+      if (!isCancelledError(error)) setStories([]);
     } finally {
       setStoriesLoading(false);
     }
@@ -1964,7 +1597,7 @@ export default function HomeTasksScreen() {
 
   const renderAgendaCards = () => {
     if (agendasLoading) {
-      return <ActivityIndicator color={PRIMARY} style={{ marginTop: 24 }} />;
+      return <AgendaListSkeleton animatedStyle={skeletonAnimatedStyle} />;
     }
 
     if (!agendas.length) {
@@ -1972,10 +1605,9 @@ export default function HomeTasksScreen() {
     }
 
     return agendas.map((agenda) => (
-      <TouchableOpacity
+      <AgendaListItem
         key={agenda.id}
-        activeOpacity={0.92}
-        style={styles.agendaCard}
+        agenda={agenda}
         onPress={() =>
           router.push({
             pathname: "/agenda/[id]",
@@ -1987,23 +1619,7 @@ export default function HomeTasksScreen() {
             },
           })
         }
-      >
-        <View style={styles.agendaCardTop}>
-          <Text style={styles.agendaCardBadge}>{agenda.badge || "Gündem"}</Text>
-          <Text style={styles.agendaCardCount}>
-            {Number(agenda.post_count || 0)} paylaşım
-          </Text>
-        </View>
-        <Text style={styles.agendaCardTitle}>{agenda.title}</Text>
-        <Text style={styles.agendaCardDescription}>
-          {agenda.description ||
-            "Bu gündemle ilgili paylaşımları görmek için dokun."}
-        </Text>
-        <View style={styles.agendaCardFooter}>
-          <Text style={styles.agendaCardFooterText}>Gündemi aç</Text>
-          <Ionicons name="arrow-forward" size={18} color={PRIMARY} />
-        </View>
-      </TouchableOpacity>
+      />
     ));
   };
 
@@ -2113,18 +1729,7 @@ export default function HomeTasksScreen() {
     }
   };
 
-  const mediaUrl = (raw) => {
-    if (!raw) return null;
-    if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-    const cleaned = raw.replace(/^\/+/, "");
-    const baseFront =
-      API_CONFIG.FRONT_URL ||
-      (API_CONFIG.BASE_URL
-        ? API_CONFIG.BASE_URL.replace(/\/api\/?$/, "/")
-        : "");
-    if (cleaned.startsWith("storage/")) return `${baseFront}${cleaned}`;
-    return `${baseFront}storage/${cleaned}`;
-  };
+  const mediaUrl = resolveMediaUrl;
 
   const currentStoryGroup = stories[storyGroupIndex] || null;
   const currentStoryItems = Array.isArray(currentStoryGroup?.items)
@@ -2379,7 +1984,7 @@ export default function HomeTasksScreen() {
   ]);
 
   const openStoryComposer = useCallback(() => {
-    router.push("/post/story-camera");
+    router.push(storyComposerRoute());
   }, []);
 
   const openOwnStoryActions = () => {
@@ -2410,98 +2015,9 @@ export default function HomeTasksScreen() {
   }, []);
 
   useEffect(() => {
-    const pending = [];
+    if (storyViewerOpen && currentStoryItem?.id) markStorySeen(currentStoryItem.id);
+  }, [storyViewerOpen, currentStoryItem?.id, markStorySeen]);
 
-    posts.forEach((post) => {
-      const mediaList = Array.isArray(post?.media) ? post.media : [];
-      const firstMedia = mediaList[0];
-      if (!firstMedia) return;
-
-      const key = String(firstMedia?.id || firstMedia?.path || "");
-      if (!key || mediaAspectRequestedRef.current[key]) return;
-
-      const url = mediaUrl(firstMedia?.path);
-      if (!url) return;
-      mediaAspectRequestedRef.current[key] = true;
-      pending.push({ key, url });
-    });
-
-    if (!pending.length) return;
-
-    pending.forEach(({ key, url }) => {
-      Image.getSize(
-        url,
-        (width, height) => {
-          if (!width || !height) return;
-          const aspect = height / width;
-          setMediaAspectByKey((prev) => {
-            if (prev[key]) return prev;
-            return { ...prev, [key]: aspect };
-          });
-        },
-        () => {},
-      );
-    });
-  }, [posts]);
-
-  useEffect(() => {
-    if (!storyViewerOpen || !currentStoryItem?.id) return;
-
-    markStorySeen(currentStoryItem.id);
-
-    if (storyAdvanceTimerRef.current) {
-      clearInterval(storyAdvanceTimerRef.current);
-      storyAdvanceTimerRef.current = null;
-    }
-
-    const durationMs =
-      currentStoryItem?.media_type === "video"
-        ? STORY_VIDEO_DURATION_MS
-        : STORY_IMAGE_DURATION_MS;
-    setStoryPaused(false);
-    storyPausedRef.current = false;
-    storyProgressElapsedRef.current = 0;
-    storyProgressStartRef.current = Date.now();
-
-    storyAdvanceTimerRef.current = setInterval(() => {
-      if (storyPausedRef.current) return;
-      const elapsed =
-        storyProgressElapsedRef.current +
-        (Date.now() - storyProgressStartRef.current);
-      const nextProgress = Math.min(elapsed / durationMs, 1);
-      if (nextProgress >= 1) {
-        goToNextStory();
-      }
-    }, 80);
-
-    return () => {
-      if (storyAdvanceTimerRef.current) {
-        clearInterval(storyAdvanceTimerRef.current);
-        storyAdvanceTimerRef.current = null;
-      }
-    };
-  }, [
-    currentStoryItem?.id,
-    currentStoryItem?.media_type,
-    goToNextStory,
-    markStorySeen,
-    storyViewerOpen,
-  ]);
-
-  const getBookCoverHeight = (media) => {
-    const inlineWidth = Number(media?.width || 0);
-    const inlineHeight = Number(media?.height || 0);
-    const inlineAspect =
-      inlineWidth > 0 && inlineHeight > 0 ? inlineHeight / inlineWidth : null;
-    const key = String(media?.id || media?.path || "");
-    const cachedAspect = key ? mediaAspectByKey[key] : null;
-    const rawAspect = inlineAspect || cachedAspect || BOOK_COVER_DEFAULT_ASPECT;
-    const clampedAspect = Math.max(
-      BOOK_COVER_MIN_ASPECT,
-      Math.min(BOOK_COVER_MAX_ASPECT, rawAspect),
-    );
-    return Math.round(POST_IMAGE_WIDTH * clampedAspect);
-  };
 
   const stopPlayingPostAudio = useCallback(async () => {
     if (!soundRef.current) return;
@@ -2644,18 +2160,6 @@ export default function HomeTasksScreen() {
     [playingPostDurationSec, playingPostId],
   );
 
-  const updateThoughtTruncatedState = useCallback(
-    (postIdKey, lineCount, limit) => {
-      setTruncatedThoughtPosts((prev) => {
-        if (lineCount > limit) {
-          if (prev[postIdKey]) return prev;
-          return { ...prev, [postIdKey]: true };
-        }
-        return prev;
-      });
-    },
-    [],
-  );
 
   const resolvePostAudioUrl = (post) => {
     if (!post) return null;
@@ -2951,12 +2455,8 @@ export default function HomeTasksScreen() {
     }
   };
 
-  const openComments = async (post) => {
-    setActivePost(post);
-    setCommentsOpen(true);
-    queryClient
-      .prefetchQuery(postCommentsQueryOptions(post?.id))
-      .catch(() => {});
+  const openComments = (post) => {
+    if (post?.id) router.push({ pathname: "/post/detail", params: { id: String(post.id), open_comments: "1" } });
   };
 
   const fetchStoryComments = useCallback(
@@ -3154,66 +2654,21 @@ export default function HomeTasksScreen() {
     );
   }, []);
 
-  const submitReport = async () => {
-    const reason = reportText.trim();
-    if (!reason || (!reportPost && !reportStory)) return;
-    try {
-      if (reportStory?.id) {
-        await apiClient.post(`/stories/${reportStory.id}/report`, { reason });
-      } else if (reportPost?.id) {
-        await apiClient.post(`/posts/${reportPost.id}/report`, { reason });
-      } else {
-        return;
-      }
-      setReportOpen(false);
-      setReportPost(null);
-      setReportStory(null);
-      setReportText("");
-      showAlert("Teşekkürler", "Şikayetiniz alındı.");
-    } catch {
-      showAlert("Hata", "Şikayet gönderilemedi.");
-    }
-  };
 
   const openStoryReport = (story) => {
     if (!story?.id) return;
-    closeStoryMenu();
-    setReportPost(null);
-    setReportStory(story);
-    setReportOpen(true);
+    closeStoryViewer();
+    openReportPage("story", story.id);
   };
 
   const deleteCurrentStory = async () => {
-    if (!currentStoryItem?.id) return;
+    if (!currentStoryItem?.id || storyMenuBusy) return;
     setStoryMenuBusy(true);
     try {
-      await apiClient.delete(`/stories/${currentStoryItem.id}`);
-      setStories((prev) => {
-        const nextGroups = prev
-          .map((group) => {
-            if (!Array.isArray(group?.items)) return group;
-            if (Number(group?.user?.id || 0) !== currentStoryOwnerId)
-              return group;
-            const nextItems = group.items.filter(
-              (item) => item?.id !== currentStoryItem.id,
-            );
-            if (!nextItems.length) return null;
-            return {
-              ...group,
-              items: nextItems,
-              seen_all: nextItems.every((item) => item?.seen),
-            };
-          })
-          .filter(Boolean);
-        return nextGroups;
-      });
-      setStoryMenuOpen(false);
-      if (currentStoryItems.length <= 1) {
-        closeStoryViewer();
-      } else if (storyItemIndex >= currentStoryItems.length - 1) {
-        setStoryItemIndex((prev) => Math.max(0, prev - 1));
-      }
-      showAlert("Tamam", "Story silindi.");
+      await storyDeletion.remove(currentStoryItem.id);
+      closeStoryViewer();
+      setStoryViewersOpen(false);
+
     } catch {
       showAlert("Hata", "Story silinemedi.");
     } finally {
@@ -3230,8 +2685,8 @@ export default function HomeTasksScreen() {
   const openReportForPost = (post) => {
     setPostMenuOpen(false);
     setPostMenuPost(null);
-    setReportPost(post);
-    setReportOpen(true);
+
+    openReportPage("post", post?.id);
   };
 
   const updatePostSettings = async (post, payload) => {
@@ -3322,794 +2777,22 @@ export default function HomeTasksScreen() {
   };
 
   const renderPost = (post) => {
-    const mediaList = Array.isArray(post?.media) ? post.media : [];
-    const firstMedia = mediaList[0];
-    const postAudioUrl = resolvePostAudioUrl(post);
-    const hasPostAudio = Boolean(postAudioUrl);
-    const postAudioDuration = resolvePostAudioDurationSec(post);
-    const isPostPlaying = playingPostId === post.id;
-    const postAudioTotal = isPostPlaying
-      ? Math.max(postAudioDuration, playingPostDurationSec)
-      : postAudioDuration;
-    const postAudioElapsed =
-      audioSeekPreview.postId === post.id
-        ? audioSeekPreview.elapsedSec
-        : isPostPlaying
-          ? Math.min(postAudioTotal, playingPostElapsedSec)
-          : 0;
-    const postAudioProgress =
-      postAudioTotal > 0 ? postAudioElapsed / postAudioTotal : 0;
-    const audioTitle = resolvePostAudioTitle(post);
-    const displayCaption = resolveDisplayCaption(
-      post,
-      hasPostAudio,
-      audioTitle,
-    );
-    const parsedTextPostCaption = parseTextPostCaption(post?.caption);
-    const textPostLayoutAppearance = parsedTextPostCaption?.layout
-      ? buildTextPostLayoutAppearance(parsedTextPostCaption.layout)
-      : null;
-    const trailingHashtagInfo = extractTrailingHashtagInfo(
-      displayCaption || post?.caption || "",
-    );
-    const hashtags = trailingHashtagInfo.tags;
-    const cleanDisplayCaption = trailingHashtagInfo.body;
-    const resolvedPostType = resolvePostContentType(post);
-    const specialPostType =
-      resolvedPostType === "poem" || resolvedPostType === "book"
-        ? resolvedPostType
-        : null;
-    const specialPostParts = extractSpecialPostParts(post, cleanDisplayCaption);
-    const specialBookCoverUrl =
-      specialPostType === "book" && firstMedia
-        ? mediaUrl(firstMedia?.path || firstMedia?.url)
-        : null;
-    const hasSpecialBookCover = Boolean(specialBookCoverUrl);
-    const poemTextAlign = textPostLayoutAppearance?.layout?.align || "left";
-    const poemAlignSelf =
-      poemTextAlign === "right"
-        ? "flex-end"
-        : poemTextAlign === "center"
-          ? "center"
-          : "flex-start";
-    const specialBg =
-      textPostLayoutAppearance?.cardStyle?.backgroundColor || "#F4ECD8";
-    const specialBgIsDark = (() => {
-      const clean = String(specialBg || "").replace("#", "");
-      if (clean.length < 6) return false;
-      const r = parseInt(clean.slice(0, 2), 16);
-      const g = parseInt(clean.slice(2, 4), 16);
-      const b = parseInt(clean.slice(4, 6), 16);
-      return 0.299 * r + 0.587 * g + 0.114 * b < 140;
-    })();
-    const resolveInk = (fallbackLight, fallbackDark) => {
-      if (specialBgIsDark)
-        return textPostLayoutAppearance?.textStyle?.color || fallbackLight;
-      const c = String(
-        textPostLayoutAppearance?.textStyle?.color || "",
-      ).replace("#", "");
-      if (!c || /^(f{3}|f{6})$/i.test(c)) return fallbackDark;
-      return `#${c}`;
-    };
-    const bookBg = specialBg;
-    const bookInk = resolveInk("#EFE6D8", "#3D3226");
-    const bookMeta = parseBookMeta(textPostLayoutAppearance?.layout);
-    const primaryTextBody = String(
-      specialPostParts?.body ||
-        (resolvedPostType === "thought"
-          ? formatQuotedThoughtText(
-              cleanDisplayCaption,
-              resolvedPostType,
-            ).replace(/^“|”$/g, "")
-          : formatQuotedThoughtText(cleanDisplayCaption, resolvedPostType)) ||
-        "",
-    );
-    const collapsedLineLimit = resolvedPostType === "thought" ? 4 : 5;
-    const forceShowReadMore =
-      primaryTextBody.split(/\r?\n/).filter((line) => line.trim().length > 0)
-        .length > collapsedLineLimit || primaryTextBody.length > 220;
-    const postIdKey = String(post?.id || "");
-    const isExpandedThought = !!expandedThoughtPosts[postIdKey];
-    const isTruncatedThought = !!truncatedThoughtPosts[postIdKey];
-    const poemForceShowReadMore =
-      specialPostType === "poem" &&
-      (primaryTextBody.length > 120 ||
-        primaryTextBody.split(/\r?\n/).filter((line) => line.trim().length > 0)
-          .length > 4);
-    const shouldShowReadMore =
-      specialPostType === "poem"
-        ? poemForceShowReadMore || isTruncatedThought || forceShowReadMore
-        : isTruncatedThought || forceShowReadMore;
-    const postVideoUrl = post?.video_path ? mediaUrl(String(post.video_path)) : null;
-    const isTextOnlyPost = (mediaList.length === 0 && !postVideoUrl) || hasSpecialBookCover;
-    const specialBookCoverHeight = hasSpecialBookCover
-      ? getBookCoverHeight(firstMedia)
-      : 0;
-    const commentsClosed =
-      post?.comments_closed === true ||
-      post?.comments_closed === 1 ||
-      post?.comments_closed === "1";
-    const name = post?.user?.name || "Kullanıcı";
-    const postUserId = post?.user?.id || post?.user_id || null;
-    const isOwnPost =
-      Number(postUserId || 0) ===
-      Number(user?.id || currentUserIdRef.current || 0);
-    const likesHidden = !!post?.hide_likes && !isOwnPost;
-    const postUserAvatar = mediaUrl(
-      post?.user?.profile_image || post?.user?.avatar_url,
-    );
-    const usernameRaw =
-      resolveUsernameValue(post?.user) ||
-      resolveUsernameValue(post) ||
-      (isOwnPost ? resolveUsernameValue(user) : "");
-    const usernameLabel = usernameRaw ? `@${usernameRaw}` : null;
-    const relativeTime = formatPostRelativeTime(
-      post?.created_at || post?.updated_at,
-    );
-    const contentTypeLabel =
-      resolvedPostType === "audio"
-        ? "Ses Kaydı"
-        : resolvedPostType === "poem"
-          ? "Şiir"
-          : resolvedPostType === "book"
-            ? "Kitap Notu"
-            : resolvedPostType === "thought"
-              ? "Düşünce"
-              : mediaList.length > 0
-                ? "Fotoğraf"
-                : "Gönderi";
-    const mediaUrls = mediaList
-      .map((item) => mediaUrl(item?.path || item?.url))
-      .filter(Boolean);
-    const mediaPreviewItems = mediaList.slice(0, 4);
-    const currentMediaIndex = Math.min(
-      Number(postMediaIndexById[postIdKey] || 0),
-      Math.max(mediaList.length - 1, 0),
-    );
-    const mediaPageCount =
-      mediaList.length >= 3
-        ? Math.max(1, mediaList.length - 2)
-        : mediaList.length;
-    const activeMediaPageIndex = Math.min(
-      currentMediaIndex,
-      Math.max(mediaPageCount - 1, 0),
-    );
-    const { scale: likeScaleAnim, burst: likeBurstAnim } =
-      ensurePostLikeAnimValues(post.id);
-    const openPostUserProfile = () => {
-      if (!postUserId) return;
-      openUserProfile(post?.user || { id: postUserId });
-    };
-    const openPostAvatarActions = () => {
-      if (!postUserId) return;
-      setAvatarQuickActionsProfile({
-        id: postUserId,
-        name,
-        username: usernameRaw,
-        profile_image: String(post?.user?.profile_image || ""),
-        avatar_url: String(post?.user?.avatar_url || ""),
-        follow_status: String(post?.user?.follow_status || "none"),
-      });
-    };
-    const openLikers = () => {
-      setLikesPostId(post?.id ? String(post.id) : null);
-      setLikesOpen(true);
-    };
-    const openHashtag = (hashtag) => {
-      const normalized = String(hashtag || "")
-        .trim()
-        .replace(/^#+/, "");
-      if (!normalized) return;
-      router.push({
-        pathname: "/discover",
-        params: { hashtag: normalized },
-      });
-    };
-    return (
-      <View key={`post-${post.id}`} style={styles.postCard}>
-        <RepostBanner post={post} />
-        <View
-          style={
-            post?.reposted_by
-              ? {
-                  marginHorizontal: 14,
-                  padding: 10,
-                  borderWidth: 1,
-                  borderColor: "#E2E8F0",
-                  borderRadius: 16,
-                  backgroundColor: "#FAFAFA",
-                }
-              : undefined
-          }
-        >
-        <View style={styles.postHeader}>
-          <View style={styles.postUserRow}>
-            <TouchableOpacity
-              style={styles.postAvatar}
-              onPress={openPostUserProfile}
-              onLongPress={openPostAvatarActions}
-              delayLongPress={220}
-              disabled={!postUserId}
-            >
-              <AvatarFallback
-                uri={postUserAvatar}
-                label={name}
-                style={styles.postAvatarImg}
-                textStyle={styles.postAvatarText}
-              />
-            </TouchableOpacity>
-            <View style={styles.postMetaWrap}>
-              <TouchableOpacity
-                style={styles.postNameRow}
-                onPress={openPostUserProfile}
-                disabled={!postUserId}
-              >
-                <Text
-                  style={styles.postName}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                >
-                  {name}
-                </Text>
-                <PremiumBadge user={post?.user} />
-              </TouchableOpacity>
-              <View style={styles.postMetaLine}>
-                {usernameLabel ? (
-                  <Text style={styles.postUsername} numberOfLines={1}>
-                    {usernameLabel}
-                  </Text>
-                ) : null}
-                <Text style={styles.postMetaDot}>·</Text>
-                <View style={styles.postTypeWrap}>
-                  {hasPostAudio ? (
-                    <Ionicons
-                      name="headset-outline"
-                      size={12}
-                      color={PRIMARY}
-                    />
-                  ) : null}
-                  <Text style={styles.postTypeText}>{contentTypeLabel}</Text>
-                </View>
-                {relativeTime ? (
-                  <>
-                    <Text style={styles.postMetaDot}>·</Text>
-                    <Text style={styles.postTimeText}>{relativeTime} önce</Text>
-                  </>
-                ) : null}
-              </View>
-            </View>
-          </View>
-          <TouchableOpacity onPress={() => openPostMenu(post)}>
-            <Ionicons name="ellipsis-horizontal" size={18} color="#94a3b8" />
-          </TouchableOpacity>
-        </View>
-        {!isTextOnlyPost && cleanDisplayCaption ? (
-          <HashtagText
-            text={formatQuotedThoughtText(
-              cleanDisplayCaption,
-              resolvedPostType,
-            )}
-            style={[styles.postText, styles.postMediaTopCaption]}
-            hashtagStyle={styles.postHashtagInline}
-            onHashtagPress={openHashtag}
-          />
-        ) : null}
-        {postVideoUrl ? (
-          <PostVideo uri={postVideoUrl} durationSeconds={post?.video_duration_seconds} />
-        ) : null}
-        {mediaList.length && !hasSpecialBookCover ? (
-          <View style={styles.postMediaGrid}>
-            {mediaList.length === 1 ? (
-              <TouchableOpacity
-                activeOpacity={0.96}
-                onPress={() => openImageViewer(mediaUrls, 0)}
-                style={styles.postMediaSingleCard}
-              >
-                <Image
-                  source={{ uri: mediaUrls[0] }}
-                  style={styles.postMediaSingleImage}
-                  resizeMode="cover"
-                />
-              </TouchableOpacity>
-            ) : mediaList.length < 3 ? (
-              <View style={styles.postMediaFourInlineRow}>
-                {mediaPreviewItems.map((m, index) => {
-                  const url = mediaUrl(m?.path || m?.url);
-                  return (
-                    <TouchableOpacity
-                      key={String(m?.id || `${postIdKey}-media-${index}`)}
-                      activeOpacity={0.96}
-                      onPress={() => openImageViewer(mediaUrls, index)}
-                      style={styles.postMediaFourInlineCard}
-                    >
-                      <Image
-                        source={{ uri: url }}
-                        style={styles.postMediaGridImage}
-                        resizeMode="cover"
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.postMediaSliderRow}
-                decelerationRate="fast"
-                snapToAlignment="start"
-                snapToInterval={POST_MEDIA_THUMB_WIDTH + 2}
-                onMomentumScrollEnd={(event) => {
-                  const offsetX = Number(
-                    event?.nativeEvent?.contentOffset?.x || 0,
-                  );
-                  const nextIndex = Math.round(
-                    offsetX / (POST_MEDIA_THUMB_WIDTH + 2),
-                  );
-                  setPostMediaIndexById((prev) =>
-                    prev[postIdKey] === nextIndex
-                      ? prev
-                      : { ...prev, [postIdKey]: nextIndex },
-                  );
-                }}
-              >
-                {mediaList.map((m, index) => {
-                  const url = mediaUrl(m?.path || m?.url);
-                  return (
-                    <TouchableOpacity
-                      key={String(m?.id || `${postIdKey}-media-${index}`)}
-                      activeOpacity={0.96}
-                      onPress={() => openImageViewer(mediaUrls, index)}
-                      style={styles.postMediaSliderCard}
-                    >
-                      <Image
-                        source={{ uri: url }}
-                        style={styles.postMediaGridImage}
-                        resizeMode="cover"
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            )}
-            {mediaList.length >= 3 ? (
-              <View style={styles.postMediaDotsRow}>
-                {Array.from({ length: mediaPageCount }).map((_, index) => (
-                  <View
-                    key={`media-dot-${postIdKey}-${index}`}
-                    style={[
-                      styles.postMediaDot,
-                      index === activeMediaPageIndex &&
-                        styles.postMediaDotActive,
-                    ]}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-        {hasPostAudio ? (
-          <View
-            style={styles.postAudioCard}
-            onLayout={(event) => {
-              const layout = event?.nativeEvent?.layout;
-              if (!post?.id || !layout) return;
-              audioPostLayoutsRef.current[Number(post.id)] = {
-                y: Number(layout.y || 0),
-                height: Number(layout.height || 0),
-              };
-            }}
-          >
-            <View style={styles.postAudioBottom}>
-              <TouchableOpacity
-                style={styles.postAudioPlayBtn}
-                onPress={() => togglePostSound(post)}
-              >
-                <Ionicons
-                  name={isPostPlaying ? "pause" : "play"}
-                  size={26}
-                  color="#fff"
-                  style={{ marginLeft: isPostPlaying ? 0 : 2 }}
-                />
-              </TouchableOpacity>
-              <AudioSeekWave
-                playing={isPostPlaying}
-                progress={postAudioProgress}
-                onSeekStart={() => {
-                  if (playingPostId === post.id) {
-                    setAudioSeekPreview({
-                      postId: post.id,
-                      elapsedSec: postAudioElapsed,
-                    });
-                  }
-                }}
-                onSeekPreview={(ratio) => {
-                  if (playingPostId !== post.id) return;
-                  setAudioSeekPreview({
-                    postId: post.id,
-                    elapsedSec: Math.round(postAudioTotal * ratio),
-                  });
-                }}
-                onSeekCommit={(ratio) => {
-                  seekPostAudio(post, ratio);
-                }}
-                onSeekEnd={() => {
-                  if (playingPostId !== post.id) {
-                    setAudioSeekPreview({ postId: null, elapsedSec: 0 });
-                  }
-                }}
-              />
-              <Text style={styles.postAudioElapsed}>
-                {`${formatAudioClock(postAudioElapsed)} / ${formatAudioClock(postAudioTotal)}`}
-              </Text>
-            </View>
-          </View>
-        ) : null}
-        {isTextOnlyPost && displayCaption ? (
-          <>
-            {specialPostType ? (
-              <View
-                style={[
-                  styles.specialPostWrap,
-                  specialPostType !== "poem" &&
-                    !(specialPostType === "book" && !hasSpecialBookCover) &&
-                    textPostLayoutAppearance?.cardStyle,
-                ]}
-              >
-                {!hasSpecialBookCover &&
-                specialPostType !== "poem" &&
-                specialPostType !== "book" ? (
-                  <View style={styles.specialPostMetaRow}>
-                    <View style={styles.specialPostBadge}>
-                      <Text
-                        style={styles.specialPostBadgeText}
-                        numberOfLines={1}
-                      >
-                        {specialPostParts.source || name}
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
-                {specialPostType === "book" && specialBookCoverUrl ? (
-                  <View style={styles.bookNoteCard}>
-                    <View style={styles.bookNoteCoverCard}>
-                      <Image
-                        source={{ uri: specialBookCoverUrl }}
-                        style={styles.bookNoteCover}
-                        resizeMode="cover"
-                      />
-                    </View>
-                    <View style={styles.bookNoteMeta}>
-                      {specialPostParts.title ? (
-                        <Text style={styles.bookNoteTitle} numberOfLines={2}>
-                          {specialPostParts.title}
-                        </Text>
-                      ) : null}
-                      {specialPostParts.source || name ? (
-                        <Text style={styles.bookNoteAuthor} numberOfLines={1}>
-                          {specialPostParts.source || name}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                ) : null}
-                {specialPostType !== "book" && specialBookCoverUrl ? (
-                  <View style={styles.specialBookCoverWrap}>
-                    <Image
-                      source={{ uri: specialBookCoverUrl }}
-                      style={[
-                        styles.specialBookCover,
-                        { height: specialBookCoverHeight },
-                      ]}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.specialBookCoverOverlayTop}>
-                      <View style={styles.specialBookCoverBadge}>
-                        <Text style={styles.specialBookCoverBadgeText}>
-                          Kitap Notu
-                        </Text>
-                      </View>
-                    </View>
-                    {specialPostParts.title ? (
-                      <View style={styles.specialBookCoverOverlayBottom}>
-                        <Text
-                          style={styles.specialBookCoverTitle}
-                          numberOfLines={2}
-                        >
-                          {specialPostParts.title}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null}
-                {specialPostType === "poem" && !hasSpecialBookCover ? (
-                  <View style={styles.poemPlain}>
-                    {specialPostParts.title ? (
-                      <Text
-                        style={[
-                          styles.poemPlainTitle,
-                          { textAlign: poemTextAlign },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {specialPostParts.title}
-                      </Text>
-                    ) : null}
-                    {specialPostParts.body ? (
-                      <HashtagText
-                        key={`poem-body-${postIdKey}-${isExpandedThought ? "expanded" : "collapsed"}`}
-                        text={specialPostParts.body}
-                        style={[
-                          styles.postText,
-                          styles.poemPlainBody,
-                          { textAlign: poemTextAlign },
-                        ]}
-                        hashtagStyle={styles.postHashtagInline}
-                        onHashtagPress={openHashtag}
-                        numberOfLines={isExpandedThought ? undefined : 10}
-                        onTextLayout={
-                          isExpandedThought
-                            ? undefined
-                            : (e) => {
-                                const lineCount =
-                                  e?.nativeEvent?.lines?.length || 0;
-                                updateThoughtTruncatedState(
-                                  postIdKey,
-                                  lineCount,
-                                  5,
-                                );
-                              }
-                        }
-                      />
-                    ) : null}
-                    {specialPostParts.source || name ? (
-                      <Text
-                        style={[
-                          styles.poemPlainAuthor,
-                          { textAlign: poemTextAlign },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        — {specialPostParts.source || name}
-                      </Text>
-                    ) : null}
-                    {shouldShowReadMore ? (
-                      <TouchableOpacity
-                        style={styles.poemReadMoreButton}
-                        onPress={() =>
-                          setExpandedThoughtPosts((prev) => ({
-                            ...prev,
-                            [postIdKey]: !prev[postIdKey],
-                          }))
-                        }
-                      >
-                        <Text style={styles.readMoreText}>
-                          {isExpandedThought ? "Daha az gör" : "Devamını gör"}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                ) : specialPostType === "book" && !hasSpecialBookCover ? (
-                  <BookNoteCard
-                    meta={bookMeta}
-                    bg={bookBg}
-                    ink={bookInk}
-                    title={specialPostParts.title}
-                    author={specialPostParts.source || bookMeta?.author}
-                    body={specialPostParts.body}
-                    textStyle={textPostLayoutAppearance?.textStyle}
-                    expanded={isExpandedThought}
-                    truncated={isTruncatedThought}
-                    onToggleExpand={() =>
-                      setExpandedThoughtPosts((prev) => ({
-                        ...prev,
-                        [postIdKey]: !prev[postIdKey],
-                      }))
-                    }
-                    onTextLayout={(e) => {
-                      const lineCount = e?.nativeEvent?.lines?.length || 0;
-                      updateThoughtTruncatedState(postIdKey, lineCount, 6);
-                    }}
-                    onHashtagPress={openHashtag}
-                    hashtagStyle={styles.postHashtagInline}
-                    postTextStyle={styles.postText}
-                  />
-                ) : (
-                  <>
-                    {specialPostParts.title && !hasSpecialBookCover ? (
-                      <Text style={styles.specialPostTitle}>
-                        {specialPostParts.title}
-                      </Text>
-                    ) : null}
-                    {specialPostParts.body ? (
-                      <View style={textPostLayoutAppearance?.bubbleStyle}>
-                        <HashtagText
-                          text={specialPostParts.body}
-                          style={[
-                            styles.postText,
-                            styles.specialPostBody,
-                            textPostLayoutAppearance?.textStyle,
-                          ]}
-                          hashtagStyle={styles.postHashtagInline}
-                          onHashtagPress={openHashtag}
-                          numberOfLines={
-                            isExpandedThought || !isTruncatedThought
-                              ? undefined
-                              : 5
-                          }
-                          onTextLayout={(e) => {
-                            const lineCount =
-                              e?.nativeEvent?.lines?.length || 0;
-                            updateThoughtTruncatedState(
-                              postIdKey,
-                              lineCount,
-                              5,
-                            );
-                          }}
-                        />
-                      </View>
-                    ) : null}
-                  </>
-                )}
-              </View>
-            ) : resolvedPostType === "thought" ? (
-              <View style={styles.thoughtCard}>
-                <Image
-                  source={require("../../quote.png")}
-                  style={styles.thoughtCardQuote}
-                  resizeMode="contain"
-                />
-                <HashtagText
-                  text={formatQuotedThoughtText(
-                    cleanDisplayCaption,
-                    resolvedPostType,
-                  ).replace(/^“|”$/g, "")}
-                  style={[styles.postText, styles.thoughtCardText]}
-                  hashtagStyle={styles.postHashtagInline}
-                  onHashtagPress={openHashtag}
-                  numberOfLines={
-                    isExpandedThought || !isTruncatedThought ? undefined : 4
-                  }
-                  onTextLayout={(e) => {
-                    const lineCount = e?.nativeEvent?.lines?.length || 0;
-                    updateThoughtTruncatedState(postIdKey, lineCount, 4);
-                  }}
-                />
-              </View>
-            ) : (
-              <HashtagText
-                text={formatQuotedThoughtText(
-                  cleanDisplayCaption,
-                  resolvedPostType,
-                )}
-                style={[styles.postText, styles.postTextTop]}
-                hashtagStyle={styles.postHashtagInline}
-                onHashtagPress={openHashtag}
-                numberOfLines={
-                  isExpandedThought || !isTruncatedThought ? undefined : 5
-                }
-                onTextLayout={(e) => {
-                  const lineCount = e?.nativeEvent?.lines?.length || 0;
-                  updateThoughtTruncatedState(postIdKey, lineCount, 5);
-                }}
-              />
-            )}
-            {shouldShowReadMore && specialPostType !== "poem" ? (
-              <TouchableOpacity
-                style={
-                  specialPostType === "poem" ? styles.poemReadMoreButton : null
-                }
-                onPress={() =>
-                  setExpandedThoughtPosts((prev) => ({
-                    ...prev,
-                    [postIdKey]: !prev[postIdKey],
-                  }))
-                }
-              >
-                <Text style={styles.readMoreText}>
-                  {isExpandedThought ? "Daha az gör" : "Tümünü gör"}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </>
-        ) : null}
-        {hashtags.length ? (
-          <HashtagText
-            text={hashtags.join(" ")}
-            style={styles.postHashtagText}
-            hashtagStyle={styles.postHashtagText}
-            onHashtagPress={openHashtag}
-          />
-        ) : null}
-        <View style={styles.postContentSeparator} />
-        <View style={styles.postActions}>
-          <View style={styles.postActionsLeft}>
-            <>
-              <TouchableOpacity
-                style={styles.postActionButton}
-                onPress={() => toggleLikePost(post.id)}
-              >
-                <View style={styles.postLikeButtonInner}>
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[
-                      styles.postLikeBurst,
-                      {
-                        opacity: likeBurstAnim,
-                        transform: [
-                          {
-                            scale: likeBurstAnim.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [0.35, 1.45],
-                            }),
-                          },
-                        ],
-                      },
-                    ]}
-                  />
-                  <Animated.View
-                    style={{ transform: [{ scale: likeScaleAnim }] }}
-                  >
-                    <Ionicons
-                      name={post.liked_by_me ? "heart" : "heart-outline"}
-                      size={25}
-                      color={post.liked_by_me ? "#F04438" : "#98A0AE"}
-                    />
-                  </Animated.View>
-                </View>
-              </TouchableOpacity>
-              {!likesHidden ? (
-                <TouchableOpacity onPress={openLikers}>
-                  <Text style={styles.likeCountInline}>
-                    {post.likes_count || 0}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-              {!commentsClosed ? (
-                <>
-                  <TouchableOpacity
-                    style={styles.postActionButton}
-                    onPress={() => openComments(post)}
-                  >
-                    <Ionicons
-                      name="chatbubble-outline"
-                      size={24}
-                      color="#98A0AE"
-                    />
-                  </TouchableOpacity>
-                  <Text style={styles.likeCountInline}>
-                    {post.comments_count || 0}
-                  </Text>
-                </>
-              ) : null}
-            </>
-            <RepostAction post={post} countStyle={styles.likeCountInline} />
-          </View>
-          <View style={styles.saveActionWrap}>
-            <TouchableOpacity
-              style={styles.postActionButton}
-              onPress={() => toggleSavePost(post.id)}
-            >
-              <Ionicons
-                name={post.saved_by_me ? "bookmark" : "bookmark-outline"}
-                size={24}
-                color={post.saved_by_me ? "#111111" : "#98A0AE"}
-              />
-            </TouchableOpacity>
-            <Text
-              style={[
-                styles.likeCountInline,
-                post.saved_by_me ? styles.likeCountInlineActive : null,
-              ]}
-            >
-              {Number(post.saves_count || 0)}
-            </Text>
-          </View>
-        </View>
-        </View>
-        <View style={styles.postSeparator} />
-      </View>
-    );
+    const playing = playingPostId === post.id;
+    const duration = playing ? Math.max(resolvePostAudioDurationSec(post), playingPostDurationSec) : resolvePostAudioDurationSec(post);
+    const elapsed = audioSeekPreview.postId === post.id ? audioSeekPreview.elapsedSec : playing ? Math.min(duration, playingPostElapsedSec) : 0;
+    return <FeedPostCard onMediaCommentCountChange={handlePostCommentCountChange} mediaPosts={posts} onBeforeOpenMedia={stopPlayingPostAudio} onLoadMoreMedia={loadMorePosts} mediaHasMore={postsHasMore} key={`post-${post.id}`} post={post}
+      currentUserId={user?.id || currentUserIdRef.current}
+      onProfilePress={() => openUserProfile(post?.user || { id: post?.user_id })}
+      onLikePress={toggleLikePost} onSavePress={toggleSavePost}
+      onCommentsPress={openComments} onMorePress={openPostMenu}
+      onOpenLikers={() => { setLikesPostId(String(post.id)); setLikesOpen(true); }}
+      audioControl={{ playing, duration, elapsed, progress: duration > 0 ? elapsed / duration : 0,
+        onToggle: () => togglePostSound(post), onSeek: ratio => seekPostAudio(post, ratio),
+        onSeekStart: () => { if (playing) setAudioSeekPreview({ postId: post.id, elapsedSec: elapsed }); },
+        onSeekPreview: ratio => { if (playing) setAudioSeekPreview({ postId: post.id, elapsedSec: Math.round(duration * ratio) }); },
+        onSeekEnd: () => { if (!playing) setAudioSeekPreview({ postId: null, elapsedSec: 0 }); } }}
+      onLayout={event => { audioPostLayoutsRef.current[Number(post.id)] = event.nativeEvent.layout; }}
+    />;
   };
 
   const renderStoryViewerItem = ({ item }) => {
@@ -4434,9 +3117,9 @@ export default function HomeTasksScreen() {
         }
       >
         <View style={styles.appointmentHighlightTop}>
-          <Text style={styles.appointmentHighlightEyebrow}>
+          <TurkishUppercaseText style={styles.appointmentHighlightEyebrow}>
             Yaklaşan Randevu
-          </Text>
+          </TurkishUppercaseText>
           <MaterialIcons
             name="chevron-right"
             size={20}
@@ -4522,44 +3205,7 @@ export default function HomeTasksScreen() {
       <Text style={styles.emptyText}>Henüz gönderi yok.</Text>
     );
 
-  const renderFeedSkeleton = () => (
-    <View style={styles.feedSkeletonWrap}>
-      {Array.from({ length: 3 }).map((_, index) => (
-        <View key={`feed-skeleton-${index}`} style={styles.feedSkeletonCard}>
-          <View style={styles.feedSkeletonHeader}>
-            <SkeletonBlock
-              animatedStyle={skeletonAnimatedStyle}
-              style={styles.feedSkeletonAvatar}
-            />
-            <View style={styles.feedSkeletonHeaderText}>
-              <SkeletonBlock
-                animatedStyle={skeletonAnimatedStyle}
-                style={styles.feedSkeletonLineMd}
-              />
-              <SkeletonBlock
-                animatedStyle={skeletonAnimatedStyle}
-                style={styles.feedSkeletonLineSm}
-              />
-            </View>
-          </View>
-          <SkeletonBlock
-            animatedStyle={skeletonAnimatedStyle}
-            style={styles.feedSkeletonMedia}
-          />
-          <View style={styles.feedSkeletonFooter}>
-            <SkeletonBlock
-              animatedStyle={skeletonAnimatedStyle}
-              style={styles.feedSkeletonLineLg}
-            />
-            <SkeletonBlock
-              animatedStyle={skeletonAnimatedStyle}
-              style={styles.feedSkeletonLineMd}
-            />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+  const renderFeedSkeleton = () => <FeedSkeleton animatedStyle={skeletonAnimatedStyle} />;
 
   const renderTaskSkeleton = () => (
     <View style={styles.list}>
@@ -4619,7 +3265,7 @@ export default function HomeTasksScreen() {
       >
         <View style={styles.storyItem}>
           <TouchableOpacity onPress={openOwnStoryActions} activeOpacity={0.9}>
-            <StoryGradientFrame muted>
+            <StoryGradientFrame muted closeFriends={ownStoryGroup?.items?.some(isCloseFriendsStoryItem)}>
               <View style={[styles.storyAvatar, styles.storyAvatarAdd]}>
                 <AvatarFallback
                   uri={mediaUrl(
@@ -4636,10 +3282,17 @@ export default function HomeTasksScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.storyAddButton}
+            accessibilityRole="button"
+            accessibilityLabel="Hikâye ekle"
             onPress={openStoryComposer}
-            activeOpacity={0.9}
+            activeOpacity={0.75}
           >
-            <Ionicons name="add" size={20} color="#fff" />
+            <View style={styles.storyAddBadge} pointerEvents="none" accessible={false}>
+              <View style={styles.storyAddGlyph}>
+                <View style={styles.storyAddHorizontal} />
+                <View style={styles.storyAddVertical} />
+              </View>
+            </View>
           </TouchableOpacity>
           <Text style={styles.storyName} numberOfLines={1}>
             Hikayen
@@ -4670,7 +3323,7 @@ export default function HomeTasksScreen() {
               style={styles.storyItem}
               onPress={() => openStoryGroup(storyIndex)}
             >
-              <StoryGradientFrame muted={isSeenAll}>
+              <StoryGradientFrame muted={isSeenAll} closeFriends={group.items?.some(isCloseFriendsStoryItem)}>
                 <View
                   style={[
                     styles.storyAvatar,
@@ -4716,7 +3369,7 @@ export default function HomeTasksScreen() {
               style={styles.storyItem}
               onPress={() => openStoryGroup(storyIndex)}
             >
-              <StoryGradientFrame muted={isSeenAll}>
+              <StoryGradientFrame muted={isSeenAll} closeFriends={group.items?.some(isCloseFriendsStoryItem)}>
                 <View
                   style={[
                     styles.storyAvatar,
@@ -4858,32 +3511,23 @@ export default function HomeTasksScreen() {
     showQuickActions = false,
   } = {}) => (
     <View style={styles.heroCard}>
-      <AppPageHeader
-        left={
-          <CyclingBrandGreeting
-            firstName={String(user?.name || user?.full_name || user?.username || "")
-              .trim()
-              .split(" ")[0]}
-            rowStyle={styles.heroIdentityRow}
-            logoStyle={styles.heroLogo}
-            brandTextStyle={styles.heroBrandText}
-          />
-        }
-        rightActions={HOME_ACTIONS.slice(0, 3).map((item) => ({
-          key: item.key,
-          icon: item.icon,
-          onPress: item.onPress,
-          color:
-            item.key === "messages" && messageHasUnread
-              ? PRIMARY
-              : item.key === "notifications" && notificationHasUnread
-                ? PRIMARY
-                : undefined,
-          showDot: item.key === "notifications" && notificationHasUnread,
-        }))}
-        pillStyle={styles.heroActionPill}
-        actionButtonStyle={styles.heroIconButton}
-      />
+      <View style={styles.heroTopRow}>
+        <CyclingBrandGreeting
+          firstName={firstName}
+          rowStyle={styles.heroIdentityRow}
+          logoStyle={styles.heroLogo}
+          brandTextStyle={styles.heroBrandText}
+        />
+        <TouchableOpacity
+          onPress={() => router.push("/notifications")}
+          accessibilityRole="button"
+          accessibilityLabel={notificationHasUnread ? "Bildirimler, okunmamış bildirim var" : "Bildirimler"}
+          style={styles.headerNotificationButton}
+        >
+          <Ionicons name="notifications-outline" size={24} color={PRIMARY} />
+          {notificationHasUnread && <View style={styles.headerNotificationDot} />}
+        </TouchableOpacity>
+      </View>
 
       {includeTabs ? (
         <View style={styles.heroTabsShell}>
@@ -4955,35 +3599,24 @@ export default function HomeTasksScreen() {
     </View>
   );
 
+  const renderFeedPosts = () => posts.length > 0 ? posts.map(renderPost) : renderFeedEmpty();
+
   const renderFeedTabs = () => (
-    <View style={styles.feedTabsStickyWrap}>
-      <View style={styles.feedTabsWrap}>
-        {[
-          { key: "for_you", label: "Senin için" },
-          { key: "discover", label: "Keşfet" },
-          { key: "agenda", label: "Gündem" },
-        ].map((item) => (
-          <TouchableOpacity
-            key={item.key}
-            style={[
-              styles.feedTabButton,
-              feedFilter === item.key && styles.feedTabButtonActive,
-            ]}
-            onPress={() => setFeedFilter(item.key)}
-            activeOpacity={0.88}
-          >
-            <Text
-              style={[
-                styles.feedTabText,
-                feedFilter === item.key && styles.feedTabTextActive,
-              ]}
-            >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </View>
+    <ProfilePostTabs
+      centered
+      activeTab={feedFilter}
+      onChange={(key) => {
+        if (key === feedFilter) return;
+        discoverScrollRef.current?.scrollTo({ y: 0, animated: false });
+        psychologistDiscoverScrollRef.current?.scrollTo({ y: 0, animated: false });
+        setFeedFilter(key);
+      }}
+      tabs={[
+        { key: "discover", label: "Keşfet", icons: ["compass-outline", "compass"] },
+        { key: "for_you", label: "Senin İçin", icons: ["heart-outline", "heart"] },
+        { key: "agenda", label: "Trendler", icons: ["trending-up-outline", "trending-up"] },
+      ]}
+    />
   );
 
   return (
@@ -4994,11 +3627,17 @@ export default function HomeTasksScreen() {
         translucent={false}
         animated
       />
-      {showFloatingHeader && homeTab === "discover" && <View style={{position:"absolute",top:0,left:0,right:0,zIndex:100,elevation:10,backgroundColor:"white"}}>{renderHeaderHero()}</View>}
+      {homeTab === "discover" || user?.role === "psychologist" ? (
+        <View style={styles.heroStickyWrap}>
+          <Animated.View style={feedHeader.style}>
+            {renderHeaderHero()}
+          </Animated.View>
+          <View style={styles.primaryFeedTabs}>{renderFeedTabs()}</View>
+        </View>
+      ) : null}
       {user?.role !== "psychologist" && homeTab === "discover" ? (
         <ScrollView
           ref={discoverScrollRef}
-          stickyHeaderIndices={[2]}
           contentContainerStyle={styles.discoverWrap}
           onScroll={handlePostsScroll}
           scrollEventThrottle={16}
@@ -5010,11 +3649,8 @@ export default function HomeTasksScreen() {
             />
           }
         >
-          <View style={styles.heroStickyWrap}>{renderHeaderHero()}</View>
 
-          <View style={styles.storySectionCard}>{renderStoryStrip()}</View>
-
-          {renderFeedTabs()}
+          {feedFilter !== "agenda" ? <View style={styles.storySectionCard}>{renderStoryStrip()}</View> : null}
 
           {renderUpcomingAppointmentCard()}
 
@@ -5022,10 +3658,8 @@ export default function HomeTasksScreen() {
             renderAgendaCards()
           ) : feedLoading ? (
             renderFeedSkeleton()
-          ) : posts.length === 0 ? (
-            renderFeedEmpty()
           ) : (
-            posts.map(renderPost)
+            renderFeedPosts()
           )}
           {postsLoadingMore ? (
             <ActivityIndicator style={{ marginTop: 16 }} color={PRIMARY} />
@@ -5099,7 +3733,7 @@ export default function HomeTasksScreen() {
                   >
                     {day
                       .toLocaleDateString("tr-TR", { weekday: "short" })
-                      .toUpperCase()}
+                      .toLocaleUpperCase("tr-TR")}
                   </Text>
                   <Text
                     style={[
@@ -5115,7 +3749,7 @@ export default function HomeTasksScreen() {
           </ScrollView>
 
           <View style={styles.progressCard}>
-            <Text style={styles.progressTitle}>Günün İlerlemesi</Text>
+            <TurkishUppercaseText style={styles.progressTitle}>Günün İlerlemesi</TurkishUppercaseText>
             <Text style={styles.progressValue}>
               %
               {Math.round(
@@ -5174,7 +3808,6 @@ export default function HomeTasksScreen() {
       ) : user?.role === "psychologist" ? (
         <ScrollView
           ref={psychologistDiscoverScrollRef}
-          stickyHeaderIndices={[2]}
           contentContainerStyle={styles.list}
           onScroll={handlePostsScroll}
           scrollEventThrottle={16}
@@ -5186,18 +3819,14 @@ export default function HomeTasksScreen() {
             />
           }
         >
-          <View style={styles.heroStickyWrap}>{renderHeaderHero()}</View>
-          <View style={styles.storySectionCard}>{renderStoryStrip()}</View>
-          {renderFeedTabs()}
+          {feedFilter !== "agenda" ? <View style={styles.storySectionCard}>{renderStoryStrip()}</View> : null}
           {renderUpcomingAppointmentCard()}
           {feedFilter === "agenda" ? (
             renderAgendaCards()
           ) : feedLoading ? (
             renderFeedSkeleton()
-          ) : posts.length === 0 ? (
-            renderFeedEmpty()
           ) : (
-            posts.map(renderPost)
+            renderFeedPosts()
           )}
           {postsLoadingMore ? (
             <ActivityIndicator style={{ marginTop: 16 }} color={PRIMARY} />
@@ -5315,11 +3944,12 @@ export default function HomeTasksScreen() {
       <Modal
         visible={ownStoryActionVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setOwnStoryActionVisible(false)}
       >
         <View style={styles.ownStoryAlertOverlay}>
           <View style={styles.ownStoryAlertCard}>
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
             <View style={styles.ownStoryAlertIconCircle}>
               <Ionicons name="sparkles" size={20} color="#fff" />
             </View>
@@ -5481,6 +4111,7 @@ export default function HomeTasksScreen() {
             ? STORY_VIDEO_DURATION_MS
             : STORY_IMAGE_DURATION_MS
         }
+        onAdvance={goToNextStory}
         currentItem={currentStoryItem}
         currentMediaUrl={currentStoryMediaUrl}
         paused={storyPaused}
@@ -5559,14 +4190,7 @@ export default function HomeTasksScreen() {
         }}
       />
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={postMenuOpen}
-        onRequestClose={closePostMenu}
-      >
-        <Pressable style={styles.postMenuOverlay} onPress={closePostMenu}>
-          <Pressable style={styles.postMenuCard} onPress={() => {}}>
+      <MenuBottomSheet visible={postMenuOpen} onClose={closePostMenu}>
             {postMenuPost ? (
               <>
                 <Text style={styles.postMenuTitle}>Gönderi Seçenekleri</Text>
@@ -5655,140 +4279,8 @@ export default function HomeTasksScreen() {
                 </TouchableOpacity>
               </>
             ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
+          </MenuBottomSheet>
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={reportOpen}
-        onRequestClose={() => setReportOpen(false)}
-      >
-        <View style={styles.reportOverlay}>
-          <View style={styles.reportCard}>
-            <Text style={styles.reportTitle}>Şikayet Et</Text>
-            <Text style={styles.reportHint}>
-              Lütfen şikayet nedenini kısa bir şekilde yazın.
-            </Text>
-            <TextInput
-              style={styles.reportInput}
-              placeholder="Örn: Uygunsuz içerik"
-              placeholderTextColor="#9ca3af"
-              value={reportText}
-              onChangeText={setReportText}
-              multiline
-            />
-            <View style={styles.reportActions}>
-              <TouchableOpacity
-                style={styles.reportCancel}
-                onPress={() => setReportOpen(false)}
-              >
-                <Text style={styles.reportCancelText}>Vazgeç</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.reportSend}
-                onPress={submitReport}
-              >
-                <Text style={styles.reportSendText}>Gönder</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {fabMenuMounted && (
-        <View style={styles.fabMenuRoot} pointerEvents="box-none">
-          <Animated.View
-            style={[styles.fabMenuBackdrop, { opacity: fabOverlayOpacity }]}
-          >
-            <TouchableOpacity
-              style={{ flex: 1 }}
-              activeOpacity={1}
-              onPress={() => closeFabMenu()}
-            />
-          </Animated.View>
-          <View
-            style={[
-              styles.fabOpenCenterWrap,
-              { bottom: Math.max(insets.bottom, 20) + 64 },
-            ]}
-          >
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.fabTouch}
-              onPress={() => closeFabMenu()}
-            >
-              <Animated.View
-                style={[
-                  styles.fabOpenCenter,
-                  {
-                    opacity: fabOverlayOpacity,
-                    transform: [
-                      {
-                        rotate: fabRotate.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: ["0deg", "135deg"],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              >
-                <MaterialIcons name="add" size={30} color="#fff" />
-              </Animated.View>
-            </TouchableOpacity>
-          </View>
-          <View
-            style={[
-              styles.fabStackWrap,
-              { bottom: Math.max(insets.bottom, 20) + 152 },
-            ]}
-          >
-            {FAB_MENU_ITEMS.map((item, index) => {
-              const anim = fabItemAnims[index];
-              return (
-                <Animated.View
-                  key={item.label}
-                  style={[
-                    styles.fabStackItem,
-                    {
-                      opacity: anim,
-                      transform: [
-                        {
-                          translateY: anim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [18 + index * 6, 0],
-                          }),
-                        },
-                        {
-                          scale: anim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0.88, 1],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                >
-                  <TouchableOpacity
-                    activeOpacity={0.9}
-                    style={styles.fabStackButton}
-                    onPress={() => closeFabMenu(() => router.push(item.route))}
-                  >
-                    <View style={styles.fabStackTextBlock}>
-                      <Text style={styles.fabStackLabel}>{item.label}</Text>
-                      <Text numberOfLines={2} style={styles.fabStackSubtitle}>
-                        {item.subtitle}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </Animated.View>
-              );
-            })}
-          </View>
-        </View>
-      )}
 
       <PostLikersSheet
         visible={likesOpen}
@@ -5811,7 +4303,7 @@ export default function HomeTasksScreen() {
       <Modal
         visible={heartModalOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={closeHeartModal}
       >
         <View style={styles.heartOverlay}>
@@ -5835,6 +4327,7 @@ export default function HomeTasksScreen() {
                 { transform: [{ translateY: heartCardFloat }] },
               ]}
             >
+          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
               <View style={styles.heartModalIconWrap}>
                 <Ionicons name="heart" size={24} color="#FFFFFF" />
               </View>
@@ -5884,64 +4377,11 @@ export default function HomeTasksScreen() {
         </View>
       </Modal>
 
-      <Animated.View
-        pointerEvents={fabMenuMounted ? "none" : "auto"}
-        style={[
-          styles.fabHeartWrap,
-          {
-            bottom: Math.max(insets.bottom, 20) + 134,
-            opacity: closedFabOpacity,
-            transform: [
-              { translateY: heartFabTranslateY },
-              { scale: closedFabScale },
-            ],
-          },
-        ]}
-      >
-        <TouchableOpacity
-          activeOpacity={0.88}
-          style={styles.fabHeartButton}
-          onPress={openHeartModal}
-        >
+      <View style={[styles.fabHeartWrap, { bottom: Math.max(insets.bottom, 20) + 134 }]}>
+        <TouchableOpacity activeOpacity={0.88} style={styles.fabHeartButton} onPress={openHeartModal}>
           <Ionicons name="heart" size={22} color={PRIMARY} />
         </TouchableOpacity>
-      </Animated.View>
-
-      <Animated.View
-        pointerEvents={fabMenuMounted ? "none" : "auto"}
-        style={[
-          styles.fab,
-          {
-            bottom: Math.max(insets.bottom, 20) + 64,
-            opacity: closedFabOpacity,
-            transform: [
-              { translateY: mainFabTranslateY },
-              { scale: closedFabScale },
-            ],
-          },
-        ]}
-      >
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={styles.fabTouch}
-          onPress={openFabMenu}
-        >
-          <Animated.View
-            style={{
-              transform: [
-                {
-                  rotate: fabRotate.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ["0deg", "135deg"],
-                  }),
-                },
-              ],
-            }}
-          >
-            <MaterialIcons name="add" size={30} color="#fff" />
-          </Animated.View>
-        </TouchableOpacity>
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -5971,21 +4411,28 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     paddingHorizontal: 12,
     paddingTop: 0,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
+    paddingBottom: 0,
+    borderBottomWidth: 0,
     borderBottomColor: "#E8E8EB",
   },
   heroStickyWrap: {
     backgroundColor: "#FFFFFF",
     zIndex: 20,
   },
+  primaryFeedTabs: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#E8E8EB",
+  },
+  headerNotificationButton: { ...HEADER_BUTTON_SHAPE,  },
+  headerNotificationDot: { position: "absolute", top: 8, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: PRIMARY, borderWidth: 1, borderColor: "#FFFFFF" },
   heroTopRow: {
+    height: 52,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 2,
-    paddingVertical: 7,
+    paddingVertical: 0,
   },
   heroIdentityRow: {
     flexDirection: "row",
@@ -5994,11 +4441,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   heroLogo: {
-    width: 48,
-    height: 48,
+    width: 56,
+    height: 56,
   },
   heroBrandText: {
-    fontSize: 19,
+    fontSize: 17,
     lineHeight: 30,
     includeFontPadding: false,
     color: PRIMARY,
@@ -6218,7 +4665,7 @@ const styles = StyleSheet.create({
     marginTop: 40,
     textAlign: "center",
     color: "#999",
-  },
+   ...EMPTY_DESCRIPTION },
   feedErrorWrap: {
     marginTop: 48,
     alignItems: "center",
@@ -6251,62 +4698,6 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "800",
-  },
-  agendaCard: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#F0DFDB",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 2,
-  },
-  agendaCardTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  agendaCardBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#F6E7E3",
-    color: PRIMARY,
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  agendaCardCount: {
-    fontSize: 11,
-    color: "#8A94A6",
-    fontWeight: "700",
-  },
-  agendaCardTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#111827",
-    marginBottom: 8,
-  },
-  agendaCardDescription: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: "#6B7280",
-  },
-  agendaCardFooter: {
-    marginTop: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  agendaCardFooterText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: PRIMARY,
   },
   skeletonBlock: {
     backgroundColor: "#E9EDF3",
@@ -6644,25 +5035,25 @@ const styles = StyleSheet.create({
     paddingTop: 0,
   },
   storyItem: {
-    marginRight: 9,
+    marginRight: 7,
     alignItems: "center",
-    width: 90,
+    width: 80,
   },
   storySkeletonCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
   },
   storySkeletonLabel: {
-    width: 62,
+    width: 54,
     height: 10,
     borderRadius: 999,
-    marginTop: 8,
+    marginTop: 6,
   },
   storyGradientShell: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     overflow: "hidden",
     position: "relative",
   },
@@ -6675,19 +5066,19 @@ const styles = StyleSheet.create({
   },
   storyGradientInner: {
     position: "absolute",
-    top: 4,
-    left: 4,
-    right: 4,
-    bottom: 4,
-    borderRadius: 41,
+    top: 3,
+    left: 3,
+    right: 3,
+    bottom: 3,
+    borderRadius: 37,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   storyAvatar: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
+    width: 74,
+    height: 74,
+    borderRadius: 37,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#fff",
@@ -6704,37 +5095,46 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   storyAvatarText: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "900",
     color: PRIMARY,
     letterSpacing: -0.6,
   },
   storyAddButton: {
     position: "absolute",
-    right: 8,
-    bottom: 26,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    right: 0,
+    top: 40,
+    width: 44,
+    height: 44,
+    alignItems: "flex-end",
+    justifyContent: "flex-end",
+    zIndex: 3,
+  },
+  storyAddBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
     borderColor: "#FFFFFF",
-    zIndex: 3,
   },
+  storyAddGlyph: { width: 12, height: 12, alignItems: "center", justifyContent: "center" },
+  storyAddHorizontal: { position: "absolute", width: 12, height: 2, borderRadius: 1, backgroundColor: "#FFFFFF" },
+  storyAddVertical: { position: "absolute", width: 2, height: 12, borderRadius: 1, backgroundColor: "#FFFFFF" },
   storyName: {
     marginTop: 6,
-    fontSize: 10,
-    color: "#50535F",
+    fontSize: 11,
+    color: "#786D65",
     fontWeight: "500",
-    maxWidth: 84,
+    maxWidth: 80,
     textAlign: "center",
   },
   storySectionCard: {
     marginTop: 0,
     paddingLeft: 16,
-    paddingBottom: 2,
+    paddingBottom: 8,
     backgroundColor: "#FFFFFF",
   },
   feedTabsStickyWrap: {
@@ -6774,57 +5174,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 2,
     paddingHorizontal: 32,
-  },
-  feedSkeletonWrap: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    gap: 14,
-  },
-  feedSkeletonCard: {
-    borderRadius: 22,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#ECEFF4",
-    padding: 14,
-  },
-  feedSkeletonHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 14,
-  },
-  feedSkeletonAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-  },
-  feedSkeletonHeaderText: {
-    flex: 1,
-    gap: 8,
-  },
-  feedSkeletonMedia: {
-    width: "100%",
-    aspectRatio: 1,
-    borderRadius: 18,
-  },
-  feedSkeletonFooter: {
-    marginTop: 14,
-    gap: 8,
-  },
-  feedSkeletonLineLg: {
-    width: "82%",
-    height: 12,
-    borderRadius: 999,
-  },
-  feedSkeletonLineMd: {
-    width: "56%",
-    height: 11,
-    borderRadius: 999,
-  },
-  feedSkeletonLineSm: {
-    width: "34%",
-    height: 10,
-    borderRadius: 999,
   },
   feedInlineLoader: {
     marginTop: 18,
@@ -7127,42 +5476,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
-  postCard: {
-    marginTop: 0,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 0,
-    marginHorizontal: 16,
-    paddingHorizontal: 2,
-    paddingTop: 14,
-    paddingBottom: 0,
-  },
-  postHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    marginBottom: 12,
-    gap: 10,
-  },
+  postCard: { backgroundColor: "#FFFFFF", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 0 },
+  postBody: { paddingLeft: 52 },
+  postHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", minHeight: 40, marginBottom: 6, gap: 6 },
   postHeaderRightSpacer: {
     width: 28,
     height: 28,
   },
-  postUserRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-    minWidth: 0,
-  },
-  postAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    overflow: "hidden",
-    backgroundColor: "#F2E6E1",
-    borderWidth: 1,
-    borderColor: "#E8EAEE",
-  },
+  postUserRow: { position: "relative", flexDirection: "row", alignItems: "flex-start", flex: 1, minWidth: 0 },
+  postAvatar: { position: "absolute", left: -52, top: 0, width: 42, height: 42, borderRadius: 21, overflow: "hidden", backgroundColor: "#F2E6E1" },
   postAvatarImg: {
     width: "100%",
     height: "100%",
@@ -7471,15 +5793,7 @@ const styles = StyleSheet.create({
     minWidth: 42,
     textAlign: "right",
   },
-  postActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 0,
-    marginTop: 2,
-    paddingTop: 2,
-    paddingBottom: 12,
-  },
+  postActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 4, paddingBottom: 10, gap: 4 },
   postActionsLeft: {
     flexDirection: "row",
     gap: 6,
@@ -7541,17 +5855,8 @@ const styles = StyleSheet.create({
     color: PRIMARY,
     fontWeight: "700",
   },
-  postContentSeparator: {
-    height: 1,
-    backgroundColor: "#E9EBEF",
-    marginTop: 4,
-    marginBottom: 2,
-  },
-  postSeparator: {
-    height: 1,
-    backgroundColor: "#E9EBEF",
-    marginHorizontal: -18,
-  },
+  postContentSeparator: { height: 0, marginTop: 6 },
+  postSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: "#E5E7EB", marginHorizontal: -16 },
   specialPostWrap: {
     marginBottom: 8,
   },
@@ -7803,21 +6108,6 @@ const styles = StyleSheet.create({
     marginTop: -2,
     marginBottom: 6,
   },
-  fab: {
-    position: "absolute",
-    right: 16,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: PRIMARY,
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
-    elevation: 15,
-    zIndex: 1001,
-  },
   fabHeartWrap: {
     position: "absolute",
     right: 22,
@@ -7838,99 +6128,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
-  fabTouch: {
-    width: "100%",
-    height: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  fabMenuRoot: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1000,
-  },
-  fabMenuBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(15,23,42,0.12)",
-  },
-  fabOpenCenterWrap: {
-    position: "absolute",
-    right: 16,
-    width: 58,
-    height: 58,
-    zIndex: 1003,
-    elevation: 20,
-  },
-  fabOpenCenter: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: PRIMARY,
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 16,
-  },
-  fabStackWrap: {
-    position: "absolute",
-    right: 16,
-    alignItems: "flex-end",
-    zIndex: 1002,
-    elevation: 18,
-  },
-  fabStackItem: {
-    marginBottom: 10,
-  },
-  fabStackButton: {
-    width: 188,
-    height: 76,
-    paddingVertical: 10,
-    paddingHorizontal: 9,
-    borderRadius: 16,
-    backgroundColor: "#FFFFFF",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    shadowColor: "#111827",
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
-  },
-  fabStackIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFF3EC",
-  },
-  fabStackIconImage: {
-    width: 34,
-    height: 34,
-  },
-  fabStackTextBlock: {
-    flex: 1,
-    minHeight: 42,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  fabStackLabel: {
-    color: "#1F2937",
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  fabStackSubtitle: {
-    marginTop: 2,
-    color: "#7C8796",
-    fontSize: 12,
-    lineHeight: 15,
-    fontWeight: "500",
-    textAlign: "center",
-  },
+
   heartOverlay: {
     flex: 1,
     backgroundColor: "rgba(255,250,247,0.74)",
@@ -7940,9 +6138,11 @@ const styles = StyleSheet.create({
   },
   heartOverlayContent: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 28,
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   heartAura: {
     position: "absolute",
@@ -7953,19 +6153,21 @@ const styles = StyleSheet.create({
   },
   heartModalCard: {
     width: "100%",
-    maxWidth: 320,
-    borderRadius: 28,
+    maxWidth: 560,
+    borderRadius: 0,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#F4E2D8",
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingVertical: 28,
     alignItems: "center",
     shadowColor: PRIMARY,
-    shadowOpacity: 0.12,
+    shadowOpacity: 0,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
   heartModalIconWrap: {
     width: 58,
@@ -8124,7 +6326,7 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     fontSize: 14,
     fontWeight: "600",
-  },
+   ...EMPTY_DESCRIPTION },
   storyViewerListItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -8317,25 +6519,29 @@ const styles = StyleSheet.create({
   },
   ownStoryAlertOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.36)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   ownStoryAlertCard: {
     width: "100%",
-    maxWidth: 330,
+    maxWidth: 560,
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    borderRadius: 0,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 18,
+    paddingTop: 10,
+    paddingBottom: 36,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.14,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 12,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0,
   },
   ownStoryAlertIconCircle: {
     width: 46,
@@ -8399,61 +6605,45 @@ const styles = StyleSheet.create({
   },
   reportOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 20,
+    backgroundColor: "rgba(15,23,42,0.28)",
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   postMenuOverlay: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.28)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    alignItems: "stretch",
+    justifyContent: "flex-end",
+    paddingHorizontal: 0,
+
+    padding: 0, paddingBottom: 0,
   },
   postMenuCard: {
     width: "100%",
-    maxWidth: 296,
+    maxWidth: 560,
     backgroundColor: "#fff",
-    borderRadius: 24,
+    borderRadius: 0,
     paddingVertical: 10,
     borderWidth: 1,
     borderColor: "#F1E3DA",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.14,
+    shadowOpacity: 0,
     shadowRadius: 24,
-    elevation: 12,
+    elevation: 0,
+
+    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
-  postMenuTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#6b7280",
-    textAlign: "center",
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 8,
-  },
-  postMenuItem: {
-    minHeight: 48,
-    paddingHorizontal: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  postMenuItemText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#111827",
-  },
+  postMenuTitle: { fontSize: 18, fontWeight: "800", color: "#111827", marginBottom: 10 },
+  postMenuItem: { minHeight: 48, paddingVertical: 12, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
+  postMenuItemText: { fontSize: 15, fontWeight: "600", color: "#111827" },
   postMenuDangerText: {
     color: "#dc2626",
   },
-  postMenuCancel: {
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-    marginTop: 6,
-    paddingTop: 14,
-  },
+  postMenuCancel: { minHeight: 48, justifyContent: "center", marginTop: 6 },
   postMenuCancelText: {
     fontSize: 14,
     fontWeight: "700",
@@ -8462,8 +6652,10 @@ const styles = StyleSheet.create({
   reportCard: {
     width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 18,
+    borderRadius: 0,
     padding: 16,
+
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
   reportTitle: {
     fontSize: 16,

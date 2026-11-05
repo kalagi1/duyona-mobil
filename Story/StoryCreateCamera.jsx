@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  Text,
-  Animated,
-  Easing,
-  Alert,
-  PanResponder,
-} from "react-native";
+import { View, TouchableOpacity, StyleSheet, Text, Animated, Easing, PanResponder } from "react-native";
+import { Alert } from "../app/src/lib/feedback/store";
 import { Camera, useCameraDevice } from "react-native-vision-camera";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { launchImageLibrary } from "react-native-image-picker";

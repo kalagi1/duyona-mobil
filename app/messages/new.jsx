@@ -1,17 +1,13 @@
+import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
+import MessageConversationRow from "../components/MessageConversationRow";
+import CreateGroupButton from "../components/CreateGroupButton";
+import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import SearchInput from "../components/SearchInput";
 import {
@@ -43,65 +39,16 @@ const inferType = (user) => {
   return "kullanici";
 };
 
-const getInitials = (name) => {
-  const cleaned = String(name || "K")
-    .replace(/Dr\.\s*|Psk\.\s*/gi, "")
-    .trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  return (parts[0]?.[0] || "K").toUpperCase();
-};
-
-const avatarColorFor = (type, index) => {
-  const palette = ["#0EA5E9", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#6366F1"];
-  if (type === "psikolog") return PRIMARY;
-  if (type === "destek") return "#6366F1";
-  return palette[index % palette.length];
-};
-
-function UserRow({ item, index, busy, onPress }) {
-  const type = inferType(item);
-  const avatarColor = avatarColorFor(type, index + 2);
+function UserRow({ item, index, busy, disabled, onPress }) {
   const isOnline = Boolean(item?.is_online || item?.isOnline);
-
-  return (
-    <TouchableOpacity activeOpacity={0.55} onPress={onPress} style={styles.userRow}>
-      <View style={styles.userAvatarBox}>
-        {item?.avatar_url ? (
-          <Image source={{ uri: item.avatar_url }} style={styles.userAvatarImage} />
-        ) : (
-          <View style={[styles.userAvatarFallback, { backgroundColor: avatarColor }]}>
-            {type === "destek" ? (
-              <MaterialIcons name="support-agent" size={25} color="#fff" />
-            ) : (
-              <Text style={styles.userAvatarInitials}>{getInitials(item?.name)}</Text>
-            )}
-          </View>
-        )}
-        {isOnline ? <View style={styles.userOnlineDot} /> : null}
-      </View>
-
-      <View style={styles.userBody}>
-        <View style={styles.userTop}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {item?.name || "Kullanıcı"}
-          </Text>
-        </View>
-        <View style={styles.userBottom}>
-          <Text style={styles.userMeta} numberOfLines={1}>
-            {roleLabel(item?.role)}
-            {isOnline ? " • Çevrimiçi" : ""}
-          </Text>
-        </View>
-      </View>
-
-      {busy ? (
-        <ActivityIndicator size="small" color={PRIMARY} />
-      ) : (
-        <MaterialIcons name="chevron-right" size={18} color="#D1D5DB" style={{ marginLeft: 4 }} />
-      )}
-    </TouchableOpacity>
-  );
+  return <MessageConversationRow
+    contact
+    item={{ participant: item, isOnline, lastMessage: `${roleLabel(item?.role)}${isOnline ? " • Çevrimiçi" : ""}` }}
+    index={index}
+    busy={busy}
+    disabled={disabled}
+    onPress={onPress}
+  />;
 }
 
 export default function NewMessageScreen() {
@@ -184,7 +131,7 @@ export default function NewMessageScreen() {
         myUserId: currentUser?.id,
         targetUser: item,
       });
-      router.push({
+      router.replace({
         pathname: "/messages/chat",
         params: {
           conversationId: String(conversation?.id || ""),
@@ -195,13 +142,15 @@ export default function NewMessageScreen() {
           targetOnline: item?.is_online || item?.isOnline ? "1" : "0",
         },
       });
+    } catch (error) {
+      Alert.alert("Sohbet açılamadı", error?.response?.data?.message || "Lütfen tekrar dene.");
     } finally {
       setCreatingForUserId("");
     }
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={["left", "right"]}>
       <View style={styles.container}>
         <AppHeader
           title="Yeni Mesaj"
@@ -227,6 +176,7 @@ export default function NewMessageScreen() {
           }
         />
 
+        <CreateGroupButton onPress={() => router.replace("/messages/create-group")} />
         {searchOpen ? (
           <SearchInput
             inputRef={searchRef}
@@ -234,7 +184,6 @@ export default function NewMessageScreen() {
             onChangeText={setSearch}
             placeholder="Kişi veya uzman ara..."
             containerStyle={styles.searchWrapOuter}
-            fieldStyle={styles.searchWrap}
           />
         ) : null}
 
@@ -243,6 +192,8 @@ export default function NewMessageScreen() {
         ) : (
           <ScrollView
             style={styles.list}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
             refreshControl={
               <RefreshControl
@@ -278,13 +229,14 @@ export default function NewMessageScreen() {
                   <>
                     <View style={styles.sectionHeader}>
                       <MaterialIcons name="verified-user" size={13} color="#9CA3AF" />
-                      <Text style={styles.sectionHeaderText}>Uzmanlar</Text>
+                      <TurkishUppercaseText style={styles.sectionHeaderText}>Uzmanlar</TurkishUppercaseText>
                     </View>
                     {psychologistUsers.map((item, index) => (
                       <UserRow
                         key={`psych-${item.id}`}
                         item={item}
                         index={index}
+                        disabled={Boolean(creatingForUserId)}
                         busy={creatingForUserId === String(item?.id || "")}
                         onPress={() => onSelectUser(item)}
                       />
@@ -298,7 +250,7 @@ export default function NewMessageScreen() {
                     {psychologistUsers.length > 0 ? (
                       <View style={styles.sectionHeader}>
                         <MaterialIcons name="chat" size={13} color="#9CA3AF" />
-                        <Text style={styles.sectionHeaderText}>Tüm Kişiler</Text>
+                        <TurkishUppercaseText style={styles.sectionHeaderText}>Tüm Kişiler</TurkishUppercaseText>
                       </View>
                     ) : null}
                     {otherUsers.map((item, index) => (
@@ -306,6 +258,7 @@ export default function NewMessageScreen() {
                         key={`user-${item.id}`}
                         item={item}
                         index={index + psychologistUsers.length}
+                        disabled={Boolean(creatingForUserId)}
                         busy={creatingForUserId === String(item?.id || "")}
                         onPress={() => onSelectUser(item)}
                       />
@@ -364,12 +317,6 @@ const styles = StyleSheet.create({
   searchWrapOuter: {
     paddingHorizontal: 16,
     paddingBottom: 12,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 10,
-    fontSize: 15,
-    color: "#1F2937",
   },
   list: {
     flex: 1,
@@ -479,7 +426,7 @@ const styles = StyleSheet.create({
   emptyBox: {
     alignItems: "center",
     paddingTop: 80,
-  },
+   ...EMPTY_LAYOUT },
   emptyIconBox: {
     width: 72,
     height: 72,
@@ -488,17 +435,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
-  },
+   ...EMPTY_LAYOUT },
   emptyTitle: {
     color: "#6B7280",
     fontSize: 16,
     fontWeight: "600",
-  },
+   ...EMPTY_TITLE },
   emptySub: {
     color: "#9CA3AF",
     fontSize: 13,
     marginTop: 4,
     textAlign: "center",
     paddingHorizontal: 24,
-  },
+   ...EMPTY_DESCRIPTION },
 });
