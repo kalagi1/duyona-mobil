@@ -1,21 +1,24 @@
-import { exportNative } from '../export/native';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { FILTERS, ORIGINAL, type FilterSettings } from './model';
-import FilteredPhoto from './FilteredPhoto';
-const adjustments=[['intensity','Yoğunluk'],['brightness','Parlaklık'],['contrast','Kontrast'],['saturation','Doygunluk'],['temperature','Sıcaklık'],['sharpness','Keskinlik']] as const;
-export default function FilterControls({value,onChange,onClose,uri,videoUri}:{value:FilterSettings;onChange:(value:FilterSettings)=>void;onClose:()=>void;uri?:string;videoUri?:string}){
- const [videoThumbnail,setVideoThumbnail]=useState<string>();
- useEffect(()=>{if(!videoUri)return;let alive=true;exportNative().filterVideoThumbnailAsync(videoUri).then(uri=>{if(alive)setVideoThumbnail(uri);}).catch(()=>{});return()=>{alive=false;};},[videoUri]);
- const thumbnail=uri||videoThumbnail;
- const [adjust,setAdjust]=useState<typeof adjustments[number][0]>('intensity'),track=useRef(1),start=useRef(0);
- const min=adjust==='intensity'||adjust==='sharpness'?0:-1;
- const update=(x:number)=>onChange({...value,[adjust]:Math.max(min,Math.min(1,min+(1-min)*x/track.current))});
- return <View style={{backgroundColor:'#171717ee',borderRadius:18,paddingVertical:10,gap:10}}>
- <View style={{flexDirection:'row',justifyContent:'space-between',paddingHorizontal:16}}><Pressable accessibilityRole="button" onPress={()=>onChange({...ORIGINAL})} style={{padding:8}}><Text style={{color:'#fff'}}>Orijinal</Text></Pressable><Pressable accessibilityRole="button" onPress={onClose} style={{padding:8}}><Text style={{color:'#fff',fontWeight:'700'}}>Bitti</Text></Pressable></View>
- <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:12,gap:10}}>{FILTERS.map(preset=><Pressable key={preset} accessibilityRole="button" accessibilityLabel={`${preset} filtresi`} accessibilityState={{selected:value.preset===preset}} onPress={()=>onChange({...value,preset})} style={{width:62,alignItems:'center',gap:5}}><View style={{width:58,height:72,borderRadius:10,overflow:'hidden',borderWidth:2,borderColor:value.preset===preset?'#B55239':'#ffffff44',alignItems:'center',justifyContent:'center'}}>{thumbnail?<FilteredPhoto uri={thumbnail} filter={{...ORIGINAL,preset}} contentFit="cover" style={{width:'100%',height:'100%'}}/>:<Text style={{color:'#fff',fontSize:20}}>Aa</Text>}</View><Text style={{color:'#fff',fontSize:10}}>{preset}</Text></Pressable>)}</ScrollView>
- <View accessibilityLabel="Filtreyi sağa veya sola kaydır" onTouchStart={e=>{start.current=e.nativeEvent.pageX;}} onTouchEnd={e=>{const dx=e.nativeEvent.pageX-start.current;if(Math.abs(dx)>35){const i=FILTERS.indexOf(value.preset);onChange({...value,preset:FILTERS[(i+(dx<0?1:-1)+FILTERS.length)%FILTERS.length]});}}} style={{height:26,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#ddd',fontSize:12}}>{value.preset}</Text></View>
- <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:12,gap:8}}>{adjustments.map(([id,label])=><Pressable key={id} onPress={()=>setAdjust(id)} style={{padding:8,borderRadius:12,backgroundColor:adjust===id?'#B55239':'transparent'}}><Text style={{color:'#fff',fontSize:11}}>{label}</Text></Pressable>)}</ScrollView>
- <View style={{marginHorizontal:24,height:36,justifyContent:'center'}} onLayout={e=>{track.current=e.nativeEvent.layout.width;}} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={e=>update(e.nativeEvent.locationX)} onResponderMove={e=>update(e.nativeEvent.locationX)} accessibilityRole="adjustable" accessibilityLabel={adjustments.find(a=>a[0]===adjust)?.[1]} accessibilityValue={{min:min*100,max:100,now:Math.round(value[adjust]*100)}} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>onChange({...value,[adjust]:Math.max(min,Math.min(1,value[adjust]+(e.nativeEvent.actionName==='increment'?.05:-.05)))})}><View pointerEvents="none" style={{height:3,backgroundColor:'#ffffff55',borderRadius:2}}/><View pointerEvents="none" style={{position:'absolute',left:`${(value[adjust]-min)/(1-min)*100}%`,marginLeft:-8,width:16,height:16,borderRadius:8,backgroundColor:'white'}}/></View>
- </View>;
+import StoryIcon from '../ui/StoryIcon';
+import { Pressable, Text, View } from 'react-native';
+import { storyHaptic } from '../feedback/haptics';
+import { FILTERS, type FilterSettings } from './model';
+
+export default function FilterControls({ value, onChange, onClose }: {
+  value: FilterSettings; onChange: (value: FilterSettings) => void; onClose: () => void;
+  uri?: string; videoUri?: string;
+}) {
+  function change(direction: number) {
+    const index = FILTERS.indexOf(value.preset);
+    storyHaptic();
+    onChange({ ...value, preset: FILTERS[(index + direction + FILTERS.length) % FILTERS.length] });
+  }
+  return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Önceki filtre" onPress={() => change(-1)} style={{ padding: 12 }}><StoryIcon name="chevron-back" size={22}/></Pressable>
+    <View accessibilityRole="adjustable" accessibilityLabel="Filtre" accessibilityValue={{ text: value.preset }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={event => change(event.nativeEvent.actionName === 'increment' ? 1 : -1)} style={{ alignItems: 'center' }}>
+      <Text style={{ color: 'white', fontWeight: '600' }}>{value.preset}</Text>
+
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Sonraki filtre" onPress={() => change(1)} style={{ padding: 12 }}><StoryIcon name="chevron-forward" size={22}/></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Filtre seçimini bitir" onPress={onClose} style={{ padding: 12 }}><StoryIcon name="checkmark" size={22}/></Pressable>
+  </View>;
 }

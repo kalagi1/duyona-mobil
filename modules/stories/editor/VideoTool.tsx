@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { STORY_UI, STORY_BRAND_COLOR, STORY_PANEL } from '../config';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
@@ -14,6 +16,7 @@ export default function VideoTool({ asset, frameMs, hasCaptions, onApply, onClos
   asset: VideoAsset; frameMs: number; hasCaptions: boolean;
   onApply: (asset: VideoAsset, changed: boolean) => Promise<void>; onClose: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [clips, setClips] = useState(() => [clip(asset.uri, asset.durationMs)]);
   const [cover, setCover] = useState(String((asset.coverTimeMs ?? 0) / 1000));
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -62,7 +65,7 @@ export default function VideoTool({ asset, frameMs, hasCaptions, onApply, onClos
   const button = (label: string, onPress: () => void, disabled = false) => <ToolButton label={label} onPress={onPress} disabled={busy || disabled} />;
   return <Modal animationType="slide" onRequestClose={() => { if (!lock.current) onClose(); }} transparent>
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
-      <View style={{ maxHeight: '78%', padding: 20, paddingBottom: 36, backgroundColor: '#191919', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
+      <View style={{ ...STORY_PANEL, maxHeight: '78%', padding: 20, paddingBottom: Math.max(16,insets.bottom), backgroundColor: STORY_UI.surface, borderTopLeftRadius: STORY_UI.sheetRadius, borderTopRightRadius: STORY_UI.sheetRadius }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{button('İptal', onClose)}<ToolButton label="Videoyu uygula" onPress={apply} disabled={busy} /></View>
         <ScrollView keyboardShouldPersistTaps="handled">
           {clips.map((value, i) => <View key={i} style={{ paddingVertical: 8, gap: 5 }}>
@@ -91,5 +94,5 @@ export default function VideoTool({ asset, frameMs, hasCaptions, onApply, onClos
 }
 
 function ToolButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={{ padding: 9, opacity: disabled ? .4 : 1 }}><Text style={text}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={onPress} accessibilityState={{disabled}} disabled={disabled} style={{ minHeight:STORY_UI.touchSize,justifyContent:'center',padding: 10,borderRadius:22,backgroundColor:STORY_UI.control,margin:3, opacity: disabled ? .4 : 1 }}><Text style={[text,label==='Videoyu uygula'&&{color:STORY_BRAND_COLOR}]}>{label}</Text></Pressable>;
 }

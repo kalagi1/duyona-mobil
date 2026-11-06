@@ -17,11 +17,13 @@ test('all camera layouts cover a single 9:16 canvas without overlaps or holes',(
   }
  }
 });
-test('changing cell count retains hidden photos and independent crops; deletion never shifts another photo',()=>{
+test('every grid selection starts empty while the previous draft remains intact',()=>{
  let d=chooseLayout(emptyLayout(),'grid-6');for(let i=0;i<6;i++)d=putLayoutPhoto(d,i,photo(i));
  const slots=d.slots.map((s,i)=>({...s,transform:{x:.3+i*.02,y:.7,scale:1.7,rotation:.1}}));d={...d,slots};
- const small=chooseLayout(d,'split-2');assert.deepEqual(small.slots,slots);assert.ok(small.selected<2);
- assert.deepEqual(chooseLayout(small,'grid-6').slots,slots);
+ for(const template of ['split-2','grid-6']){
+  const reset=chooseLayout(d,template);assert.ok(reset.slots.every(slot=>slot===null));assert.equal(reset.selected,0);
+ }
+ assert.deepEqual(d.slots,slots);
  const removed={...d,slots:d.slots.map((s,i)=>i===1?null:s)};assert.throws(()=>finishLayout(removed),/karolara/);
  const replaced=putLayoutPhoto(removed,1,photo('gallery'));assert.equal(replaced.slots[2],slots[2]);assert.equal(replaced.slots[1].transform.scale,1);
  const collage=finishLayout(replaced);assert.deepEqual(collage.cells[3].transform,slots[3].transform);
@@ -32,7 +34,8 @@ test('incomplete layouts cannot export and unknown layouts never silently fall b
  assert.throws(()=>chooseLayout(emptyLayout(),'missing'),/Geçersiz/);
  assert.throws(()=>putLayoutPhoto(emptyLayout(),5,photo(1)),/Geçersiz/);
 });
-test('expanding a filled layout selects the new empty tile for both gallery and camera',()=>{
+test('expanding a filled layout restarts at its first tile',()=>{
  let d=chooseLayout(emptyLayout(),'grid-2');d=putLayoutPhoto(d,0,photo(0));d=putLayoutPhoto(d,1,photo(1));
- assert.equal(chooseLayout(d,'grid-3').selected,2);
+ assert.equal(chooseLayout(d,'grid-3').selected,0);
+ assert.ok(chooseLayout(d,'grid-3').slots.every(slot=>slot===null));
 });

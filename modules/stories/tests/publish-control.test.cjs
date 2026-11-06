@@ -12,7 +12,7 @@ function control({ platform='ios', enqueue=async()=>{} }={}) {
   const states=[], calls=[],cleanups=[];
   const caps={ownerId:1,video:true,audiences:['public','close_friends'],closeFriendsCount:1};
   const jsx=(type,props)=>({type,props});
-  const deps={
+  const deps={'../ui/StoryIcon':{__esModule:true,default:'Icon'},'./StoryIcon':{__esModule:true,default:'Icon'}, '../feedback/haptics': { storyHaptic() {} },'../config':load('config.ts'),
     '@expo/vector-icons':{Ionicons:'Icon'},'react/jsx-runtime':{jsx,jsxs:jsx},'expo-router':{router:{push(){},replace:path=>calls.push(['navigate',path])}},
     react:{useRef:current=>({current}),useState:initial=>[initial,value=>states.push(value)],useEffect:effect=>{const cleanup=effect();if(cleanup)cleanups.push(cleanup);},useCallback:fn=>fn},
     'react-native':{Platform:{OS:platform},StyleSheet:{create:v=>v},View:'View',Text:'Text',Pressable:'Pressable',ActivityIndicator:'Spinner'},

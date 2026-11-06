@@ -2,6 +2,7 @@ import { newText } from '../editor/tools';
 
 export type ColorBackground = Readonly<{ kind: 'color'; colors: readonly [string] | readonly [string, string] }>;
 export const CREATE_BACKGROUNDS: readonly { label: string; value: ColorBackground }[] = [
+  { label: 'Koyu yeşil', value: { kind: 'color', colors: ['#102421'] } },
   { label: 'Gece', value: { kind: 'color', colors: ['#192135'] } },
   { label: 'Toprak', value: { kind: 'color', colors: ['#723E36'] } },
   { label: 'Orman', value: { kind: 'color', colors: ['#20433E'] } },

@@ -1,5 +1,7 @@
+import { STORY_UI, storyFrame } from '../config';
+import { storyHaptic } from '../feedback/haptics';
 import { resolveMediaUrl } from '../../../app/src/lib/mediaUrl';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '../ui/StoryIcon';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -33,8 +35,8 @@ export default function ViewerScreen() {
   const close = useCallback(() => { if (closing.current) return; closing.current = true; if (router.canGoBack()) router.back(); else router.replace('/home'); }, []);
   const onSeen = useCallback((id: number) => client.setQueryData<FeedGroup[]>(storyFeedKey(feed.ownerId), groups => updateStory(groups, id, { seen: true })), [client, feed.ownerId]);
   const refresh = useCallback(() => client.invalidateQueries({ queryKey: storyFeedKey(feed.ownerId) }), [client, feed.ownerId]);
-  if (params.unavailable === '1') return <View style={styles.empty}><StatusBar hidden /><Text style={styles.notice}>Bu hikâye silinmiş, süresi dolmuş veya erişimin değişmiş olabilir.</Text><Pressable accessibilityRole="button" onPress={close}><Text style={styles.action}>Kapat</Text></Pressable></View>;
-  if (!feed.enabled || !feed.isFetchedAfterMount || !feed.data) return <View style={styles.empty}><StatusBar hidden /><Pressable accessibilityLabel="Kapat" accessibilityRole="button" onPress={close} style={styles.emptyClose}><Ionicons name="close" size={30} color="white" /></Pressable>
+  if (params.unavailable === '1') return <View style={styles.empty}><StatusBar style="light" /><Text style={styles.notice}>Bu hikâye silinmiş, süresi dolmuş veya erişimin değişmiş olabilir.</Text><Pressable accessibilityRole="button" onPress={close}><Text style={styles.action}>Kapat</Text></Pressable></View>;
+  if (!feed.enabled || !feed.isFetchedAfterMount || !feed.data) return <View style={styles.empty}><StatusBar style="light" /><Pressable accessibilityLabel="Kapat" accessibilityRole="button" onPress={close} style={styles.emptyClose}><Ionicons name="close" size={30} color="white" /></Pressable>
     {feed.isPending || feed.isFetching ? <ActivityIndicator color="white" /> : <><Text style={styles.notice}>Hikâyeler yüklenemedi.</Text><Pressable accessibilityRole="button" onPress={() => void feed.refetch()}><Text style={styles.action}>Tekrar dene</Text></Pressable></>}
   </View>;
   return <Playlist key={feed.ownerId} groups={(params.scope === 'profile' || !!params.storyId) ? feed.groups : feed.automaticGroups} ownerId={feed.ownerId} userId={Number(params.userId)} storyId={Number(params.storyId)} suspended={feed.isError} profileOnly={(params.scope === 'profile' || !!params.storyId)} onClose={close} onRefresh={refresh} onSeen={onSeen} />;
@@ -100,7 +102,7 @@ function Playlist({ groups: incoming, ownerId, userId, storyId, profileOnly, sus
     const target = groups[position.group];
     setSelection(previous => ({ userId: target.user.id, storyId: target.items[position.item].id, visit: (previous?.visit || 0) + 1 }));
   }
-  if (!item) return <View style={styles.empty}><StatusBar hidden /><Text style={styles.notice}>Bu hikâye artık görüntülenemiyor.</Text><Pressable accessibilityRole="button" onPress={onClose}><Text style={styles.action}>Kapat</Text></Pressable></View>;
+  if (!item) return <View style={styles.empty}><StatusBar style="light" /><Text style={styles.notice}>Bu hikâye artık görüntülenemiyor.</Text><Pressable accessibilityRole="button" onPress={onClose}><Text style={styles.action}>Kapat</Text></Pressable></View>;
   function removed() {
     const all = groups.flatMap(g => g.items.map(i => ({ userId: g.user.id, storyId: i.id })));
     const position = all.findIndex(i => i.storyId === item.id);
@@ -118,7 +120,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const stageHeight = Math.min(width * 16 / 9, Math.max(150, height - insets.top - insets.bottom - 64 - keyboardHeight)), stageWidth = Math.min(width, stageHeight * 9 / 16);
+  const { width: stageWidth, height: stageHeight, top: stageTop } = storyFrame(width, height, insets, keyboardHeight);
   const [source, setSource] = useState<Awaited<ReturnType<typeof mediaSource>> | null>(null);
   const [prepared, setPrepared] = useState<WarmMedia>();
   const [ready, setReady] = useState(false), [error, setError] = useState(false), [attempt, setAttempt] = useState(0);
@@ -141,6 +143,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
   const [widgetHeld,setWidgetHeld]=useState(false);
   const widgetHold=useCallback((held:boolean,id='widget')=>{if(held)heldWidgets.current.add(id);else heldWidgets.current.delete(id);setWidgetHeld(heldWidgets.current.size>0);},[]);
   const own = ownerId === group.user.id;
+  const chromeVisible = !held || menuOpen || viewersOpen || inputFocused;
   const paused = widgetHeld || held || !focused || !foreground || inputFocused || viewersOpen || chainOpen || menuOpen || interactionBusy || suspended || sending || error;
   const state = useRef({ ready, paused, onMove, stageWidth, left: (width - stageWidth) / 2 });
   useEffect(() => { state.current = { ready, paused, onMove, stageWidth, left: (width - stageWidth) / 2 }; }, [ready, paused, onMove, width, stageWidth]);
@@ -193,6 +196,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
   }, [item.media_type, paused, onMove, visit]);
   async function openInteraction(interaction: Pick<StickerInteraction, 'content'> & {id?:string}) {
     if (suspended || menuOpen) return;
+    storyHaptic();
     setInteractionBusy(true);
     try {
       if(interaction.id)void visit.event(interaction.content.kind==='link'?'link':interaction.content.kind==='mention'?'mention':'sticker',interaction.id);
@@ -204,7 +208,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     finally { if (alive.current) { setInteractionBusy(false); setHeld(false); } }
   }
   const trackedMove = (direction: -1 | 1) => { void visit.event(direction===1?'forward':'back'); onMove(direction); };
-  const trackedClose = () => { void visit.event('exit'); onClose(); };
+  const trackedClose = () => { storyHaptic(); void visit.event('exit'); onClose(); };
   const next = () => { if (advance.current || paused) return; advance.current = true; trackedMove(1); };
   // PanResponder retains these callbacks; ref reads happen only on gestures.
   // eslint-disable-next-line react-hooks/refs
@@ -212,7 +216,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     now: () => Date.now(), width: () => state.current.stageWidth, left: () => state.current.left, hold: setHeld,
     translate: value => translate.setValue(value),
     reset: () => { Animated.spring(translate, { toValue: 0, useNativeDriver: true }).start(); },
-    close: trackedClose, move: direction => { void visit.event(direction===1?'forward':'back'); state.current.onMove(direction); },
+    close: trackedClose, move: direction => { storyHaptic(); void visit.event(direction===1?'forward':'back'); state.current.onMove(direction); },
   })));
   // Capture deliberate vertical drags from sticker/header children without
   // claiming their short taps. Pressable cancels its activation on termination.
@@ -222,7 +226,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     onMoveShouldSetPanResponderCapture: (_, gesture) => heldWidgets.current.size===0 && (gesture.dy > 18 || own && gesture.dy < -24) && Math.abs(gesture.dy) > Math.abs(gesture.dx)*1.2,
     onPanResponderGrant: () => setHeld(true),
     onPanResponderMove: (_, gesture) => translate.setValue(Math.max(0,gesture.dy)),
-    onPanResponderRelease: (_, gesture) => { if (own && gesture.dy < -40) { setHeld(false); setViewersOpen(true); return; }
+    onPanResponderRelease: (_, gesture) => { if (own && gesture.dy < -40) { storyHaptic(); setHeld(false); setViewersOpen(true); return; }
       setHeld(false);
       if (gesture.dy > 100 || (gesture.dy > 35 && gesture.vy > .8)) trackedClose();
       else Animated.spring(translate,{ toValue: 0, useNativeDriver: true }).start();
@@ -231,20 +235,20 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
   }));
   async function like() {
     if (likeLock.current || likeUncertain) return; likeLock.current = true; setLiking(true); setNotice('');
-    try { const value = await toggleLike(item.id); if (alive.current) setLiked(value); await onRefresh(); }
+    try { const value = await toggleLike(item.id); if (alive.current) { setLiked(value); storyHaptic(); } await onRefresh(); }
     catch { if (alive.current) { setLikeUncertain(true); setNotice('Beğeni doğrulanamadı. Hikâyeyi yeniden açarak kontrol et.'); } void onRefresh(); }
     finally { likeLock.current = false; if (alive.current) setLiking(false); }
   }
   async function send() {
     if (sendLock.current || replyUncertain || !text.trim()) return; sendLock.current = true; setSending(true); setNotice(''); Keyboard.dismiss();
-    try { await sendStoryReply(ownerId, group.user, item, text, group.serverOffsetMs); if (alive.current) { setText(''); setNotice('Yanıt gönderildi'); setInputFocused(false); } }
+    try { await sendStoryReply(ownerId, group.user, item, text, group.serverOffsetMs); if (alive.current) { storyHaptic('success'); setText(''); setNotice('Yanıt gönderildi'); setInputFocused(false); } }
     catch (error: any) { if (alive.current) { setReplyUncertain(true); setNotice(error?.response?.status ? String(error.response.data?.message || 'Yanıt gönderilemedi.') : 'Gönderim doğrulanamadı. Yeniden göndermeden önce mesajlarını kontrol et.'); } }
     finally { sendLock.current = false; if (alive.current) setSending(false); }
   }
   const playback = { paused, muted, onReady: setReady, onProgress: (value: number) => progress.setValue(value), onTime: softCaptions || item.interactions?.some(interaction => interaction.animation) ? setCaptionTime : undefined, onEnd: () => { videoEnded.current = true; progress.setValue(1); next(); }, onError: () => setError(true) };
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-    <StatusBar hidden />
-    <Animated.View {...dismissPan.panHandlers} style={{ opacity, transform: [{ translateY: translate }], width: stageWidth, height: stageHeight, marginTop: insets.top, alignSelf: 'center', backgroundColor: '#111', borderRadius: 12, overflow: 'hidden' }}>
+    <StatusBar style="light" />
+    <Animated.View {...dismissPan.panHandlers} style={{ opacity, transform: [{ translateY: translate }], width: stageWidth, height: stageHeight, marginTop: stageTop, alignSelf: 'center', backgroundColor: '#121212', borderRadius: STORY_UI.frameRadius, overflow: 'hidden' }}>
       {!error && (source || prepared) && (item.media_type === 'video' ?
         (prepared?.player ? <StoryPlayback key={attempt} player={prepared.player} {...playback} /> : <StoryVideo key={attempt} source={source!} {...playback} />) :
         <Image key={attempt} source={prepared?.source ?? source} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy={prepared ? 'memory' : 'none'} transition={120} onLoad={() => setReady(true)} onError={() => setError(true)} />)}
@@ -253,8 +257,8 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
       {ready && !error && !suspended && <StickerTargets timeMs={captionTime} storyId={item.id} ownerId={ownerId} own={own} active={foreground&&focused&&!suspended} onWidgetHold={widgetHold} items={item.interactions || []} width={stageWidth} height={stageHeight} onHold={setHeld} onOpen={interaction => void openInteraction(interaction)} />}
       {!ready && !error && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="white" /></View>}
       {error && <View style={styles.center}><Text style={styles.notice}>Hikâye yüklenemedi.</Text><Pressable accessibilityRole="button" onPress={() => { void onRefresh().then(() => { if (alive.current) { setSource(null); setPrepared(undefined); progress.setValue(0); videoEnded.current = false; setReady(false); setError(false); setAttempt(n => n + 1); } }); }}><Text style={styles.action}>Tekrar dene</Text></Pressable></View>}
-      <LinearGradient pointerEvents="none" colors={['#0009','transparent']} style={styles.shade} />
-      <View style={styles.header} pointerEvents="box-none">
+      <LinearGradient pointerEvents="none" colors={['#0009','transparent']} style={[styles.shade, { opacity: chromeVisible ? 1 : 0 }]} />
+      <View style={[styles.header, { opacity: chromeVisible ? 1 : 0 }]} pointerEvents={chromeVisible ? 'box-none' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}>
         <View style={styles.bars}>{group.items.map((story, i) => <View key={story.id} style={styles.track}>{i <= index && <Animated.View style={[styles.fill, { width: '100%', transformOrigin: 'left center', transform: [{ scaleX: i < index ? 1 : progress }] }]} />}</View>)}</View>
         <View style={styles.identity}>
           <Pressable accessibilityRole="button" accessibilityLabel="Profili gör" style={styles.profileLink} onPress={() => router.push({ pathname: '/appointment/detail', params: { id: String(group.user.id) } })}>
@@ -262,14 +266,14 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
             <Text numberOfLines={1} style={styles.profileName}>{group.user.username || group.user.name}</Text>
             {item.close_friends_only && <Ionicons name="star" color="#63bf82" size={16} />}
           </Pressable>
-          {softCaptions && <Pressable accessibilityRole="button" accessibilityLabel="Altyazılar" accessibilityState={{ selected: showCaptions }} onPress={() => setShowCaptions(v => !v)} style={styles.icon}><Text style={{ color: showCaptions ? 'white' : '#aaa', fontWeight: '700' }}>CC</Text></Pressable>}
-          {item.media_type === 'video' && <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Sesi aç' : 'Sesi kapat'} onPress={() => setMuted(v => !v)} style={styles.icon}><Ionicons name={muted ? 'volume-mute' : 'volume-high'} color="white" size={21} /></Pressable>}
-          <Pressable accessibilityRole="button" accessibilityLabel="Hikâye seçenekleri" onPress={() => { setHeld(false); Keyboard.dismiss(); setMenuOpen(true); }} style={styles.icon}><Ionicons name="ellipsis-horizontal" size={23} color="white" /></Pressable>
+          {softCaptions && <Pressable accessibilityRole="button" accessibilityLabel="Altyazılar" accessibilityState={{ selected: showCaptions }} onPress={() => { storyHaptic(); setShowCaptions(v => !v); }} style={styles.icon}><Text style={{ color: showCaptions ? 'white' : '#aaa', fontWeight: '700' }}>CC</Text></Pressable>}
+          {item.media_type === 'video' && <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Sesi aç' : 'Sesi kapat'} onPress={() => { storyHaptic(); setMuted(v => !v); }} style={styles.icon}><Ionicons name={muted ? 'volume-mute' : 'volume-high'} color="white" size={21} /></Pressable>}
+          <Pressable accessibilityRole="button" accessibilityLabel="Hikâye seçenekleri" onPress={() => { storyHaptic(); setHeld(false); Keyboard.dismiss(); setMenuOpen(true); }} style={styles.icon}><Ionicons name="ellipsis-horizontal" size={23} color="white" /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Hikâyeyi kapat" onPress={trackedClose} style={styles.icon}><Ionicons name="close" size={29} color="white" /></Pressable>
         </View>
       </View>
     </Animated.View>
-    <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View pointerEvents={chromeVisible ? 'auto' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'} style={[styles.footer, { width: stageWidth, alignSelf: 'center', opacity: chromeVisible ? 1 : 0, paddingBottom: Math.max(insets.bottom, 10) }]}>
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
       {own ? <Pressable accessibilityRole="button" accessibilityLabel="Görüntüleyenler" onPress={() => setViewersOpen(true)} style={styles.viewers}><Ionicons name="eye-outline" color="white" size={22} /><Text style={styles.notice}>Görüntüleyenler</Text></Pressable> : <View style={styles.replyRow}>
         {item.replies_allowed !== false && <TextInput accessibilityLabel="Hikâyeye DM yanıtı" placeholder="Yanıt gönder…" placeholderTextColor="#ddd" value={text} maxLength={1500} editable={!sending && !replyUncertain} onChangeText={setText} onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)} style={styles.input} />}
@@ -290,4 +294,4 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     {own && viewersOpen && <Statistics storyId={item.id} open onClose={() => setViewersOpen(false)} />}
   </KeyboardAvoidingView>;
 }
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#000' }, empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: '#000' }, emptyClose: { position: 'absolute', top: 55, right: 16, padding: 10 }, center: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 16 }, shade: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 }, header: { position: 'absolute', top: 8, left: 10, right: 10 }, bars: { flexDirection: 'row', gap: 4 }, track: { height: 2.5, borderRadius: 2, backgroundColor: '#ffffff55', flex: 1, overflow: 'hidden' }, fill: { backgroundColor: '#fff', height: '100%' }, identity: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54 }, avatar: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', backgroundColor: '#555', alignItems: 'center', justifyContent: 'center' }, profileLink: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }, profileName: { flexShrink: 1, color: 'white', fontSize: 13, lineHeight: 18, fontWeight: '600', includeFontPadding: false, textAlignVertical: 'center' }, username: { flex: 1, color: 'white', fontSize: 13, fontWeight: '600' }, icon: { padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, footer: { flex: 1, justifyContent: 'center', paddingHorizontal: 14, paddingTop: 6 }, replyRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, input: { flex: 1, minHeight: 43, borderWidth: 1, borderColor: '#ffffff80', borderRadius: 24, color: 'white', paddingHorizontal: 17, fontSize: 14 }, viewers: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9, padding: 10 }, notice: { color: '#eee', fontSize: 13, textAlign: 'center', paddingVertical: 5 }, action: { color: '#efb19e', fontSize: 14, textAlign: 'center', padding: 12 }, modal: { flex: 1, backgroundColor: '#0005' }, sheet: { height: '48%', backgroundColor: '#181818', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 38 }, viewerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 } });
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: STORY_UI.background }, empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: '#000' }, emptyClose: { position: 'absolute', top: 55, right: 16, padding: 10 }, center: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 16 }, shade: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 }, header: { position: 'absolute', top: 8, left: 10, right: 10 }, bars: { flexDirection: 'row', gap: 4 }, track: { height: 2.5, borderRadius: 2, backgroundColor: '#ffffff55', flex: 1, overflow: 'hidden' }, fill: { backgroundColor: '#fff', height: '100%' }, identity: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54 }, avatar: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', backgroundColor: '#555', alignItems: 'center', justifyContent: 'center' }, profileLink: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }, profileName: { flexShrink: 1, color: 'white', fontSize: 13, lineHeight: 18, fontWeight: '600', includeFontPadding: false, textAlignVertical: 'center' }, username: { flex: 1, color: 'white', fontSize: 13, fontWeight: '600' }, icon: { padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, footer: { flex: 1, justifyContent: 'center', paddingHorizontal: 14, paddingTop: 6 }, replyRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, input: { flex: 1, minHeight: 43, borderWidth: 1, borderColor: '#ffffff80', borderRadius: 24, color: 'white', paddingHorizontal: 17, fontSize: 14 }, viewers: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9, padding: 10 }, notice: { color: '#eee', fontSize: 13, textAlign: 'center', paddingVertical: 5 }, action: { color: '#efb19e', fontSize: 14, textAlign: 'center', padding: 12 }, modal: { flex: 1, backgroundColor: '#0005' }, sheet: { height: '48%', backgroundColor: '#181818', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 38 }, viewerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 } });

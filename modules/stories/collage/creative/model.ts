@@ -1,21 +1,22 @@
 import type { PhotoAsset } from '../../core/media';
 import type { Layer, Transform } from '../../editor/model';
 export const FRAME_STYLES = ['plain', 'polaroid', 'border', 'rounded', 'film', 'analog'] as const;
-export type PhotoContent = Readonly<{ kind: 'photo'; cutout?: boolean; asset: PhotoAsset; crop: Transform; frame: typeof FRAME_STYLES[number]; color: string; thickness: number }>;
+export type PhotoContent = Readonly<{ kind: 'photo'; cutout?: boolean; cornerRadius?: number; asset: PhotoAsset; crop: Transform; frame: typeof FRAME_STYLES[number]; color: string; thickness: number }>;
 export type PhotoLayer = Extract<Layer, { kind: 'sticker' }> & { content: PhotoContent };
 export const isPhoto = (layer: Layer): layer is PhotoLayer => layer.kind === 'sticker' && layer.content.kind === 'photo';
 export function photoLayer(asset: PhotoAsset, id: string): PhotoLayer {
-  return { id, kind: 'sticker', width: .56, height: .38, transform: { x: .5, y: .5, scale: 1, rotation: 0 }, content: { kind: 'photo', asset, crop: { x: .5, y: .5, scale: 1, rotation: 0 }, frame: 'border', color: '#FFFFFF', thickness: .035 } };
+  return { id, kind: 'sticker', width: .56, height: .38, transform: { x: .5, y: .5, scale: 1, rotation: 0 }, content: { kind: 'photo', asset, crop: { x: .5, y: .5, scale: 1, rotation: 0 }, frame: 'plain', color: '#FFFFFF', thickness: 0, cornerRadius: 0 } };
 }
 export function cyclePhotoCorners(layer: PhotoLayer): PhotoLayer {
-  const frame = layer.content.frame === 'border' ? 'rounded' : 'border';
-  return { ...layer, content: { ...layer.content, frame } };
+  if (layer.content.cutout) return layer;
+  const radii = [0, .08, .25, .5];
+  const current = layer.content.cornerRadius ?? (layer.content.frame === 'rounded' ? .08 : 0);
+  const cornerRadius = radii[(radii.indexOf(current) + 1) % radii.length];
+  return { ...layer, content: { ...layer.content, frame: 'plain', thickness: 0, cornerRadius } };
 }
 export function frameInsets(content: PhotoContent, width: number, height: number) {
-  const border = content.frame === 'plain' ? 0 : Math.min(width, height) * content.thickness;
-  const bottom = content.frame === 'polaroid' ? border + height * .12 : border;
-  const side = content.frame === 'film' ? border + width * .07 : border;
-  return { left: side, top: border, width: Math.max(1,width-side*2), height: Math.max(1,height-border-bottom), radius: content.frame === 'rounded' ? Math.min(width,height)*.09 : content.frame === 'analog' ? 3 : 0 };
+  const radius = content.cornerRadius ?? (content.frame === 'rounded' ? .08 : 0);
+  return { left: 0, top: 0, width, height, radius: Math.min(width, height) * radius };
 }
 export const CREATIVE_TEMPLATES = [
   { id: 'minimal', label: 'Minimal', frame: 'border', title: 'Küçük anlar', positions: [[.28,.36,.43,.31,-.04],[.72,.66,.43,.31,.04]] },
@@ -57,7 +58,7 @@ export function applyCreativeTemplate(layers: readonly Layer[], templateId: stri
   return layers.filter(layer => layer.kind !== 'text' || !layer.id.startsWith('collage-title-')).map(layer => {
     if (!isPhoto(layer)) return layer;
     const [x, y, width, height, rotation] = positions[index++];
-    const content = layer.content.cutout ? layer.content : { ...layer.content, frame: template.frame };
+    const content = layer.content.cutout ? layer.content : { ...layer.content, frame: 'plain' as const, thickness: 0 };
     return { ...layer, width, height, transform: { x, y, scale: 1, rotation }, content };
   });
 }

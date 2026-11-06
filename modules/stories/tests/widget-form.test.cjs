@@ -4,7 +4,7 @@ const {load}=require('./runtime.cjs');
 function fixture(file='editor/WidgetForm.tsx',props={kind:'poll'}){
  let cursor=0,pan;const hooks=[],done=[];const react={useState:v=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{hooks[i]=typeof v==='function'?v(hooks[i]):v;}];},useRef:v=>{const i=cursor++;return hooks[i]??(hooks[i]={current:v});},useEffect(){},useLayoutEffect(){}};
  const jsx=(type,props)=>({type,props});const rn={Platform:{OS:'ios'},PanResponder:{create:config=>{pan=config;return{panHandlers:{}};}}};for(const n of ['Pressable','ScrollView','Text','TextInput','View'])rn[n]=n;
- const deps={react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@react-native-community/datetimepicker':{__esModule:true,default:'Picker'},'./stickerPresentation':load('editor/stickerPresentation.ts'),'./tools':load('editor/tools.ts'),'../stickers/widgets':load('stickers/widgets.ts'),'./widgets':load('stickers/widgets.ts')};
+ const deps={'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@react-native-community/datetimepicker':{__esModule:true,default:'Picker'},'./stickerPresentation':load('editor/stickerPresentation.ts'),'./tools':load('editor/tools.ts'),'../stickers/widgets':load('stickers/widgets.ts'),'./widgets':load('stickers/widgets.ts')};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>{if(!(name in deps))throw Error(name);return deps[name];},m,m.exports);
  const p={...props,onDone:v=>done.push(v)};

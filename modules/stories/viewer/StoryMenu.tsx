@@ -1,5 +1,5 @@
 import { blockStoryAuthor, getStoryControls, setStoryControls, setResharePermission, type StoryControls } from './safety';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '../ui/StoryIcon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';

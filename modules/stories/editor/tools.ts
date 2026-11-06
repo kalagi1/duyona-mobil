@@ -1,11 +1,12 @@
 import { centeredTransform } from '../core/composition';
 import type { Layer, StickerContent, Transform } from './model';
 import { stickerSize } from './stickerPresentation';
+import { STORY_COLORS } from './colors';
 export { stickerSize, stickerLook, isSemanticSticker, cycleStickerAppearance, emojiValue } from './stickerPresentation';
 export type TextLayer = Extract<Layer, { kind: 'text' }>;
 export type ObjectLayer = Exclude<Layer, { kind: 'stroke' }>;
 export const FONT_IDS = ['classic', 'modern', 'serif', 'typewriter', 'handwritten'] as const;
-export const COLORS = ['#FFFFFF', '#171717', '#B55239', '#F5CB63', '#EF839C', '#A790DD', '#76C7CE', '#9FD49D'];
+export const COLORS = STORY_COLORS;
 export const newLayerId = () => `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 export function newText(): TextLayer {
   return { id: newLayerId(), kind: 'text', text: '', fontId: 'classic', color: '#FFFFFF', background: null, alignment: 'center', fontSize: .055, width: .84, transform: centeredTransform() };

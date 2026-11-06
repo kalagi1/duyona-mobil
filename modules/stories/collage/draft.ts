@@ -12,9 +12,9 @@ export function layoutTemplate(draft: LayoutDraft) {
   return template;
 }
 export function chooseLayout(draft: LayoutDraft, templateId: string): LayoutDraft {
-  const next = { ...draft, templateId }; const count = layoutTemplate(next).frames.length;
-  const empty = draft.slots.findIndex((slot,index)=>index<count&&!slot);
-  return { ...next, selected: empty < 0 ? Math.min(draft.selected,count-1) : empty };
+  const next = { ...draft, templateId, slots: Array(6).fill(null), selected: 0 };
+  layoutTemplate(next);
+  return next;
 }
 export function putLayoutPhoto(draft: LayoutDraft, index: number, photo: PhotoAsset): LayoutDraft {
   const count = layoutTemplate(draft).frames.length;

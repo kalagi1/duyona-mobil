@@ -12,6 +12,6 @@ export default function StickerTrayHandle({ onOpen, disabled }: { onOpen: () => 
       if ((gesture.dy < -24 && -gesture.dy > Math.abs(gesture.dx)*1.2) || Math.hypot(gesture.dx,gesture.dy)<8) input.current.onOpen();
     },
   }));
-  return <View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Çıkartmaları aç" accessibilityHint="Yukarı kaydır veya dokun" accessibilityState={{ disabled }} onAccessibilityAction={() => { if (!disabled) onOpen(); }} accessibilityActions={[{ name: 'activate', label: 'Çıkartmaları aç' }]} style={s.handle}></View>;
+  return <View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Çıkartmaları aç" accessibilityHint="Yukarı kaydır veya dokun" accessibilityState={{ disabled }} onAccessibilityAction={() => { if (!disabled) onOpen(); }} accessibilityActions={[{ name: 'activate', label: 'Çıkartmaları aç' }]} style={s.handle}><View pointerEvents="none" style={s.line}/></View>;
 }
-const s = StyleSheet.create({ handle: { width: 100, height: 26, alignItems: 'center', justifyContent: 'center', gap: 3 }, line: { width: 31, height: 3, borderRadius: 2, backgroundColor: '#ffffff99' } });
+const s = StyleSheet.create({ handle: { width: 100, height: 44, alignItems: 'center', justifyContent: 'center', gap: 3 }, line: { width: 31, height: 3, borderRadius: 2, backgroundColor: '#ffffff99' } });

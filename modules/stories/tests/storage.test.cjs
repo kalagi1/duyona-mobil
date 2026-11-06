@@ -143,15 +143,16 @@ test('iOS container relocation recovers original media and edits without rewriti
 });
 
 
-test('camera Layout copies sources durably, serializes edits and retains photos across template counts', async t=>{
+test('camera Layout persists empty selections and copies new photos independently', async t=>{
  const f=await fixture(t),{chooseLayout,finishLayout}=load('collage/draft.ts');
  await f.updateLayoutDraft(d=>chooseLayout(d,'grid-6'));
  await Promise.all(Array.from({length:6},(_,i)=>f.addLayoutPhoto(i,f.asset)));
  let draft=await f.readLayoutDraft();assert.equal(draft.slots.filter(Boolean).length,6);
  assert.ok(draft.slots.every(s=>s.photo.uri!==f.source));
  assert.equal(new Set(draft.slots.map(s=>s.photo.id)).size,6);
- await f.updateLayoutDraft(d=>chooseLayout(d,'grid-2'));assert.equal((await f.readLayoutDraft()).slots.filter(Boolean).length,6);
+ await f.updateLayoutDraft(d=>chooseLayout(d,'grid-2'));assert.equal((await f.readLayoutDraft()).slots.filter(Boolean).length,0);
  await f.updateLayoutDraft(d=>chooseLayout(d,'split-6'));
+ await Promise.all(Array.from({length:6},(_,i)=>f.addLayoutPhoto(i,f.asset)));
  await f.updateLayoutDraft(d=>({...d,slots:d.slots.map((s,i)=>i===2?{...s,transform:{x:.4,y:.6,scale:1.8,rotation:.2}}:s)}));
  draft=await f.readLayoutDraft();const layout=finishLayout(draft);
  const id=await f.persistCollage(layout.cells.map(c=>c.photo),layout);const saved=await f.readCapture(id);
@@ -243,7 +244,7 @@ test('media-free drafts persist editable templates and gradients with the normal
   const { CREATE_BACKGROUNDS, CREATE_TEMPLATES, createTemplateText } = load('create/presets.ts');
   const { createEditorHistory, editHistory } = load('editor/history.ts');
   const { exportPlan } = load('export/plan.ts');
-  let history = editHistory(createEditorHistory(composition), { type: 'color-background', background: CREATE_BACKGROUNDS[3].value });
+  let history = editHistory(createEditorHistory(composition), { type: 'color-background', background: CREATE_BACKGROUNDS.find(item=>item.label==='Gün batımı').value });
   const layer = createTemplateText(CREATE_TEMPLATES[2]);
   history = editHistory(history, { type: 'put-layer', layer });
   await f.saveCaptureComposition(id, history.present, 12);

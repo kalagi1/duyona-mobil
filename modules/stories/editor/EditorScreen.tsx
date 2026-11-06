@@ -1,4 +1,8 @@
+import StoryActionSheet, { type StoryActionMenu } from '../ui/StoryActionSheet';
 import PersonalStickers from '../stickers/PersonalStickers';
+import { storyHaptic } from '../feedback/haptics';
+import { fontStyle } from './fonts';
+import ColorPalette from './ColorPalette';
 import type { PhotoAsset } from '../core/media';
 import ColorBackdrop from '../create/ColorBackdrop';
 import { CREATE_BACKGROUNDS, CREATE_TEMPLATES, createTemplateText } from '../create/presets';
@@ -13,15 +17,15 @@ import FilterControls from '../filters/FilterControls';
 import { filtersAvailable } from '../filters/NativePreview';
 import { ORIGINAL, type FilterSettings } from '../filters/model';
 import { useProfileQuery } from '../../../app/src/hooks/useAppQueries';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '../ui/StoryIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { collageTemplates } from '../collage/templates';
-import { STORY_BRAND_COLOR } from '../config';
+import { STORY_BRAND_COLOR, STORY_UI, storyFrame } from '../config';
 import { readCapture, removeCaptureDraft, saveCaptureComposition, type CaptureSession } from '../storage/captures';
 import { createCompositionWriter, type SaveState } from '../storage/compositionWriter';
 import { createEditorHistory, editHistory, type EditorAction } from './history';
@@ -34,7 +38,7 @@ import StickerTrayHandle from './StickerTrayHandle';
 import { newLayerId, newText, newSticker, stickerSize, type ObjectLayer, type TextLayer } from './tools';
 import { reviseComposition } from '../core/composition';
 import type { Layer } from './model';
-import { animationFrame, DEFAULT_ANIMATION, EFFECTS, type LayerAnimation } from './animation';
+import { animationFrame } from './animation';
 import { NO_GUIDES, type CenterGuides } from './objectGesture';
 import SnapshotRenderer, { type SnapshotControl } from '../export/SnapshotRenderer';
 import ExportControl, { useStoryExport } from '../export/ExportControl';
@@ -48,10 +52,10 @@ import { storyDurationMs } from '../audio/model';
 import EditorVideo, { type VideoControl, type VideoState } from './EditorVideo';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-function IconButton({ name, label, disabled = false, onPress }: { name: IconName; label: string; disabled?: boolean; onPress?: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.icon, disabled && styles.disabled]}><Ionicons name={name} size={24} color="white" /></Pressable>;
+function IconButton({ name, label, disabled = false, expanded, onPress }: { name: IconName; label: string; disabled?: boolean; expanded?:boolean; onPress?: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled,expanded }} disabled={disabled} onPress={() => { if (onPress) { storyHaptic(); onPress(); } }} style={[styles.icon, disabled && styles.disabled]}><Ionicons name={name} size={24} color="white" /></Pressable>;
 }
-function EditorWorkspace({ session }: { session: CaptureSession }) {
+function EditorWorkspace({ session, startText = false }: { session: CaptureSession; startText?: boolean }) {
   const exportRenderer = useRef<SnapshotControl>(null);
   const mediaExport = useStoryExport(exportRenderer);
   const publication = useStoryPublication();
@@ -60,12 +64,14 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [closing, setClosing] = useState(false);
   const [gestureBusy, setGestureBusy] = useState(false);
-  const [textDraft, setTextDraft] = useState<TextLayer | null>(null);
+  const [textDraft, setTextDraft] = useState<TextLayer | null>(()=>startText?newText():null);
   const textOriginal = useRef<TextLayer | null>(null);
   const [stickerDraft, setStickerDraft] = useState<Extract<Layer, { kind: 'sticker' }> | 'new' | null>(null);
+  const [previewing,setPreviewing] = useState(false);
   const [videoToolOpen, setVideoToolOpen] = useState(false), [coverFrame, setCoverFrame] = useState(0);
   const [captionsOpen,setCaptionsOpen]=useState(false),[timelineMs,setTimelineMs]=useState(0);
   const [audioOpen, setAudioOpen] = useState(false), [audioPlaying, setAudioPlaying] = useState(true);
+  const [actionMenu,setActionMenu] = useState<StoryActionMenu | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [brush, setBrush] = useState<'brush' | 'eraser'>('brush');
@@ -83,10 +89,10 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
   const writer = useRef<ReturnType<typeof createCompositionWriter> | null>(null);
   const mounted = useRef(true), exitPending = useRef(false);
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const canvasWidth = Math.min(width, Math.max(0, height - insets.top - insets.bottom - 64) * 9 / 16);
-  const canvasHeight = canvasWidth * 16 / 9;
-  const canvasTop = Math.max(insets.top, height - insets.bottom - 64 - canvasHeight);
+  const window = useWindowDimensions();
+  const [viewport, setViewport] = useState({ width: window.width, height: window.height });
+  const { width, height } = viewport;
+  const { width: canvasWidth, height: canvasHeight, top: canvasTop } = storyFrame(width, height, insets);
   const toolbarTop = Math.max(insets.top + 6, canvasTop + 8);
   const composition = history.present, background = composition.background;
   const isVideo = background.kind === 'single' && background.asset.kind === 'video';
@@ -101,6 +107,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     try { next = editHistory(current.current, action); setToolError(''); }
     catch (error) { setToolError(error instanceof Error ? error.message : 'Düzenleme uygulanamadı.'); return false; }
     if (next === current.current) return true;
+    storyHaptic(action.type === 'delete-layer' ? 'impact' : 'selection');
     current.current = next; setHistory(next); writer.current?.write(next.present); return true;
   }, []);
   const leave = useCallback(async (discard: boolean) => {
@@ -120,6 +127,8 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
   const cancelText = useCallback(() => { if (textDraft) { if (textOriginal.current) act({ type: 'put-layer', layer: textOriginal.current }); else act({ type: 'delete-layer', id: textDraft.id }); } setTextDraft(null); }, [textDraft, act]);
   const close = useCallback(() => {
     if (gestureBusy || mediaExport.busy || publication.busy || exitPending.current) return;
+    if (previewing) { setPreviewing(false); return; }
+    if (actionMenu) { setActionMenu(null); return; }
     if (createOpen) { setCreateOpen(false); return; }
     if (creativeOpen) { setCreativeOpen(false); return; }
     if (captionsOpen) {setCaptionsOpen(false);return;}
@@ -132,29 +141,15 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
       { text: 'Vazgeç', style: 'destructive', onPress: () => void leave(true) },
       { text: 'Kaydet', onPress: () => void leave(false) },
     ]);
-  }, [gestureBusy, mediaExport.busy, publication.busy, leave, textDraft, stickerDraft, drawing, cancelText, audioOpen, captionsOpen, createOpen, creativeOpen]);
+  }, [gestureBusy, mediaExport.busy, publication.busy, leave, textDraft, stickerDraft, drawing, cancelText, audioOpen, captionsOpen, createOpen, creativeOpen, actionMenu, previewing]);
   useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; }); return () => sub.remove(); }, [close]);
   const busy = photoPicking || closing || gestureBusy || mediaExport.busy || publication.busy;
   const [filterDraft,setFilterDraft]=useState<FilterSettings|null>(null);
+  const [createTab,setCreateTab]=useState<'background'|'text'>('background');
   const filterChanged=useRef(false);
   const selectedObject=composition.layers.find((layer):layer is ObjectLayer=>layer.kind!=='stroke'&&layer.id===selected);
-  const canAnimate = !!selectedObject;
-  const timing = selectedObject?.animation ?? DEFAULT_ANIMATION;
-  const setTiming = (animation?: LayerAnimation) => {
-    if (!selectedObject) return;
-    act({ type: 'put-layer', layer: { ...selectedObject, animation } });
-  };
-  const chooseEffect = () => {
-    const choose = (key: 'enter' | 'exit') => Alert.alert(key === 'enter' ? 'Giriş efekti' : 'Çıkış efekti', undefined,
-      EFFECTS.map((effect, index) => ({ text: ['Yok', 'Solma', 'Kayma'][index], onPress: () => setTiming({ ...timing, [key]: effect }) })));
-    Alert.alert('Katman animasyonu', undefined, [
-      { text: 'Giriş', onPress: () => choose('enter') },
-      { text: 'Çıkış', onPress: () => choose('exit') },
-      { text: 'Animasyonu kaldır', onPress: () => setTiming() },
-    ]);
-  };
   const shownFilter=filterDraft;
-  const toolOpen = createOpen || videoToolOpen || captionsOpen || photoPicking || !!photoDraft || creativeOpen || !!filterDraft || audioOpen || !!textDraft || !!stickerDraft || drawing;
+  const toolOpen = previewing || !!actionMenu || createOpen || videoToolOpen || captionsOpen || photoPicking || !!photoDraft || creativeOpen || !!filterDraft || audioOpen || !!textDraft || !!stickerDraft || drawing;
   async function usePersonalSticker(asset: PhotoAsset) {
     const id = newLayerId();
     const saved = await persistCollagePhoto(session.id, { ...asset, id }, session.ownerId, true);
@@ -166,7 +161,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     setSelected(id);
     setStickerDraft(null);
   }
-  const editObject = (layer: ObjectLayer) => { if (isPhoto(layer)) { if (!layer.content.cutout) setPhotoDraft(layer); } else if (layer.kind === 'text') { textOriginal.current = layer; setTextDraft(layer); } else if (layer.content.kind === 'music') { video.current?.pause(); setAudioOpen(true); } else setStickerDraft(layer); };
+  const editObject = (layer: ObjectLayer) => { if (isPhoto(layer)) { return; } else if (layer.kind === 'text') { textOriginal.current = layer; setTextDraft(layer); } else if (layer.content.kind === 'music') { video.current?.pause(); setAudioOpen(true); } else setStickerDraft(layer); };
   async function pickPhotos(camera: boolean, replace?: PhotoLayer) {
     if (photoPicking) return;
     const count = current.current.present.layers.filter(isPhoto).length;
@@ -187,7 +182,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     } catch(error) { if(mounted.current)setToolError(error instanceof Error?error.message:'Fotoğraf eklenemedi.'); }
     finally { if(mounted.current)setPhotoPicking(false); }
   }
-  const photoSource = (replace?: PhotoLayer) => Alert.alert(replace?'Fotoğrafı değiştir':'Serbest kolaja fotoğraf ekle',undefined,[{text:'Galeri',onPress:()=>void pickPhotos(false,replace)},{text:'Kamera',onPress:()=>void pickPhotos(true,replace)},{text:'İptal',style:'cancel'}]);
+  const photoSource = (replace?: PhotoLayer) => setActionMenu({title:replace?'Fotoğrafı değiştir':'Serbest kolaja fotoğraf ekle',actions:[{text:'Galeri',onPress:()=>void pickPhotos(false,replace)},{text:'Kamera',onPress:()=>void pickPhotos(true,replace)}]});
   const drag = useCallback((active: boolean, trash: boolean, showTrash: boolean) => { setGestureBusy(active); setDragging(active); setDeleting(trash); setTrashVisible(showTrash); },[]);
   const guideChange = useCallback((next:CenterGuides)=>setGuides(previous=>previous.x===next.x&&previous.y===next.y?previous:next),[]);
   const duration = storyDurationMs(composition);
@@ -205,9 +200,12 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
   const reportAudioError = useCallback((message: string) => { setToolError(message); setAudioPlaying(false); }, []);
   const videoClock = useCallback(() => video.current?.clock() ?? null, []);
   const reportVideo = useCallback((value: VideoState) => setVideoState(previous => previous.ready === value.ready && previous.playing === value.playing && previous.error === value.error ? previous : value), []);
-  return <View style={styles.root}>
-    <StatusBar hidden />
-    <View testID="story-editor-canvas" style={{ position: 'absolute', top: canvasTop, left: (width - canvasWidth) / 2, width: canvasWidth, height: canvasHeight, overflow: 'hidden', backgroundColor: '#121212', borderRadius: 14 }}>
+  return <View style={styles.root} onLayout={event=>{
+    const {width:nextWidth,height:nextHeight}=event.nativeEvent.layout;
+    if(nextWidth>0&&nextHeight>0&&(nextWidth!==width||nextHeight!==height))setViewport({width:nextWidth,height:nextHeight});
+  }}>
+    <StatusBar style="light" />
+    <View testID="story-editor-canvas" style={{ position: 'absolute', top: canvasTop, left: (width - canvasWidth) / 2, width: canvasWidth, height: canvasHeight, overflow: 'hidden', backgroundColor: '#121212', borderRadius: STORY_UI.frameRadius }}>
       {background.kind === 'color' ? <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelected(null)}><ColorBackdrop {...background} /></Pressable> : background.kind === 'single' ? <TransformSurface asset={background.asset} width={canvasWidth} height={canvasHeight} value={background.transform} cell={false} selected={selected === 'media'} disabled={closing || toolOpen || mediaExport.busy || publication.busy} onSelect={() => setSelected('media')} onBusy={setGestureBusy} onCommit={transform => act({ type: 'transform', transform })} onTap={()=>{setSelected(null);if(!selected&&isVideo&&videoState.ready)video.current?.toggle();}}>
         {background.asset.kind === 'photo' ? <FilteredPhoto uri={background.asset.uri} filter={shownFilter||background.asset.filter} contentFit="fill" style={StyleSheet.absoluteFill} onError={() => setImageError(true)} /> : <EditorVideo key={background.asset.uri} filter={shownFilter||background.asset.filter} uri={background.asset.uri} muted={background.muted} volume={composition.originalVolume ?? 1} controlRef={video} onState={reportVideo} />}
       </TransformSurface> : background.cells.map(cell => <View key={cell.id} style={{ position: 'absolute', left: cell.frame.x * canvasWidth, top: cell.frame.y * canvasHeight }}>
@@ -229,7 +227,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     <View pointerEvents={toolOpen || dragging ? 'none' : 'auto'} style={[styles.toolbar, { top: toolbarTop, opacity: toolOpen || dragging ? 0 : 1 }]}>
       <IconButton name="chevron-back" label="Editörden çık" disabled={busy} onPress={close} />
     </View>
-    <View pointerEvents={toolOpen || dragging ? 'none' : 'auto'} style={[styles.tools,{top:toolbarTop+48,opacity:toolOpen||dragging?0:1}]}>
+    <ScrollView testID="story-editor-tools" showsVerticalScrollIndicator={false} pointerEvents={toolOpen || dragging ? 'none' : 'auto'} style={[styles.tools,{top:toolbarTop,right:(width-canvasWidth)/2+8,height:Math.max(44,canvasTop+canvasHeight-toolbarTop-88),opacity:toolOpen||dragging?0:1}]} contentContainerStyle={{gap:6,paddingHorizontal:4,alignItems:'center'}}>
       {selectedObject ? <>
         {isPhoto(selectedObject) && !selectedObject.content.cutout && <>
           <IconButton name="images-outline" label="Fotoğrafı değiştir" disabled={busy} onPress={()=>photoSource(selectedObject)}/>
@@ -237,21 +235,21 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
         </>}
         <IconButton name="arrow-up" label="Katmanı öne getir" disabled={busy} onPress={()=>act({type:'reorder-layer',id:selectedObject.id,direction:'front'})}/>
         <IconButton name="arrow-down" label="Katmanı arkaya gönder" disabled={busy} onPress={()=>act({type:'reorder-layer',id:selectedObject.id,direction:'back'})}/>
-        {canAnimate && <IconButton name="sparkles-outline" label="Katman animasyonu" disabled={busy} onPress={chooseEffect} />}
-        <IconButton name="create-outline" label="Öğeyi düzenle" disabled={busy} onPress={()=>editObject(selectedObject)}/>
+        {!isPhoto(selectedObject)&&<IconButton name="create-outline" label="Öğeyi düzenle" disabled={busy} onPress={()=>editObject(selectedObject)}/>}
         <IconButton name="trash-outline" label="Seçili öğeyi sil" disabled={busy} onPress={()=>{act({type:'delete-layer',id:selectedObject.id});setSelected(null);}}/>
         <IconButton name="checkmark" label="Seçimi bırak" disabled={busy} onPress={()=>setSelected(null)}/>
       </> : <>
-        {background.kind === 'color' && <IconButton name="color-palette-outline" label="Arka plan ve yazı şablonları" disabled={busy} onPress={() => setCreateOpen(true)} />}
         <Pressable accessibilityRole="button" accessibilityLabel="Metin ekle" disabled={busy} onPress={() => { if (composition.layers.filter(layer => layer.kind !== 'stroke').length >= 20) { setToolError('Bir Story’ye en fazla 20 metin veya sticker ekleyebilirsin.'); return; } setToolError(''); textOriginal.current = null; setTextDraft(newText()); }} style={styles.icon}><Text style={styles.aa}>Aa</Text></Pressable>
+        <IconButton name="happy-outline" label="Çıkartma ekle" disabled={busy} onPress={() => { if (composition.layers.filter(layer => layer.kind !== 'stroke').length >= 20) { setToolError('Bir Story’ye en fazla 20 metin veya sticker ekleyebilirsin.'); return; } setToolError(''); setStickerDraft('new'); }} />
+        <IconButton name="musical-notes-outline" label="Müzik ve ses ekle veya düzenle" disabled={busy} onPress={() => { setSelected(null); video.current?.pause(); setAudioOpen(true); }} />
+        <IconButton name="scan-outline" label="Tam ekran önizleme" disabled={busy} onPress={()=>{setSelected(null);setPreviewing(true);if(isVideo&&videoState.ready&&!videoState.playing)video.current?.toggle();}}/>
+        {background.kind === 'color' && <IconButton name="color-palette-outline" label="Arka plan ve yazı şablonları" disabled={busy} onPress={() => setCreateOpen(true)} />}
         <IconButton name="images-outline" label="Serbest kolaj fotoğrafı ekle" disabled={busy} onPress={()=>photoSource()}/>
         {composition.layers.some(isPhoto) && <IconButton name="albums-outline" label="Yaratıcı kolaj şablonları" disabled={busy} onPress={()=>setCreativeOpen(true)}/>}
-        <IconButton name="happy-outline" label="Çıkartma ekle" disabled={busy} onPress={() => { if (composition.layers.filter(layer => layer.kind !== 'stroke').length >= 20) { setToolError('Bir Story’ye en fazla 20 metin veya sticker ekleyebilirsin.'); return; } setToolError(''); setStickerDraft('new'); }} />
         {isVideo && <IconButton name="cut-outline" label="Videoyu düzenle" disabled={busy} onPress={() => {
           setCoverFrame((video.current?.clock()?.time ?? 0) * 1000); video.current?.pause(); setVideoToolOpen(true);
         }} />}
         {isVideo&&<IconButton name="text-outline" label="Altyazılar" disabled={busy} onPress={()=>{video.current?.pause();setCaptionsOpen(true);}}/>}
-        <IconButton name="musical-notes-outline" label="Müzik ve ses ekle veya düzenle" disabled={busy} onPress={() => { setSelected(null); video.current?.pause(); setAudioOpen(true); }} />
         {!isVideo && composition.music && <IconButton name={audioPlaying ? 'pause' : 'play'} label={audioPlaying ? 'Müziği duraklat' : 'Müziği dinle'} disabled={busy} onPress={() => setAudioPlaying(value => !value)} />}
         {background.kind !== 'color' && filtersAvailable() && <IconButton name="color-filter-outline" label="Filtreler" disabled={busy} onPress={()=>{filterChanged.current=false;setSelected(null);setFilterDraft(background.kind==='single'?background.asset.filter||{...ORIGINAL}:background.cells[0].photo.filter||{...ORIGINAL});}}/>}
         <IconButton name="brush-outline" label="Çizim yap" disabled={busy} onPress={() => { setSelected(null); setDrawing(true); }} />
@@ -261,8 +259,10 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
           <IconButton name={background.kind === 'single' && background.muted ? 'volume-mute' : 'volume-high'} label={background.kind === 'single' && background.muted ? 'Video sesini aç' : 'Video sesini kapat'} disabled={!videoState.ready || busy} onPress={() => act({ type: 'mute' })} />
         </>}
       </>}
-    </View>
-    {(saveState === 'saving' || closing) && <ActivityIndicator color="white" style={{position:'absolute',top:toolbarTop+8,left:60}}/>}
+    </ScrollView>
+    {previewing&&<View style={{position:'absolute',bottom:Math.max(insets.bottom+8,14),left:0,right:0,alignItems:'center'}}><Pressable accessibilityRole="button" accessibilityLabel="Önizlemeyi kapat" onPress={()=>setPreviewing(false)} style={{minHeight:44,paddingHorizontal:18,borderRadius:22,backgroundColor:STORY_UI.control,flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="chevron-back" size={18}/><Text style={{color:'white',fontSize:13,fontWeight:'600'}}>Düzenlemeye dön</Text></Pressable></View>}
+    {actionMenu&&<StoryActionSheet menu={actionMenu} disabled={busy} onClose={()=>setActionMenu(null)}/>}
+    {(saveState === 'saving' || closing) && <ActivityIndicator color="white" style={{position:'absolute',top:toolbarTop+52,left:(width-canvasWidth)/2+16}}/>}
     {isVideo && !toolOpen && !dragging && !busy && videoState.ready && (
       <View style={{ position: 'absolute', left: 12, right: 12, top: canvasTop + canvasHeight - 63, padding: 8, backgroundColor: '#000c', borderRadius: 12 }}>
         <Pressable accessibilityRole="adjustable" accessibilityLabel="Video zaman çizelgesi"
@@ -278,20 +278,15 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
           }}
           style={{ height: 24, justifyContent: 'center' }}>
           <View pointerEvents="none" style={{ height: 4, backgroundColor: '#666' }}>
-            {canAnimate && <View style={{ position: 'absolute', left: `${Math.min(1, timing.startMs / duration) * 100}%`, width: `${Math.max(0, Math.min(duration, timing.endMs ?? duration) - timing.startMs) / duration * 100}%`, height: 4, backgroundColor: '#d78b74' }} />}
             <View style={{ position: 'absolute', left: `${Math.min(1, timelineMs / duration) * 100}%`, top: -4, width: 3, height: 12, backgroundColor: 'white' }} />
           </View>
         </Pressable>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Pressable onPress={() => { setSelected(null); video.current?.toggle(); }}><Text style={styles.shareText}>{videoState.playing ? 'Duraklat' : 'Oynat'} · {(timelineMs / 1000).toFixed(1)} sn</Text></Pressable>
-          {canAnimate && <>
-            <Pressable onPress={() => { const startMs = Math.round(timelineMs); if (startMs < Math.min(duration, timing.endMs ?? duration)) setTiming({ ...timing, startMs }); }}><Text style={styles.shareText}>Başlangıcı ayarla</Text></Pressable>
-            <Pressable onPress={() => { const endMs = Math.round(timelineMs); if (endMs > timing.startMs) setTiming({ ...timing, endMs }); }}><Text style={styles.shareText}>Bitişi ayarla</Text></Pressable>
-          </>}
         </View>
       </View>
     )}
-    {background.kind === 'collage' && !toolOpen && !dragging && <View style={[styles.templates, { top: canvasTop + canvasHeight - 66 }]}>
+    {background.kind === 'collage' && !toolOpen && !dragging && <View style={[styles.templates, { top: canvasTop + canvasHeight - 82 }]}>
       {collageTemplates(background.cells.length).map(template => <Pressable key={template.id} accessibilityRole="button" accessibilityLabel={`${template.label} şablonu`} accessibilityState={{ selected: background.templateId === template.id, disabled: busy }} disabled={busy} onPress={() => act({ type: 'template', templateId: template.id })} style={[styles.template, background.templateId === template.id && styles.activeTemplate]}>
         <View style={{ width: 22, height: 38 }}>{template.frames.map((frame, index) => <View key={index} style={{ position: 'absolute', left: frame.x * 22, top: frame.y * 38, width: frame.width * 22, height: frame.height * 38, backgroundColor: '#eee', borderWidth: .7, borderColor: '#111' }} />)}</View>
       </Pressable>)}
@@ -300,7 +295,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
       <Text style={styles.errorText}>{toolError || (saveState === 'error' ? 'Düzenlemeler kaydedilemedi.' : 'Medya görüntülenemedi. Kaynak dosyan korunuyor.')}</Text>
       {saveState === 'error' && <Pressable onPress={() => writer.current?.retry()}><Text style={styles.retry}>Yeniden dene</Text></Pressable>}
     </View>}
-    {!toolOpen && !dragging && <View style={{ position: 'absolute', alignSelf: 'center', top: canvasTop + canvasHeight - 26 }}><StickerTrayHandle disabled={busy} onOpen={() => { setSelected(null); setStickerDraft('new'); }} /></View>}
+    {!toolOpen && !dragging && <View style={{ position: 'absolute', alignSelf: 'center', top: canvasTop + canvasHeight - 44 }}><StickerTrayHandle disabled={busy} onOpen={() => { setSelected(null); setStickerDraft('new'); }} /></View>}
     {!toolOpen && !dragging && <View style={{ position: 'absolute', left: 0, right: 0, top: canvasTop + canvasHeight + 8 }}><ShareControls publication={publication} composition={composition} disabled={busy || imageError || videoState.error || toolOpen || saveState === 'error'} onShare={audience => {
       setSelected(null); video.current?.pause();
       void publication.start(current.current.present, audience, { width: canvasWidth, height: canvasHeight }, async () => {
@@ -311,10 +306,10 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
     {dragging && trashVisible && <View testID="story-trash-target" pointerEvents="none" style={{ position: 'absolute', top: canvasTop + canvasHeight - 70, alignSelf: 'center', width: 58, height: 58, borderRadius: 29, backgroundColor: deleting ? STORY_BRAND_COLOR : '#000a', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={27} color="white" /></View>}
     {drawing && <>
       <View style={[styles.toolbar, { top: toolbarTop }]}><IconButton name={brush === 'brush' ? 'brush' : 'backspace-outline'} label={brush === 'brush' ? 'Silgiye geç' : 'Fırçaya geç'} disabled={busy} onPress={() => setBrush(value => value === 'brush' ? 'eraser' : 'brush')} /><View style={styles.actionGroup}><IconButton name="remove" label="Fırçayı incelt" disabled={busy} onPress={() => setThickness(value => Math.max(.003, value - .004))} /><View style={{ width: 30, alignItems: 'center' }}><View style={{ width: Math.max(3, thickness * canvasWidth), height: Math.max(3, thickness * canvasWidth), borderRadius: 20, backgroundColor: ink }} /></View><IconButton name="add" label="Fırçayı kalınlaştır" disabled={busy} onPress={() => setThickness(value => Math.min(.08, value + .004))} /></View><Pressable accessibilityLabel="Çizimi bitir" disabled={busy} onPress={() => setDrawing(false)}><Text style={styles.shareText}>Bitti</Text></Pressable></View>
-      <View pointerEvents={busy ? 'none' : 'auto'} style={{ position: 'absolute', bottom: insets.bottom + 25, alignSelf: 'center' }}><Swatches color={ink} onColor={setInk} /></View>
+      <View pointerEvents={busy ? 'none' : 'auto'} style={{ position: 'absolute', bottom: insets.bottom + 25, left: 12, right: 12 }}><Swatches color={ink} onColor={setInk} /></View>
     </>}
     {photoDraft && <PhotoTool key={photoDraft.id} initial={photoDraft} onCancel={()=>setPhotoDraft(null)} onDone={layer=>{if(act({type:'put-layer',layer}))setPhotoDraft(null);}}/>}
-    {creativeOpen && <View style={[styles.createTray, { bottom: insets.bottom + 12 }]}>
+    {creativeOpen && <ScrollView keyboardShouldPersistTaps="handled" style={[styles.createTray, { bottom: insets.bottom + 12,maxHeight:height-insets.top-insets.bottom-90 }]} contentContainerStyle={{gap:14}}>
       <View style={styles.createHandle} />
       <View style={styles.createHeader}>
         <View><Text style={styles.createTitle}>Kolaj düzeni</Text><Text style={styles.createSubtitle}>Fotoğraflarını yerleştirecek bir düzen seç.</Text></View>
@@ -332,8 +327,8 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
           <Text style={styles.collageLabel}>{template.label}</Text>
         </Pressable>
       ))}</View>
-    </View>}
-    {textDraft && <TextTool error={toolError} key={textDraft.id} initial={textDraft} onDraftChange={layer => { if (layer.text.trim()) act({ type: 'put-layer', layer }); else act({ type: 'delete-layer', id: layer.id }); }} width={canvasWidth} top={toolbarTop} onCancel={cancelText} onDone={layer => { if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setTextDraft(null); } }} />}
+    </ScrollView>}
+    {textDraft && <TextTool canvasColor={background.kind==='color'?background.colors[0]:undefined} onCanvasColor={background.kind==='color'?color=>{act({type:'color-background',background:{kind:'color',colors:[color]}});}:undefined} error={toolError} key={textDraft.id} initial={textDraft} onDraftChange={layer => { if (layer.text.trim()) act({ type: 'put-layer', layer }); else act({ type: 'delete-layer', id: layer.id }); }} width={canvasWidth} top={toolbarTop} onCancel={cancelText} onDone={layer => { if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setTextDraft(null); } }} />}
     {stickerDraft && <StickerTool personalStickers={stickerDraft === 'new' && session.ownerId ? <PersonalStickers ownerId={session.ownerId} onUse={usePersonalSticker} /> : undefined} initial={stickerDraft === 'new' ? undefined : stickerDraft.content} onCancel={() => setStickerDraft(null)} onDone={(content, aspect) => { const fresh = newSticker(content, aspect); const layer = stickerDraft === 'new' ? fresh : { ...fresh, ...stickerSize(content,stickerDraft.appearance || 'paper',aspect), id: stickerDraft.id, transform: stickerDraft.transform, appearance: stickerDraft.appearance, animation: stickerDraft.animation }; if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setStickerDraft(null); } }} />}
 
     {composition.music && <AudioPreview music={composition.music} enabled={audioPlaying && !busy && !audioOpen} durationMs={storyDurationMs(composition)} clock={isVideo ? videoClock : undefined} onError={reportAudioError} />}
@@ -349,17 +344,21 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
       const sticker = fresh ? { ...fresh, id: old?.id ?? fresh.id, transform: old?.transform ?? { ...fresh.transform, y: .72 }, appearance } : undefined;
       if (act({ type: 'audio', music, originalVolume, sticker })) { setAudioOpen(false); setAudioPlaying(true); video.current?.restart(); }
     }} />}
-    {createOpen && background.kind === 'color' && <View style={[styles.createTray, { bottom: insets.bottom + 12 }]}>
-      <Text style={styles.createHeading}>Arka plan</Text>
-      <View style={styles.createChoices}>{CREATE_BACKGROUNDS.map(({ label, value }) =>
+    {createOpen && background.kind === 'color' && <ScrollView keyboardShouldPersistTaps="handled" style={[styles.createTray, { bottom: insets.bottom + 12,maxHeight:height-insets.top-insets.bottom-90 }]} contentContainerStyle={{gap:14}}>
+      <View style={styles.createHandle}/>
+      <View style={styles.createHeader}>
+        <View><Text style={styles.createTitle}>Rengini seç</Text><Text style={styles.createSubtitle}>Hazır tonlar veya sana özel bir renk.</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Arka plan ve şablon seçimlerini kapat" onPress={()=>setCreateOpen(false)} style={styles.createClose}><Ionicons name="close" size={20} color="white"/></Pressable>
+      </View>
+      <View accessibilityRole="tablist" style={styles.selectionTabs}>{(['background','text'] as const).map(tab=><Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:createTab===tab}} onPress={()=>{storyHaptic();setCreateTab(tab);}} style={[styles.selectionTab,createTab===tab&&styles.selectionTabActive]}><Text style={[styles.selectionTabText,createTab===tab&&styles.selectionTabTextActive]}>{tab==='background'?'Arka plan':'Yazı şablonları'}</Text></Pressable>)}</View>
+      {createTab==='background' ? <View style={{gap:12}}><ColorPalette color={background.colors[0]} onColor={color=>act({type:'color-background',background:{kind:'color',colors:[color]}})}/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingBottom:4}}>{CREATE_BACKGROUNDS.map(({ label, value }) =>
         <Pressable key={label} accessibilityRole="button" accessibilityLabel={label}
           accessibilityState={{ selected: background.colors.join() === value.colors.join() }}
-          onPress={() => act({ type: 'color-background', background: value })} style={styles.colorChoice}>
-          <ColorBackdrop {...value} />
-        </Pressable>)}</View>
-      <Text style={styles.createHeading}>Yazı şablonları</Text>
-      <View style={styles.createChoices}>{CREATE_TEMPLATES.map(template =>
-        <Pressable key={template.label} accessibilityRole="button" style={styles.createChoice}
+          onPress={() => act({ type: 'color-background', background: value })} style={[styles.backgroundCard,background.colors.join()===value.colors.join()&&styles.selectedCard]}>
+          <View style={styles.backgroundPreview}><ColorBackdrop {...value}/>{background.colors.join()===value.colors.join()&&<View style={styles.selectionCheck}><Ionicons name="checkmark" size={16} color="#141619"/></View>}</View>
+          <Text style={styles.choiceLabel}>{label}</Text>
+        </Pressable>)}</ScrollView></View> : <View style={styles.createChoices}>{CREATE_TEMPLATES.map(template =>
+        <Pressable key={template.label} accessibilityRole="button" accessibilityLabel={`${template.label} yazı şablonu`} style={({pressed})=>[styles.textTemplateCard,pressed&&styles.selectedCard]}
           onPress={() => {
             const layer = createTemplateText(template);
             if (act({ type: 'put-layer', layer })) {
@@ -367,10 +366,9 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
               setTextDraft(layer);
               setCreateOpen(false);
             }
-          }}><Text style={styles.createHeading}>{template.label}</Text></Pressable>)}</View>
-      <Pressable accessibilityRole="button" onPress={() => setCreateOpen(false)} style={styles.createChoice}><Text style={styles.createHeading}>Bitti</Text></Pressable>
-    </View>}
-    {filterDraft && <FilterSwipe value={filterDraft} onChange={value=>{filterChanged.current=true;setFilterDraft(value);}} style={{position:'absolute',top:canvasTop+60,left:(width-canvasWidth)/2,width:canvasWidth,height:Math.max(0,canvasHeight-360)}}/>}
+          }}><Text numberOfLines={3} style={[styles.templateSample,fontStyle(template.fontId)]}>{template.text}</Text><Text style={styles.choiceLabel}>{template.label}</Text></Pressable>)}</View>}
+    </ScrollView>}
+    {filterDraft && <FilterSwipe value={filterDraft} onChange={value=>{filterChanged.current=true;setFilterDraft(value);}} style={{position:'absolute',top:canvasTop+60,left:(width-canvasWidth)/2,width:canvasWidth,height:Math.max(0,canvasHeight-120)}}/>}
     {filterDraft && <View style={{position:'absolute',left:8,right:8,bottom:insets.bottom+4}}><FilterControls videoUri={background.kind==='single'&&background.asset.kind==='video'?background.asset.uri:undefined} value={filterDraft} onChange={value=>{filterChanged.current=true;setFilterDraft(value);}} onClose={()=>{if(filterChanged.current)act({type:'filter',filter:filterDraft});setFilterDraft(null);}} uri={background.kind==='single'&&background.asset.kind==='photo'?background.asset.uri:background.kind==='collage'?background.cells[0].photo.uri:undefined}/></View>}
     <SnapshotRenderer ref={exportRenderer} width={canvasWidth} height={canvasHeight} top={canvasTop} left={(width - canvasWidth) / 2} />
     <ExportControl state={mediaExport.state} cancel={mediaExport.cancel} dismiss={mediaExport.dismiss} retry={() => void mediaExport.start(current.current.present)} />
@@ -378,7 +376,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
 }
 export default function EditorScreen() {
   const draftProfile = useProfileQuery({ placeholderData: undefined }), draftOwner = Number((draftProfile.data as any)?.id);
-  const { sessionId, chainStoryId } = useLocalSearchParams<{ sessionId: string; chainStoryId?: string }>();
+  const { sessionId, chainStoryId, startText } = useLocalSearchParams<{ sessionId: string; chainStoryId?: string; startText?: string }>();
   const [loaded, setLoaded] = useState<{ id: string; session: CaptureSession | null; error: boolean; message?: string } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -401,32 +399,41 @@ export default function EditorScreen() {
       .catch(error => { if (alive) setLoaded({ id: sessionId, session: null, error: true, message: error instanceof Error ? error.message : 'Medya açılamadı.' }); });
     return () => { alive = false; };
   }, [sessionId, draftOwner, chainStoryId]);
-  if (loaded?.id === sessionId && loaded.session && loaded.session.ownerId === draftOwner) return <EditorWorkspace key={sessionId} session={loaded.session} />;
-  return <View style={[styles.root, styles.loading]}><StatusBar hidden />{draftProfile.isError ? <><Text style={styles.errorText}>Hesap yüklenemedi.</Text><Pressable onPress={() => void draftProfile.refetch()}><Text style={styles.retry}>Yeniden dene</Text></Pressable></> : loaded?.id === sessionId && loaded.error ? <>
+  if (loaded?.id === sessionId && loaded.session && loaded.session.ownerId === draftOwner) return <EditorWorkspace key={sessionId} session={loaded.session} startText={startText==='1'&&loaded.session.composition.revision===0} />;
+  return <View style={[styles.root, styles.loading]}><StatusBar style="light" />{draftProfile.isError ? <><Text style={styles.errorText}>Hesap yüklenemedi.</Text><Pressable onPress={() => void draftProfile.refetch()}><Text style={styles.retry}>Yeniden dene</Text></Pressable></> : loaded?.id === sessionId && loaded.error ? <>
     <Text style={styles.errorText}>{loaded.message || 'Medya açılamadı.'}</Text><Pressable onPress={() => router.replace('/story')}><Text style={styles.retry}>Kameraya dön</Text></Pressable>
   </> : <ActivityIndicator color="white" />}</View>;
 }
 const styles = StyleSheet.create({
+  selectionTabs:{flexDirection:'row',backgroundColor:STORY_UI.card,padding:4,borderRadius:14,gap:4},
+  selectionTab:{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:11},
+  selectionTabActive:{backgroundColor:STORY_UI.selected},
+  selectionTabText:{color:STORY_UI.muted,fontSize:13,fontWeight:'600'},
+  selectionTabTextActive:{color:STORY_UI.selectedText},
+  backgroundCard:{width:76,padding:5,borderWidth:1,borderColor:STORY_UI.panelBorder,borderRadius:STORY_UI.cardRadius,gap:8,backgroundColor:STORY_UI.card},
+  backgroundPreview:{height:76,borderRadius:11,overflow:'hidden'},
+  selectedCard:{borderColor:STORY_UI.selected},
+  selectionCheck:{position:'absolute',bottom:7,right:7,width:24,height:24,borderRadius:12,backgroundColor:STORY_UI.selected,alignItems:'center',justifyContent:'center'},
+  choiceLabel:{color:'#eee',fontSize:11,fontWeight:'600',paddingHorizontal:3,paddingBottom:5},
+  textTemplateCard:{width:'48%',minHeight:110,padding:12,gap:16,borderRadius:STORY_UI.cardRadius,borderWidth:1,borderColor:STORY_UI.panelBorder,backgroundColor:STORY_UI.card,justifyContent:'space-between'},
+  templateSample:{fontSize:15,lineHeight:22,color:'white'},
   collageChoice: { width: '31%', alignItems: 'center', paddingVertical: 10, gap: 8, backgroundColor: '#2b2b2b', borderRadius: 14, borderWidth: 1, borderColor: '#ffffff12' },
   collageChoicePressed: { backgroundColor: '#432c26', borderColor: STORY_BRAND_COLOR },
   collagePreview: { width: 38, height: 66, borderRadius: 6, backgroundColor: '#151515', overflow: 'hidden' },
   collageLabel: { color: 'white', fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  createTray: { position: 'absolute', left: 12, right: 12, gap: 14, backgroundColor: '#202020', paddingHorizontal: 16, paddingBottom: 16, borderRadius: 22, borderWidth: 1, borderColor: '#ffffff12' },
+  createTray: { position: 'absolute', left: 12, right: 12, gap: 14, backgroundColor: STORY_UI.surface, paddingHorizontal: 16, paddingBottom: 16, borderRadius: STORY_UI.sheetRadius, borderWidth: 1, borderColor: '#ffffff12' },
   createHandle: { alignSelf: 'center', width: 34, height: 4, borderRadius: 3, marginTop: 9, backgroundColor: '#777' },
   createHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   createTitle: { color: 'white', fontSize: 17, fontWeight: '700' },
   createSubtitle: { color: '#b5b5b5', fontSize: 12, marginTop: 3 },
   createClose: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff14', alignItems: 'center', justifyContent: 'center' },
   createChoices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
-  createHeading: { color: 'white', fontWeight: '600' },
-  createChoice: { padding: 12, backgroundColor: '#3A3A3A', borderRadius: 10 },
-  colorChoice: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: '#FFFFFF80', overflow: 'hidden' },
-  root: { flex: 1, backgroundColor: '#000' }, loading: { alignItems: 'center', justifyContent: 'center', gap: 16 },
-  toolbar: { position: 'absolute', left: 10, right: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, tools: { position:'absolute', right:12, flexDirection:'column', gap:10 },
-  icon: { width: 39, height: 39, borderRadius: 20, backgroundColor: '#0005', alignItems: 'center', justifyContent: 'center' }, disabled: { opacity: .4 }, aa: { color: 'white', fontSize: 23, fontWeight: '600' },
+  root: { flex: 1, backgroundColor: STORY_UI.background }, loading: { alignItems: 'center', justifyContent: 'center', gap: 16 },
+  toolbar: { position: 'absolute', left: 10, right: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, tools: { position:'absolute',width:52,flexGrow:0 },
+  icon: { width: STORY_UI.touchSize, height: STORY_UI.touchSize, borderRadius: 22, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' }, disabled: { opacity: .4 }, aa: { color: 'white', fontSize: 23, fontWeight: '600' },
   actions: { position: 'absolute', left: 12, flexDirection: 'row' }, actionGroup: { flexDirection: 'row', alignItems: 'center', gap: 5 }, smallLoader: { width: 28 },
   topShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 }, bottomShade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 90 },
-  templates: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', gap: 10 }, template: { width: 43, height: 54, borderRadius: 10, borderWidth: 2, borderColor: '#ffffff55', backgroundColor: '#0007', alignItems: 'center', justifyContent: 'center' }, activeTemplate: { borderColor: STORY_BRAND_COLOR },
+  templates: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', gap: 10, padding: 6, borderRadius: 20, backgroundColor: STORY_UI.surface }, template: { width: 43, height: 54, borderRadius: 10, borderWidth: 2, borderColor: '#ffffff55', backgroundColor: '#0007', alignItems: 'center', justifyContent: 'center' }, activeTemplate: { borderColor: STORY_BRAND_COLOR, backgroundColor: '#ffffff20' },
   shareArea: { paddingHorizontal: 14 }, comingSoon: { color: '#8b8b8b', fontSize: 10, textAlign: 'center', marginBottom: 8 }, shareRow: { flexDirection: 'row', gap: 9 }, shareButton: { flex: 1, height: 48, borderRadius: 28, backgroundColor: '#ffffff16', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: .6 }, shareAvatar: { width: 29, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, shareText: { color: 'white', fontSize: 12, fontWeight: '600', flexShrink: 1 },
   error: { position: 'absolute', alignSelf: 'center', maxWidth: '90%', backgroundColor: '#000b', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }, errorText: { color: '#eee', fontSize: 12 }, retry: { color: '#efb19e', fontSize: 13, fontWeight: '600' },
 });

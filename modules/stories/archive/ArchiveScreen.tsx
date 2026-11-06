@@ -1,3 +1,4 @@
+import { STORY_UI, STORY_BRAND_COLOR } from '../config';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useIsFocused, useFocusEffect } from 'expo-router';
@@ -160,12 +161,12 @@ function Archive({ owner }: { owner: number }) {
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 8, backgroundColor: '#141414' },
+  root: { flex: 1, padding: 8, backgroundColor: STORY_UI.background },
   title: { fontSize: 18, fontWeight: '700' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
-  button: { backgroundColor: '#292929', padding: 9, borderRadius: 8, marginVertical: 3 },
-  selected: { backgroundColor: '#843e2b' },
+  button: { minHeight:44,justifyContent:'center',backgroundColor: STORY_UI.control, padding: 9, borderWidth:1,borderColor:'transparent',borderRadius: 22, marginVertical: 3 },
+  selected: { borderColor: STORY_BRAND_COLOR, backgroundColor: STORY_UI.control },
   text: { color: 'white', textAlign: 'center' },
   calendar: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 10 },
-  cell: { width: '14.28%', paddingVertical: 8, borderRadius: 6 },
+  cell: { width: '14.28%', minHeight:44,paddingVertical: 8, borderWidth:1,borderColor:'transparent',borderRadius: 22 },
 });

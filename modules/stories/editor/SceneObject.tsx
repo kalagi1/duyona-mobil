@@ -1,4 +1,5 @@
 import PhotoCard from '../collage/creative/PhotoCard';
+import { storyHaptic } from '../feedback/haptics';
 import { cyclePhotoCorners, isPhoto } from '../collage/creative/model';
 import { Image } from 'expo-image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -60,7 +61,8 @@ export default function SceneObject(props: { layer: ObjectLayer; width: number; 
       clearTap();
       if (released && g.deleting) p.onDelete(); else p.onCommit({ ...p.layer, transform: layerTransform(g.value) });
     } else if (released && !g.multiple && !g.edited) {
-      if (g.double) { clearTap(); p.onEdit(); }
+      if (isPhoto(p.layer)) { clearTap(); if (!p.layer.content.cutout) { storyHaptic(); p.onCommit(restyle(p.layer)); } }
+      else if (g.double) { clearTap(); storyHaptic(); p.onEdit(); }
       else {
         lastTap.current = { time: Date.now(), x: g.point.x, y: g.point.y };
         // Defer tap-to-restyle to allow a second tap to
@@ -88,7 +90,7 @@ export default function SceneObject(props: { layer: ObjectLayer; width: number; 
       p.onSelect();
       if (canRestyle(p.layer) && point.count===1) longPress.current = setTimeout(() => {
         const g = gesture.current;
-        if (g && !g.moved && !g.multiple) { g.edited = true; clearTap(); input.current.onEdit(); }
+        if (g && !g.moved && !g.multiple) { g.edited = true; clearTap(); if (!isPhoto(input.current.layer)) { storyHaptic(); input.current.onEdit(); } }
       },450);
     },
     onPanResponderStart: event => {
@@ -110,9 +112,12 @@ export default function SceneObject(props: { layer: ObjectLayer; width: number; 
       clearLongPress(); clearTap();
       const raw=layerTransform({x:g.start.x+dx/p.width,y:g.start.y+dy/p.height,scale:g.start.scale*ratio,rotation:g.start.rotation+angle});
       const snapped=snapObject(raw,g.guides,p.width,p.height);
+      if (snapped.guides.x && !g.guides.x || snapped.guides.y && !g.guides.y) storyHaptic();
       g.value=snapped.value; g.guides=snapped.guides;
       const showTrash=point.count===1 && !g.multiple && (dy>10 || raw.y>.68);
-      g.deleting=showTrash && overTrash(point.x,point.y,p.canvasLeft||0,p.canvasTop,p.width,p.height);
+      const deleting=showTrash && overTrash(point.x,point.y,p.canvasLeft||0,p.canvasTop,p.width,p.height);
+      if (deleting && !g.deleting) storyHaptic('impact');
+      g.deleting=deleting;
       const status=`${g.deleting}/${showTrash}/${g.guides.x}/${g.guides.y}`;
       if(g.reported!==status){g.reported=status;p.onDrag(true,g.deleting,showTrash);p.onGuides?.(g.guides);}
       setPreview(g.value);
@@ -122,7 +127,7 @@ export default function SceneObject(props: { layer: ObjectLayer; width: number; 
   const t = preview || props.layer.transform, objectWidth = props.layer.width * props.width;
   const photo = isPhoto(props.layer);
   const restylable = canRestyle(props.layer);
-  return <ObjectFrame pointerEvents={!props.selected && props.animationFrame?.opacity === 0 ? 'none' : 'auto'} transform={props.animationFrame && !props.selected && !preview ? { ...t, y: t.y + props.animationFrame.offsetY } : t} objectWidth={objectWidth} width={props.width} height={props.height} accessibilityLabel={props.layer.kind === 'text' ? props.layer.text : photo ? 'Story fotoğrafı' : 'Story sticker'} accessibilityHint={restylable ? `${photo ? 'Köşeleri' : 'Görünümü'} değiştirmek için dokun. Düzenlemek için çift dokun veya uzun bas. Taşımak için sürükle; iki parmakla büyüt ve döndür.` : 'Seçmek için dokun, düzenlemek için çift dokun. Taşımak için sürükle; iki parmakla büyüt ve döndür.'} accessibilityActions={[{ name: 'activate', label: photo ? 'Köşeleri değiştir' : restylable ? 'Görünümü değiştir' : 'Düzenle' }, { name: 'edit', label: 'İçeriği düzenle' }, { name: 'delete', label: 'Sil' }]} onAccessibilityAction={event => { if (!props.disabled) { if (event.nativeEvent.actionName === 'delete') props.onDelete(); else if (event.nativeEvent.actionName === 'activate' && restylable) props.onCommit(restyle(props.layer)); else props.onEdit(); } }} {...responder.panHandlers} style={{ opacity: preview && t.y > .9 ? .65 : props.selected ? 1 : props.animationFrame?.opacity ?? 1 }}>
+  return <ObjectFrame pointerEvents={!props.selected && props.animationFrame?.opacity === 0 ? 'none' : 'auto'} transform={props.animationFrame && !props.selected && !preview ? { ...t, y: t.y + props.animationFrame.offsetY } : t} objectWidth={objectWidth} width={props.width} height={props.height} accessibilityLabel={props.layer.kind === 'text' ? props.layer.text : photo ? 'Story fotoğrafı' : 'Story sticker'} accessibilityHint={photo ? "Köşeleri değiştirmek için dokun. Taşımak için sürükle; iki parmakla büyüt ve döndür." : restylable ? `${photo ? 'Köşeleri' : 'Görünümü'} değiştirmek için dokun. Düzenlemek için çift dokun veya uzun bas. Taşımak için sürükle; iki parmakla büyüt ve döndür.` : 'Seçmek için dokun, düzenlemek için çift dokun. Taşımak için sürükle; iki parmakla büyüt ve döndür.'} accessibilityActions={[{ name: 'activate', label: photo ? 'Köşeleri değiştir' : restylable ? 'Görünümü değiştir' : 'Düzenle' }, ...(photo ? [] : [{ name: 'edit', label: 'İçeriği düzenle' }]), { name: 'delete', label: 'Sil' }]} onAccessibilityAction={event => { if (!props.disabled) { if (event.nativeEvent.actionName === 'delete') props.onDelete(); else if (event.nativeEvent.actionName === 'activate' && restylable) props.onCommit(restyle(props.layer)); else if (!photo) props.onEdit(); } }} {...responder.panHandlers} style={{ opacity: preview && t.y > .9 ? .65 : props.selected ? 1 : props.animationFrame?.opacity ?? 1 }}>
     <View pointerEvents="none"><ObjectContent layer={props.layer} width={props.width} height={props.height} onError={props.onError} /></View>
   </ObjectFrame>;
 }

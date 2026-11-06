@@ -1,4 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
+import { STORY_UI, STORY_BRAND_COLOR } from '../config';
+import Ionicons from '../ui/StoryIcon';
+import { storyHaptic } from '../feedback/haptics';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
@@ -36,9 +38,9 @@ export function useStoryPublication() {
       await queue.enqueue(job, size);
       // Hand off only after the scene and queue intent are durable. Export and
       // upload use the root renderer and no longer depend on this screen.
-      if (mounted.current) { setState(null); router.replace('/home'); }
+      if (mounted.current) { storyHaptic('success'); setState(null); router.replace('/home'); }
     } catch (error) {
-      if (mounted.current) setState({ phase: 'error', message: publishError(error) });
+      if (mounted.current) { storyHaptic('error'); setState({ phase: 'error', message: publishError(error) }); }
     } finally { active.current = false; }
   }
   return { state, caps, ownerId, available, accountError: profile.isError, refreshAccount: () => { void profile.refetch(); }, start, busy: state?.phase === 'working', dismiss: () => setState(null), retry: () => { const request = last.current; if (request) void start(request.composition, request.audience, request.size, request.persist, request.ownerId); } };
@@ -58,15 +60,15 @@ export default function ShareControls({ publication: p, composition, disabled, o
     {!!message && <Text style={styles.hint}>{message}</Text>}
     {!p.available && p.accountError && Platform.OS === 'ios' && <Pressable accessibilityRole="button" onPress={p.refreshAccount}><Text style={styles.retry}>Hesabı tekrar yükle</Text></Pressable>}
     {(p.caps.isError || videoUnsupported) && <Pressable accessibilityRole="button" onPress={() => void p.caps.refetch()}><Text style={styles.retry}>Tekrar kontrol et</Text></Pressable>}
+    {ready && capabilities.closeFriendsCount === 0 && <Pressable disabled={disabled} accessibilityRole="button" onPress={() => router.push('/profile/close-friends')}><Text style={styles.hint}>Yakın arkadaş listen boş · Listeyi düzenle</Text></Pressable>}
     </View>
     <View style={styles.row}>{(['public', 'close_friends'] as const).map(audience => {
       const inactive = disabled || !ready || sourceUnsupported || videoUnsupported || interactionsUnsupported || !capabilities?.audiences.includes(audience) || (audience === 'close_friends' && !capabilities.closeFriendsCount);
-      return <Pressable key={audience} accessibilityRole="button" accessibilityState={{ disabled: !!inactive }} disabled={!!inactive} onPress={() => onShare(audience)} style={[styles.share, inactive && styles.disabled]}>
-        <View style={[styles.avatar, { backgroundColor: audience === 'public' ? '#B55239' : '#357a53' }]}><Ionicons name={audience === 'public' ? 'add' : 'star'} size={19} color="white" /></View>
+      return <Pressable key={audience} accessibilityRole="button" accessibilityLabel={audience==='public'?'Hikayende paylaş':'Yakın arkadaşlarınla paylaş'} accessibilityState={{ disabled: !!inactive, busy:p.busy }} disabled={!!inactive} onPress={() => onShare(audience)} style={[styles.share, inactive && styles.disabled]}>
+        <View style={[styles.avatar, { backgroundColor: audience === 'public' ? STORY_BRAND_COLOR : '#357a53' }]}><Ionicons name={audience === 'public' ? 'add' : 'star'} size={19} color="white" /></View>
         {p.busy ? <ActivityIndicator color="white" size="small" /> : <Text style={styles.text}>{audience === 'public' ? 'Hikâyen' : 'Yakın Arkadaşlar'}</Text>}
       </Pressable>;
     })}</View>
-    {ready && capabilities.closeFriendsCount === 0 && <Pressable disabled={disabled} accessibilityRole="button" onPress={() => router.push('/profile/close-friends')}><Text style={styles.hint}>Yakın arkadaş listen boş · Listeyi düzenle</Text></Pressable>}
   </View>;
 }
-const styles = StyleSheet.create({ area: { paddingHorizontal: 14 }, row: { flexDirection: 'row', gap: 9 }, share: { flex: 1, height: 48, borderRadius: 28, backgroundColor: '#ffffff25', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }, avatar: { width: 29, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, text: { color: 'white', fontSize: 13, fontWeight: '600' }, hint: { color: '#aaa', fontSize: 10, textAlign: 'center', marginVertical: 4 }, retry: { color: '#efb19e', textAlign: 'center', fontSize: 12, marginBottom: 8 }, disabled: { opacity: .4 } });
+const styles = StyleSheet.create({ area: { paddingHorizontal: 14 }, row: { flexDirection: 'row', gap: 9 }, share: { flex: 1, height: 48, borderRadius: 24, borderWidth:1,borderColor:STORY_UI.border, backgroundColor: STORY_UI.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }, avatar: { width: 29, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, text: { color: 'white', fontSize: 13, fontWeight: '600' }, hint: { color: '#aaa', fontSize: 10, textAlign: 'center', marginVertical: 4 }, retry: { color: '#efb19e', textAlign: 'center', fontSize: 12, marginBottom: 8 }, disabled: { opacity: .4 } });

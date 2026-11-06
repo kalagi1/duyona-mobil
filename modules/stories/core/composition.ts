@@ -90,6 +90,7 @@ export function validateComposition(value: Composition): void {
       if (layer.kind === 'sticker') {
         if (layer.appearance !== undefined && !['paper','clear','brand','dark'].includes(layer.appearance)) throw new Error('Invalid sticker appearance.');
         const c = layer.content;
+        if (c.kind === 'photo' && c.cornerRadius !== undefined && (!Number.isFinite(c.cornerRadius) || c.cornerRadius < 0 || c.cornerRadius > .5)) throw new Error('Geçersiz fotoğraf köşesi.');
         if (c.kind === 'photo') { validateMedia(c.asset); validateTransform(c.crop); if (c.asset.kind !== 'photo' || !c.asset.uri.startsWith('file://') || !FRAME_STYLES.includes(c.frame) || !/^#[0-9a-f]{6}$/i.test(c.color) || !Number.isFinite(c.thickness) || c.thickness < 0 || c.thickness > .12 || c.crop.scale < 1 || c.crop.scale > 4) throw new Error('Geçersiz kolaj fotoğrafı.'); }
         else if (isWidget(c)) { if(!validWidget(c))throw new Error('Invalid interactive sticker.'); }
         else if (c.kind === 'emoji') { if (!c.value.trim() || c.value.length > 32) throw new Error('Invalid emoji.'); }

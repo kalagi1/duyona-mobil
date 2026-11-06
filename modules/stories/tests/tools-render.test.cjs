@@ -12,7 +12,7 @@ function component(file) {
   let responder;
   const element = name => function NativeBoundary({ children }) { return React.createElement(name, {}, children); };
   const rn = { View: element('div'), Text: element('span'), Platform: { OS: 'ios' }, StyleSheet: { absoluteFill: {} }, AppState: { addEventListener: () => ({ remove() {} }) }, PanResponder: { create: handlers => { responder = handlers; return { panHandlers: {} }; } } };
-  const deps = {   '../collage/creative/model': load('collage/creative/model.ts'), '../collage/creative/PhotoCard': { __esModule: true, default: element('div') }, react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': rn, 'expo-image': { Image: element('img') }, './fonts': { fontStyle: () => ({}) }, './ObjectFrame': { __esModule: true, default: element('div') }, './tools': load('editor/tools.ts'), '../stickers/widgets': load('stickers/widgets.ts'), '../stickers/WidgetCard': { __esModule: true, default: element('div') }, './mentions': load('editor/mentions.ts'), './objectGesture': load('editor/objectGesture.ts'), './geometry': load('editor/geometry.ts'), '../collage/placement': load('collage/placement.ts'), 'react-native-svg': { __esModule: true, default: element('svg'), Defs: element('defs'), Mask: props => React.createElement('mask', { id: props.id }, props.children), Rect: element('rect'), Path: props => React.createElement('path', { d: props.d, stroke: props.stroke, mask: props.mask }) } };
+  const deps = { '../feedback/haptics': { storyHaptic() {} },   '../collage/creative/model': load('collage/creative/model.ts'), '../collage/creative/PhotoCard': { __esModule: true, default: element('div') }, react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': rn, 'expo-image': { Image: element('img') }, './fonts': { fontStyle: () => ({}) }, './ObjectFrame': { __esModule: true, default: element('div') }, './tools': load('editor/tools.ts'), '../stickers/widgets': load('stickers/widgets.ts'), '../stickers/WidgetCard': { __esModule: true, default: element('div') }, './mentions': load('editor/mentions.ts'), './objectGesture': load('editor/objectGesture.ts'), './geometry': load('editor/geometry.ts'), '../collage/placement': load('collage/placement.ts'), 'react-native-svg': { __esModule: true, default: element('svg'), Defs: element('defs'), Mask: props => React.createElement('mask', { id: props.id }, props.children), Rect: element('rect'), Path: props => React.createElement('path', { d: props.d, stroke: props.stroke, mask: props.mask }) } };
   deps['../collage/creative/PhotoCard'] = { __esModule: true, default: element('div') };
   deps['../collage/creative/model'] = load('collage/creative/model.ts');
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../editor/', file), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
@@ -21,21 +21,24 @@ function component(file) {
   return { ...m.exports, handlers: () => responder };
 }
 const event = (...points) => ({ nativeEvent: { touches: points.map(([x,y], identifier) => ({ pageX:x, pageY:y, locationX:x, locationY:y, identifier })) } });
-test('a photo starts with a white frame and only a single tap changes its corners', async () => {
+test('photos stay frameless and taps cycle corners without opening an editor', async () => {
   const { photoLayer, cyclePhotoCorners, frameInsets } = load('collage/creative/model.ts');
   const layer = photoLayer({ kind: 'photo', id: 'asset', uri: 'file:///photo.jpg', width: 400, height: 300 }, 'photo');
   const c = component('SceneObject.tsx'), saved = [], edits = [];
   renderToStaticMarkup(React.createElement(c.default, { layer, width: 400, height: 720, canvasTop: 0, onSelect() {}, onCommit: value => saved.push(value), onEdit: () => edits.push(true), onDelete() {}, onDrag() {}, onError() {} }));
   const h = c.handlers();
   assert.equal(layer.content.color, '#FFFFFF');
-  assert.equal(layer.content.frame, 'border');
+  assert.equal(layer.content.frame, 'plain');
+  assert.equal(layer.content.thickness, 0);
   h.onPanResponderGrant(event([100, 200])); h.onPanResponderRelease();
   await new Promise(resolve => setTimeout(resolve, 300));
-  assert.equal(saved[0].content.frame, 'rounded');
-  assert.deepEqual(cyclePhotoCorners(saved[0]), layer);
+  assert.equal(saved[0].content.frame, 'plain');
+  assert.equal(saved[0].content.cornerRadius, .08);
+  assert.deepEqual(cyclePhotoCorners(cyclePhotoCorners(cyclePhotoCorners(saved[0]))), layer);
   const square = frameInsets(layer.content, 200, 300);
   const rounded = frameInsets(saved[0].content, 200, 300);
-  assert.ok(square.top > 0 && rounded.radius > square.radius);
+  assert.equal(square.top, 0);
+  assert.ok(rounded.radius > square.radius);
   assert.deepEqual({ ...rounded, radius: square.radius }, square);
   h.onPanResponderGrant(event([100, 200]));
   h.onPanResponderStart(event([100, 200], [120, 200])); h.onPanResponderRelease();
@@ -43,8 +46,13 @@ test('a photo starts with a white frame and only a single tap changes its corner
   assert.equal(saved.length, 1);
   h.onPanResponderGrant(event([100, 200])); h.onPanResponderRelease();
   h.onPanResponderGrant(event([100, 200])); h.onPanResponderRelease();
-  assert.equal(edits.length, 1);
-  assert.equal(saved.length, 1);
+  assert.equal(edits.length, 0);
+  assert.equal(saved.length, 3);
+  h.onPanResponderGrant(event([100, 200]));
+  await new Promise(resolve => setTimeout(resolve, 480));
+  h.onPanResponderRelease();
+  assert.equal(edits.length, 0);
+  assert.equal(saved.length, 3);
 });
 test('native object responder commits pinch once, selects on tap and edits only on double tap', () => {
   const c = component('SceneObject.tsx'), saved = [], edits = [], deleted = [];
