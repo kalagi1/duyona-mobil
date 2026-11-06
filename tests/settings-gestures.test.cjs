@@ -17,7 +17,10 @@ function options(file, screen, pathname) {
     expression = node.attributes.find(a => a.name?.name === 'options').value.expression;
   } });
   assert.ok(expression, `${file}: ${screen}`);
-  return vm.runInNewContext(`(${generate(expression).code})`, { ...navigation, pathname });
+  const code = babel.transformSync(`(${generate(expression).code})`, {
+    babelrc: false, configFile: false, plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'classic' }]],
+  }).code;
+  return vm.runInNewContext(code, { ...navigation, pathname });
 }
 
 test('settings children enable native edge back while the profile parent cannot dismiss to the main profile', () => {

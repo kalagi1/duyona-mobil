@@ -750,6 +750,8 @@ function RootLayoutContent() {
             options={{
               headerShown: false,
               title: "Odalar",
+              gestureEnabled: true,
+              fullScreenGestureEnabled: pathname !== "/rooms/my-reservations",
               header: () => (
                 <View
                   style={{
@@ -787,7 +789,6 @@ function RootLayoutContent() {
             fullScreenGestureEnabled: pathname !== "/profile/game-2048" && !isProfileSettingsPage(pathname),
           }} />
           <Stack.Screen name="story" options={{ headerShown: false, gestureEnabled: pathname === "/story/archive", fullScreenGestureEnabled: false }} />
-          <Stack.Screen name="rooms" options={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: pathname !== "/rooms/my-reservations" }} />
           <Stack.Screen name="post" options={{ headerShown: false }} />
           <Stack.Screen name="messages" options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }} />
           <Stack.Screen name="report" options={{ headerShown: false, presentation: "card" }} />
