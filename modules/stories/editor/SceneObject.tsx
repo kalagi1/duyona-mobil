@@ -12,6 +12,7 @@ import WidgetCard from '../stickers/WidgetCard';
 import { isWidget } from '../stickers/widgets';
 import { mentionSegments } from './mentions';
 import { doubleTap, NO_GUIDES, overTrash, snapObject, type CenterGuides } from './objectGesture';
+import StoryIcon from '../ui/StoryIcon';
 const canRestyle = (layer: ObjectLayer) => isPhoto(layer) || isSemanticSticker(layer);
 function restyle(layer: ObjectLayer): ObjectLayer {
   if (layer.kind !== 'sticker') return layer;
@@ -36,9 +37,12 @@ export function ObjectContent({ layer, width, height, onError, onLoad, onMention
     const look = stickerLook(layer.appearance);
     return <View style={{ width: layer.width * width, height: layer.height * height, borderRadius: 12, backgroundColor: look.background, paddingHorizontal: width * .035, justifyContent: 'center', gap: 3 }}><Text numberOfLines={1} style={{ color: look.color, fontSize: width * .04, fontWeight: '700' }}>♫ {c.label}</Text><Text numberOfLines={1} style={{ color: look.color, fontSize: width * .03 }}>{c.artist || 'Cihazdan eklenen ses'}</Text></View>;
   }
-  const look = stickerLook(layer.appearance), icon = c.kind === 'mention' ? '' : c.kind === 'location' ? '⌖ ' : c.kind === 'chain' ? '＋ ' : '↗ ';
+  const look = stickerLook(layer.appearance), icon = c.kind === 'mention' ? null : c.kind === 'location' ? 'location-outline' : c.kind === 'chain' ? 'add' : 'link-outline';
   const label = c.kind === 'mention' ? `@${c.label.replace(/^@+/,'')}` : c.label;
-  return <View style={{ width: layer.width*width, height: layer.height*height, borderRadius: look.radius*width, backgroundColor: look.background, paddingHorizontal: look.paddingX*width, paddingVertical: look.paddingY*width, justifyContent: 'center' }}><Text numberOfLines={c.kind === 'mention' ? 1 : 2} adjustsFontSizeToFit minimumFontScale={.5} style={{ color: look.color, fontSize: width*look.fontSize, fontWeight: '800', textAlign: 'center', lineHeight: width*look.fontSize*1.2, ...(look.shadow ? { textShadowColor: '#0009', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 } : {}) }}>{icon}{label}</Text></View>;
+  return <View style={{ width: layer.width*width, height: layer.height*height, borderRadius: look.radius*width, backgroundColor: look.background, paddingHorizontal: look.paddingX*width, paddingVertical: look.paddingY*width, justifyContent: 'center', flexDirection:'row',alignItems:'center',gap:width*look.fontSize*.3 }}>
+    {icon&&<StoryIcon name={icon} size={width*look.fontSize*1.05} color={look.color}/>}
+    <Text allowFontScaling={false} numberOfLines={c.kind === 'mention' ? 1 : 2} adjustsFontSizeToFit minimumFontScale={.5} style={{ flexShrink:1,color: look.color, fontSize: width*look.fontSize, fontWeight: '700', letterSpacing:-width*.0004,textAlign: 'center', lineHeight: width*look.fontSize*1.2, ...(look.shadow ? { textShadowColor: '#0009', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 } : {}) }}>{label}</Text>
+  </View>;
 }
 export default function SceneObject(props: { layer: ObjectLayer; width: number; height: number; canvasTop: number; canvasLeft?: number; disabled: boolean; selected: boolean; animationFrame?: { opacity: number; offsetY: number }; onSelect: () => void; onEdit: () => void; onCommit: (layer: ObjectLayer) => void; onDelete: () => void; onDrag: (active: boolean, deleting: boolean, showTrash: boolean) => void; onGuides?: (guides: CenterGuides) => void; onError: () => void }) {
   const input = useRef(props);

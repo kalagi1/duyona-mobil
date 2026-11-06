@@ -16,9 +16,9 @@ export function emojiValue(input: string): string {
 export function stickerLook(appearance: StickerAppearance = 'paper') {
   switch (appearance) {
     case 'clear': return { background: 'transparent', color: '#FFFFFF', fontSize: .048, paddingX: .012, paddingY: .012, radius: 0, shadow: true };
-    case 'brand': return { background: '#B55239', color: '#FFFFFF', fontSize: .044, paddingX: .036, paddingY: .024, radius: .025, shadow: false };
-    case 'dark': return { background: '#171717', color: '#FFFFFF', fontSize: .044, paddingX: .036, paddingY: .024, radius: .025, shadow: false };
-    default: return { background: '#FFFFFF', color: '#B55239', fontSize: .044, paddingX: .036, paddingY: .024, radius: .025, shadow: false };
+    case 'brand': return { background: '#B55239', color: '#FFFFFF', fontSize: .044, paddingX: .036, paddingY: .024, radius: .04, shadow: false };
+    case 'dark': return { background: '#171717', color: '#FFFFFF', fontSize: .044, paddingX: .036, paddingY: .024, radius: .04, shadow: false };
+    default: return { background: '#FFFFFF', color: '#B55239', fontSize: .044, paddingX: .036, paddingY: .024, radius: .04, shadow: false };
   }
 }
 function textWidth(text: string, fontSize: number) {

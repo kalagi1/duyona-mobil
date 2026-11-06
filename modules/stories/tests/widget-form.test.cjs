@@ -3,8 +3,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {load}=require('./runtime.cjs');
 function fixture(file='editor/WidgetForm.tsx',props={kind:'poll'}){
  let cursor=0,pan;const hooks=[],done=[];const react={useState:v=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{hooks[i]=typeof v==='function'?v(hooks[i]):v;}];},useRef:v=>{const i=cursor++;return hooks[i]??(hooks[i]={current:v});},useEffect(){},useLayoutEffect(){}};
- const jsx=(type,props)=>({type,props});const rn={Platform:{OS:'ios'},PanResponder:{create:config=>{pan=config;return{panHandlers:{}};}}};for(const n of ['Pressable','ScrollView','Text','TextInput','View'])rn[n]=n;
- const deps={'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@react-native-community/datetimepicker':{__esModule:true,default:'Picker'},'./stickerPresentation':load('editor/stickerPresentation.ts'),'./tools':load('editor/tools.ts'),'../stickers/widgets':load('stickers/widgets.ts'),'./widgets':load('stickers/widgets.ts')};
+ const jsx=(type,props)=>({type,props});const rn={StyleSheet:{create:x=>x},Platform:{OS:'ios'},PanResponder:{create:config=>{pan=config;return{panHandlers:{}};}}};for(const n of ['Pressable','ScrollView','Text','TextInput','View'])rn[n]=n;
+ const deps={'../feedback/haptics':{storyHaptic(){}},'./StickerPreview':{__esModule:true,default:'StickerPreview'},'./stickerStudio':load('editor/stickerStudio.ts'),'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@react-native-community/datetimepicker':{__esModule:true,default:'Picker'},'./stickerPresentation':load('editor/stickerPresentation.ts'),'./tools':load('editor/tools.ts'),'../stickers/widgets':load('stickers/widgets.ts'),'./widgets':load('stickers/widgets.ts')};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>{if(!(name in deps))throw Error(name);return deps[name];},m,m.exports);
  const p={...props,onDone:v=>done.push(v)};
@@ -30,4 +30,17 @@ test('shared exported cards retain titles, option text, exact bounds and theme',
 });
 test('emoji slider sends actual drag position only on release and cancels on interruption',()=>{
  const values=[],held=[],f=fixture('stickers/WidgetCard.tsx',{emoji:'❤️',disabled:false,onValue:v=>values.push(v),onHold:v=>held.push(v)});f.render('SliderInput')[0].props.onLayout({nativeEvent:{layout:{width:200}}});const h=f.pan();assert.equal(h.onStartShouldSetPanResponder(),true);h.onPanResponderGrant({nativeEvent:{locationX:40}});h.onPanResponderMove({nativeEvent:{locationX:150}});assert.equal(values.length,0);h.onPanResponderRelease();assert.deepEqual(values,[.75]);assert.deepEqual(held,[true,false]);h.onPanResponderGrant({nativeEvent:{locationX:180}});h.onPanResponderTerminate();assert.equal(values.length,1);assert.equal(held.at(-1),false);
+});
+test('live preview tracks edits and matches the actual submitted content without publishing placeholders',()=>{
+ const f=fixture();
+ const preview=()=>f.render().find(n=>n.type==='StickerPreview').props.content;
+ assert.equal(preview().label,'Hangisini seçerdin?');
+ f.find('Etkileşimli sticker ekle').onPress();assert.equal(f.done.length,0);
+ f.find('Sticker başlığı').onChangeText('Bugün hangisi?');
+ f.find('1. seçenek').onChangeText('Deniz');f.find('2. seçenek').onChangeText('Orman');
+ f.find('Sticker teması dark').onPress();
+ const shown=preview();f.find('Etkileşimli sticker ekle').onPress();assert.deepEqual(f.done[0],shown);
+ const slider=fixture(undefined,{kind:'slider'});slider.find('Kaydırıcı emojisi').onChangeText('yanlış');
+ assert.equal(slider.render().find(n=>n.type==='StickerPreview').props.content.emoji,'❤️');
+ slider.find('Etkileşimli sticker ekle').onPress();assert.equal(slider.done.length,0);
 });
