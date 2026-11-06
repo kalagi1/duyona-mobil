@@ -10,8 +10,8 @@ export function filterSettingsSections(sections, query) {
 }
 
 export function backToSettings() {
-  // Settings pages share one history entry; never pop through the profile redirect.
-  router.replace("/profile/menu");
+  // The menu stays behind its children so both the button and native edge swipe can return to it.
+  router.dismissTo("/profile/menu");
 }
 
 const SETTINGS_PAGES = new Set([
@@ -27,4 +27,13 @@ export function handleSettingsHardwareBack(pathname) {
   if (!SETTINGS_PAGES.has(String(pathname || "").replace(/\/+$/, ""))) return false;
   backToSettings();
   return true;
+}
+
+export const SETTINGS_BACK_GESTURE = Object.freeze({
+  gestureEnabled: true,
+  fullScreenGestureEnabled: false,
+});
+
+export function isProfileSettingsPage(pathname) {
+  return String(pathname || "").startsWith("/profile/") && SETTINGS_PAGES.has(pathname);
 }

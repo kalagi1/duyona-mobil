@@ -17,7 +17,7 @@ function screenOptions(file, screen) {
     expression = node.attributes.find(a => a.name?.name === 'options').value.expression;
   } });
   assert.ok(expression, `${file}: ${screen}`);
-  return vm.runInNewContext(`pathname => (${generate(expression).code})`);
+  return vm.runInNewContext(`pathname => (${generate(expression).code})`, require('./helpers/feed-render.cjs').createRenderer().load('app/src/lib/settingsNavigation.js'));
 }
 
 function compile(file, mocks, exportDefault = true) {
@@ -64,10 +64,12 @@ test('2048 disables edge and full-screen back gestures in both navigation layers
     assert.equal(options.gestureEnabled, false);
     assert.equal(options.fullScreenGestureEnabled, false);
   }
-  for (const path of ['/profile/menu', '/profile/account', '/profile/snake']) {
+  for (const path of ['/profile/menu', '/profile/snake']) {
     assert.equal(parent(path).gestureEnabled, true);
     assert.equal(parent(path).fullScreenGestureEnabled, true);
   }
+  assert.equal(parent('/profile/account').gestureEnabled, false);
+  assert.equal(parent('/profile/account').fullScreenGestureEnabled, false);
 });
 
 test('four directional swipes move tiles without invoking back navigation', () => {

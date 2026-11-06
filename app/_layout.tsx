@@ -1,4 +1,4 @@
-import { handleSettingsHardwareBack } from "./src/lib/settingsNavigation";
+import { handleSettingsHardwareBack, isProfileSettingsPage } from "./src/lib/settingsNavigation";
 import { createDeviceNetworkMonitor } from "./src/lib/deviceNetwork";
 import { Ionicons } from "@expo/vector-icons";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
@@ -783,10 +783,11 @@ function RootLayoutContent() {
           <Stack.Screen name="psychologist" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{
             headerShown: false,
-            gestureEnabled: pathname !== "/profile/game-2048",
-            fullScreenGestureEnabled: pathname !== "/profile/game-2048",
+            gestureEnabled: pathname !== "/profile/game-2048" && !isProfileSettingsPage(pathname),
+            fullScreenGestureEnabled: pathname !== "/profile/game-2048" && !isProfileSettingsPage(pathname),
           }} />
-          <Stack.Screen name="story" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="story" options={{ headerShown: false, gestureEnabled: pathname === "/story/archive", fullScreenGestureEnabled: false }} />
+          <Stack.Screen name="rooms" options={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: pathname !== "/rooms/my-reservations" }} />
           <Stack.Screen name="post" options={{ headerShown: false }} />
           <Stack.Screen name="messages" options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }} />
           <Stack.Screen name="report" options={{ headerShown: false, presentation: "card" }} />

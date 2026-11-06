@@ -17,7 +17,7 @@ test('settings search respects Turkish case, groups and preserves original route
 
 test('menu search navigates to matching real destinations and clearing restores the full menu', () => {
   let cursor = 0; const slots = [], navigated = [];
-  const r = renderer(320, { react: { ...React, useCallback: fn => fn, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = value; }]; } }, 'expo-router': { router: { replace: route => navigated.push(route), push: () => assert.fail('Settings must not push another history entry') } } });
+  const r = renderer(320, { react: { ...React, useCallback: fn => fn, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = value; }]; } }, 'expo-router': { router: { push: route => navigated.push(route), replace: () => assert.fail('The menu must remain behind its child for swiping') } } });
   const Screen = r.load('app/profile/menu.jsx').default;
   const flatten = n => Array.isArray(n) ? n.flatMap(flatten) : !n || typeof n !== 'object' ? [] : [n, ...flatten(n.props?.children)];
   const render = () => { cursor = 0; return flatten(Screen()); };
@@ -64,11 +64,11 @@ test('compact notification rows retain the real save callback and accessible swi
   assert.equal(saved[0].social, true);assert.equal(defaults.marketing, true);
 });
 
-test('settings page back buttons explicitly replace the route with the menu without popping history', () => {
+test('settings back buttons return to the existing menu without generic profile back navigation', () => {
   for (const page of ['account', 'notification-settings', 'privacy', 'help-center', 'terms', 'about', 'delete-account', 'privacy-policy']) {
     const headers = [], targets = [];
     const r = renderer(390, {
-      'expo-router': { router: { replace: route => targets.push(route), dismissTo: () => assert.fail('Must not pop through profile history'), back: () => assert.fail('Must not go back to profile') } },
+      'expo-router': { router: { dismissTo: route => targets.push(route), back: () => assert.fail('Must target the menu explicitly') } },
       '../components/AppHeader': { __esModule: true, default: props => { headers.push(props); return null; } },
     });
     const Screen = r.load(`app/profile/${page}.jsx`).default;
@@ -80,7 +80,7 @@ test('settings page back buttons explicitly replace the route with the menu with
 });
 
 test('Android back is handled only on settings children, including Story archive and reservations', () => {
-  const targets = [], r = renderer(390, { 'expo-router': { router: { replace: route => targets.push(route), dismissTo: () => assert.fail('Must not pop through profile history'), back: () => assert.fail('Must not go back to profile') } } });
+  const targets = [], r = renderer(390, { 'expo-router': { router: { dismissTo: route => targets.push(route), back: () => assert.fail('Must target the menu explicitly') } } });
   const { handleSettingsHardwareBack: back } = r.load('app/src/lib/settingsNavigation.js');
   for (const route of ['/profile/account', '/profile/edit', '/profile/notification-settings', '/profile/close-friends', '/profile/saved-posts', '/profile/archived-posts', '/profile/privacy', '/profile/blocked-users', '/profile/delete-account', '/profile/help-center', '/profile/terms', '/profile/about', '/profile/privacy-policy', '/profile/favorite-managers', '/profile/daily-quote', '/story/archive', '/rooms/my-reservations/']) {
     assert.equal(back(route), true, route);
@@ -91,24 +91,22 @@ test('Android back is handled only on settings children, including Story archive
   assert.equal(targets.length, count);
 });
 
-test('repeated settings visits keep one menu entry with the installed native StackRouter', () => {
+test('native back swipes and the back button both return to the retained menu', () => {
   const { StackRouter, StackActions } = require('../node_modules/expo-router/build/react-navigation/routers/StackRouter.js');
   const stack = StackRouter({ initialRouteName: 'menu' });
   const options = { routeNames: ['index', 'menu', 'account', 'privacy', 'notification-settings'], routeParamList: {}, routeGetIdList: {} };
   let state = stack.getInitialState(options);
-  const apply = route => {
-    const name = route.replace('/profile/', '');
-    state = stack.getStateForAction(state, StackActions.replace(name), options);
-    assert.ok(state);
-  };
-  const r = renderer(390, { 'expo-router': { router: { replace: apply, dismissTo: () => assert.fail('Must not pop to profile') } } });
+  const apply = action => { state = stack.getStateForAction(state, action, options);assert.ok(state); };
+  const r = renderer(390, { 'expo-router': { router: { dismissTo: route => apply(StackActions.popTo(route.replace('/profile/', ''))) } } });
   const { backToSettings } = r.load('app/src/lib/settingsNavigation.js');
   for (const name of ['account', 'privacy', 'notification-settings', 'account']) {
-    apply('/profile/' + name);backToSettings();
-    assert.equal(state.routes[state.index].name, 'menu');
-    assert.equal(state.routes.length, 1);
+    apply(StackActions.push(name));
+    assert.equal(state.routes[state.index - 1].name, 'menu');
+    // The native stack dispatches POP after a completed edge swipe.
+    apply(StackActions.pop());assert.equal(state.routes[state.index].name, 'menu');
+    apply(StackActions.push(name));backToSettings();
+    assert.equal(state.routes[state.index].name, 'menu');assert.equal(state.routes.length, 1);
   }
-  // A directly opened child with a profile index in its history must still land on menu.
   state = { ...state, index: 1, routes: [{ key: 'profile-index', name: 'index' }, { key: 'privacy-child', name: 'privacy' }] };
   backToSettings();assert.equal(state.routes[state.index].name, 'menu');
 });
