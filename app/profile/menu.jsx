@@ -22,11 +22,7 @@ import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
 import { clearAppQueryCache } from "../src/lib/queryClient";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
-import {
-  getRevenueCatCustomerInfo,
-  hasActiveRevenueCatEntitlement,
-  syncPremiumWithServer,
-} from "../src/services/revenueCatService";
+import { syncApplePremiumProfile } from "../src/services/applePremiumService";
 import { unregisterPushToken } from "../src/services/pushNotifications";
 
 const PRIMARY = "#A34A38";
@@ -167,7 +163,6 @@ export default function SettingsScreen() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const { data: profile, refetch: refetchProfile } = useProfileQuery();
-  const [iosStorePremium, setIosStorePremium] = useState(false);
 
   // Satin alma/geri yukleme sonrasi menuye donunce abonelik durumu guncel olsun
   // (profil onbellegi 10 dk tutuluyordu, "Abone Ol" bir sure daha gorunuyordu).
@@ -176,17 +171,7 @@ export default function SettingsScreen() {
       setStatusBarStyle("dark");
       refetchProfile?.();
       if (Platform.OS === "ios") {
-        // iOS aboneligi App Store/RevenueCat'te; sunucuya yansimamissa esitle.
-        getRevenueCatCustomerInfo({ refresh: true })
-          .then(async (info) => {
-            const active = hasActiveRevenueCatEntitlement(info);
-            setIosStorePremium(Boolean(active));
-            if (active) {
-              const synced = await syncPremiumWithServer();
-              if (synced?.is_premium) refetchProfile?.();
-            }
-          })
-          .catch(() => {});
+        syncApplePremiumProfile().catch(() => {});
       }
       return undefined;
     }, [refetchProfile]),
@@ -361,14 +346,14 @@ export default function SettingsScreen() {
           activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel={isPremiumActive ? "Aktif Premium aboneliğini görüntüle" : "Duyona Premium avantajlarını keşfet"}
-          onPress={() => router.push({ pathname: "/appointment/payment", params: { type: "premium", ...(iosStorePremium && !isPremiumActive ? { restore: "1" } : {}) } })}
+          onPress={() => router.push({ pathname: "/appointment/payment", params: { type: "premium" } })}
         >
 
           <View style={styles.premiumIconBox}><Ionicons name="diamond-outline" size={18} color={PRIMARY} /></View>
           <View style={styles.premiumCopy}>
             <Text style={styles.premiumRowLabel}>Duyona Premium{isPremiumActive ? " · Aktif" : ""}</Text>
             <Text style={styles.premiumCardSub}>
-              {isPremiumActive ? premiumUntilLabel ? `${premiumUntilLabel} tarihine kadar` : "Aboneliğini yönet" : iosStorePremium ? "Mağazadaki üyeliğini doğrula" : "Avantajları keşfet"}
+              {isPremiumActive ? premiumUntilLabel ? `${premiumUntilLabel} tarihine kadar` : "Aboneliğini yönet" : "Avantajları keşfet"}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={SETTINGS.textSoft} />

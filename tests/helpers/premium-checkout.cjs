@@ -18,14 +18,16 @@ function checkout({ platform = 'ios', active = false, sdkActive = false, missing
     useCallback(fn,deps) { return hooks.useMemo(()=>fn,deps); },
     useEffect(fn,deps) { const i=cursor++;if(!same(slots[i]?.deps,deps)){const prior=slots[i];slots[i]={deps};effects.push(()=>{prior?.cleanup?.();slots[i].cleanup=fn();});} },
   };
-  const subs = [{id:'duyona_aylik',displayPrice:'₺123,00',subscriptionOffers:[{id:'monthly',offerTokenAndroid:'monthly-token',displayPrice:'₺123,00'}]},{id:'duyona_yillik',displayPrice:'₺987,00',subscriptionOffers:[{id:'annual',offerTokenAndroid:'annual-token',displayPrice:'₺987,00'}]}].filter(p=>!missingMonthly||p.id!=='duyona_aylik');
+  const androidSubs = [{id:'duyona_aylik',displayPrice:'₺123,00',subscriptionOffers:[{id:'monthly',offerTokenAndroid:'monthly-token',displayPrice:'₺123,00'}]},{id:'duyona_yillik',displayPrice:'₺987,00',subscriptionOffers:[{id:'annual',offerTokenAndroid:'annual-token',displayPrice:'₺987,00'}]}].filter(p=>!missingMonthly||p.id!=='duyona_aylik');
+  const appleSubs=[{id:'com.duyona.premium.monthly',displayPrice:'₺123,00',currency:'TRY'},{id:'com.duyona.premium.yearly',displayPrice:'₺987,00',currency:'TRY'}].filter(p=>!missingMonthly||!p.id.endsWith('monthly'));
+  const subs=platform==='ios'?appleSubs:androidSubs;
   const packages={monthly:missingMonthly?null:{product:{identifier:'premium.monthly',priceString:'₺123,00'}},yearly:{product:{identifier:'premium.yearly',priceString:'₺987,00'}}};
   const api = { post: async (url,body) => {
     calls.push([url,body]);
     if(url.endsWith('/start'))return{data:{ready:true,payment_id:7,product_id:body.plan==='monthly'?'duyona_aylik':'duyona_yillik',package_name:'com.example.test'}};
     if(verificationFails)throw Error('Doğrulama tamamlanamadı');entitled=true;return{data:{status:'paid'}};
   } };
-  const nativeIap = { connected:true, products:[],subscriptions:subs,activeSubscriptions:[],fetchProducts:async()=>{},getActiveSubscriptions:async()=>{},finishTransaction:async opts=>calls.push(['finish',opts]),reconnect:async()=>true,requestPurchase:async opts=>{calls.push(['android-purchase',opts]);} };
+  const nativeIap = { connected:true, products:[],subscriptions:subs,activeSubscriptions:sdkActive?[{productId:platform==='ios'?'com.duyona.premium.monthly':'duyona_aylik',isActive:true}]:[],fetchProducts:async()=>{},getActiveSubscriptions:async()=>{},finishTransaction:async opts=>calls.push(['finish',opts]),reconnect:async()=>true,requestPurchase:async opts=>{calls.push([platform==='ios'?'ios-purchase':'android-purchase',opts]);} };
   const rc = {
     findRevenueCatPackageForPlan:(offers,plan)=>offers?.[plan]||null,
     getRevenueCatOfferings:async()=>packages,getRevenueCatCustomerInfo:async()=>sdkInfo(),hasActiveRevenueCatEntitlement:info=>Boolean(info?.entitlements?.active?.premium),
@@ -33,6 +35,14 @@ function checkout({ platform = 'ios', active = false, sdkActive = false, missing
     purchaseRevenueCatPackageForPlan:async(plan,id)=>{calls.push(['ios-purchase',plan,id]);if(slowPurchase)await new Promise(resolve=>{purchaseResolve=resolve;});sdkActive=true;return{customerInfo:sdkInfo()};},
     restoreRevenueCatPurchases:async id=>{calls.push(['ios-restore',id]);return sdkInfo();},
     syncPremiumWithServer:async id=>{calls.push(['ios-verify',id]);if(verificationFails)throw Error('Doğrulama tamamlanamadı');entitled=!verificationReturnsFalse;return{is_premium:entitled,premium_until:'2099-01-01'};},
+  };
+  const apple = {
+    getApplePremiumProductIds:()=>['com.duyona.premium.monthly','com.duyona.premium.yearly'],
+    findApplePremiumProduct:(products,plan)=>products.find(p=>p.id===`com.duyona.premium.${plan}`),
+    loadApplePremiumCatalog:async()=>appleSubs,
+    startApplePremiumPurchase:async(plan,id)=>{calls.push(['ios-start',plan,id]);return {product_id:`com.duyona.premium.${plan}`,app_account_token:'fixture-account-token'};},
+    confirmApplePremiumPurchase:async(purchase,id)=>{calls.push(['ios-verify',id]);if(verificationFails)throw Error('Doğrulama tamamlanamadı');entitled=!verificationReturnsFalse;if(!entitled)throw Error('Abonelik aktif değil');return user();},
+    restoreApplePremiumPurchases:async id=>{calls.push(['ios-restore',id]);const purchase={productId:'com.duyona.premium.monthly'};return{profile:await apple.confirmApplePremiumPurchase(purchase,id),purchase};},
   };
   const r=createRenderer(390,'Açık',{
     '../../assets/images/subscription-monthly.jpeg':{},'../../assets/images/subscription-yearly.jpeg':{},
@@ -46,7 +56,7 @@ function checkout({ platform = 'ios', active = false, sdkActive = false, missing
     '../src/lib/feedback/store':{Alert:{alert:(...args)=>dialogs.push(args)}},
     '../src/services/premiumProfileService':{refreshPremiumProfile:async(_,id)=>{calls.push(['profile',id]);if(failedProfile)throw Error('Profil yüklenemedi');if(id!==42)throw Error('Hesap değişti');return user();}},
     '../src/lib/apiClient':{__esModule:true,default:api},'../lib/apiClient':{__esModule:true,default:api},
-    '../src/services/revenueCatService':rc,'../src/config/api':{API_CONFIG:{IS_MISCONFIGURED:false}},
+    '../src/services/revenueCatService':rc,'../src/services/applePremiumService':apple,'../src/config/api':{API_CONFIG:{IS_MISCONFIGURED:false}},
     '../src/lib/adTracking':{parseDisplayPrice:()=>123,trackPurchase(){}},
     '../src/services/donationIapService':{getDonationProductIds:()=>[],getDonationPackageOptions:()=>[],findDonationProduct:()=>null},
   });

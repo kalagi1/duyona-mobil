@@ -55,10 +55,7 @@ import {
   profileQueryOptions,
   roomsQueryOptions,
 } from "./src/services/queryOptions";
-import {
-  initializeRevenueCat,
-  syncRevenueCatUser,
-} from "./src/services/revenueCatService";
+import { syncApplePremiumProfile } from "./src/services/applePremiumService";
 
 const ROOM_CLOSED_NOTICE_KEY = "@duyona_room_closed_notice_v1";
 const RATING_SUCCESS_NOTICE_KEY = "rating_success";
@@ -204,7 +201,7 @@ function RootLayoutContent() {
           queryKey: roomsQueryOptions().queryKey.slice(0, 1),
         })
         .catch(() => {});
-      await syncRevenueCatUser(data?.id ? String(data.id) : null).catch(
+      await syncApplePremiumProfile(data?.id ? String(data.id) : null).catch(
         () => {},
       );
     } catch (error) {
@@ -255,19 +252,6 @@ function RootLayoutContent() {
     TI.defaultProps.style = [TI.defaultProps.style, { fontFamily: "Roboto" }];
   }, [fontsLoaded]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const rawUser = await AsyncStorage.getItem("user");
-        const parsedUser = rawUser ? JSON.parse(rawUser) : null;
-        await initializeRevenueCat(
-          parsedUser?.id ? String(parsedUser.id) : null,
-        );
-      } catch {
-        // ignore RevenueCat bootstrap issues
-      }
-    })();
-  }, []);
 
   useEffect(() => {
     refreshCurrentUser();

@@ -11,7 +11,7 @@ function renderer(width=390,extra={}){return createRenderer(width,'Açık',{
  '../components/TurkishUppercaseText':{__esModule:true,default:RN.Text},
  '../components/PremiumSubscriptionScreen':{__esModule:true,default:()=>null},
  '../components/PremiumBadge':{isPremiumActive:()=>false},
- '../src/services/revenueCatService':{},
+ '../src/services/applePremiumService':{syncApplePremiumProfile:async()=>null},
  '../src/services/sessionGuard':{},
  '../src/services/pushNotifications':{DEFAULT_NOTIFICATION_SETTINGS:{push:true,messages:true,social:true,rooms:true,roomReminders:true,psychology:false,marketing:false,webInfo:false,marketingFrequency:'off'},fetchNotificationSettings:async()=>({}),syncNotificationSettings:async()=>{}},
  '../src/services/queryOptions':{queryKeys:{profile:()=>['profile']}},

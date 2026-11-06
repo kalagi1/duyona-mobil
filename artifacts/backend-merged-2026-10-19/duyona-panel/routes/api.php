@@ -541,3 +541,5 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
 });
 
 require __DIR__.'/premium-revenuecat.php';
+
+require __DIR__.'/apple-premium.php';

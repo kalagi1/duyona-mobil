@@ -1,0 +1,13 @@
+{
+  "README.txt": "953b019a95738711b1b35a0ff8dae2ae660517638094ed3436fd0a9faa657931",
+  "apply.sh": "ac468e18aeca7aba31dc00c1749ccbf3f7410f3460704aab914d211cc151343d",
+  "backend/app/Console/Commands/RefreshApplePremium.php": "16c79ca2e52605de5c40191c6ef06bb5a3f2f4b6f0cfb24d9a7342c0cc0aae72",
+  "backend/app/Http/Controllers/Api/ApplePremiumController.php": "ca48848409059c1430773c0f923dec708da5fd0b13fbd9b9db7fa12fc83920b2",
+  "backend/app/Services/ApplePremiumService.php": "c772914e7f3575f48376b1d783df93823d7e80ea847852f848d8879564b0e0e5",
+  "backend/app/Services/AppleSignedDataVerifier.php": "bd8df639c07e74a6cd9127640f52ca1c406e346262cb06c91c09621a770dff7e",
+  "backend/config/apple-premium.php": "f0f3ff005f14c21b1253e3c08f0583ca5a8b46225599177de57ba7147754933a",
+  "backend/database/migrations/2026_11_06_200000_create_apple_premium_subscriptions.php": "beb8e35259be2e08f26d773d8ab9d42bd8bff4521e29f3edbd92bf84618f4508",
+  "backend/resources/certificates/AppleRootCA-G3.pem": "9a30e66217898cbc3fff23756803bb135c486b62b5d102e89338f39a3043c54f",
+  "backend/routes/apple-premium.php": "1a797c5bf5dcffa7e029ce9bf254926635cf165f6d8858d6199546a16481e621",
+  "install.php": "bf362fc4c20bf7e126a25d9a42fddcb74d1964a761b84f91f06fbf64bc5a7e8a"
+}

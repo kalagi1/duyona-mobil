@@ -56,3 +56,5 @@ Schedule::command('tasks:send-reminders mood')
 \Illuminate\Support\Facades\Schedule::command('stories:prune-uploads')->daily();
 
 Schedule::command('notifications:deliver-stories')->everyMinute()->withoutOverlapping();
+
+Schedule::command('premium:refresh-apple')->everyFifteenMinutes()->withoutOverlapping();

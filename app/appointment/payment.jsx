@@ -48,15 +48,9 @@ import {
   startPremiumPayment,
 } from "../src/services/premiumIapService";
 import {
-  findRevenueCatPackageForPlan,
-  getRevenueCatCustomerInfo,
-  getRevenueCatOfferings,
-  hasActiveRevenueCatEntitlement,
-  isRevenueCatPurchaseCancelled,
-  purchaseRevenueCatPackageForPlan,
-  restoreRevenueCatPurchases,
-  syncPremiumWithServer,
-} from "../src/services/revenueCatService";
+  getApplePremiumProductIds, findApplePremiumProduct, loadApplePremiumCatalog,
+  startApplePremiumPurchase, confirmApplePremiumPurchase, restoreApplePremiumPurchases,
+} from "../src/services/applePremiumService";
 
 const PRIMARY = "#A34A38";
 const BG = "#FFFFFF";
@@ -108,8 +102,7 @@ export default function AppointmentPaymentScreen() {
     message: "",
     redirectTo: null,
   });
-  const [iosOfferings, setIosOfferings] = useState(null);
-  const [iosCustomerInfo, setIosCustomerInfo] = useState(null);
+  const [appleProducts, setAppleProducts] = useState([]);
   const premiumOperation = useRef(false), premiumConfirming = useRef(false), catalogLock = useRef(false), mounted = useRef(true);
   const [catalogLoading, setCatalogLoading] = useState(paymentType === "premium");
   const [catalogError, setCatalogError] = useState("");
@@ -151,7 +144,7 @@ export default function AppointmentPaymentScreen() {
       router.replace("/");
     }
   }, [paymentType]);
-  const premiumProductIds = useMemo(() => getPremiumProductIds(), []);
+  const premiumProductIds = useMemo(() => Platform.OS === "ios" ? getApplePremiumProductIds() : getPremiumProductIds(), []);
   const donationProductIds = useMemo(
     () => getDonationProductIds(Platform.OS),
     [],
@@ -212,7 +205,7 @@ export default function AppointmentPaymentScreen() {
         return;
       }
 
-      if (!isAndroidPremiumFlow || !pendingPremiumPurchaseRef.current || premiumConfirming.current) return;
+      if (!isPremium || !pendingPremiumPurchaseRef.current || premiumConfirming.current) return;
       if (purchase?.productId !== pendingPremiumPurchaseRef.current.productId) return;
       if (purchase.purchaseState === "pending") {
         setPurchasePending(true); pendingPremiumPurchaseRef.current = null; premiumOperation.current = false; setSaving(false);
@@ -225,7 +218,9 @@ export default function AppointmentPaymentScreen() {
 
       try {
         const pendingPurchase = pendingPremiumPurchaseRef.current;
-        const confirmation = await confirmGooglePremiumPurchase({
+        const confirmation = isIosPremiumFlow
+          ? await confirmApplePremiumPurchase(purchase, pendingPurchase.userId)
+          : await confirmGooglePremiumPurchase({
           paymentId: pendingPurchase.paymentId,
           plan: pendingPurchase.plan,
           purchase,
@@ -252,7 +247,7 @@ export default function AppointmentPaymentScreen() {
           title: "Abonelik Aktif",
           message:
             confirmation?.message ||
-            "Google Play aboneliğin doğrulandı ve premium erişimin açıldı.",
+            `${storeName} aboneliğin doğrulandı ve premium erişimin açıldı.`,
           redirectTo: "/profile/menu",
         });
       } catch (error) {
@@ -277,6 +272,10 @@ export default function AppointmentPaymentScreen() {
       pendingDonationPurchaseRef.current = null;
       setSaving(false);
 
+      if (isPremium && [ErrorCode.DeferredPayment, ErrorCode.Pending].filter(Boolean).includes(error?.code)) {
+        setPurchasePending(true);
+        return;
+      }
       if (error?.code === ErrorCode.UserCancelled) {
         return;
       }
@@ -328,17 +327,17 @@ export default function AppointmentPaymentScreen() {
     () => getDefaultSubscriptionOffer(selectedSubscription),
     [selectedSubscription],
   );
-  const selectedIosPremiumPackage = useMemo(
-    () => findRevenueCatPackageForPlan(iosOfferings, premiumPlan),
-    [iosOfferings, premiumPlan],
+  const selectedIosPremiumProduct = useMemo(
+    () => findApplePremiumProduct(appleProducts, premiumPlan),
+    [appleProducts, premiumPlan],
   );
   const premiumDisplayPrice = formatMoney(amount);
   const premiumDuration = premiumPlan === "monthly" ? "1 ay" : "1 yıl";
   // Mağazanın gerçek fiyatını göster (App Store/Play Store kullanıcının
   // ödeyeceği tutar). Bulunamazsa yaklaşık degeri goster.
   const iosStorePriceString =
-    selectedIosPremiumPackage?.product?.priceString ||
-    selectedIosPremiumPackage?.product?.price ||
+    selectedIosPremiumProduct?.displayPrice ||
+    selectedIosPremiumProduct?.price ||
     "";
   const premiumStorePrice = isIosPremiumFlow
     ? iosStorePriceString || premiumDisplayPrice
@@ -370,10 +369,9 @@ export default function AppointmentPaymentScreen() {
   const hasActiveStorePremium = activeSubscriptions.some(
     (item) => item?.isActive && premiumProductIds.includes(item?.productId),
   );
-  const hasRevenueCatPremium = hasActiveRevenueCatEntitlement(iosCustomerInfo);
-  const hasActiveIosPremium = isPremiumActive(currentUser) || hasRevenueCatPremium;
+  const hasActiveIosPremium = isPremiumActive(currentUser) || hasActiveStorePremium;
   const hasActivePremiumAccess = profileReady && isPremiumActive(currentUser);
-  const storeActive = unverifiedPurchase || purchasePending || (isIosPremiumFlow ? hasRevenueCatPremium : hasActiveStorePremium);
+  const storeActive = unverifiedPurchase || purchasePending || hasActiveStorePremium;
   const storeProviderLabel =
     Platform.OS === "android" ? "Google Play" : "App Store";
   const integrationTitle = isRoomDonationStoreFlow
@@ -443,9 +441,9 @@ export default function AppointmentPaymentScreen() {
       if (!mounted.current) return;
       setCurrentUser(profile); setCurrentRole(profile.role || "user"); setProfileReady(true);
       if (isIosPremiumFlow) {
-        const [offerings, info] = await Promise.all([getRevenueCatOfferings(), getRevenueCatCustomerInfo({ refresh: true })]);
-        if (!offerings) throw new Error("App Store abonelik bilgileri şu anda alınamıyor.");
-        if (mounted.current) { setIosOfferings(offerings); setIosCustomerInfo(info); }
+        const products = await loadApplePremiumCatalog();
+        if (mounted.current) setAppleProducts(products || []);
+        await getActiveSubscriptions(premiumProductIds);
       } else if (isAndroidPremiumFlow) {
         const connected = storeConnected || await reconnect();
         if (!connected) throw new Error("Google Play bağlantısı kurulamadı. Tekrar dene.");
@@ -575,32 +573,19 @@ export default function AppointmentPaymentScreen() {
         return;
       }
 
+      const product = findApplePremiumProduct(appleProducts, premiumPlan);
+      if (!product?.displayPrice) { setCatalogError("Seçilen App Store planı yüklenemedi."); return; }
       premiumOperation.current = true; setSaving(true);
       try {
-        const result = await purchaseRevenueCatPackageForPlan(premiumPlan, currentUser.id);
-        if (mounted.current) setIosCustomerInfo(result?.customerInfo || null);
-        const synced = await syncPremiumWithServer(currentUser.id);
-        setCurrentUser(previous => ({ ...previous, ...synced }));
-        if (!synced.is_premium) throw new Error("Bu Duyona hesabıyla eşleşen aktif abonelik sunucuda doğrulanamadı. Apple aboneliğin aktifse aynı Apple hesabını kullandığını kontrol et ve destek ile iletişime geç.");
-        setAlert({
-          visible: true,
-          title: "Abonelik Aktif",
-          message:
-            "App Store aboneliğin doğrulandı ve premium erişimin açıldı.",
-          redirectTo: "/profile/menu",
-        });
+        const start = await startApplePremiumPurchase(premiumPlan, currentUser.id);
+        pendingPremiumPurchaseRef.current = { userId: currentUser.id, productId: start.product_id, displayPrice: product.displayPrice, currency: product.currency };
+        await requestPurchase({ type: "subs", request: { apple: {
+          sku: start.product_id, appAccountToken: start.app_account_token,
+          andDangerouslyFinishTransactionAutomatically: false,
+        } } });
       } catch (error) {
-        if (isRevenueCatPurchaseCancelled(error)) {
-          return;
-        }
-        setAlert({
-          visible: true,
-          title: "App Store Satın Alma Başarısız",
-          message: error?.message || "Abonelik akışı başlatılamadı.",
-          redirectTo: null,
-        });
-      } finally {
-        premiumOperation.current = false; setSaving(false);
+        pendingPremiumPurchaseRef.current = null; premiumOperation.current = false; setSaving(false);
+        if (error?.code !== ErrorCode.UserCancelled) setAlert({ visible: true, title: "App Store İşlemi Tamamlanamadı", message: error?.response?.data?.message || error?.message || "Satın alma başlatılamadı.", redirectTo: null });
       }
       return;
     }
@@ -741,18 +726,10 @@ export default function AppointmentPaymentScreen() {
 
     try {
       if (isIosPremiumFlow) {
-        const restoredCustomerInfo = await restoreRevenueCatPurchases(currentUser.id);
-        setIosCustomerInfo(restoredCustomerInfo || null);
-        const synced = await syncPremiumWithServer(currentUser.id);
-        setCurrentUser(previous => ({ ...previous, ...synced }));
-        if (!synced.is_premium) throw new Error("Bu Duyona hesabıyla eşleşen aktif abonelik sunucuda doğrulanamadı. Apple aboneliğin aktifse aynı Apple hesabını kullandığını kontrol et ve destek ile iletişime geç.");
-        setAlert({
-          visible: true,
-          title: "Abonelik Geri Yüklendi",
-          message:
-            "Aktif App Store aboneliğin doğrulandı ve premium erişimin tekrar açıldı.",
-          redirectTo: "/profile/menu",
-        });
+        const { profile, purchase } = await restoreApplePremiumPurchases(currentUser.id);
+        setCurrentUser(profile); setUnverifiedPurchase(false); setPurchasePending(false);
+        await finishTransaction({ purchase, isConsumable: false });
+        setAlert({ visible: true, title: "Abonelik Geri Yüklendi", message: "Apple aboneliğin doğrulandı ve Premium erişimin açıldı.", redirectTo: "/profile/menu" });
         return;
       }
 
@@ -814,6 +791,10 @@ export default function AppointmentPaymentScreen() {
         redirectTo: "/profile/menu",
       });
     } catch (error) {
+      if (isIosPremiumFlow) {
+        const refreshed = await refreshPremiumProfile(undefined, currentUser.id).catch(() => null);
+        if (refreshed) setCurrentUser(refreshed);
+      }
       setAlert({
         visible: true,
         title: "Geri Yükleme Başarısız",
@@ -843,8 +824,6 @@ export default function AppointmentPaymentScreen() {
   const managePremium = () => {
     const apple = "https://apps.apple.com/account/subscriptions";
     const google = "https://play.google.com/store/account/subscriptions";
-    const management = iosCustomerInfo?.managementURL;
-    if (typeof management === "string" && /^https:\/\/(apps\.apple\.com|play\.google\.com)\//.test(management)) return openStoreManagement(management);
     if (storeActive) return openStoreManagement(Platform.OS === "android" ? google : apple);
     FeedbackAlert.alert("Aboneliğini yönet", "Aboneliği satın aldığın mağazayı seç.", [
       { text: "App Store", onPress: () => void openStoreManagement(apple) },
@@ -855,7 +834,7 @@ export default function AppointmentPaymentScreen() {
 
   if (isPremium) {
     const priceFor = (plan) => {
-      if (isIosPremiumFlow) return findRevenueCatPackageForPlan(iosOfferings, plan)?.product?.priceString;
+      if (isIosPremiumFlow) return findApplePremiumProduct(appleProducts, plan)?.displayPrice;
       const product = findPremiumSubscriptionProduct(storeSubscriptions, plan);
       return getPremiumSubscriptionDisplay(product).price;
     };
@@ -1071,7 +1050,7 @@ export default function AppointmentPaymentScreen() {
                     : isIosPremiumFlow
                       ? hasActiveIosPremium
                         ? "App Store aktif"
-                        : hasRevenueCatPremium
+                        : hasActiveStorePremium
                           ? "App Store aboneliği bulundu"
                           : "App Store hazır"
                       : "Kapalı"}
@@ -1084,7 +1063,7 @@ export default function AppointmentPaymentScreen() {
               <Text style={styles.infoValue}>
                 {isPremium
                   ? isIosPremiumFlow
-                    ? selectedIosPremiumPackage?.product?.identifier ||
+                    ? selectedIosPremiumProduct?.id ||
                       "App Store aboneliği"
                     : selectedSubscription?.id || "Google Play aboneliği"
                   : selectedDonationProduct?.id ||
@@ -1185,7 +1164,7 @@ export default function AppointmentPaymentScreen() {
                       ? "Google Play bağlantısı hazır"
                       : "Google Play bağlantısı kuruluyor"
                     : isIosPremiumFlow
-                      ? selectedIosPremiumPackage?.product?.priceString
+                      ? selectedIosPremiumProduct?.displayPrice
                         ? "App Store bağlantısı hazır"
                         : "App Store ürünleri yükleniyor"
                       : integrationTitle}
