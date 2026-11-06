@@ -193,7 +193,7 @@ class StoryPublishingTest extends TestCase {
   $root = $this->postJson('/api/stories/publish', [
    ...$this->body($this->image()['id']), 'interactions'=>$interactions,
   ])->assertCreated()->json('story_id');
-  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join', false);
+  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join', false)->assertJsonPath('join_status','owner')->assertJsonPath('join_label','Bugünün fotoğrafı');
 
   Sanctum::actingAs(User::find(2));
   $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join', true);
@@ -211,6 +211,14 @@ class StoryPublishingTest extends TestCase {
   $this->getJson("/api/stories/$joined/chain")->assertNotFound();
   CloseFriend::create(['user_id'=>2, 'friend_id'=>3]);
   $this->getJson("/api/stories/$joined/chain")->assertOk()->assertJsonCount(2, 'participants');
+  $thirdUpload=$this->post('/api/stories/uploads',['owner_id'=>3,'client_upload_id'=>'chain-third','media'=>UploadedFile::fake()->image('third.jpg',108,192)],['Accept'=>'application/json'])->assertCreated()->json('id');
+  $third=[...$this->body($thirdUpload),'owner_id'=>3,'interactions'=>$interactions];
+  $third['interactions']['items'][0]['content']=['kind'=>'chain','label'=>'Sahte konu','sourceStoryId'=>$joined];
+  $this->postJson('/api/stories/publish',$third)->assertUnprocessable();
+  $third['interactions']['items'][0]['content']['label']='Bugünün fotoğrafı';
+  $thirdId=$this->postJson('/api/stories/publish',$third)->assertCreated()->json('story_id');
+  $this->assertSame($root,Story::find($thirdId)->chain_root_id);
+  $this->getJson("/api/stories/$thirdId/chain")->assertOk()->assertJsonPath('join_status','joined')->assertJsonPath('prompt','Bugünün fotoğrafı');
   Story::whereKey($root)->update(['expires_at'=>now()->subMinute()]);
   $this->getJson("/api/stories/$joined/chain")->assertNotFound();
  }

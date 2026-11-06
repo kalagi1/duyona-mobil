@@ -24,7 +24,7 @@ export function parseInteractions(value: any): Interaction[] {
     if (item?.kind !== 'sticker' || typeof item.id !== 'string' || !/^[a-z0-9-]{1,100}$/i.test(item.id) || ids.has(item.id) || !t || ![t.x,t.y,t.scale,t.rotation,item.width,item.height].every(Number.isFinite) || t.x < 0 || t.x > 1 || t.y < 0 || t.y > 1 || t.scale < .25 || t.scale > 5 || Math.abs(t.rotation) > Math.PI + .001 || item.width <= 0 || item.width > 1 || item.height <= 0 || item.height > 1 || typeof c?.label !== 'string' || !c.label.trim() || c.label.length > 160) return [];
     let content: Content;
     if (isWidget(c) && validWidget(c)) content=c;
-    else if (c.kind === 'chain' && c.label.length <= 80 && (c.sourceStoryId === undefined || Number.isSafeInteger(Number(c.sourceStoryId)) && Number(c.sourceStoryId) > 0 && c.label === 'Sen de Ekle')) {
+    else if (c.kind === 'chain' && c.label.length <= 80 && (c.sourceStoryId === undefined || Number.isSafeInteger(Number(c.sourceStoryId)) && Number(c.sourceStoryId) > 0)) {
       content = { kind: 'chain', label: c.label, ...(c.sourceStoryId === undefined ? {} : { sourceStoryId: Number(c.sourceStoryId) }) };
     }
     else if (c.kind === 'mention' && /^[1-9]\d{0,14}$/.test(c.userId)) content = { kind: 'mention', userId: String(c.userId), label: c.label };

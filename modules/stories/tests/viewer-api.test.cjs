@@ -38,3 +38,7 @@ test('ambiguous like toggle is sent once, without automatic retry or optimistic 
  const f=apiFixture();let count=0;f.api.post=async()=>{count++;throw Error('lost response');};await assert.rejects(f.functions.toggleLike(21),/lost response/);assert.equal(count,1);
  f.api.post=async()=>({data:{liked:'true'}});await assert.rejects(f.functions.toggleLike(21),/doğrulanamadı/);
 });
+test('Story DM retries reuse the caller idempotency key through the actual message service',async()=>{
+ const f=apiFixture();await f.functions.sendStoryReply(1,f.user,f.story,'hello',0,'story-retry-1');await f.functions.sendStoryReply(1,f.user,f.story,'hello',0,'story-retry-1');
+ const messages=f.calls.filter(c=>c[0]==='dm').map(c=>c[1]);assert.equal(messages.length,2);assert.equal(messages[0].clientMessageId,messages[1].clientMessageId);assert.equal(messages[0].text,messages[1].text);
+});

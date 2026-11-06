@@ -138,6 +138,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
   const [visit] = useState(() => createStoryVisit(item.id));
   const frameClock = useRef(0);
   const alive = useRef(true), seen = useRef(false), elapsed = useRef(0), advance = useRef(false), likeLock = useRef(false), sendLock = useRef(false);
+  const replyAttempt = useRef<{ text: string; id: string } | null>(null);
   const [opacity] = useState(() => new Animated.Value(0)), [translate] = useState(() => new Animated.Value(0));
   const heldWidgets=useRef(new Set<string>());
   const [widgetHeld,setWidgetHeld]=useState(false);
@@ -240,9 +241,11 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     finally { likeLock.current = false; if (alive.current) setLiking(false); }
   }
   async function send() {
-    if (sendLock.current || replyUncertain || !text.trim()) return; sendLock.current = true; setSending(true); setNotice(''); Keyboard.dismiss();
-    try { await sendStoryReply(ownerId, group.user, item, text, group.serverOffsetMs); if (alive.current) { storyHaptic('success'); setText(''); setNotice('Yanıt gönderildi'); setInputFocused(false); } }
-    catch (error: any) { if (alive.current) { setReplyUncertain(true); setNotice(error?.response?.status ? String(error.response.data?.message || 'Yanıt gönderilemedi.') : 'Gönderim doğrulanamadı. Yeniden göndermeden önce mesajlarını kontrol et.'); } }
+    if (sendLock.current || item.replies_allowed === false || !text.trim() && !replyAttempt.current) return;
+    replyAttempt.current ||= { text: text.trim(), id: `story-${item.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}` };
+    sendLock.current = true; setSending(true); setNotice(''); Keyboard.dismiss();
+    try { await sendStoryReply(ownerId, group.user, item, replyAttempt.current.text, group.serverOffsetMs, replyAttempt.current.id); if (alive.current) { replyAttempt.current = null; setReplyUncertain(false); storyHaptic('success'); setText(''); setNotice('Yanıt gönderildi'); setInputFocused(false); } }
+    catch (error: any) { if (alive.current) { const status = error?.response?.status; const uncertain = replyUncertain || ![400,401,403,404,410,422,429].includes(status); setReplyUncertain(uncertain); if (!uncertain) replyAttempt.current = null; storyHaptic('error'); setNotice(status ? String(error.response.data?.message || 'Yanıt gönderilemedi.') : 'Gönderim doğrulanamadı. Aynı yanıtı güvenle tekrar deneyebilir veya mesajlarını kontrol edebilirsin.'); } }
     finally { sendLock.current = false; if (alive.current) setSending(false); }
   }
   const playback = { paused, muted, onReady: setReady, onProgress: (value: number) => progress.setValue(value), onTime: softCaptions || item.interactions?.some(interaction => interaction.animation) ? setCaptionTime : undefined, onEnd: () => { videoEnded.current = true; progress.setValue(1); next(); }, onError: () => setError(true) };
@@ -280,7 +283,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
         {item.replies_allowed !== false && text.trim() ? <Pressable accessibilityRole="button" accessibilityLabel="DM yanıtını gönder" disabled={sending || replyUncertain} onPress={() => void send()} style={styles.icon}>{sending ? <ActivityIndicator color="white" /> : <Ionicons name="send" size={25} color={replyUncertain ? '#777' : '#B55239'} />}</Pressable> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={liked ? 'Beğeniyi kaldır' : 'Hikâyeyi beğen'} accessibilityState={{ selected: liked, disabled: liking || likeUncertain }} disabled={liking || likeUncertain} onPress={() => void like()} style={styles.icon}>{liking ? <ActivityIndicator color="white" /> : <Ionicons name={liked ? 'heart' : 'heart-outline'} color={liked ? '#B55239' : 'white'} size={29} />}</Pressable>
       </View>}
-      {replyUncertain && <Pressable accessibilityRole="button" onPress={() => { onClose(); router.push('/messages'); }}><Text style={styles.action}>Mesajları kontrol et</Text></Pressable>}
+      {replyUncertain && <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center'}}><Pressable accessibilityRole="button" accessibilityLabel="Aynı DM yanıtını tekrar gönder" disabled={sending} onPress={() => void send()}><Text style={styles.action}>{sending ? 'Kontrol ediliyor…' : 'Aynı yanıtla tekrar dene'}</Text></Pressable><Pressable accessibilityRole="button" onPress={() => { onClose(); router.push('/messages'); }}><Text style={styles.action}>Mesajları kontrol et</Text></Pressable></View>}
     </View>
     {suspended && <View style={[styles.center,{ backgroundColor: '#000' }]}><Text style={styles.notice}>Bağlantı doğrulanamadı.</Text><Pressable onPress={() => void onRefresh()}><Text style={styles.action}>Tekrar dene</Text></Pressable><Pressable onPress={onClose}><Text style={styles.action}>Kapat</Text></Pressable></View>}
     {menuOpen && <StoryMenu ownerId={ownerId} user={group.user} item={item} onClose={() => setMenuOpen(false)} onDeleted={onDeleted} onNotice={setNotice} onOpenSource={async () => {

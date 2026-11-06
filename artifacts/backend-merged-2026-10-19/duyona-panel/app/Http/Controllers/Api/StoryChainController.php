@@ -39,6 +39,7 @@ class StoryChainController extends Controller
         $data = $request->validate(['cursor' => 'sometimes|integer|min:0']);
         $viewer = (int) $request->user()->id;
         $root = self::root($story, $viewer);
+        $canJoin = self::canJoin($root, $viewer);
         $rows = app(StoryAccess::class)->visibleTo(
             Story::where(fn ($query) => $query->whereKey($root->id)->orWhere('chain_root_id', $root->id)),
             $viewer
@@ -47,7 +48,9 @@ class StoryChainController extends Controller
 
         return response()->json([
             'prompt' => self::sticker($root->interactions)['label'],
-            'can_join' => self::canJoin($root, $viewer),
+            'join_label' => self::sticker($root->interactions)['label'],
+            'can_join' => $canJoin,
+            'join_status' => (int) $root->user_id === $viewer ? 'owner' : ($canJoin ? 'available' : 'joined'),
             'next_cursor' => $rows->count() > 30 ? $rows[29]->id : null,
             'participants' => $rows->take(30)->map(fn (Story $row) => [
                 'story_id' => $row->id, 'user_id' => $row->user_id,

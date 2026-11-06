@@ -81,7 +81,7 @@ class StoryPublishingController extends Controller {
             if (isset($chain['sourceStoryId'])) {
                 $entry = Story::findOrFail($chain['sourceStoryId']);
                 $root = StoryChainController::root($entry, (int) $r->user()->id);
-                abort_unless($chain['label'] === 'Sen de Ekle', 422);
+                abort_unless(in_array($chain['label'], ['Sen de Ekle', StoryChainController::sticker($root->interactions)['label']], true), 422, 'Zincir konusu kaynak hikâyeyle eşleşmiyor.');
                 abort_unless(StoryChainController::canJoin($root, (int) $r->user()->id), 409, 'Bu zincire zaten katıldın.');
             }
             if ($source) abort_unless(app(StoryResharing::class)->target((int) $r->user()->id, $source), 403, 'Kaynak artık hikâyede paylaşılamıyor.');

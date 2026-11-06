@@ -5,6 +5,8 @@ export function parseWidgetState(data:any,storyId:number,stickerId:string): Widg
  if(data.options!==undefined&&(typeof data.options!=='object'||data.options===null||Array.isArray(data.options)&&data.options.length>0||Object.values(data.options).some(n=>!Number.isSafeInteger(n)||Number(n)<0)))throw Error('Anket sonucu geçersiz.');
  if(data.average!==undefined&&data.average!==null&&(!Number.isFinite(Number(data.average))||Number(data.average)<0||Number(data.average)>1))throw Error('Kaydırıcı sonucu geçersiz.');
  if(data.responses!==undefined&&(!Array.isArray(data.responses)||data.responses.length>50||data.responses.some((r:any)=>!Number.isSafeInteger(r.id)||r.id<=0||!validAnswer(data.kind,r.answer)||!Number.isFinite(Date.parse(r.created_at))||r.user!==null&&(!Number.isSafeInteger(r.user?.id)||r.user.id<=0||typeof r.user.name!=='string'))))throw Error('Yanıt listesi geçersiz.');
+ if(data.next_cursor!==undefined&&data.next_cursor!==null&&(!Number.isSafeInteger(data.next_cursor)||data.next_cursor<=0||!data.responses?.length||data.next_cursor!==data.responses[data.responses.length-1].id))throw Error('Yanıt sayfası geçersiz.');
+ if(data.responses&&new Set(data.responses.map((r:any)=>r.id)).size!==data.responses.length)throw Error('Yinelenen yanıt sayfası.');
  return {...data,average:data.average==null?data.average:Number(data.average)};
 }
 export function validAnswer(kind:string,answer:any): answer is WidgetAnswer {

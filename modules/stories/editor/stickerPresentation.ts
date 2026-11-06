@@ -33,6 +33,7 @@ export function stickerSize(content: StickerContent, appearance: StickerAppearan
     return { width, height: .18*9/16 };
   }
   if (content.kind === 'music') return { width: .62, height: .105 };
+  if (content.kind === 'chain') return { width: .7, height: .245*9/16 };
   const look = stickerLook(appearance), label = content.kind === 'mention' ? `@${content.label.replace(/^@+/,'')}` : content.label;
   const icon = content.kind === 'mention' ? 0 : look.fontSize*1.35;
   const measured = textWidth(label,look.fontSize);

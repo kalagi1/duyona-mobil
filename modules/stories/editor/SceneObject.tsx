@@ -33,11 +33,15 @@ export function ObjectContent({ layer, width, height, onError, onLoad, onMention
   if(isWidget(c))return <WidgetCard content={c} width={layer.width*width} height={layer.height*height}/>;
   if (c.kind === 'gif') return <Image source={{ uri: c.localUri }} autoplay contentFit="contain" style={{ width: layer.width * width, height: layer.height * height }} onError={onError} />;
   if (c.kind === 'emoji') return <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontSize: layer.height * height * .83, textAlign: 'center' }}>{c.value}</Text>;
+  if (c.kind === 'chain') return <View style={{width:layer.width*width,height:layer.height*height,backgroundColor:'#E2ECE4',borderRadius:width*.045,paddingHorizontal:width*.035,paddingVertical:width*.025,flexDirection:'row',gap:width*.025,alignItems:'center'}}>
+    <View style={{flex:1,gap:width*.012}}><Text allowFontScaling={false} numberOfLines={1} style={{color:'#45634E',fontSize:width*.022,fontWeight:'700',letterSpacing:width*.003}}>SEN DE EKLE</Text><Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={.7} style={{color:'#203D2E',fontSize:width*.043,fontWeight:'700',lineHeight:width*.051}}>{c.label==='Sen de Ekle'?'Bu hikâyeye sen de katıl':c.label}</Text></View>
+    <View style={{width:width*.09,height:width*.09,borderRadius:width*.045,backgroundColor:'#203D2E',alignItems:'center',justifyContent:'center'}}><StoryIcon name="add" size={width*.05} color="#E2ECE4"/></View>
+  </View>;
   if (c.kind === 'music') {
     const look = stickerLook(layer.appearance);
     return <View style={{ width: layer.width * width, height: layer.height * height, borderRadius: 12, backgroundColor: look.background, paddingHorizontal: width * .035, justifyContent: 'center', gap: 3 }}><Text numberOfLines={1} style={{ color: look.color, fontSize: width * .04, fontWeight: '700' }}>♫ {c.label}</Text><Text numberOfLines={1} style={{ color: look.color, fontSize: width * .03 }}>{c.artist || 'Cihazdan eklenen ses'}</Text></View>;
   }
-  const look = stickerLook(layer.appearance), icon = c.kind === 'mention' ? null : c.kind === 'location' ? 'location-outline' : c.kind === 'chain' ? 'add' : 'link-outline';
+  const look = stickerLook(layer.appearance), icon = c.kind === 'mention' ? null : c.kind === 'location' ? 'location-outline' : 'link-outline';
   const label = c.kind === 'mention' ? `@${c.label.replace(/^@+/,'')}` : c.label;
   return <View style={{ width: layer.width*width, height: layer.height*height, borderRadius: look.radius*width, backgroundColor: look.background, paddingHorizontal: look.paddingX*width, paddingVertical: look.paddingY*width, justifyContent: 'center', flexDirection:'row',alignItems:'center',gap:width*look.fontSize*.3 }}>
     {icon&&<StoryIcon name={icon} size={width*look.fontSize*1.05} color={look.color}/>}

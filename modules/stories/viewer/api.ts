@@ -32,7 +32,7 @@ export function replyText(story: StoryItem, text: string) {
   // context inside a real direct message; never route to Story comments.
   return `Hikâyene yanıt · #${story.id}\n${trimmed}`;
 }
-export async function sendStoryReply(ownerId: number, user: StoryUser, story: StoryItem, text: string, serverOffsetMs: number) {
+export async function sendStoryReply(ownerId: number, user: StoryUser, story: StoryItem, text: string, serverOffsetMs: number, clientMessageId?: string) {
   if (ownerId === user.id || !activeItem(story, Date.now() + serverOffsetMs)) throw new Error('Bu hikâyeye yanıt gönderilemiyor.');
   const message = replyText(story, text);
   // Recheck visibility before creating a conversation. Authorization is server-owned.
@@ -44,7 +44,8 @@ export async function sendStoryReply(ownerId: number, user: StoryUser, story: St
   if (!Number.isSafeInteger(conversation?.id) || conversation.id <= 0 || conversation.is_group || Number(target?.id) !== user.id) throw new Error('Mesaj alıcısı doğrulanamadı.');
   const { data: capabilities } = await apiClient.get('/stories/publishing-capabilities');
   if (capabilities?.dm_story_reply_version !== 1) throw new Error('Güvenli Story yanıtı için sunucunun güncellenmesi gerekli.');
-  const replyId = `story-${story.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const replyId = clientMessageId ?? `story-${story.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(replyId)) throw new Error('Yanıt kimliği geçersiz.');
   const sent = await sendMessage({ storyId: story.id, clientMessageId: replyId, conversationId: String(conversation.id), text: message, myUserId: String(ownerId), targetUserId: String(user.id), targetName: user.name, targetAvatar: user.avatar_url || '' });
   if (!sent || !/^\d+$/.test(sent.id)) throw new Error('Mesaj gönderimi doğrulanamadı.');
   return sent;

@@ -69,6 +69,22 @@ class StoryWidgetsTest extends TestCase {
   $s=$this->story();$fields=['story_id'=>$s->id,'sticker_id'=>'widget-1','user_id'=>2,'kind'=>'poll','option_id'=>'a'];StoryWidgetResponse::create($fields);
   try{StoryWidgetResponse::create($fields);$this->fail('Duplicate stored');}catch(\Illuminate\Database\QueryException $e){$this->assertDatabaseCount('story_widget_responses',1);}
  }
+ public function test_question_reply_permissions_are_enforced_on_reads_and_writes_without_disabling_polls(): void {
+  (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();
+  $question=$this->story('question');$poll=$this->story();
+  \Illuminate\Support\Facades\DB::table('story_user_controls')->insert(['user_id'=>1,'target_id'=>2,'replies_disabled'=>true]);
+  Sanctum::actingAs(User::find(2));
+  $this->getJson($this->url($question))->assertOk()->assertJsonPath('can_respond',false)->assertHeader('Cache-Control','no-store, private');
+  $this->putJson($this->url($question).'/answer',['answer'=>['text'=>'Gizlilik aşılmamalı']])->assertForbidden();
+  $this->putJson($this->url($poll).'/answer',['answer'=>['optionId'=>'a']])->assertCreated();
+  \Illuminate\Support\Facades\DB::table('story_user_controls')->delete();
+  $this->putJson($this->url($question).'/answer',['answer'=>['text'=>'İzinli yanıt']])->assertCreated();
+  \Illuminate\Support\Facades\DB::table('story_user_controls')->insert(['user_id'=>1,'target_id'=>1,'replies_disabled'=>true]);
+  Sanctum::actingAs(User::find(3));
+  $this->getJson($this->url($question))->assertJsonPath('can_respond',false);
+  $this->putJson($this->url($question).'/answer',['answer'=>['text'=>'Genel kapatma']])->assertForbidden();
+  $this->assertDatabaseCount('story_widget_responses',2);
+ }
  public function test_unauthenticated_clients_cannot_read_or_answer_widgets(): void {
   $s=$this->story();$this->app['auth']->forgetGuards();$this->getJson($this->url($s))->assertUnauthorized();$this->putJson($this->url($s).'/answer',['answer'=>['optionId'=>'a']])->assertUnauthorized();$this->assertDatabaseCount('story_widget_responses',0);
  }

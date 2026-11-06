@@ -10,7 +10,7 @@ export function validWidget(c: any): c is WidgetContent {
   if(c.kind==='countdown')return typeof c.endsAt==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(c.endsAt)&&Number.isFinite(Date.parse(c.endsAt))&&new Date(c.endsAt).toISOString()===c.endsAt;
   return true;
 }
-export function widgetSize(content: WidgetContent) { return { width:.74, height:(content.kind==='poll'?.20+content.options.length*.10:content.kind==='slider'?.34:.32)*9/16 }; }
+export function widgetSize(content: WidgetContent) { return { width:.74, height:(content.kind==='poll'?.22+content.options.length*.13:content.kind==='countdown'?.36:.38)*9/16 }; }
 export function hasWidgets(layers: readonly {kind:string;content?:StickerContent}[]) { return layers.some(l=>l.kind==='sticker'&&l.content&&isWidget(l.content)); }
 export function countdown(endsAt:string, now:number) {
   const seconds=Math.max(0,Math.ceil((Date.parse(endsAt)-now)/1000));

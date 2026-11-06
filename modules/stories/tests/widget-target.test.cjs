@@ -2,11 +2,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(kind='poll',own=false){
- let cursor=0;const hooks=[],writes=[],holds=[],reads=[];let fail=true;
+ let cursor=0;const hooks=[],writes=[],holds=[],reads=[];let fail=true,failureStatus,resultPage,readFailure;
  const react={useRef:v=>{const i=cursor++;return hooks[i]??(hooks[i]={current:v});},useState:v=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{hooks[i]=typeof v==='function'?v(hooks[i]):v;}];},useEffect(){},useCallback:fn=>fn};
  const query={data:{story_id:7,sticker_id:'widget',kind,server_now:'2026-11-05T12:00:00Z',active:true,can_respond:!own,mine:null,count:own?0:null},dataUpdatedAt:Date.now(),isError:false,refetch:async()=>{}};
- const jsx=(type,props)=>({type,props});const rn={Platform:{OS:'ios'},Keyboard:{dismiss(){}},AppState:{addEventListener:()=>({remove(){}})}};for(const n of ['ActivityIndicator','FlatList','KeyboardAvoidingView','Modal','Pressable','Text','TextInput','View'])rn[n]=n;
- const deps={react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@tanstack/react-query':{useQuery:()=>query,useQueryClient:()=>({setQueryData:(_,value)=>{query.data=typeof value==='function'?value(query.data):value;}})},'../editor/ObjectFrame':{__esModule:true,default:'Frame'},'../stickers/WidgetCard':{__esModule:true,default:'Card',SliderInput:'Slider'},'./widgetsApi':{answerWidget:async(story,id,answer)=>{writes.push(structuredClone(answer));if(fail)throw Error('timeout');return{...query.data,mine:answer,can_respond:false,count:1};},getWidget:async(...args)=>{reads.push(args);return{...query.data,responses:[],next_cursor:null};}}};
+ const jsx=(type,props)=>({type,props});const rn={StyleSheet:{create:x=>x},Platform:{OS:'ios'},Keyboard:{dismiss(){}},AppState:{addEventListener:()=>({remove(){}})}};for(const n of ['ActivityIndicator','FlatList','KeyboardAvoidingView','Modal','Pressable','Text','TextInput','View'])rn[n]=n;
+ const deps={'../editor/stickerStudio':require('./runtime.cjs').load('editor/stickerStudio.ts'),'../feedback/haptics':{storyHaptic(){}},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:34})},'./widgetState':require('./runtime.cjs').load('viewer/widgetState.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@tanstack/react-query':{useQuery:()=>query,useQueryClient:()=>({setQueryData:(_,value)=>{query.data=typeof value==='function'?value(query.data):value;}})},'../editor/ObjectFrame':{__esModule:true,default:'Frame'},'../stickers/WidgetCard':{__esModule:true,default:'Card',SliderInput:'Slider'},'./widgetsApi':{answerWidget:async(story,id,answer)=>{writes.push(structuredClone(answer));if(fail){const e=Error('timeout');if(failureStatus)e.response={status:failureStatus,data:{message:'Sunucu reddetti'}};throw e;}return{...query.data,mine:answer,can_respond:false,count:1};},getWidget:async(...args)=>{reads.push(args);if(readFailure)throw readFailure;return resultPage||{...query.data,responses:[],next_cursor:null};}}};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../viewer/WidgetTarget.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>{if(!(name in deps))throw Error(name);return deps[name];},m,m.exports);
  const props={layer:{id:'widget',kind:'sticker',width:.74,height:.3,transform:{x:.5,y:.5,scale:1,rotation:0},content:{kind,label:'Question',tone:'paper',options:[{id:'a',label:'A'},{id:'b',label:'B'}],emoji:'❤️'}},storyId:7,ownerId:2,own,width:390,height:693,active:true,onHold:(...v)=>holds.push(v)};
@@ -14,7 +14,7 @@ function fixture(kind='poll',own=false){
  function render(){cursor=0;return flatten(m.exports.default(props));}
  const card=()=>render().find(n=>n.type==='Card').props;
  const find=label=>{const n=render().find(n=>n.props?.accessibilityLabel===label);assert.ok(n,label);return n.props;};
- return{card,find,render,writes,holds,reads,query,success:()=>{fail=false;}};
+ return{card,find,render,writes,holds,reads,query,props,success:()=>{fail=false;},failWith:status=>{fail=true;failureStatus=status;},result:page=>{resultPage=page;readFailure=undefined;},failRead:()=>{readFailure=Error('offline');}};
 }
 test('ambiguous vote freezes controls and retries the exact same answer without a second payload',async()=>{
  const f=fixture();f.card().onVote('a');await tick();assert.equal(f.writes.length,1);assert.equal(f.card().onVote,undefined);
@@ -34,4 +34,32 @@ test('slider touch release cannot clear the independent network pause hold',asyn
  const f=fixture('slider'),slider=f.card().slider.props;slider.onHold(true);slider.onValue(.75);slider.onHold(false);
  const held=new Set();for(const [active,id]of f.holds){if(active)held.add(id);else held.delete(id);}assert.ok(held.has('widget'));assert.ok(!held.has('widget-touch'));
  await tick();assert.deepEqual(f.writes,[{value:.75}]);
+});
+test('confirmed poll choice is retained and an inactive viewer cannot send or show a modal',async()=>{
+ const f=fixture();f.success();f.card().onVote('b');await tick();assert.equal(f.card().selectedOptionId,'b');
+ f.props.active=false;assert.equal(f.card().onVote,undefined);assert.equal(f.render().find(n=>n.type==='Modal').props.visible,false);
+});
+test('a definitive validation error lets the user edit and send a corrected question answer',async()=>{
+ const f=fixture('question');f.failWith(422);f.card().onQuestion();f.find('Soru kutusu yanıtı').onChangeText('İlk yanıt');
+ f.find('Soru yanıtını gönder').onPress();await tick();assert.equal(f.find('Soru kutusu yanıtı').editable,true);
+ f.find('Soru kutusu yanıtı').onChangeText('Düzeltilmiş yanıt');f.success();f.find('Soru yanıtını gönder').onPress();await tick();
+ assert.deepEqual(f.writes,[{text:'İlk yanıt'},{text:'Düzeltilmiş yanıt'}]);assert.equal(f.reads.length,0);
+});
+test('closing a question during a request releases only the modal hold; saved answers reopen read-only',async()=>{
+ const f=fixture('question');f.success();f.card().onQuestion();f.find('Soru kutusu yanıtı').onChangeText('Merhaba');f.find('Soru yanıtını gönder').onPress();
+ f.find('Sticker panelini kapat').onPress();const held=new Set();for(const [active,id]of f.holds){if(active)held.add(id);else held.delete(id);}assert.ok(held.has('widget'));assert.ok(!held.has('widget-modal'));
+ await tick();f.card().onQuestion();assert.equal(f.find('Soru kutusu yanıtı').value,'Merhaba');assert.equal(f.find('Soru kutusu yanıtı').editable,false);
+ assert.ok(!f.render().some(n=>n.props?.accessibilityLabel==='Soru yanıtını gönder'));
+});
+test('conflict reconciliation shows the server answer rather than the attempted choice',async()=>{
+ const f=fixture();f.failWith(409);f.result({...f.query.data,mine:{optionId:'b'},can_respond:false,count:1});
+ f.card().onVote('a');await tick();assert.equal(f.card().selectedOptionId,'b');assert.equal(f.writes.length,1);
+});
+test('owner result pagination preserves rows, deduplicates overlap and retries the failed cursor',async()=>{
+ const f=fixture('question',true),row=id=>({id,user:{id,name:'User',username:'user'},answer:{text:'Yanıt '+id},created_at:'2026-11-06T12:00:00Z'});
+ f.result({...f.query.data,responses:[row(1),row(2)],next_cursor:2,count:3});f.find('Sticker sonuçlarını gör').onPress();await tick();
+ const list=()=>f.render().find(n=>n.type==='FlatList').props;
+ f.failRead();list().ListFooterComponent.props.onPress();await tick();assert.equal(list().data.length,2);
+ f.result({...f.query.data,responses:[row(2),row(3)],next_cursor:null,count:3});f.find('Sticker sonuçlarını tekrar yükle').onPress();await tick();
+ assert.equal(f.reads.at(-1)[4],2);assert.deepEqual(list().data.map(r=>r.id),[1,2,3]);
 });

@@ -49,6 +49,8 @@ import {activeCaption,captionLayer} from '../captions/model';
 import AudioTool from '../audio/AudioTool';
 import AudioPreview from '../audio/AudioPreview';
 import { storyDurationMs } from '../audio/model';
+import { getChainPage } from '../viewer/chainsApi';
+import { chainJoinContent } from '../viewer/chainState';
 import EditorVideo, { type VideoControl, type VideoState } from './EditorVideo';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -378,13 +380,16 @@ export default function EditorScreen() {
   const draftProfile = useProfileQuery({ placeholderData: undefined }), draftOwner = Number((draftProfile.data as any)?.id);
   const { sessionId, chainStoryId, startText } = useLocalSearchParams<{ sessionId: string; chainStoryId?: string; startText?: string }>();
   const [loaded, setLoaded] = useState<{ id: string; session: CaptureSession | null; error: boolean; message?: string } | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     if (!Number.isSafeInteger(draftOwner) || draftOwner <= 0) return;
     readCapture(sessionId || '', draftOwner).then(session => resumeCameraProcessing(session, draftOwner)).then(async session => {
       const sourceStoryId = Number(chainStoryId);
       if (Number.isSafeInteger(sourceStoryId) && sourceStoryId > 0 && session.composition.revision === 0) {
-        const sticker = newSticker({ kind: 'chain', label: 'Sen de Ekle', sourceStoryId });
+        const chain = await getChainPage(sourceStoryId);
+        if (!alive) return session;
+        const sticker = newSticker(chainJoinContent(chain, sourceStoryId));
         const composition = reviseComposition(session.composition, { background: session.composition.background, layers: [...session.composition.layers, sticker] });
         try { await saveCaptureComposition(session.id, composition, draftOwner); }
         catch (error) {
@@ -398,10 +403,10 @@ export default function EditorScreen() {
     }).then(session => { if (alive) setLoaded({ id: sessionId, session, error: false }); })
       .catch(error => { if (alive) setLoaded({ id: sessionId, session: null, error: true, message: error instanceof Error ? error.message : 'Medya açılamadı.' }); });
     return () => { alive = false; };
-  }, [sessionId, draftOwner, chainStoryId]);
+  }, [sessionId, draftOwner, chainStoryId, loadAttempt]);
   if (loaded?.id === sessionId && loaded.session && loaded.session.ownerId === draftOwner) return <EditorWorkspace key={sessionId} session={loaded.session} startText={startText==='1'&&loaded.session.composition.revision===0} />;
   return <View style={[styles.root, styles.loading]}><StatusBar style="light" />{draftProfile.isError ? <><Text style={styles.errorText}>Hesap yüklenemedi.</Text><Pressable onPress={() => void draftProfile.refetch()}><Text style={styles.retry}>Yeniden dene</Text></Pressable></> : loaded?.id === sessionId && loaded.error ? <>
-    <Text style={styles.errorText}>{loaded.message || 'Medya açılamadı.'}</Text><Pressable onPress={() => router.replace('/story')}><Text style={styles.retry}>Kameraya dön</Text></Pressable>
+    <Text style={styles.errorText}>{loaded.message || 'Medya açılamadı.'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Story taslağını yeniden aç" onPress={() => { setLoaded(null); setLoadAttempt(value => value + 1); }}><Text style={styles.retry}>Tekrar dene</Text></Pressable><Pressable onPress={() => router.replace('/story')}><Text style={styles.retry}>Kameraya dön</Text></Pressable>
   </> : <ActivityIndicator color="white" />}</View>;
 }
 const styles = StyleSheet.create({

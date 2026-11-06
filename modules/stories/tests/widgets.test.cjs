@@ -32,3 +32,9 @@ test('widget publication blocks before render/upload when live backend capabilit
  await assert.rejects(()=>publishJob(job,{capabilities:async()=>({ownerId:1,audiences:['public'],interactions:true,widgets:false}),receipt:async()=>null,render:async()=>{rendered=true;}},new AbortController().signal,()=>{}),/backend güncellemesi/);assert.equal(rendered,false);
  const raw={protocol_version:1,owner_id:1,max_bytes:30000000,image_mimes:['image/jpeg'],audiences:[{value:'public'}],video_supported:true,widgets_version:1};assert.equal(capabilities(raw).widgets,true);assert.equal(capabilities({...raw,widgets_version:0}).widgets,false);
 });
+test('widget response pagination rejects forged cursors and duplicate response IDs',()=>{
+ const response={id:1,user:{id:2,name:'User',username:'user'},answer:{text:'Yanıt'},created_at:'2026-11-06T12:00:00Z'};
+ const state={story_id:7,sticker_id:'widget',kind:'question',server_now:'2026-11-06T12:00:00Z',active:true,can_respond:false,mine:null,count:1,responses:[response],next_cursor:1};
+ assert.equal(parseWidgetState(state,7,'widget').next_cursor,1);
+ for(const bad of [{...state,next_cursor:-1},{...state,next_cursor:2},{...state,responses:[]},{...state,responses:[response,response]}])assert.throws(()=>parseWidgetState(bad,7,'widget'));
+});
