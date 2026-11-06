@@ -1,0 +1,27 @@
+DENEME CANLI ODASI — 20 DAKİKA
+
+Bu paket hazırlandı; sunucuya yüklenmedi ve henüz oda oluşturulmadı.
+
+1. Sunucuda değişecek dosyaların yedeğini al. backend/ altındaki dosyaları Laravel proje kökünde aynı yollarına yükle. Bunlar bu çalışma alanındaki güncel backend kaynaklarına dayanır; sunucuda ek özel değişiklikler varsa birleştir.
+2. WEB-PHP-EKLE.txt içindeki require satırını sunucudaki routes/web.php sonuna ekle. Migration gerekmez; mevcut planlı oda şemasını kullanır.
+3. Tarayıcıda https://api.duyona.com/public/cms/login üzerinden ADMIN hesabıyla giriş yap.
+4. https://api.duyona.com/public/tools/demo-live-room adresini aç. Uygulamada katılacağın hesabın kullanıcı ID'sini girip 'Deneme odasını oluştur' düğmesine bas. GET sadece formu gösterir; CSRF korumalı POST seederi çalıştırır. Genel bir Artisan çalıştırma endpoint'i yoktur.
+5. Güncel mobil kodda Grup Sohbetleri listesini aşağı çekerek yenile. Deneme odasına 'Odaya Gir' ile gir. Farklı hesapların isteklerini oda sahibi onaylar. Gerçek ses bağlantısı için sunucudaki mevcut LiveKit ayarları çalışıyor olmalıdır.
+
+Aynı sahibin aktif deneme odası varsa tekrar oluşturulmaz, süre uzatılmaz. Süre bitince yeni deneme oluşturulabilir. Sadece demo-live- önekli odalara özel 20 dakika ömrü uygulanır; diğer oda kuralları korunur. Katılımcı sayısı uydurulmaz; mobil kod yalnızca açık deneme odasının boşken görünmesine izin verir.
+
+OTOMATİK KAPANMA / SSH GEREKMEZ
+Mevcut rooms:close-stale komutu süresi dolan deneme odalarını da kapatır ve LiveKit odasını silerek bağlı kullanıcıları çıkarır. routes/console.php dosyanızda bu komutun everyMinute() kaydı zaten varsa değiştirmeyin.
+Laravel zamanlayıcısı çalışıyorsa işlem tamamdır. Çalışmıyorsa hosting Cron Jobs panelinde dakikada bir şu komutu tanımlayın (PHP ve proje yolunu hostinginizdeki gerçek yollarla değiştirin):
+* * * * * /usr/local/bin/php /home/HESAP/LARAVEL_PROJE/artisan schedule:run >> /dev/null 2>&1
+Alternatif olarak yalnızca deneme temizliği için aynı sıklıkta artisan rooms:close-stale çalıştırabilirsiniz; mevcut zamanlayıcı varsa ikinci cron eklemeyin.
+20 dakika dolduğunda yeni katılım/token reddedilir. Zamanlayıcı ilk dakikalık turunda bağlantıyı keser. Ek olarak oda listesi/detayı API çağrısı da kapanmayı uygular; uygulamanın mevcut 5 saniyelik oda denetimi bunu tetikler. Hiç istek gelmiyorsa ve cron yoksa sunucuda kendiliğinden iş çalışmaz; kesin arka plan kapanması için cron gerekir.
+
+404 / ÖNBELLEK
+Yeni endpoint 404 verirse hosting dosya yöneticisinden bootstrap/cache/routes-*.php rota önbelleğini kaldırıp tekrar deneyin. Üretim .env dosyasını değiştirmeyin. Paket vendor, .env veya veritabanı içermez.
+
+MOBİL
+Bu çalışma alanında app/components/Rooms.jsx ve app/src/lib/roomDiscovery.js güncellendi. Bu sürümü çalıştırın; eski sürüm boş odaları gizler. Mobil kaynaklar backend ZIP'ine dahil değildir.
+
+TEST
+10 mobil test geçti. 12 Laravel testi 73 assertion ile tamamlandı; yerel kopyada .env bulunmadığı için mevcut test ortamı uyarıları var. PHP sözdizimi kontrolleri geçti. Sunucu/gerçek LiveKit üzerinde test yapılmadı.

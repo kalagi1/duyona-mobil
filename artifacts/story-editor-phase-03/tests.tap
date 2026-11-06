@@ -1,0 +1,593 @@
+TAP version 13
+# Subtest: real screen mounts a full-bleed native camera, keeps safe-area controls, and flips both lenses
+ok 1 - real screen mounts a full-bleed native camera, keeps safe-area controls, and flips both lenses
+  ---
+  duration_ms: 286.95425
+  ...
+# Subtest: photo tap previews the actual captured URI, removes the camera, and confirms into the existing callback
+ok 2 - photo tap previews the actual captured URI, removes the camera, and confirms into the existing callback
+  ---
+  duration_ms: 88.1745
+  ...
+# Subtest: hold recording keeps the same native session until stop and provides a video review with real metadata
+ok 3 - hold recording keeps the same native session until stop and provides a video review with real metadata
+  ---
+  duration_ms: 83.910042
+  ...
+# Subtest: gallery shortcut invokes the custom gallery callback and leaves no active camera
+ok 4 - gallery shortcut invokes the custom gallery callback and leaves no active camera
+  ---
+  duration_ms: 78.200792
+  ...
+# Subtest: permanently denied camera permission shows Settings and still permits custom gallery access
+ok 5 - permanently denied camera permission shows Settings and still permits custom gallery access
+  ---
+  duration_ms: 85.060625
+  ...
+# Subtest: focus loss and backgrounding unmount the camera and cancel recordings without editor delivery
+ok 6 - focus loss and backgrounding unmount the camera and cancel recordings without editor delivery
+  ---
+  duration_ms: 72.563834
+  ...
+# Subtest: effect replay preserves the live controller while real unmount releases it
+ok 7 - effect replay preserves the live controller while real unmount releases it
+  ---
+  duration_ms: 65.913583
+  ...
+# Subtest: releasing before a microphone lookup resolves never opens a late permission prompt
+ok 8 - releasing before a microphone lookup resolves never opens a late permission prompt
+  ---
+  duration_ms: 62.163125
+  ...
+# Subtest: mount failure exposes retry and keeps a route to the custom media picker
+ok 9 - mount failure exposes retry and keeps a route to the custom media picker
+  ---
+  duration_ms: 70.961
+  ...
+# Subtest: photo and video reviews have a full-screen parent using the installed native StyleSheet API
+ok 10 - photo and video reviews have a full-screen parent using the installed native StyleSheet API
+  ---
+  duration_ms: 126.063292
+  ...
+# Subtest: only a ready camera can capture; a photo preserves the native URI and dimensions
+ok 11 - only a ready camera can capture; a photo preserves the native URI and dimensions
+  ---
+  duration_ms: 8.576667
+  ...
+# Subtest: hold switches to prepared video capture, release stops once, and never falls through to a photo
+ok 12 - hold switches to prepared video capture, release stops once, and never falls through to a photo
+  ---
+  duration_ms: 1.554458
+  ...
+# Subtest: release while microphone permission is pending cancels the intent without starting a late recording
+ok 13 - release while microphone permission is pending cancels the intent without starting a late recording
+  ---
+  duration_ms: 0.73275
+  ...
+# Subtest: release during video camera startup rejects stale readiness and restores photo mode
+ok 14 - release during video camera startup rejects stale readiness and restores photo mode
+  ---
+  duration_ms: 1.559584
+  ...
+# Subtest: microphone denial leaves photo capture available with an explanatory error
+ok 15 - microphone denial leaves photo capture available with an explanatory error
+  ---
+  duration_ms: 0.861
+  ...
+# Subtest: video mode supports accessible tap to start and tap to stop
+ok 16 - video mode supports accessible tap to start and tap to stop
+  ---
+  duration_ms: 1.021375
+  ...
+# Subtest: the 60 second limit uses native maxDuration and an independent deadline, and all timers end
+ok 17 - the 60 second limit uses native maxDuration and an independent deadline, and all timers end
+  ---
+  duration_ms: 2.308875
+  ...
+# Subtest: lens and mode remain fixed during recording while rear torch and zoom can change
+ok 18 - lens and mode remain fixed during recording while rear torch and zoom can change
+  ---
+  duration_ms: 0.764875
+  ...
+# Subtest: front/back switching resets flash and zoom, front flash is disabled, rear flash cycles
+ok 19 - front/back switching resets flash and zoom, front flash is disabled, rear flash cycles
+  ---
+  duration_ms: 0.61575
+  ...
+# Subtest: backgrounding stops and discards the active recording; late callbacks cannot publish it
+ok 20 - backgrounding stops and discards the active recording; late callbacks cannot publish it
+  ---
+  duration_ms: 4.077959
+  ...
+# Subtest: unmount during a photo removes its late cache result without delivering it
+ok 21 - unmount during a photo removes its late cache result without delivering it
+  ---
+  duration_ms: 0.772833
+  ...
+# Subtest: retake cleans only camera-owned cache; confirm transfers ownership exactly once
+ok 22 - retake cleans only camera-owned cache; confirm transfers ownership exactly once
+  ---
+  duration_ms: 1.3115
+  ...
+# Subtest: a failed handoff keeps the capture for retry rather than deleting it
+ok 23 - a failed handoff keeps the capture for retry rather than deleting it
+  ---
+  duration_ms: 1.612333
+  ...
+# Subtest: mount errors reject old callbacks, expose retry, and stop the native recorder safely
+ok 24 - mount errors reject old callbacks, expose retry, and stop the native recorder safely
+  ---
+  duration_ms: 1.526209
+  ...
+# Subtest: countdown captures after the configured delay and cancels on leaving
+ok 25 - countdown captures after the configured delay and cancels on leaving
+  ---
+  duration_ms: 1.568541
+  ...
+# Subtest: video metadata retains the real URI and does not repeatedly notify for identical values
+ok 26 - video metadata retains the real URI and does not repeatedly notify for identical values
+  ---
+  duration_ms: 2.425916
+  ...
+# Subtest: photo auto flash becomes off when entering video so torch feedback stays accurate
+ok 27 - photo auto flash becomes off when entering video so torch feedback stays accurate
+  ---
+  duration_ms: 2.978083
+  ...
+# (node:85150) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/storyDeletion.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: deletion matches story IDs without depending on owner field shape
+ok 28 - deletion matches story IDs without depending on owner field shape
+  ---
+  duration_ms: 1.701375
+  ...
+# Subtest: successful deletion updates cache and mounted screens immediately
+ok 29 - successful deletion updates cache and mounted screens immediately
+  ---
+  duration_ms: 1.372708
+  ...
+# Subtest: failed API deletion leaves story cache and UI unchanged
+ok 30 - failed API deletion leaves story cache and UI unchanged
+  ---
+  duration_ms: 0.508375
+  ...
+# Subtest: an older in-flight list response cannot restore the deleted story
+ok 31 - an older in-flight list response cannot restore the deleted story
+  ---
+  duration_ms: 1.461667
+  ...
+# (node:85151) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: undo/redo restores media transforms and layers without mutating earlier snapshots
+ok 32 - undo/redo restores media transforms and layers without mutating earlier snapshots
+  ---
+  duration_ms: 3.598292
+  ...
+# Subtest: video metadata roundtrips without losing typography or rotation; baked images do not duplicate text
+ok 33 - video metadata roundtrips without losing typography or rotation; baked images do not duplicate text
+  ---
+  duration_ms: 0.591417
+  ...
+# Subtest: concurrent draft writes preserve both documents and copy media into permanent app storage
+ok 34 - concurrent draft writes preserve both documents and copy media into permanent app storage
+  ---
+  duration_ms: 0.92875
+  ...
+# Subtest: failed save does not erase existing drafts and removal only touches owned files
+ok 35 - failed save does not erase existing drafts and removal only touches owned files
+  ---
+  duration_ms: 1.054708
+  ...
+# Subtest: corrupt storage fails visibly instead of silently overwriting user drafts
+ok 36 - corrupt storage fails visibly instead of silently overwriting user drafts
+  ---
+  duration_ms: 0.234625
+  ...
+# (node:85152) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: camera and gallery assets use one immutable editor document with real URI, dimensions and duration
+ok 37 - camera and gallery assets use one immutable editor document with real URI, dimensions and duration
+  ---
+  duration_ms: 3.03675
+  ...
+# Subtest: original aspect and 9:16 crop produce proportional geometry without stretching
+ok 38 - original aspect and 9:16 crop produce proportional geometry without stretching
+  ---
+  duration_ms: 0.39775
+  ...
+# Subtest: text styles, transforms and deletion undo atomically without mutating older states
+ok 39 - text styles, transforms and deletion undo atomically without mutating older states
+  ---
+  duration_ms: 0.451542
+  ...
+# Subtest: layer IDs are unique, z order includes media, and visibility is reflected by the scene
+ok 40 - layer IDs are unique, z order includes media, and visibility is reflected by the scene
+  ---
+  duration_ms: 1.884375
+  ...
+# Subtest: history is bounded and no-op transform commits do not duplicate undo entries
+ok 41 - history is bounded and no-op transform commits do not duplicate undo entries
+  ---
+  duration_ms: 1.415
+  ...
+# Subtest: video trim ranges remain valid and undo restores trim, mute and cover independently
+ok 42 - video trim ranges remain valid and undo restores trim, mute and cover independently
+  ---
+  duration_ms: 0.26
+  ...
+# Subtest: late gesture, metadata and cover actions are scoped to their originating document
+ok 43 - late gesture, metadata and cover actions are scoped to their originating document
+  ---
+  duration_ms: 0.263875
+  ...
+# Subtest: legacy documents normalize drawing dimensions without changing old source files or stroke width
+ok 44 - legacy documents normalize drawing dimensions without changing old source files or stroke width
+  ---
+  duration_ms: 0.21925
+  ...
+# Subtest: partial erasing splits intersected strokes, preserves unrelated layers, and is undoable
+ok 45 - partial erasing splits intersected strokes, preserves unrelated layers, and is undoable
+  ---
+  duration_ms: 1.474625
+  ...
+# Subtest: eraser no-ops keep reference identity and a single-point brush path stays visible
+ok 46 - eraser no-ops keep reference identity and a single-point brush path stays visible
+  ---
+  duration_ms: 0.5775
+  ...
+# Subtest: sticker data is serializable, location and mention do not invent backend identities
+ok 47 - sticker data is serializable, location and mention do not invent backend identities
+  ---
+  duration_ms: 17.221417
+  ...
+# Subtest: multiple media retain independent documents and history on switching
+ok 48 - multiple media retain independent documents and history on switching
+  ---
+  duration_ms: 0.290167
+  ...
+# Subtest: the next-stage package is a serializable snapshot independent of subsequent consumer changes
+ok 49 - the next-stage package is a serializable snapshot independent of subsequent consumer changes
+  ---
+  duration_ms: 0.314208
+  ...
+# Subtest: draft persistence takes ownership of generated covers without modifying originals
+ok 50 - draft persistence takes ownership of generated covers without modifying originals
+  ---
+  duration_ms: 0.87175
+  ...
+# Subtest: a missing cover fails draft saving visibly and cannot overwrite an earlier draft
+ok 51 - a missing cover fails draft saving visibly and cannot overwrite an earlier draft
+  ---
+  duration_ms: 0.605042
+  ...
+# Subtest: text composer applies real typography styles only on confirmation and undo restores the previous document
+ok 52 - text composer applies real typography styles only on confirmation and undo restores the previous document
+  ---
+  duration_ms: 442.043917
+  ...
+# Subtest: sticker creation, ordering, visibility and deletion run through the actual editor UI
+ok 53 - sticker creation, ordering, visibility and deletion run through the actual editor UI
+  ---
+  duration_ms: 196.137917
+  ...
+# Subtest: pan, pinch and rotation finalize as one undo entry, including a failed recognizer
+ok 54 - pan, pinch and rotation finalize as one undo entry, including a failed recognizer
+  ---
+  duration_ms: 168.034083
+  ...
+# Subtest: each media keeps its edits and undo history; the sequence remains in selection order
+ok 55 - each media keeps its edits and undo history; the sequence remains in selection order
+  ---
+  duration_ms: 164.179584
+  ...
+# Subtest: video trimming, mute, cover capture and background pause use the actual player integration
+ok 56 - video trimming, mute, cover capture and background pause use the actual player integration
+  ---
+  duration_ms: 143.447
+  ...
+# Subtest: bounded image decoding, local save and the next-stage composition never rewrite the source
+ok 57 - bounded image decoding, local save and the next-stage composition never rewrite the source
+  ---
+  duration_ms: 104.545916
+  ...
+# Subtest: actual drawing tool batches a stroke, partially erases it, clears, and restores it through undo
+ok 58 - actual drawing tool batches a stroke, partially erases it, clears, and restores it through undo
+  ---
+  duration_ms: 132.383958
+  ...
+# Subtest: a cover save finishing after a media switch cannot overwrite the next media
+ok 59 - a cover save finishing after a media switch cannot overwrite the next media
+  ---
+  duration_ms: 107.689791
+  ...
+# Subtest: video clock updates preserve the same gesture configuration and modal boundaries pause playback
+ok 60 - video clock updates preserve the same gesture configuration and modal boundaries pause playback
+  ---
+  duration_ms: 93.812791
+  ...
+# Subtest: the separate photo export scene waits for image, blurred background and layout before capture
+ok 61 - the separate photo export scene waits for image, blurred background and layout before capture
+  ---
+  duration_ms: 96.349625
+  ...
+# Subtest: a hidden media layer does not deadlock the independent photo export
+ok 62 - a hidden media layer does not deadlock the independent photo export
+  ---
+  duration_ms: 92.216125
+  ...
+# (node:85154) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/storyLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: camera, editor and viewer composition keeps the export ratio on different screens
+ok 63 - camera, editor and viewer composition keeps the export ratio on different screens
+  ---
+  duration_ms: 1.261041
+  ...
+# Subtest: missing safe-area values still reserve room for story actions
+ok 64 - missing safe-area values still reserve room for story actions
+  ---
+  duration_ms: 0.142375
+  ...
+# Subtest: camera controls fit directly below the 9:16 frame without duplicated safe area
+ok 65 - camera controls fit directly below the 9:16 frame without duplicated safe area
+  ---
+  duration_ms: 0.41775
+  ...
+# Subtest: initial undetermined permission prompts once and reads only the first grid page
+ok 66 - initial undetermined permission prompts once and reads only the first grid page
+  ---
+  duration_ms: 200.880625
+  ...
+# Subtest: denied access does not prompt repeatedly; granting in Settings refreshes on foreground
+ok 67 - denied access does not prompt repeatedly; granting in Settings refreshes on foreground
+  ---
+  duration_ms: 341.454834
+  ...
+# Subtest: burst library changes refresh only visited pages, keep stable assets, and preserve scroll intent
+ok 68 - burst library changes refresh only visited pages, keep stable assets, and preserve scroll intent
+  ---
+  duration_ms: 327.11875
+  ...
+# Subtest: limited access scope changes discard cached pages and return only the new permitted set on iOS and Android
+ok 69 - limited access scope changes discard cached pages and return only the new permitted set on iOS and Android
+  ---
+  duration_ms: 619.97925
+  ...
+# Subtest: revocation and native permission lookup failures hide old media
+ok 70 - revocation and native permission lookup failures hide old media
+  ---
+  duration_ms: 866.979666
+  ...
+# Subtest: an obsolete album request cannot overwrite a later album or force the old scroll position
+ok 71 - an obsolete album request cannot overwrite a later album or force the old scroll position
+  ---
+  duration_ms: 23.238791
+  ...
+# Subtest: unmount cancels queued refresh work and unsubscribes native listeners
+ok 72 - unmount cancels queued refresh work and unsubscribes native listeners
+  ---
+  duration_ms: 300.99075
+  ...
+# Subtest: 1000 assets load on demand in bounded pages, without resolving originals
+ok 73 - 1000 assets load on demand in bounded pages, without resolving originals
+  ---
+  duration_ms: 18.903791
+  ...
+# {"assets":1000,"requests":17,"maxBatch":60,"firstPageMedianMs":0.041,"fullTraversalMedianMs":0.741,"appendP95MedianMs":0.193,"serializedMetadataKiB":168.8}
+# Subtest: 5000 assets load on demand in bounded pages, without resolving originals
+ok 74 - 5000 assets load on demand in bounded pages, without resolving originals
+  ---
+  duration_ms: 64.234375
+  ...
+# {"assets":5000,"requests":84,"maxBatch":60,"firstPageMedianMs":0.045,"fullTraversalMedianMs":3.265,"appendP95MedianMs":0.049,"serializedMetadataKiB":861.1}
+# Subtest: 10000 assets load on demand in bounded pages, without resolving originals
+ok 75 - 10000 assets load on demand in bounded pages, without resolving originals
+  ---
+  duration_ms: 110.944542
+  ...
+# {"assets":10000,"requests":167,"maxBatch":60,"firstPageMedianMs":0.041,"fullTraversalMedianMs":5.791,"appendP95MedianMs":0.036,"serializedMetadataKiB":1726.6}
+# Subtest: grid uses three square columns at compact, normal and large phone widths; empty Continue is disabled
+ok 76 - grid uses three square columns at compact, normal and large phone widths; empty Continue is disabled
+  ---
+  duration_ms: 508.294417
+  ...
+# Subtest: single tap previews without selecting; explicit Choose is idempotent and tray removes
+ok 77 - single tap previews without selecting; explicit Choose is idempotent and tray removes
+  ---
+  duration_ms: 84.720583
+  ...
+# Subtest: mixed multi selections survive album switches and Continue hands off once in tap order
+ok 78 - mixed multi selections survive album switches and Continue hands off once in tap order
+  ---
+  duration_ms: 75.296709
+  ...
+# Subtest: switching back to single selection asks before removing any choices
+ok 79 - switching back to single selection asks before removing any choices
+  ---
+  duration_ms: 71.714167
+  ...
+# Subtest: denied permissions render access guidance and camera without any media thumbnails
+ok 80 - denied permissions render access guidance and camera without any media thumbnails
+  ---
+  duration_ms: 64.753833
+  ...
+# Subtest: revoked permissions block Continue before resolving any selected original
+ok 81 - revoked permissions block Continue before resolving any selected original
+  ---
+  duration_ms: 80.893042
+  ...
+# Subtest: a failed cloud download never delivers a partial sequence and allows retry
+ok 82 - a failed cloud download never delivers a partial sequence and allows retry
+  ---
+  duration_ms: 65.807333
+  ...
+# Subtest: multi tap toggles immediately and long press previews without mutating selection
+ok 83 - multi tap toggles immediately and long press previews without mutating selection
+  ---
+  duration_ms: 66.977875
+  ...
+# Subtest: album menu animates with native driver, bounds visible rows and resets scroll on album change
+ok 84 - album menu animates with native driver, bounds visible rows and resets scroll on album change
+  ---
+  duration_ms: 52.131042
+  ...
+# Subtest: metadata refresh restores the visible row while retaining selection and view modes
+ok 85 - metadata refresh restores the visible row while retaining selection and view modes
+  ---
+  duration_ms: 49.562292
+  ...
+# Subtest: limited access retains permitted selections in order and removes revoked preview
+ok 86 - limited access retains permitted selections in order and removes revoked preview
+  ---
+  duration_ms: 52.990291
+  ...
+# Subtest: actual photo preview requires resolved media before its Choose action can confirm selection
+ok 87 - actual photo preview requires resolved media before its Choose action can confirm selection
+  ---
+  duration_ms: 61.700208
+  ...
+# Subtest: actual video preview exposes native playback controls and a working sound toggle
+ok 88 - actual video preview exposes native playback controls and a working sound toggle
+  ---
+  duration_ms: 61.982125
+  ...
+# Subtest: single selection replaces, deselects, and survives entering multi mode
+ok 89 - single selection replaces, deselects, and survives entering multi mode
+  ---
+  duration_ms: 1.662708
+  ...
+# Subtest: mixed selections preserve insertion order and renumber after removal
+ok 90 - mixed selections preserve insertion order and renumber after removal
+  ---
+  duration_ms: 0.209542
+  ...
+# Subtest: central limit respects remaining slots, reports overflow and still permits removal
+ok 91 - central limit respects remaining slots, reports overflow and still permits removal
+  ---
+  duration_ms: 0.407833
+  ...
+# Subtest: revoked access removes inaccessible selections without changing retained order
+ok 92 - revoked access removes inaccessible selections without changing retained order
+  ---
+  duration_ms: 0.146458
+  ...
+# Subtest: page queries use native album IDs, newest first, mixed media and bounded pages
+ok 93 - page queries use native album IDs, newest first, mixed media and bounded pages
+  ---
+  duration_ms: 0.31725
+  ...
+# Subtest: albums expose actual counts and synthetic recent/video filters
+ok 94 - albums expose actual counts and synthetic recent/video filters
+  ---
+  duration_ms: 0.240125
+  ...
+# Subtest: pagination deduplicates and stops when the final page arrives
+ok 95 - pagination deduplicates and stops when the final page arrives
+  ---
+  duration_ms: 0.350625
+  ...
+# Subtest: rapid album switches discard stale responses and duplicate pagination requests
+ok 96 - rapid album switches discard stale responses and duplicate pagination requests
+  ---
+  duration_ms: 0.931458
+  ...
+# Subtest: invalidating on permission change prevents an in-flight page from restoring revoked media
+ok 97 - invalidating on permission change prevents an in-flight page from restoring revoked media
+  ---
+  duration_ms: 0.398916
+  ...
+# Subtest: editor handoff resolves only selected real URIs and retains metadata, duration in ms and selection order
+ok 98 - editor handoff resolves only selected real URIs and retains metadata, duration in ms and selection order
+  ---
+  duration_ms: 0.558042
+  ...
+# Subtest: cloud failures block handoff; unknown file size stays null; access checks never download originals
+ok 99 - cloud failures block handoff; unknown file size stays null; access checks never download originals
+  ---
+  duration_ms: 0.6075
+  ...
+# Subtest: permission API asks only for photo and video and duration labels are stable
+ok 100 - permission API asks only for photo and video and duration labels are stable
+  ---
+  duration_ms: 0.271791
+  ...
+# Subtest: explicit single confirmation is idempotent, limited, and cannot replace a multi sequence
+ok 101 - explicit single confirmation is idempotent, limited, and cannot replace a multi sequence
+  ---
+  duration_ms: 0.123333
+  ...
+# Subtest: an asynchronous access audit cannot remove a newly selected item outside its snapshot
+ok 102 - an asynchronous access audit cannot remove a newly selected item outside its snapshot
+  ---
+  duration_ms: 0.17675
+  ...
+# Subtest: refresh replaces visited pages atomically, reuses unchanged thumbnails, and rebases pagination
+ok 103 - refresh replaces visited pages atomically, reuses unchanged thumbnails, and rebases pagination
+  ---
+  duration_ms: 2.259375
+  ...
+# Subtest: a stuck native cursor cannot trigger an infinite refresh loop
+ok 104 - a stuck native cursor cannot trigger an infinite refresh loop
+  ---
+  duration_ms: 0.313417
+  ...
+# Subtest: album covers are lazy, deduplicated, limited to three concurrent reads, and reset after permission changes
+ok 105 - album covers are lazy, deduplicated, limited to three concurrent reads, and reset after permission changes
+  ---
+  duration_ms: 9.187791
+  ...
+# Subtest: Android photo-only permission still lists allowed photos and never queries forbidden video files
+ok 106 - Android photo-only permission still lists allowed photos and never queries forbidden video files
+  ---
+  duration_ms: 0.582875
+  ...
+# (node:85159) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: switching and reordering preserves the current edit and does not mutate other documents
+ok 107 - switching and reordering preserves the current edit and does not mutate other documents
+  ---
+  duration_ms: 2.758417
+  ...
+# Subtest: a failed batch stops at the failed item and retries only unconfirmed stories in order
+ok 108 - a failed batch stops at the failed item and retries only unconfirmed stories in order
+  ---
+  duration_ms: 0.608334
+  ...
+# Subtest: server confirmation is retained even if persisting it fails
+ok 109 - server confirmation is retained even if persisting it fails
+  ---
+  duration_ms: 0.241125
+  ...
+# Subtest: sequence drafts restore order and updates replace only their own sequence
+ok 110 - sequence drafts restore order and updates replace only their own sequence
+  ---
+  duration_ms: 2.955
+  ...
+# Subtest: a failed media copy does not partially replace an existing sequence
+ok 111 - a failed media copy does not partially replace an existing sequence
+  ---
+  duration_ms: 0.541167
+  ...
+# Subtest: multi-select preserves tap order, removes a selection and enforces available capacity
+ok 112 - multi-select preserves tap order, removes a selection and enforces available capacity
+  ---
+  duration_ms: 0.177042
+  ...
+1..112
+# tests 112
+# suites 0
+# pass 112
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2825.03475

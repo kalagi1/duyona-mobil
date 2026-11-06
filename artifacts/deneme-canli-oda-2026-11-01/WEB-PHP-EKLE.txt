@@ -1,0 +1,5 @@
+Sunucudaki routes/web.php dosyasının sonuna PHP bloğu içindeyken yalnızca bu satırı ekle (ikinci kez ekleme):
+
+require __DIR__.'/demo-live-room.php';
+
+Mevcut web.php dosyasını silme veya baştan yazma.

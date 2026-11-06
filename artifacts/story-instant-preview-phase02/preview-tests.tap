@@ -1,0 +1,164 @@
+TAP version 13
+# Subtest: grid uses three 4:5 columns at compact, normal and large phone widths; empty Continue is disabled
+ok 1 - grid uses three 4:5 columns at compact, normal and large phone widths; empty Continue is disabled
+  ---
+  duration_ms: 226.395167
+  ...
+# Subtest: single taps open preview directly; Edit hands off once without a gallery confirmation
+ok 2 - single taps open preview directly; Edit hands off once without a gallery confirmation
+  ---
+  duration_ms: 61.251792
+  ...
+# Subtest: mixed multi selections survive album switches and Continue hands off once in tap order
+ok 3 - mixed multi selections survive album switches and Continue hands off once in tap order
+  ---
+  duration_ms: 33.465708
+  ...
+# Subtest: switching back to single selection asks before removing any choices
+ok 4 - switching back to single selection asks before removing any choices
+  ---
+  duration_ms: 33.201458
+  ...
+# Subtest: denied permissions render access guidance and camera without any media thumbnails
+ok 5 - denied permissions render access guidance and camera without any media thumbnails
+  ---
+  duration_ms: 28.386166
+  ...
+# Subtest: revoked permissions block Continue before resolving any selected original
+ok 6 - revoked permissions block Continue before resolving any selected original
+  ---
+  duration_ms: 27.11875
+  ...
+# Subtest: a failed cloud download never delivers a partial sequence and allows retry
+ok 7 - a failed cloud download never delivers a partial sequence and allows retry
+  ---
+  duration_ms: 27.689708
+  ...
+# Subtest: multi tap toggles immediately and long press previews without mutating selection
+ok 8 - multi tap toggles immediately and long press previews without mutating selection
+  ---
+  duration_ms: 27.704458
+  ...
+# Subtest: album menu animates with native driver, bounds visible rows and resets scroll on album change
+ok 9 - album menu animates with native driver, bounds visible rows and resets scroll on album change
+  ---
+  duration_ms: 26.22575
+  ...
+# Subtest: metadata refresh restores the visible row while retaining selection and view modes
+ok 10 - metadata refresh restores the visible row while retaining selection and view modes
+  ---
+  duration_ms: 27.058917
+  ...
+# Subtest: limited access retains permitted selections in order and removes revoked preview
+ok 11 - limited access retains permitted selections in order and removes revoked preview
+  ---
+  duration_ms: 27.776792
+  ...
+# Subtest: actual photo preview requires resolved media before Edit hands off to the editor
+ok 12 - actual photo preview requires resolved media before Edit hands off to the editor
+  ---
+  duration_ms: 36.386
+  ...
+# Subtest: actual video preview exposes native playback controls and a working sound toggle
+ok 13 - actual video preview exposes native playback controls and a working sound toggle
+  ---
+  duration_ms: 39.980625
+  ...
+# Subtest: photo-only and video-only multi selections renumber immediately after toggling
+ok 14 - photo-only and video-only multi selections renumber immediately after toggling
+  ---
+  duration_ms: 58.038416
+  ...
+# Subtest: dropdown stays compact on small and large screens and gallery follows app dark preference
+ok 15 - dropdown stays compact on small and large screens and gallery follows app dark preference
+  ---
+  duration_ms: 50.136708
+  ...
+# Subtest: limited access still displays thumbnails and the access management action
+ok 16 - limited access still displays thumbnails and the access management action
+  ---
+  duration_ms: 23.3875
+  ...
+# Subtest: zero remaining slots still allow closing preview and do not expose an editor action
+ok 17 - zero remaining slots still allow closing preview and do not expose an editor action
+  ---
+  duration_ms: 24.460209
+  ...
+# Subtest: rapid single taps select the latest asset and cancel stale animation and media resolutions
+ok 18 - rapid single taps select the latest asset and cancel stale animation and media resolutions
+  ---
+  duration_ms: 36.188875
+  ...
+# Subtest: video keeps its own poster until the first decoded frame is ready
+ok 19 - video keeps its own poster until the first decoded frame is ready
+  ---
+  duration_ms: 31.581375
+  ...
+# Subtest: editor handoff and gallery reactivation keep the album and scroll but clear consumed selection
+ok 20 - editor handoff and gallery reactivation keep the album and scroll but clear consumed selection
+  ---
+  duration_ms: 28.282
+  ...
+# Subtest: inline preview closes on hardware back before the host handles navigation
+ok 21 - inline preview closes on hardware back before the host handles navigation
+  ---
+  duration_ms: 27.409
+  ...
+# Subtest: switching to multi removes the inline preview and retains the instant single choice
+ok 22 - switching to multi removes the inline preview and retains the instant single choice
+  ---
+  duration_ms: 34.359167
+  ...
+# Subtest: cell origin is forwarded instantly without measuring or resolving the original
+ok 23 - cell origin is forwarded instantly without measuring or resolving the original
+  ---
+  duration_ms: 22.860625
+  ...
+# Subtest: latest thumbnail wins; previous media stays mounted until replacement is ready, without overlapping stages
+ok 24 - latest thumbnail wins; previous media stays mounted until replacement is ready, without overlapping stages
+  ---
+  duration_ms: 36.094875
+  ...
+# Subtest: gallery camera visit preserves both the instant selection and scroll anchor
+ok 25 - gallery camera visit preserves both the instant selection and scroll anchor
+  ---
+  duration_ms: 25.252791
+  ...
+# Subtest: pending replacement pauses the old video and returning to it preserves readiness
+ok 26 - pending replacement pauses the old video and returning to it preserves readiness
+  ---
+  duration_ms: 33.958375
+  ...
+# Subtest: reduce-motion preference removes preview animation duration
+ok 27 - reduce-motion preference removes preview animation duration
+  ---
+  duration_ms: 33.337584
+  ...
+# Subtest: real multi preview remains a modal and never changes selection order
+ok 28 - real multi preview remains a modal and never changes selection order
+  ---
+  duration_ms: 39.545125
+  ...
+# (node:96167) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/media-picker/previewTransition.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: native touch coordinates locate a 4:5 cell without asynchronous measurements
+ok 29 - native touch coordinates locate a 4:5 cell without asynchronous measurements
+  ---
+  duration_ms: 0.68925
+  ...
+# Subtest: origin-aware preview animation remains bounded for far-away scrolled cells
+ok 30 - origin-aware preview animation remains bounded for far-away scrolled cells
+  ---
+  duration_ms: 0.102542
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1194.973125

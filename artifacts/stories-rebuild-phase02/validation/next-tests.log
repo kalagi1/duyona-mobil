@@ -1,0 +1,282 @@
+TAP version 13
+# Subtest: real file copy is verified, source is released and only owned cache is deleted
+ok 1 - real file copy is verified, source is released and only owned cache is deleted
+  ---
+  duration_ms: 42.363875
+  ...
+# Subtest: missing, empty, external and traversal sources cannot become a successful capture
+ok 2 - missing, empty, external and traversal sources cannot become a successful capture
+  ---
+  duration_ms: 20.701458
+  ...
+# Subtest: failed/partial copy is removed and cannot reach the preview adapter
+ok 3 - failed/partial copy is removed and cannot reach the preview adapter
+  ---
+  duration_ms: 6.028375
+  ...
+# Subtest: closing during a pending copy prevents late ownership or recreated files
+ok 4 - closing during a pending copy prevents late ownership or recreated files
+  ---
+  duration_ms: 7.7225
+  ...
+# Subtest: media adapter retains oriented source dimensions, metadata and normalized center crop
+ok 5 - media adapter retains oriented source dimensions, metadata and normalized center crop
+  ---
+  duration_ms: 8.602833
+  ...
+# Subtest: video adapter uses probed duration/audio/rotation and rejects invalid/silent audio
+ok 6 - video adapter uses probed duration/audio/rotation and rejects invalid/silent audio
+  ---
+  duration_ms: 6.856792
+  ...
+# Subtest: abort after file adoption removes output; source survives only outside owned camera cache
+ok 7 - abort after file adoption removes output; source survives only outside owned camera cache
+  ---
+  duration_ms: 1.965625
+  ...
+# Subtest: crop/cover is identical for photo and video regardless of sensor aspect/orientation
+ok 8 - crop/cover is identical for photo and video regardless of sensor aspect/orientation
+  ---
+  duration_ms: 0.190875
+  ...
+# Subtest: native adapter releases decoded bitmaps and StrictMode lease replay does not erase active media
+ok 9 - native adapter releases decoded bitmaps and StrictMode lease replay does not erase active media
+  ---
+  duration_ms: 95.800166
+  ...
+# Subtest: actual camera component binds one CameraView, flash, facing, zoom and release handlers
+ok 10 - actual camera component binds one CameraView, flash, facing, zoom and release handlers
+  ---
+  duration_ms: 84.888417
+  ...
+# Subtest: recording locks flip/gallery, binds video/audio configuration, and front camera hides flash
+ok 11 - recording locks flip/gallery, binds video/audio configuration, and front camera hides flash
+  ---
+  duration_ms: 34.036459
+  ...
+# Subtest: permission screen is actionable and never mounts a blank native camera
+ok 12 - permission screen is actionable and never mounts a blank native camera
+  ---
+  duration_ms: 37.613875
+  ...
+# Subtest: unsupported or unknown flash/zoom/facing controls stay hidden in the actual camera UI
+ok 13 - unsupported or unknown flash/zoom/facing controls stay hidden in the actual camera UI
+  ---
+  duration_ms: 35.277042
+  ...
+# Subtest: actual image preview verifies the file, waits for decode and exposes retake/next
+ok 14 - actual image preview verifies the file, waits for decode and exposes retake/next
+  ---
+  duration_ms: 87.647709
+  ...
+# Subtest: missing preview file blocks next; actual video player pauses when inactive and has sound controls
+ok 15 - missing preview file blocks next; actual video player pauses when inactive and has sound controls
+  ---
+  duration_ms: 93.156708
+  ...
+# Subtest: composer preview -> editor pending -> preview -> retake keeps media until discarded
+ok 16 - composer preview -> editor pending -> preview -> retake keeps media until discarded
+  ---
+  duration_ms: 49.822209
+  ...
+# Subtest: pushing another Expo route deactivates camera and unregisters the old back handler
+ok 17 - pushing another Expo route deactivates camera and unregisters the old back handler
+  ---
+  duration_ms: 28.823583
+  ...
+# Subtest: camera controller tolerates missing navigation and still respects focus and foreground
+ok 18 - camera controller tolerates missing navigation and still respects focus and foreground
+  ---
+  duration_ms: 27.591167
+  ...
+# Subtest: preview opens without a navigation context and blocks loading when unfocused
+ok 19 - preview opens without a navigation context and blocks loading when unfocused
+  ---
+  duration_ms: 27.634417
+  ...
+# Subtest: permission states distinguish required, denied, blocked and granted
+ok 20 - permission states distinguish required, denied, blocked and granted
+  ---
+  duration_ms: 23.508209
+  ...
+# Subtest: no capture before ready; late ready generations cannot enable a new camera
+ok 21 - no capture before ready; late ready generations cannot enable a new camera
+  ---
+  duration_ms: 5.6685
+  ...
+# Subtest: one short tap produces exactly one photo and validated media delivery
+ok 22 - one short tap produces exactly one photo and validated media delivery
+  ---
+  duration_ms: 80.042166
+  ...
+# Subtest: hold waits for video mode ready; release stops once and waits for finalized file
+ok 23 - hold waits for video mode ready; release stops once and waits for finalized file
+  ---
+  duration_ms: 63.016875
+  ...
+# Subtest: releasing during video preparation cancels without a photo or a late recording
+ok 24 - releasing during video preparation cancels without a photo or a late recording
+  ---
+  duration_ms: 2.770708
+  ...
+# Subtest: microphone denial does not pretend audio recording; silent capture requires explicit choice
+ok 25 - microphone denial does not pretend audio recording; silent capture requires explicit choice
+  ---
+  duration_ms: 57.605209
+  ...
+# Subtest: background stops recording, frees the view and rejects the late file even after resuming
+ok 26 - background stops recording, frees the view and rejects the late file even after resuming
+  ---
+  duration_ms: 10.810333
+  ...
+# Subtest: exit during photo or metadata processing suppresses delivery and cleans owned output
+ok 27 - exit during photo or metadata processing suppresses delivery and cleans owned output
+  ---
+  duration_ms: 22.3875
+  ...
+# Subtest: flip/flash/zoom configure real props and reset safely; touch cancellation never takes a photo
+ok 28 - flip/flash/zoom configure real props and reset safely; touch cancellation never takes a photo
+  ---
+  duration_ms: 2.24225
+  ...
+# (node:25269) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: unavailable/native failures and permission changes on resume are recoverable
+ok 29 - unavailable/native failures and permission changes on resume are recoverable
+  ---
+  duration_ms: 2.435334
+  ...
+# Subtest: duration budget stops once; a stalled finalization becomes an actionable error
+ok 30 - duration budget stops once; a stalled finalization becomes an actionable error
+  ---
+  duration_ms: 3.002708
+  ...
+# Subtest: stalled photo times out and its late file is released instead of previewed
+ok 31 - stalled photo times out and its late file is released instead of previewed
+  ---
+  duration_ms: 0.988167
+  ...
+# Subtest: unknown hardware capabilities never expose pretend flash, zoom or camera switching
+ok 32 - unknown hardware capabilities never expose pretend flash, zoom or camera switching
+  ---
+  duration_ms: 0.895958
+  ...
+# Subtest: default controller cannot write drafts, export or publish
+ok 33 - default controller cannot write drafts, export or publish
+  ---
+  duration_ms: 41.417459
+  ...
+# Subtest: controller deduplicates rapid export taps, aborts on background, ignores late results
+ok 34 - controller deduplicates rapid export taps, aborts on background, ignores late results
+  ---
+  duration_ms: 75.918917
+  ...
+# Subtest: partial export retains verified successes and retries only failed documents
+ok 35 - partial export retains verified successes and retries only failed documents
+  ---
+  duration_ms: 73.854375
+  ...
+# Subtest: draft port is single-flight and cancellation blocks late completion
+ok 36 - draft port is single-flight and cancellation blocks late completion
+  ---
+  duration_ms: 13.07925
+  ...
+# Subtest: flag is opt-in and development-only; old media and drafts always retain legacy
+ok 37 - flag is opt-in and development-only; old media and drafts always retain legacy
+  ---
+  duration_ms: 2.627834
+  ...
+# Subtest: actual route adapters select legacy by default and opt-in shell without redirects
+ok 38 - actual route adapters select legacy by default and opt-in shell without redirects
+  ---
+  duration_ms: 49.928833
+  ...
+# Subtest: publishing boundary uses only the five protocol paths with encoded keys
+ok 39 - publishing boundary uses only the five protocol paths with encoded keys
+  ---
+  duration_ms: 1.965
+  ...
+# Subtest: old camera route is gated without mounting its legacy camera; normal post selection keeps its branch
+ok 40 - old camera route is gated without mounting its legacy camera; normal post selection keeps its branch
+  ---
+  duration_ms: 103.485458
+  ...
+# Subtest: camera/gallery shell, hardware back and repeated close exit once; background blocks input
+ok 41 - camera/gallery shell, hardware back and repeated close exit once; background blocks input
+  ---
+  duration_ms: 43.916708
+  ...
+# Subtest: 9:16 camera/preview stage fills the screen width with controls overlaid in safe areas
+ok 42 - 9:16 camera/preview stage fills the screen width with controls overlaid in safe areas
+  ---
+  duration_ms: 76.9405
+  ...
+# Subtest: photo and video share normalized scene geometry and roundtrip without migration
+ok 43 - photo and video share normalized scene geometry and roundtrip without migration
+  ---
+  duration_ms: 54.956375
+  ...
+# Subtest: unknown versions, nonfinite geometry, invalid time and duplicate elements fail closed
+ok 44 - unknown versions, nonfinite geometry, invalid time and duplicate elements fail closed
+  ---
+  duration_ms: 42.9635
+  ...
+# Subtest: gallery/capture preview, editor, back, cancel and confirmation are explicit
+ok 45 - gallery/capture preview, editor, back, cancel and confirmation are explicit
+  ---
+  duration_ms: 40.083292
+  ...
+# Subtest: permission denial and missing media preserve documents; invalid transitions do nothing
+ok 46 - permission denial and missing media preserve documents; invalid transitions do nothing
+  ---
+  duration_ms: 30.417
+  ...
+# Subtest: busy requests are idempotent, background invalidates jobs and late results are rejected
+ok 47 - busy requests are idempotent, background invalidates jobs and late results are rejected
+  ---
+  duration_ms: 12.15575
+  ...
+# Subtest: partial, stale, duplicate and malformed exports cannot enter publish
+ok 48 - partial, stale, duplicate and malformed exports cannot enter publish
+  ---
+  duration_ms: 68.552042
+  ...
+# Subtest: draft completion is correlated, and edits require a newer valid revision
+ok 49 - draft completion is correlated, and edits require a newer valid revision
+  ---
+  duration_ms: 5.810041
+  ...
+# Subtest: compatibility only inspects old formats and never mutates them
+ok 50 - compatibility only inspects old formats and never mutates them
+  ---
+  duration_ms: 2.787625
+  ...
+# Subtest: new module has no legacy/API/storage imports; native file access stays in media adapters
+ok 51 - new module has no legacy/API/storage imports; native file access stays in media adapters
+  ---
+  duration_ms: 2.453167
+  ...
+# Subtest: actual Hikayen + handler selects next only with the development flag enabled
+ok 52 - actual Hikayen + handler selects next only with the development flag enabled
+  ---
+  duration_ms: 81.483083
+  ...
+# Subtest: camera stays minimal; pending editor marks unfinished features without fake publishing
+ok 53 - camera stays minimal; pending editor marks unfinished features without fake publishing
+  ---
+  duration_ms: 169.638959
+  ...
+# Subtest: phone launch scripts explicitly select a flag and the LAN development client
+ok 54 - phone launch scripts explicitly select a flag and the LAN development client
+  ---
+  duration_ms: 0.138666
+  ...
+1..54
+# tests 54
+# suites 0
+# pass 54
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 931.554166

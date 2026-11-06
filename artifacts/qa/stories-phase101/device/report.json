@@ -1,0 +1,98 @@
+{
+  "physical": true,
+  "physicalGestures": false,
+  "uiCallbacks": true,
+  "backendMutations": false,
+  "sessions": {
+    "photo": "mw3oslyv-61qyh5re",
+    "video": "mw3osrll-qgrodmjh"
+  },
+  "exports": {
+    "photo": {
+      "uri": "file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/exports/FB9746AA-F8E7-409A-BBA8-0A1C5A6EE689.jpg",
+      "mime": "image/jpeg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 125099,
+      "durationMs": null,
+      "compositionId": "mw3oslyv-61qyh5re",
+      "revision": 6,
+      "elapsedMs": 178,
+      "inspected": {
+        "uri": "file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/exports/FB9746AA-F8E7-409A-BBA8-0A1C5A6EE689.jpg",
+        "mime": "image/jpeg",
+        "width": 1080,
+        "height": 1920,
+        "bytes": 125099,
+        "durationMs": null
+      }
+    },
+    "video": {
+      "uri": "file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/exports/1A2D4F6C-C2F4-489E-B142-1EA090720429.mp4",
+      "mime": "video/mp4",
+      "durationMs": 3000,
+      "videoStartMs": 0,
+      "height": 1920,
+      "width": 1080,
+      "hasAudio": true,
+      "coverUri": "file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/exports/1A2D4F6C-C2F4-489E-B142-1EA090720429.cover.jpg",
+      "codec": "h264",
+      "bytes": 125035,
+      "audioCodec": "aac",
+      "audioStartMs": 0,
+      "compositionId": "mw3osrll-qgrodmjh",
+      "revision": 1,
+      "elapsedMs": 883,
+      "inspected": {
+        "uri": "file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/exports/1A2D4F6C-C2F4-489E-B142-1EA090720429.mp4",
+        "mime": "video/mp4",
+        "durationMs": 3000,
+        "videoStartMs": 0,
+        "height": 1920,
+        "width": 1080,
+        "hasAudio": true,
+        "codec": "h264",
+        "bytes": 125035,
+        "audioCodec": "aac",
+        "audioStartMs": 0
+      }
+    }
+  },
+  "screenshots": [
+    "mention-search.png",
+    "text-editor.png",
+    "editor-photo.png"
+  ],
+  "checks": [
+    "real user search and two independent IDs",
+    "native multiline TextInput callbacks and durable mentions",
+    "three separate stickers and undo",
+    "shared SnapshotRenderer JPEG and native MP4 export"
+  ],
+  "capabilities": {
+    "protocol_version": 1,
+    "interactions_version": 1,
+    "audience_update": true,
+    "owner_id": 16,
+    "max_bytes": 31457280,
+    "max_items": 10,
+    "image_mimes": [
+      "image/jpeg",
+      "image/png"
+    ],
+    "video_supported": true,
+    "audiences": [
+      {
+        "value": "public",
+        "label": "Herkes"
+      },
+      {
+        "value": "close_friends",
+        "label": "Yakın Arkadaşlar"
+      }
+    ],
+    "close_friends_count": 3,
+    "close_friends_management": true
+  },
+  "originalUnchanged": true
+}

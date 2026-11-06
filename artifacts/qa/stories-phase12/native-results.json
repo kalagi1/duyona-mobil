@@ -1,0 +1,136 @@
+{
+  "photo": {
+    "audioCodec": "aac",
+    "audioStartMs": 0,
+    "bytes": 26244,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/75E0036F-8F4F-4D57-BE0E-E59D98DB2908.cover.jpg",
+    "durationMs": 3000,
+    "hasAudio": true,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/75E0036F-8F4F-4D57-BE0E-E59D98DB2908.mp4",
+    "videoStartMs": 0,
+    "width": 1080,
+    "measuredAmplitudes": {
+      "440": 7.150586165784521e-07,
+      "660": 2.1362026633091027e-06,
+      "880": 0.06256278889532992,
+      "1320": 2.6547021637172612e-06
+    }
+  },
+  "photo-mp3": {
+    "audioCodec": "aac",
+    "audioStartMs": 0,
+    "bytes": 26461,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/44B32953-2FB7-4674-B4AA-461351526F35.cover.jpg",
+    "durationMs": 3000,
+    "hasAudio": true,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/44B32953-2FB7-4674-B4AA-461351526F35.mp4",
+    "videoStartMs": 0,
+    "width": 1080,
+    "measuredAmplitudes": {
+      "440": 1.7314041258446777e-06,
+      "660": 1.2663267532866876e-06,
+      "880": 0.059447816121310344,
+      "1320": 1.8914747478903422e-06
+    }
+  },
+  "photo-m4a": {
+    "audioCodec": "aac",
+    "audioStartMs": 0,
+    "bytes": 26180,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/5B21F091-6CF6-45AF-9F8A-CACB7FFBC7B7.cover.jpg",
+    "durationMs": 3000,
+    "hasAudio": true,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/5B21F091-6CF6-45AF-9F8A-CACB7FFBC7B7.mp4",
+    "videoStartMs": 0,
+    "width": 1080,
+    "measuredAmplitudes": {
+      "440": 1.453237533413806e-06,
+      "660": 2.354660725656157e-06,
+      "880": 0.06227427509343317,
+      "1320": 2.307334159638439e-06
+    }
+  },
+  "mix": {
+    "audioCodec": "aac",
+    "audioStartMs": 0,
+    "bytes": 2646781,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/A7AA865C-CE26-4BD0-B39B-4783CD905268.cover.jpg",
+    "durationMs": 4000,
+    "hasAudio": true,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/A7AA865C-CE26-4BD0-B39B-4783CD905268.mp4",
+    "videoStartMs": 0,
+    "width": 1080,
+    "measuredAmplitudes": {
+      "440": 0.031156882922833626,
+      "660": 7.5875208861386774e-06,
+      "880": 0.0625519769230229,
+      "1320": 3.0416113146856677e-06
+    }
+  },
+  "muted-video": {
+    "audioCodec": "aac",
+    "audioStartMs": 0,
+    "bytes": 2642002,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/54582FDF-8235-4D67-B8BB-4E23D6C33D16.cover.jpg",
+    "durationMs": 4000,
+    "hasAudio": true,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/54582FDF-8235-4D67-B8BB-4E23D6C33D16.mp4",
+    "videoStartMs": 0,
+    "width": 1080,
+    "measuredAmplitudes": {
+      "440": 7.150586165784521e-07,
+      "660": 2.1362026633091027e-06,
+      "880": 0.06256278889532992,
+      "1320": 2.6547021637172612e-06
+    }
+  },
+  "original-only": {
+    "audioCodec": "aac",
+    "audioStartMs": 0,
+    "bytes": 2652265,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/27DE986F-3871-4693-AAC1-A81B0D9058A9.cover.jpg",
+    "durationMs": 4000,
+    "hasAudio": true,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/27DE986F-3871-4693-AAC1-A81B0D9058A9.mp4",
+    "videoStartMs": 0,
+    "width": 1080,
+    "measuredAmplitudes": {
+      "440": 0.06236630407627529,
+      "660": 1.547746220960852e-05,
+      "880": 6.597816765083606e-07,
+      "1320": 4.370493530126052e-07
+    }
+  },
+  "zero-gains": {
+    "audioCodec": "none",
+    "audioStartMs": 0,
+    "bytes": 2634861,
+    "codec": "h264",
+    "coverUri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/E10928AB-F50E-4C36-AFA4-E8249C0E0848.cover.jpg",
+    "durationMs": 4000,
+    "hasAudio": false,
+    "height": 1920,
+    "mime": "video/mp4",
+    "uri": "file:///tmp/duyona-story-audio-a7_aq_2v/output/E10928AB-F50E-4C36-AFA4-E8249C0E0848.mp4",
+    "videoStartMs": 0,
+    "width": 1080
+  }
+}

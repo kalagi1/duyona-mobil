@@ -1,0 +1,175 @@
+TAP version 13
+# Subtest: edit, undo, redo and cancel preserve monotonic storage revisions and the entry scene
+ok 1 - edit, undo, redo and cancel preserve monotonic storage revisions and the entry scene
+  ---
+  duration_ms: 3.646083
+  ...
+# Subtest: new edits after undo discard redo; no-op gestures do not consume history; history is bounded
+ok 2 - new edits after undo discard redo; no-op gestures do not consume history; history is bounded
+  ---
+  duration_ms: 88.020542
+  ...
+# Subtest: template switches preserve every source, cell identity, transform and existing layer
+ok 3 - template switches preserve every source, cell identity, transform and existing layer
+  ---
+  duration_ms: 15.966542
+  ...
+# Subtest: mute is undoable, persisted in the scene, and cancel restores the state at editor entry
+ok 4 - mute is undoable, persisted in the scene, and cancel restores the state at editor entry
+  ---
+  duration_ms: 0.326084
+  ...
+# Subtest: combined gesture preserves the finger anchor through scaling and rotation
+ok 5 - combined gesture preserves the finger anchor through scaling and rotation
+  ---
+  duration_ms: 0.337584
+  ...
+# Subtest: rotated collage sources cover all four cell corners across every template
+ok 6 - rotated collage sources cover all four cell corners across every template
+  ---
+  duration_ms: 12.2385
+  ...
+# Subtest: cancel waits for all earlier writes and durable restoration before permitting exit
+ok 7 - cancel waits for all earlier writes and durable restoration before permitting exit
+  ---
+  duration_ms: 30.831458
+  ...
+# Subtest: failed restore blocks exit until retry succeeds
+ok 8 - failed restore blocks exit until retry succeeds
+  ---
+  duration_ms: 6.065959
+  ...
+# Subtest: autosave coalesces rapid text edits and flushes latest state on background/exit
+ok 9 - autosave coalesces rapid text edits and flushes latest state on background/exit
+  ---
+  duration_ms: 1.405792
+  ...
+# Subtest: unsubscribing editor leaves upload running; success silently removes indicator and refreshes feed
+ok 10 - unsubscribing editor leaves upload running; success silently removes indicator and refreshes feed
+  ---
+  duration_ms: 14.998583
+  ...
+# Subtest: no work starts before intent is durable; queue serializes jobs and coalesces repeated taps
+ok 11 - no work starts before intent is durable; queue serializes jobs and coalesces repeated taps
+  ---
+  duration_ms: 2.293
+  ...
+# Subtest: lost POST response retries the existing receipt without another upload or publication
+ok 12 - lost POST response retries the existing receipt without another upload or publication
+  ---
+  duration_ms: 5.350167
+  ...
+# Subtest: OS background pauses and foreground resumes same key; changing account prevents old-owner writes
+ok 13 - OS background pauses and foreground resumes same key; changing account prevents old-owner writes
+  ---
+  duration_ms: 2.693333
+  ...
+# Subtest: cold recovery only resumes queued jobs for the current account; failed jobs wait for a retry
+ok 14 - cold recovery only resumes queued jobs for the current account; failed jobs wait for a retry
+  ---
+  duration_ms: 20.876
+  ...
+# Subtest: disk failure before enqueue does not start upload or leave a pending indicator
+ok 15 - disk failure before enqueue does not start upload or leave a pending indicator
+  ---
+  duration_ms: 1.05225
+  ...
+# Subtest: draft cleanup receives only a durable confirmed publication and its exact revision
+ok 16 - draft cleanup receives only a durable confirmed publication and its exact revision
+  ---
+  duration_ms: 1.911375
+  ...
+# Subtest: capture copies source, persists composition and recovers the latest session
+ok 17 - capture copies source, persists composition and recovers the latest session
+  ---
+  duration_ms: 819.218083
+  ...
+# Subtest: zero-byte copies never create a recoverable session
+ok 18 - zero-byte copies never create a recoverable session
+  ---
+  duration_ms: 180.730958
+  ...
+# Subtest: invalid media and traversal ids are rejected without reading outside storage
+ok 19 - invalid media and traversal ids are rejected without reading outside storage
+  ---
+  duration_ms: 140.642
+  ...
+# Subtest: missing saved media is reported and never advertised as a recoverable capture
+ok 20 - missing saved media is reported and never advertised as a recoverable capture
+  ---
+  duration_ms: 111.727792
+  ...
+# Subtest: collage persists all sources in order and restores placement edits without touching camera sessions
+ok 21 - collage persists all sources in order and restores placement edits without touching camera sessions
+  ---
+  duration_ms: 150.589875
+  ...
+# Subtest: corrupt edit metadata falls back to the preserved original collage manifest
+ok 22 - corrupt edit metadata falls back to the preserved original collage manifest
+  ---
+  duration_ms: 101.728042
+  ...
+# Subtest: collage updates reject stale revisions and swapping stored sources
+ok 23 - collage updates reject stale revisions and swapping stored sources
+  ---
+  duration_ms: 106.340916
+  ...
+# Subtest: all overlay metadata survives disk reload; GIF references must belong to this session and exist
+ok 24 - all overlay metadata survives disk reload; GIF references must belong to this session and exist
+  ---
+  duration_ms: 138.169084
+  ...
+# Subtest: iOS container relocation recovers original media and edits without rewriting originals
+ok 25 - iOS container relocation recovers original media and edits without rewriting originals
+  ---
+  duration_ms: 106.921583
+  ...
+# Subtest: camera Layout copies sources durably, serializes edits and retains photos across template counts
+ok 26 - camera Layout copies sources durably, serializes edits and retains photos across template counts
+  ---
+  duration_ms: 141.599334
+  ...
+# Subtest: failed Layout copy leaves the last durable draft available for retry
+ok 27 - failed Layout copy leaves the last durable draft available for retry
+  ---
+  duration_ms: 93.037875
+  ...
+# Subtest: draft listing and direct open isolate owners, keep multiple sessions and hide unowned legacy captures
+ok 28 - draft listing and direct open isolate owners, keep multiple sessions and hide unowned legacy captures
+  ---
+  duration_ms: 134.628666
+  ...
+# Subtest: missing-media drafts remain deletable and deleting never changes original media or other owners
+ok 29 - missing-media drafts remain deletable and deleting never changes original media or other owners
+  ---
+  duration_ms: 127.852417
+  ...
+# Subtest: confirmed publication cleans only its revision; newer in-flight edits survive and pending jobs block deletion
+ok 30 - confirmed publication cleans only its revision; newer in-flight edits survive and pending jobs block deletion
+  ---
+  duration_ms: 124.51175
+  ...
+# Subtest: receipt recovery hides a published draft after interrupted cleanup and layout scratch files are account scoped
+ok 31 - receipt recovery hides a published draft after interrupted cleanup and layout scratch files are account scoped
+  ---
+  duration_ms: 110.158666
+  ...
+# Subtest: storage-full error retains the last durable edit and never removes source media
+ok 32 - storage-full error retains the last durable edit and never removes source media
+  ---
+  duration_ms: 111.414709
+  ...
+# Subtest: music is durable, rebases with the session, and foreign/missing audio cannot be saved
+ok 33 - music is durable, rebases with the session, and foreign/missing audio cannot be saved
+  ---
+  duration_ms: 115.163125
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3091.676

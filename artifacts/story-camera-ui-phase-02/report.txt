@@ -1,0 +1,103 @@
+DUYONA STORIES – PHASE 02 / FULL SCREEN CAMERA UI
+Tarih: 2 Kasım 2026
+
+Uygulama öncesi inceleme
+StoryCameraScreen, CameraView'u absoluteFill ile ekranı doldurarak açıyordu.
+Üstte kapatma, flaş, zamanlayıcı ve lens geçişi vardı. Alt gradient içinde
+modlar, sabit 82 px shutter, galeri, dikey zoom kontrolleri ve açıklama vardı.
+Safe-area yalnızca üst/alt kenarlarda kullanılıyordu. Kamera sonrası
+StoryCameraReview, fotoğraf/video önizlemesi ve Tekrar çek/Kullan sunuyordu.
+
+Expo 57 entegrasyonu ve korunan işlevler
+CameraView: picture/video mode, ön/arka lens, ön kamerada mirror,
+fotoğrafta flash, arka videoda torch, zoom, 1080p ve 3 Mbps.
+Kamera izni ekran açılışı/foreground'da sorgulanır; video başlatılırken
+mikrofon izni kontrol edilir. Fotoğraf için mikrofon gerekmez.
+Session: 280 ms basılı tutma video, tek dokunuş fotoğraf, video modunda
+dokunarak başlat/durdur; 60 saniye / 28 MiB / avc1 kayıt sınırları;
+3/10 saniye zamanlayıcı; ön/arka geçişinde zoom/flaş reset;
+eski generation callback'lerini reddetme, çift çekimi engelleme,
+arka plana geçişte durdurma/iptal ve geç dosyaları temizleme.
+Review onayı gerçek URI ve metadata'yı mevcut onCapture üzerinden editöre verir.
+
+Yapılan arayüz değişiklikleri
+- Native preview tam ekran absoluteFill kaldı; kamera radius/kart içine alınmadı.
+  ratio/pictureSize eklenmedi: mevcut native FILL/kırpma davranışı korundu.
+- Üstte seçenekler, flaş ve kapatma; 21 px ikon, en az 44x44 dokunma alanı.
+  Hafif transparan nötr yüzey ve üst gradient; seçili flaşta nötr vurgu,
+  otomatik flaşta A rozeti.
+- Alt sırada 44x44 galeri thumbnail'ı, beyaz shutter ve hızlı araç erişimi.
+  Shutter mevcut pencere genişliği ve kullanılabilir yüksekliğe göre
+  68–86 px arasında hesaplanır; eşit genişlikte yan slotlar ortalamayı korur.
+- Kayıtta kırmızı halka/durdurma karesi, üstte süre ve kayıt noktası.
+- Kamera değiştirme ayrı ve sürekli erişilebilir; zoom ve zamanlayıcı
+  kompakt araç menüsünde. Üst seçenekler ve alt hızlı araçlar aynı menüyü açar.
+- Normal/Video modları yatay kaydırılabilir kompakt şeritte; seçili nokta
+  Duyona #B55239 renginde. Küçük ekranlarda yardımcı ipucu gizlenir.
+- Hazır olunca 180 ms native-driver fade, shutter dokunmasında 90 ms scale,
+  başarılı fotoğrafta 160 ms hafif capture feedback. Animasyonlar çekim
+  işlemi başlatmaz; doğrudan mevcut session handler'ları çalışır.
+- Üst/alt/yan safe-area kenarları dikkate alınır. İzin ekranı küçük alanlarda
+  kaydırılabilir; izin yokken boş/işlevsiz shutter paneli gösterilmez.
+- Galeri thumbnail'ı, galerinin zaten yüklediği ilk izinli asset'ten aktarılır.
+  Ek kütüphane sorgusu veya izin talebi yoktur; asset yoksa galeri ikonu görünür.
+
+Değiştirilen dosyalar
+- modules/stories/camera/StoryCameraScreen.jsx
+- modules/stories/components/StoryGallery.jsx (yalnızca kamera kısayoluna thumbnail aktarımı)
+- modules/stories/StoryCreateScreen.jsx (yalnızca thumbnail'ı kameraya bağlama)
+- tests/helpers/story-camera-render.cjs
+- tests/story-camera-render.test.cjs
+
+Dokunulmayan altyapı
+useStoryCamera.js, cameraSession.js, StoryCameraReview.jsx çalışma öncesi
+kopyalarla byte düzeyinde aynı; CameraView JSX özellikleri de birebir aynı.
+Kamera yapılandırması, kayıt dosyası üretimi, mikrofon/kamera izinleri,
+galeri kütüphanesi/pagination, editör/Viewer ve export motorları değiştirilmedi.
+Yeni bağımlılık eklenmedi. protected-code.json karşılaştırma kanıtını içerir.
+
+Testler
+node --test tests/story-camera-render.test.cjs tests/story-camera-session.test.mjs
+33 geçti, 0 başarısız.
+Kamera açılışı, fotoğraf, basılı tutma, video modunda başlat/durdur, ön/arka,
+flaş/torch, zoom, zamanlayıcı, galeri çıkışı, önizlemeden mevcut editör callback'ine
+aktarım, kamera/mikrofon izni reddi, focus/arka plan ve hızlı dokunuşlar kapsandı.
+6 ölçü senaryosunda yerleşim kontrolleri: küçük iPhone, Dynamic Island boyutları,
+home-button iPhone, küçük Android, uzun Android ve yan safe-area ile yatay ekran.
+Native kamera boyutu, shutter sınırları, kontrol dokunma alanları, safe-area ve
+kaydırılabilir mod şeridi kontrol edildi. Mevcut testler silinmedi.
+
+node --test tests/story-*.test.*
+174 geçti, 0 başarısız, 0 atlandı.
+Galeri, kamera, editör ve export regresyonları dahil.
+
+ESLint: değiştirilen 5 dosyada 0 hata, 0 uyarı.
+
+Gerçek cihaz ve görsel doğrulama
+GERÇEK CİHAZDA GÖRSEL TEST YAPILMADI. Animasyon FPS'i, capture feedback'in
+algılanışı, gerçek kamera crop/merkezleme, preview açılma ve lens geçiş süreleri
+ölçülmedi. Testlerde native sınırlar mock'tur; sonuçlar cihaz başarısı değildir.
+Gerçek kamera -> editör -> galeri uçtan uca navigasyonu cihazda doğrulanmadı;
+mevcut callback ve session teslim akışı test edildi.
+Bahsedilen üçlü referans mockup bu sohbet bağlamında bulunmadığından
+referansla piksel/görsel karşılaştırması yapılamadı.
+
+Cihazda yapılması gerekenler
+- Küçük iPhone, Dynamic Island, eski home-button iPhone, küçük/uzun Android;
+  çentik ve alt hareket/üç tuş navigasyon alanlarında kontrollerin yerleşimi.
+- Ön/arka kamerada crop, merkezleme, mirror, lens geçişi ve açılış fade'i.
+- Tek fotoğraf, hızlı dokunuş, 280 ms hold/release; video modunda başlat/durdur;
+  otomatik 60 saniye sınırı ve kayıt sırasında zoom/torch.
+- Fotoğraf flaşı off/on/auto, ön kamerada devre dışı flaş, zamanlayıcı.
+- Kamera/mikrofon izni reddi, Ayarlar'dan geri dönüş, kayıt sırasında arka plan.
+- Thumbnail, galeri geçişinde konum, çekim önizlemesinden editöre gerçek aktarım.
+- Büyük yazı erişilebilirliği, farklı ekran ölçekleri, animasyon akıcılığı ve bellek.
+
+Kanıtlar: changes.patch, tests.tap, camera-tests.tap, lint.log, protected-code.json.
+
+Production bundling sonuçları
+ios: BAŞARILI. iOS Bundled 27668ms node_modules/expo-router/entry.js (2926 modules)
+CI=1 npx expo export --platform ios --output-dir /tmp/duyona-camera-phase02-ios --max-workers 2
+android: BAŞARILI. Android Bundled 28080ms node_modules/expo-router/entry.js (3019 modules)
+CI=1 npx expo export --platform android --output-dir /tmp/duyona-camera-phase02-android --max-workers 2
+Metro/Hermes production bundle doğrulandı. IPA/APK native build ve gerçek cihaz görsel testi yapılmadı.

@@ -1,0 +1,29 @@
+PLANLI ODALAR BACKEND DÜZELTMESİ — 30 EKİM 2026
+
+Neden: rooms:close-stale görevi başlamamış planlı odaları da kapatabiliyordu.
+LiveKit bağlantısı yokken de yokluk varsayıyordu. Listeleme ve detay endpointleri
+eski owner_left_at işaretinden dolayı aynı odaları kapatabiliyordu.
+Önceki düzeltme ayrıca başlamış planlı odaları canlı listesinden dışlıyordu.
+
+1. Plesk Dosya Yöneticisi'nde api.duyona.com Laravel proje kökünü açın
+   (artisan, app, routes ve public klasörlerinin bulunduğu dizin).
+2. Mevcut dosyaları yedekleyin. Paketin backend/ içindeki DÖRT dosyayı aynı
+   konumlara yükleyin. Özellikle Models/Room.php ve Console/Commands dosyası da
+   yüklenmelidir. public/ içine yüklemeyin.
+3. Laravel Toolkit varsa önbelleği temizleyin (optimize:clear).
+   SSH olmadan: bootstrap/cache/routes-v7.php varsa yalnız bu route önbelleği
+   dosyasını kaldırabilirsiniz. PHP eski kodu tutuyorsa PHP servisini yeniden başlatın.
+4. phpMyAdmin'de uygulamanın veritabanını açın. kontrol-ve-onarim.sql içindeki
+   SELECT'i önce çalıştırın; sonuç varsa UPDATE bölümünü çalıştırın.
+   Bu yalnızca gelecekteki, başlamamış ve otomatik kapatılmış odaları açar.
+   Geçmiş tarihli veya kullanıcı tarafından bitirilmiş odaları yeniden açmaz.
+   Bu SQL burada canlı veritabanında çalıştırılmadı.
+5. Uygulamada oda listesini yenileyin (liste önbelleği en fazla 10 saniye).
+
+Bu paket backend içindir. Gelecekteki planlı odaların geri gelmesi için mobil build
+ve Composer kurulumu gerekmez. Mevcut mobil sürüm geçmiş tarihli odaları ayrıca
+filtreliyorsa bu paket o istemci filtresini değiştirmez.
+
+Doğrulama: 5 backend testi, 24 assertion başarılı. Cron, listeleme, detay,
+canlı başlamış planlı oda ve sadece kendi planlı odalarını listeleme kapsandı.
+Canlı sunucuya dosyalar bu görevde yüklenmedi; canlı DB içeriği doğrulanmadı.

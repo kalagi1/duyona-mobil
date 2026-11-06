@@ -1,0 +1,372 @@
+--- before/modules/stories/components/StoryGallery.jsx
++++ after/modules/stories/components/StoryGallery.jsx
+@@ -10,6 +10,7 @@
+ import { canReadLibrary } from '../media-picker/library';
+ import { formatMediaDuration, initialPickerSelection, pickerSelectionReducer, STORY_SELECTION_LIMIT } from '../media-picker/selection';
+ import StoryMediaPreview from '../media-picker/StoryMediaPreview';
++import { galleryCellOrigin } from '../media-picker/previewTransition';
+ 
+ export { STORY_SELECTION_LIMIT } from '../media-picker/selection';
+ const BRAND = '#B55239';
+@@ -28,7 +29,7 @@
+   if (asset.id === CAMERA.id) return <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı aç" disabled={disabled} onPress={onCamera} style={[s.camera, { width: size, height: size * 5 / 4 }]}>
+     <Ionicons name="camera-outline" size={28} color={BRAND} /><Text style={s.cameraLabel}>Kamera</Text>
+   </Pressable>;
+-  return <Pressable accessibilityRole="button" accessibilityLabel={`${asset.mediaType === 'video' ? 'Video' : 'Fotoğraf'}${order ? `, ${order}. seçili` : ''}`} accessibilityHint={multi ? "Seçmek için dokun, önizlemek için basılı tut." : "Önizlemek için dokun."} accessibilityState={{ selected: !!order, disabled }} disabled={disabled} onPress={() => multi ? onToggle(asset) : onPreview(asset)} onLongPress={() => onPreview(asset)} style={{ width: size, height: size * 5 / 4, backgroundColor: s.trayTile.backgroundColor }}>
++  return <Pressable accessibilityRole="button" accessibilityLabel={`${asset.mediaType === 'video' ? 'Video' : 'Fotoğraf'}${order ? `, ${order}. seçili` : ''}`} accessibilityHint={multi ? "Seçmek için dokun, önizlemek için basılı tut." : "Önizlemek için dokun."} accessibilityState={{ selected: !!order, disabled }} disabled={disabled} onPress={event => multi ? onToggle(asset) : onPreview(asset, galleryCellOrigin(event, size))} onLongPress={multi ? event => onPreview(asset, galleryCellOrigin(event, size)) : undefined} style={{ width: size, height: size * 5 / 4, backgroundColor: s.trayTile.backgroundColor }}>
+     <Thumbnail asset={asset} style={StyleSheet.absoluteFill} />
+     {asset.mediaType === 'video' && <>
+       <View pointerEvents="none" style={[s.videoIcon, (multi || !!order) && { right: 37 }]}><Ionicons name="videocam" size={14} color="#fff" /></View>
+@@ -63,6 +64,7 @@
+   const [selection, dispatch] = useReducer(pickerSelectionReducer, initialPickerSelection);
+   const [albumsOpen, setAlbumsOpen] = useState(false);
+   const [preview, setPreview] = useState(null);
++  const [previewOrigin, setPreviewOrigin] = useState(null);
+   const [resolving, setResolving] = useState(false);
+   const selectedRef = useRef([]);
+   const locked = useRef(false);
+@@ -144,9 +146,10 @@
+   }, [active, albumsOpen, backActionRef]);
+ 
+   const toggle = useCallback(asset => { if (!locked.current) dispatch({ type: 'toggle', asset, limit }); }, [limit]);
+-  const openPreview = useCallback(asset => {
++  const openPreview = useCallback((asset, origin = null) => {
+     if (locked.current) return;
+     if (!selection.multi) dispatch({ type: 'single', asset, limit });
++    setPreviewOrigin(origin);
+     setPreview(asset);
+   }, [selection.multi, limit]);
+   const changeMode = () => {
+@@ -219,7 +222,7 @@
+     </View>
+     {onDrafts && <View style={s.subheader}><Pressable accessibilityRole="button" accessibilityLabel="Hikâye taslakları" disabled={interactionBlocked} onPress={onDrafts} style={s.drafts}><Text style={s.draftsText}>Taslaklar</Text><Ionicons name="albums-outline" size={14} color={BRAND} /></Pressable></View>}
+     {library.permission?.accessPrivileges === 'limited' && <Pressable accessibilityRole="button" disabled={interactionBlocked} onPress={library.manageAccess} style={s.notice}><Text style={s.noticeText}>Yalnızca izin verdiğin medyalar · Erişimi düzenle</Text></Pressable>}
+-    {active && preview && !selection.multi && <StoryMediaPreview key={preview.id} inline previewHeight={Math.max(140, Math.min(420, width * 0.9, (height - insets.top - insets.bottom - 108) * 0.42))} asset={preview} selected={orders.has(preview.id)} busy={interactionBlocked} chooseLabel="Düzenle" onChoose={!limit ? undefined : () => finish([preview])} onClose={() => { if (!locked.current) setPreview(null); }} />}
++    {active && preview && !selection.multi && <StoryMediaPreview origin={previewOrigin} inline previewHeight={Math.max(140, Math.min(420, width * 0.9, (height - insets.top - insets.bottom - 108) * 0.42))} asset={preview} selected={orders.has(preview.id)} busy={interactionBlocked} chooseLabel="Düzenle" onChoose={!limit ? undefined : () => finish([preview])} onClose={() => { if (!locked.current) setPreview(null); }} />}
+     <View style={s.body}>
+       {granted ? <FlatList ref={list} onLayout={restoreScroll} data={data} numColumns={3} keyExtractor={asset => asset.id} extraData={orders} renderItem={renderMedia} onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={VIEWABILITY_CONFIG} onScroll={onScroll} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never"
+         columnWrapperStyle={s.gridRow} ItemSeparatorComponent={GridSeparator} getItemLayout={gridLayout}
+--- before/modules/stories/media-picker/StoryMediaPreview.jsx
++++ after/modules/stories/media-picker/StoryMediaPreview.jsx
+@@ -1,5 +1,5 @@
+-import { useEffect, useState } from 'react';
+-import { ActivityIndicator, Animated, AppState, Pressable, StyleSheet, Text, View } from "react-native";
++import { useCallback, useEffect, useRef, useState } from 'react';
++import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+ import Modal from "../../../app/components/AppModal";
+ import { Image } from 'expo-image';
+ import { StatusBar } from 'expo-status-bar';
+@@ -8,19 +8,20 @@
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ import { storyMediaLibrary } from './useStoryMediaLibrary';
+ import { formatMediaDuration } from './selection';
++import { previewTransform } from './previewTransition';
+ 
+-function VideoPreview({ uri, poster, assetId }) {
++function VideoPreview({ uri, poster, assetId, playing }) {
+   const [muted, setMuted] = useState(false);
+   const [ready, setReady] = useState(false);
+   const player = useVideoPlayer(uri, video => { video.loop = true; });
+   useEffect(() => {
+-    player.play();
++    if (playing) player.play(); else player.pause();
+     const subscription = AppState.addEventListener('change', state => {
+       if (state !== 'active') player.pause();
+     });
+     // useVideoPlayer releases and stops the native player on unmount.
+     return () => subscription.remove();
+-  }, [player]);
++  }, [player, playing]);
+   useEffect(() => {
+     // eslint-disable-next-line react-hooks/immutability -- Expo's native player exposes mutable properties.
+     player.muted = muted;
+@@ -37,39 +38,89 @@
+   </>;
+ }
+ 
+-export default function StoryMediaPreview({ asset, onClose, onChoose, selected = false, busy = false, chooseLabel, inline = false, previewHeight }) {
+-  const insets = useSafeAreaInsets();
++function PreviewStage({ asset, playing, inline, origin, target, reducedMotion, onReady }) {
+   const [resolved, setResolved] = useState(null);
+   const [error, setError] = useState('');
++  const [photoReady, setPhotoReady] = useState(false);
+   const [motion] = useState(() => new Animated.Value(0));
+   useEffect(() => {
+     if (!inline) return;
+-    const animation = Animated.timing(motion, { toValue: 1, duration: 160, useNativeDriver: true });
++    if (!playing) { motion.setValue(1); return; }
++    const animation = Animated.timing(motion, { toValue: 1, duration: reducedMotion ? 0 : 180, useNativeDriver: true });
+     animation.start();
+-    // The gallery keys previews by asset ID: switching assets stops the old
+-    // transition/player and discards its pending resolution instead of queuing.
+     return () => animation.stop();
+-  }, [inline, motion]);
++  }, [inline, motion, reducedMotion, playing]);
+   useEffect(() => {
+     let active = true;
+     storyMediaLibrary.resolve(asset).then(result => {
+-      if (active) setResolved(result);
++      if (active) { setResolved(result); onReady(asset.id); }
+     }).catch(reason => { if (active) setError(reason.message || 'Önizleme açılamadı.'); });
+     return () => { active = false; };
+-  }, [asset]);
++  }, [asset, onReady]);
++  // This stage is keyed by the displayed asset. Old decoders, callbacks and
++  // animations are disposed together; there is never a crossfade between assets.
++  const [from] = useState(() => previewTransform(origin, target));
++  const poster = asset.thumbnailUri || asset.uri;
++  return <Animated.View testID={`story-preview-stage-${asset.id}`} style={[s.stage, inline && {
++    opacity: motion.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }),
++    transform: [
++      { translateX: motion.interpolate({ inputRange: [0, 1], outputRange: [from.x, 0] }) },
++      { translateY: motion.interpolate({ inputRange: [0, 1], outputRange: [from.y, 0] }) },
++      { scale: motion.interpolate({ inputRange: [0, 1], outputRange: [from.scale, 1] }) },
++    ],
++  }]}>
++    {resolved?.type === 'video' ? <VideoPreview uri={resolved.uri} poster={poster} assetId={asset.id} playing={playing} /> : <>
++      <Image source={{ uri: poster }} recyclingKey={asset.id} style={s.fill} contentFit="contain" cachePolicy="memory-disk" transition={0} />
++      {resolved && <Image source={{ uri: resolved.uri }} recyclingKey={`${asset.id}:original`} style={[s.fill, !photoReady && s.hidden]} contentFit="contain" cachePolicy="memory-disk" transition={0}
++        onLoad={() => setPhotoReady(true)} onError={() => setError('Fotoğraf yüklenemedi. Tekrar deneyebilirsin.')} />}
++    </>}
++    {!resolved && !error && <ActivityIndicator style={s.loading} color="#fff" />}
++    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
++  </Animated.View>;
++}
++
++export default function StoryMediaPreview({ asset, onClose, onChoose, selected = false, busy = false, chooseLabel, inline = false, previewHeight, origin }) {
++  const insets = useSafeAreaInsets();
++  const window = useWindowDimensions();
++  const [shown, setShown] = useState(asset);
++  const [readyId, setReadyId] = useState(null);
++  const [reducedMotion, setReducedMotion] = useState(false);
++  const [target, setTarget] = useState(() => ({ x: insets.left, y: insets.top + 104, width: window.width - insets.left - insets.right, height: previewHeight || window.height - insets.top - insets.bottom - 52 }));
++  const stageRef = useRef(null);
++  const requested = useRef(asset.id);
++  const displayed = useRef(asset.id);
++  useEffect(() => { requested.current = asset.id; }, [asset.id]);
++  useEffect(() => {
++    let active = true;
++    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReducedMotion(value); }).catch(() => {});
++    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
++    return () => { active = false; subscription.remove(); };
++  }, []);
++  const onReady = useCallback(id => setReadyId(id), []);
++  const replacing = shown.id !== asset.id;
++  const commit = () => {
++    if (requested.current === asset.id && displayed.current !== asset.id) {
++      displayed.current = asset.id;
++      setReadyId(null);
++      setShown(asset);
++    }
++  };
+   const content = <View style={[s.root, inline ? s.inline : { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+-      {!inline && <StatusBar style="light" />}
+-      <View style={s.header}>
+-        <Pressable accessibilityRole="button" accessibilityLabel="Önizlemeyi kapat" disabled={busy} onPress={onClose} style={s.icon}><Ionicons name="close" size={25} color="#fff" /></Pressable>
+-        <Text style={s.title}>{asset.mediaType === 'video' ? `Video · ${formatMediaDuration(asset.duration)}` : 'Fotoğraf'}</Text>
+-        {onChoose ? <Pressable accessibilityRole="button" accessibilityLabel={chooseLabel || "Önizlenen medyayı seç"} disabled={busy || !resolved || !!error} onPress={onChoose} style={[s.choose, (busy || !resolved || !!error) && { opacity: 0.4 }]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={s.chooseText}>{chooseLabel || (selected ? 'Seçildi' : 'Seç')}</Text>}</Pressable> : <View style={s.icon} />}
+-      </View>
+-      <Animated.View style={[s.stage, inline && { flex: 0, height: previewHeight, opacity: motion.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }), transform: [{ scale: motion.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
+-        {resolved?.type === 'video' ? <VideoPreview key={asset.id} uri={resolved.uri} poster={asset.thumbnailUri || asset.uri} assetId={asset.id} /> : <Image source={{ uri: resolved?.uri || asset.thumbnailUri || asset.uri }} recyclingKey={asset.id} style={s.media} contentFit="contain" transition={0} />}
+-        {!resolved && !error && <ActivityIndicator style={s.loading} color="#fff" />}
+-        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+-      </Animated.View>
+-    </View>;
++    {!inline && <StatusBar style="light" />}
++    <View style={s.header}>
++      <Pressable accessibilityRole="button" accessibilityLabel="Önizlemeyi kapat" disabled={busy} onPress={onClose} style={s.icon}><Ionicons name="close" size={25} color="#fff" /></Pressable>
++      <Text style={s.title}>{asset.mediaType === 'video' ? `Video · ${formatMediaDuration(asset.duration)}` : 'Fotoğraf'}</Text>
++      {onChoose ? <Pressable accessibilityRole="button" accessibilityLabel={chooseLabel || "Önizlenen medyayı seç"} disabled={busy || replacing || readyId !== asset.id} onPress={onChoose} style={[s.choose, (busy || replacing || readyId !== asset.id) && { opacity: 0.4 }]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={s.chooseText}>{chooseLabel || (selected ? 'Seçildi' : 'Seç')}</Text>}</Pressable> : <View style={s.icon} />}
++    </View>
++    <View ref={stageRef} pointerEvents={replacing ? "none" : "auto"} style={[s.stage, inline && { flex: 0, height: previewHeight }]} onLayout={() => {
++      stageRef.current?.measureInWindow((x, y, width, height) => setTarget({ x, y, width, height }));
++    }}>
++      <PreviewStage key={shown.id} asset={shown} playing={!replacing} inline={inline} origin={origin} target={target} reducedMotion={reducedMotion} onReady={onReady} />
++      {replacing && <Image key={asset.id} testID="story-preview-candidate" pointerEvents="none" accessible={false}
++        source={{ uri: asset.thumbnailUri || asset.uri }} recyclingKey={asset.id} style={[s.fill, s.hidden]}
++        contentFit="contain" cachePolicy="memory-disk" transition={0} onLoad={commit} onError={commit} />}
++    </View>
++  </View>;
+   return inline ? content : <Modal visible animationType="fade" onRequestClose={busy ? undefined : onClose} presentationStyle="fullScreen">{content}</Modal>;
+ }
+ const s = StyleSheet.create({
+@@ -80,7 +131,9 @@
+   title: { color: '#fff', fontSize: 14, fontWeight: '600' },
+   choose: { minHeight: 44, minWidth: 56, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+   chooseText: { color: '#EFB49F', fontSize: 14, fontWeight: '600' },
+-  stage: { flex: 1, justifyContent: 'center', alignItems: 'center' },
++  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
++  hidden: { opacity: 0 },
++  stage: { flex: 1, width: '100%', justifyContent: 'center', alignItems: 'center' },
+   media: { width: '100%', height: '100%' },
+   loading: { position: 'absolute', alignSelf: 'center', top: '50%' },
+   error: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#000B', color: '#fff', padding: 12, textAlign: 'center', lineHeight: 20 },
+--- before/modules/stories/media-picker/previewTransition.js
++++ after/modules/stories/media-picker/previewTransition.js
+@@ -0,0 +1,16 @@
++// A bounded, origin-aware native-driver transition, not a shared-element screen.
++export function galleryCellOrigin(event, size) {
++  const touch = event?.nativeEvent;
++  if (![touch?.pageX, touch?.pageY, touch?.locationX, touch?.locationY].every(Number.isFinite)) return null;
++  return { x: touch.pageX - touch.locationX, y: touch.pageY - touch.locationY, width: size, height: size * 5 / 4 };
++}
++
++export function previewTransform(origin, target) {
++  if (!origin || !target?.width || !target?.height) return { scale: 0.88, x: 0, y: 18 };
++  const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
++  return {
++    scale: Math.max(0.4, Math.min(0.88, origin.width / target.width)),
++    x: clamp(origin.x + origin.width / 2 - target.x - target.width / 2, target.width * 0.3),
++    y: clamp(origin.y + origin.height / 2 - target.y - target.height / 2, target.height * 0.25),
++  };
++}
+--- before/tests/story-media-picker-render.test.cjs
++++ after/tests/story-media-picker-render.test.cjs
+@@ -8,14 +8,14 @@
+ 
+ // Native boundaries are mocked. Execute the actual picker JSX and its event
+ // handlers with persistent hook state, then inspect rendered props and handoff.
+-function picker(width = 390, remaining = 10, { realPreview = false, height = 844, dark = false } = {}) {
++function picker(width = 390, remaining = 10, { realPreview = false, height = 844, dark = false, reduceMotion = false } = {}) {
+   const effects = [], buttons = [], lists = [], alerts = [], delivered = [], albumCalls = [];
+   const instances = new Map();
+   let slots = [], cursor = 0, libraryAssets = [photo('a'), video('b'), photo('c')], permission = { granted: true };
+   let resolves = 0, cameraCalls = 0, closeCalls = 0, accessCallback;
+   const scrollCalls = [], animations = [];
+   const backActionRef = {current:null};
+-  const videoPlayer={muted:false,playCalls:0,play(){this.playCalls++;},pause(){}};
++  const videoPlayer={muted:false,playCalls:0,pauseCalls:0,play(){this.playCalls++;},pause(){this.pauseCalls++;}};
+   const equal=(a,b)=>a && b && a.length===b.length && a.every((v,i)=>Object.is(v,b[i]));
+   const hooks = {
+     ...React,
+@@ -36,11 +36,11 @@
+     retry() {}, refresh() {}, manageAccess() {}, loadMore() {},
+   };
+   const native = {
+-    View: 'View', Modal: 'Modal', AppState:{addEventListener:()=>({remove(){}})}, Text: 'Text', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
++    AccessibilityInfo: { isReduceMotionEnabled: async () => reduceMotion, addEventListener: () => ({ remove() {} }) }, View: 'View', Modal: 'Modal', AppState:{addEventListener:()=>({remove(){}})}, Text: 'Text', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
+     FlatList: props => { lists.push(props); if(props.ref) props.ref.current={scrollToOffset: options=>scrollCalls.push(options),scrollToEnd: options=>scrollCalls.push({end:true,...options})}; return React.createElement('FlatList', null, props.data.map((item, index) => React.createElement(React.Fragment, { key: item.id }, props.renderItem({ item, index }))), props.ListFooterComponent); },
+     StyleSheet: { create: s => s, absoluteFillObject: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, absoluteFill: { position: 'absolute' } },
+     useWindowDimensions: () => ({ width, height }),
+-    Animated: { View: 'AnimatedView', Value: class { constructor(value){this.value=value;} interpolate(options){return options;} }, timing(value, options){ animations.push(options); return {start(){value.value=options.toValue;},stop(){options.stopped=true;}}; } },
++    Animated: { View: 'AnimatedView', Value: class { constructor(value){this.value=value;} setValue(value){this.value=value;} interpolate(options){return options;} }, timing(value, options){ animations.push(options); return {start(){value.value=options.toValue;},stop(){options.stopped=true;}}; } },
+     Alert: { alert: (...args) => alerts.push(args) },
+     BackHandler: { addEventListener: () => ({ remove() {} }) }, Linking: { openSettings: async () => {} },
+   };
+@@ -310,15 +310,17 @@
+   const pending=new Map();
+   r.mediaApi.resolve=asset=>new Promise((resolve,reject)=>pending.set(asset.id,{resolve,reject}));
+   r.button('Fotoğraf').onPress(); r.render();
+-  const first=r.animations.find(a=>a.duration===160);
++  const first=r.animations.at(-1);
+   assert.ok(first && first.useNativeDriver);
+   assert.equal(r.find('Modal').length,0);
+   assert.ok(r.find('Image').some(n=>n.props.source.uri==='ph://a'));
+   r.button('Video').onPress(); r.render();
+   assert.equal(first.stopped,true);
++  r.find('Image').find(n=>n.props.testID==='story-preview-candidate').props.onLoad(); r.render();
+   r.buttons.filter(p=>p.accessibilityLabel==='Fotoğraf').at(-1).onPress(); r.render();
+   assert.ok(r.button('Fotoğraf, 1. seçili'));
+   assert.equal(r.find('Modal').length,0);
++  r.find('Image').find(n=>n.props.testID==='story-preview-candidate').props.onLoad(); r.render();
+   pending.get('c').resolve({...photo('c'),uri:'file:///current-c',type:'image'});
+   await new Promise(done=>setImmediate(done));r.render();
+   pending.get('a').resolve({...photo('a'),uri:'file:///stale-a',type:'image'});
+@@ -328,7 +330,7 @@
+   assert.deepEqual(r.find('Image').filter(n=>n.props.source.uri.startsWith('file:')).map(n=>n.props.source.uri),['file:///current-c']);
+   assert.ok(!r.find('Text').some(n=>n.props.children==='stale video error'));
+   assert.equal(r.button('Düzenle').disabled,false);
+-  assert.equal(r.animations.filter(a=>a.duration===160 && !a.stopped).length,1);
++  assert.equal(r.animations.slice(1).filter(a=>a.duration===180 && !a.stopped).length,1);
+ });
+ test('video keeps its own poster until the first decoded frame is ready', async () => {
+   const r=picker(390,10,{realPreview:true});
+@@ -377,3 +379,69 @@
+   assert.equal(r.find('Preview')[0].props.inline,undefined);
+   assert.equal(r.find('Preview')[0].props.onChoose,undefined);
+ });
++
++test('cell origin is forwarded instantly without measuring or resolving the original', () => {
++  const r=picker();
++  r.button('Fotoğraf').onPress({nativeEvent:{pageX:150,pageY:400,locationX:20,locationY:30}});r.render();
++  const preview=r.find('Preview')[0].props;
++  assert.deepEqual(preview.origin,{x:130,y:370,width:(390-4)/3,height:(390-4)/3*5/4});
++  assert.equal(r.resolves,0);
++  assert.equal(preview.asset.id,'a');
++});
++test('latest thumbnail wins; previous media stays mounted until replacement is ready, without overlapping stages', async () => {
++  const r=picker(390,10,{realPreview:true});
++  r.button('Fotoğraf').onPress();r.render();
++  await new Promise(done=>setImmediate(done));r.render();
++  r.button('Video').onPress();r.render();
++  const stale=r.find('Image').find(n=>n.props.testID==='story-preview-candidate').props.onLoad;
++  assert.equal(r.find('AnimatedView').filter(n=>n.props.testID?.startsWith('story-preview-stage-')).length,1);
++  assert.ok(r.find('AnimatedView').some(n=>n.props.testID==='story-preview-stage-a'));
++  r.buttons.filter(p=>p.accessibilityLabel==='Fotoğraf').at(-1).onPress();r.render();
++  stale();r.render();
++  assert.ok(r.find('AnimatedView').some(n=>n.props.testID==='story-preview-stage-a'));
++  r.find('Image').find(n=>n.props.testID==='story-preview-candidate').props.onLoad();r.render();
++  const stages=r.find('AnimatedView').filter(n=>n.props.testID?.startsWith('story-preview-stage-'));
++  assert.deepEqual(stages.map(n=>n.props.testID),['story-preview-stage-c']);
++});
++test('gallery camera visit preserves both the instant selection and scroll anchor', () => {
++  const r=picker();
++  r.button('Video').onPress();r.render();
++  r.lists[0].onScroll({nativeEvent:{contentOffset:{y:640}}});
++  r.button('Kamerayı aç').onPress();r.setActive(false);r.render();
++  r.lists[0].onScroll({nativeEvent:{contentOffset:{y:0}}});
++  r.setActive(true);r.render();r.lists[0].onLayout();
++  assert.ok(r.button('Video, 1. seçili'));
++  assert.equal(r.find('Preview')[0].props.asset.id,'b');
++  assert.deepEqual(r.scrollCalls.at(-1),{offset:640,animated:false});
++});
++test('pending replacement pauses the old video and returning to it preserves readiness', async () => {
++  const r=picker(390,10,{realPreview:true});
++  const resolve=r.mediaApi.resolve;
++  r.mediaApi.resolve=async(asset,...args)=>({...await resolve(asset,...args),type:asset.mediaType==='video'?'video':'image'});
++  r.button('Video').onPress();r.render();
++  await new Promise(done=>setImmediate(done));r.render();
++  assert.ok(r.videoPlayer.playCalls>0);
++  r.button('Fotoğraf').onPress();r.render();
++  assert.ok(r.videoPlayer.pauseCalls>0);
++  assert.equal(r.button('Düzenle').disabled,true);
++  r.button('Video').onPress();r.render();
++  assert.equal(r.button('Düzenle').disabled,false);
++  assert.equal(r.find('Image').filter(n=>n.props.testID==='story-preview-candidate').length,0);
++});
++test('reduce-motion preference removes preview animation duration', async () => {
++  const r=picker(390,10,{realPreview:true,reduceMotion:true});
++  r.button('Fotoğraf').onPress();r.render();
++  await new Promise(done=>setImmediate(done));r.render();
++  assert.equal(r.animations.at(-1).duration,0);
++});
++test('real multi preview remains a modal and never changes selection order', async () => {
++  const r=picker(390,10,{realPreview:true});
++  r.button('Çoklu seçim').onPress();r.render();
++  r.button('Video').onPress();r.render();
++  r.button('Fotoğraf').onPress();r.render();
++  r.button('Video, 1. seçili').onLongPress();r.render();
++  assert.equal(r.find('Modal').length,1);
++  assert.deepEqual(r.lists.find(l=>l.horizontal).data.map(a=>a.id),['b','a']);
++  r.button('Önizlemeyi kapat').onPress();r.render();
++  assert.deepEqual(r.lists.find(l=>l.horizontal).data.map(a=>a.id),['b','a']);
++});
+--- before/tests/story-preview-transition.test.mjs
++++ after/tests/story-preview-transition.test.mjs
+@@ -0,0 +1,16 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { galleryCellOrigin, previewTransform } from '../modules/stories/media-picker/previewTransition.js';
++test('native touch coordinates locate a 4:5 cell without asynchronous measurements', () => {
++  assert.deepEqual(galleryCellOrigin({nativeEvent:{pageX:210,pageY:600,locationX:10,locationY:30}},100),{x:200,y:570,width:100,height:125});
++  assert.equal(galleryCellOrigin(undefined,100),null);
++});
++test('origin-aware preview animation remains bounded for far-away scrolled cells', () => {
++  const target={x:0,y:100,width:390,height:300};
++  const left=previewTransform({x:0,y:600,width:128,height:160},target);
++  const right=previewTransform({x:260,y:600,width:128,height:160},target);
++  assert.ok(left.x<0 && right.x>0);
++  assert.ok(left.scale>=0.4 && left.scale<1);
++  assert.equal(left.y,75);
++  assert.ok(previewTransform(null,null).scale>0);
++});

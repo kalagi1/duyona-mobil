@@ -1,0 +1,34 @@
+{
+  "scope": "Node.js metadata pagination with mocked native API; excludes native IO, thumbnails, device memory and scroll FPS",
+  "samples": 7,
+  "warmupRuns": 1,
+  "results": [
+    {
+      "assets": 1000,
+      "requests": 17,
+      "maxBatch": 60,
+      "firstPageMedianMs": 0.027,
+      "fullTraversalMedianMs": 0.589,
+      "appendP95MedianMs": 0.169,
+      "serializedMetadataKiB": 168.8
+    },
+    {
+      "assets": 5000,
+      "requests": 84,
+      "maxBatch": 60,
+      "firstPageMedianMs": 0.021,
+      "fullTraversalMedianMs": 2.674,
+      "appendP95MedianMs": 0.035,
+      "serializedMetadataKiB": 861.1
+    },
+    {
+      "assets": 10000,
+      "requests": 167,
+      "maxBatch": 60,
+      "firstPageMedianMs": 0.029,
+      "fullTraversalMedianMs": 4.757,
+      "appendP95MedianMs": 0.031,
+      "serializedMetadataKiB": 1726.6
+    }
+  ]
+}

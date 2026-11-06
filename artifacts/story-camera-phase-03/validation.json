@@ -1,0 +1,78 @@
+{
+  "scope": "Story camera UI only; existing camera session, permissions, recording, review and gallery integration preserved",
+  "changedFiles": [
+    "modules/stories/camera/StoryCameraScreen.jsx",
+    "modules/stories/camera/cameraUi.js",
+    "modules/stories/camera/useStoryCameraGestures.js",
+    "tests/helpers/story-camera-render.cjs",
+    "tests/story-camera-render.test.cjs",
+    "tests/story-camera-ui.test.mjs"
+  ],
+  "addedPackages": [],
+  "verified": {
+    "cameraTests": 44,
+    "totalStoryTests": 212,
+    "passed": 212,
+    "failed": 0,
+    "lintErrors": 0,
+    "lintWarnings": 0,
+    "iosMetro": "passed",
+    "androidMetro": "passed",
+    "protectedFiles": [
+      {
+        "file": "modules/stories/camera/cameraSession.js",
+        "unchanged": true
+      },
+      {
+        "file": "modules/stories/camera/useStoryCamera.js",
+        "unchanged": true
+      },
+      {
+        "file": "modules/stories/camera/StoryCameraReview.jsx",
+        "unchanged": true
+      },
+      {
+        "file": "modules/stories/camera/useStoryCameraThumbnail.js",
+        "unchanged": true
+      },
+      {
+        "file": "modules/stories/StoryCreateScreen.jsx",
+        "unchanged": true
+      },
+      {
+        "file": "modules/stories/components/StoryGallery.jsx",
+        "unchanged": true
+      }
+    ]
+  },
+  "functionalCoverage": [
+    "Full-bleed 9:16 cover geometry and safe areas",
+    "44-point controls and balanced shutter",
+    "Photo and video mode taps/swipes",
+    "Pinch zoom and reset using the original session",
+    "Front flash hidden; rear flash and torch preserved",
+    "Press, record, lens, mode and gallery Reanimated transitions",
+    "Hold cancellation and pointer reentry cannot take a photo",
+    "Single navigation callback on rapid gallery/close taps",
+    "Provided authorized gallery thumbnail and empty fallback",
+    "Existing real URI review, confirm, retake and 60-second recording tests"
+  ],
+  "automationLimits": "Native camera, playback, gestures and animation scheduler are mocked in component tests. Geometry and event logic are tested; Metro validates the platform module graph.",
+  "physicalDevice": {
+    "tested": false,
+    "unverified": [
+      "Camera sensors",
+      "Hardware flash/torch",
+      "Native pinch handling and hardware zoom range",
+      "Microphone audio",
+      "Gesture/animation smoothness and recording FPS"
+    ]
+  },
+  "simulator": {
+    "tested": false
+  },
+  "references": [
+    "https://docs.swmansion.com/react-native-reanimated/docs/core/useAnimatedStyle/",
+    "https://docs.swmansion.com/react-native-gesture-handler/docs/gestures/pinch-gesture/"
+  ]
+}

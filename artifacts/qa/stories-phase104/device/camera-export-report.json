@@ -1,0 +1,26 @@
+{
+  "photo": {
+    "elapsedMs": 269,
+    "width": 1080,
+    "bytes": 38051,
+    "durationMs": null,
+    "uri": "file:///var/mobile/Containers/Data/Application/5A9CFE5E-404A-4155-A26A-7BC15F9419E8/Documents/duyona-stories-v1/exports/CCF18BBB-C7AA-4706-9326-E62238108CA8.jpg",
+    "height": 1920,
+    "mime": "image/jpeg"
+  },
+  "video": {
+    "elapsedMs": 960,
+    "audioStartMs": 0,
+    "height": 1920,
+    "audioCodec": "aac",
+    "width": 1080,
+    "hasAudio": true,
+    "mime": "video/mp4",
+    "frameRate": 30,
+    "videoStartMs": 0,
+    "durationMs": 1765.0113378684807,
+    "uri": "file:///var/mobile/Containers/Data/Application/5A9CFE5E-404A-4155-A26A-7BC15F9419E8/Documents/duyona-stories-v1/exports/9962DB88-0B58-4E27-8484-F9996B1B6A4F.mp4",
+    "bytes": 27580,
+    "codec": "h264"
+  }
+}

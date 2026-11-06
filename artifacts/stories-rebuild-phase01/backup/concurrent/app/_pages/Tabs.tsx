@@ -1,0 +1,300 @@
+import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  BottomTabBarProps,
+  createBottomTabNavigator,
+} from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Image,
+  StatusBar,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import {
+  SafeAreaView,
+} from "react-native-safe-area-context";
+import DiscoverScreen from "../discover/index";
+import ProfileScreen from "../components/ProfileScreen";
+import { useQuery } from "@tanstack/react-query";
+import { profileQueryOptions } from "../src/services/queryOptions";
+import { resolveMediaUrl } from "../src/lib/mediaUrl";
+import MessagesListScreen from "../messages/index";
+import CallRooms from "../components/Rooms";
+import GlobalCreateButton from "../components/GlobalCreateButton";
+import HomeTasksScreen from "../home/index";
+import { FloatingPillNav } from "../components/FloatingPillNav";
+import ProfileTabAvatar from "../components/ProfileTabAvatar";
+
+function resolveProfilePhotoUrl(profile: any): string | null {
+  return resolveMediaUrl(profile?.profile_image || profile?.avatar_url);
+}
+
+const Tab = createBottomTabNavigator();
+const ACTIVE_TAB = "#000000";
+const INACTIVE_TAB = "#8B909A";
+// Gölge Sohbet ve Terapi Merkezi sekmeleri üründen kaldırıldı; bileşenleri
+// artık import edilmiyor (bundle'da yok).
+const TAB_ORDER = ["Grid", "Discover", "Compass", "Messages", "Profile"] as const;
+const SWIPE_DISTANCE = 70;
+
+function SwipeableTabScreen({
+  routeName,
+  children,
+}: {
+  routeName: (typeof TAB_ORDER)[number];
+  children: React.ReactNode;
+}) {
+  const navigation = useNavigation<any>();
+
+  const gesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activeOffsetX([-24, 24])
+        .failOffsetY([-18, 18])
+        .onEnd(({ translationX, velocityX }) => {
+          const currentIndex = TAB_ORDER.indexOf(routeName);
+          if (currentIndex < 0) {
+            return;
+          }
+
+          const shouldGoPrevious =
+            translationX > SWIPE_DISTANCE || velocityX > 700;
+          const shouldGoNext =
+            translationX < -SWIPE_DISTANCE || velocityX < -700;
+
+          if (shouldGoPrevious && currentIndex > 0) {
+            navigation.navigate(TAB_ORDER[currentIndex - 1]);
+            return;
+          }
+
+          if (shouldGoNext && currentIndex < TAB_ORDER.length - 1) {
+            navigation.navigate(TAB_ORDER[currentIndex + 1]);
+          }
+        }),
+    [navigation, routeName],
+  );
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View style={styles.swipeScreen}>{children}</View>
+    </GestureDetector>
+  );
+}
+
+function NavVisual({
+  routeName,
+  focused,
+  tintOverride,
+  iconSize = 28,
+  photoUri,
+  profilePending = false,
+}: {
+  routeName: string;
+  focused: boolean;
+  tintOverride?: string;
+  iconSize?: number;
+  photoUri?: string | null;
+  profilePending?: boolean;
+}) {
+  const tintColor = tintOverride || (focused ? ACTIVE_TAB : INACTIVE_TAB);
+
+  if (routeName === "Profile") {
+    return (
+      <ProfileTabAvatar uri={photoUri} pending={profilePending} size={iconSize} color={tintColor} />
+    );
+  }
+  const iconName = ({ Grid: "home", Discover: "search-outline", Profile: "person", Messages: "paper-plane-outline" } as const)[routeName as "Grid" | "Discover" | "Profile" | "Messages"] || "people";
+
+  if (routeName === "Compass") {
+    return (
+      <Image
+        source={require("../../assets/images/icon-grup.png")}
+        style={{ width: iconSize, height: iconSize, tintColor }}
+        resizeMode="contain"
+      />
+    );
+  }
+
+  return <Ionicons name={iconName} size={iconSize} color={tintColor} />;
+}
+
+const TAB_LABELS: Record<string, string> = {
+  Grid: "Ana Sayfa",
+  Compass: "Grup Sohbet",
+  Discover: "Keşfet",
+  Profile: "Profil",
+  Messages: "Mesaj",
+};
+
+function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const { data: profile, isPending, isError } = useQuery(profileQueryOptions());
+  const [storedProfile, setStoredProfile] = useState<any>(null);
+  const [storageReady, setStorageReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem("user")
+      .then((raw) => {
+        const saved = raw ? JSON.parse(raw) : null;
+        if (active) setStoredProfile(saved);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStorageReady(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const resolvedProfile = profile === undefined ? storedProfile : profile;
+  const photoUri = resolveProfilePhotoUrl(resolvedProfile);
+  const profilePending = !resolvedProfile && (!storageReady || (isPending && !isError));
+  const currentRoute = state.routes[state.index];
+  const currentOptions = descriptors[currentRoute.key]?.options;
+  const tabBarStyle = currentOptions?.tabBarStyle;
+
+  if (
+    tabBarStyle &&
+    !Array.isArray(tabBarStyle) &&
+    tabBarStyle.display === "none"
+  ) {
+    return null;
+  }
+
+  const tabs = state.routes.map((route) => ({
+    key: route.key,
+    label: TAB_LABELS[route.name] || route.name,
+    renderIcon: ({ color, size }: { active: boolean; color: string; size: number }) => (
+      <NavVisual routeName={route.name} focused={false} tintOverride={color} iconSize={size} photoUri={photoUri} profilePending={profilePending} />
+    ),
+  }));
+
+  const activeKey = state.routes[state.index]?.key;
+
+  return (
+    <FloatingPillNav
+      tabs={tabs}
+      labelMaxWidth={0}
+      activeKey={activeKey}
+      onTabPress={(key) => {
+        const route = state.routes.find((r) => r.key === key);
+        if (!route) return;
+        const index = state.routes.indexOf(route);
+        const isFocused = state.index === index;
+        const event = navigation.emit({
+          type: "tabPress",
+          target: route.key,
+          canPreventDefault: true,
+        });
+
+        if (!isFocused && !event.defaultPrevented) {
+          navigation.navigate(route.name, route.params);
+        }
+      }}
+    />
+  );
+}
+
+export default function Tabs() {
+  const [activeRouteName, setActiveRouteName] = useState("Grid");
+  const rootBg = "#FFFFFF";
+  const isProfile = activeRouteName === "Profile";
+
+  return (
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: rootBg }}
+      edges={["Grid", "Compass"].includes(activeRouteName) ? ["top", "left", "right"] : ["left", "right"]}
+    >
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor={isProfile ? "transparent" : rootBg}
+        translucent={isProfile}
+        animated
+      />
+
+      <Tab.Navigator
+        tabBar={(props) => <CustomTabBar {...props} />}
+        screenListeners={{
+          state: (event) => {
+            const nextRoute =
+              event?.data?.state?.routes?.[event?.data?.state?.index]?.name;
+            if (nextRoute) {
+              setActiveRouteName(nextRoute);
+            }
+          },
+        }}
+        screenOptions={{
+          headerShown: false,
+          tabBarHideOnKeyboard: true,
+        }}
+      >
+        <Tab.Screen name="Grid">
+          {() => (
+            <SwipeableTabScreen routeName="Grid">
+              <HomeTasksScreen />
+            </SwipeableTabScreen>
+          )}
+        </Tab.Screen>
+        <Tab.Screen name="Discover">{() => <DiscoverScreen embedded />}</Tab.Screen>
+        <Tab.Screen name="Compass">
+          {() => (
+            <SwipeableTabScreen routeName="Compass">
+              <CallRooms embedded />
+            </SwipeableTabScreen>
+          )}
+        </Tab.Screen>
+        <Tab.Screen name="Messages">{() => <MessagesListScreen embedded />}</Tab.Screen>
+        <Tab.Screen name="Profile">{() => <ProfileScreen forceOwnProfile />}</Tab.Screen>
+      </Tab.Navigator>
+      {["Grid", "Profile"].includes(activeRouteName) && <GlobalCreateButton hasBottomBar />}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabBarShell: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: "visible",
+  },
+  bottomNav: {
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
+    marginHorizontal: 0,
+    borderRadius: 0,
+    paddingTop: 5,
+    paddingBottom: 4,
+    paddingHorizontal: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#ECEEF2",
+    overflow: "visible",
+  },
+  swipeScreen: {
+    flex: 1,
+  },
+  navItem: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 3,
+    minHeight: 40,
+  },
+  navDot: {
+    display: "none",
+  },
+  iconCenterBox: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  customTabIcon: {
+    width: 28,
+    height: 28,
+  },
+});

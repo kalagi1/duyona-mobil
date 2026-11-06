@@ -1,0 +1,32 @@
+{
+  "storyTests": {
+    "passed": 174,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cameraTests": {
+    "passed": 33,
+    "failed": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "bundles": {
+    "ios": {
+      "status": "passed",
+      "details": [
+        "iOS Bundled 27668ms node_modules/expo-router/entry.js (2926 modules)"
+      ]
+    },
+    "android": {
+      "status": "passed",
+      "details": [
+        "Android Bundled 28080ms node_modules/expo-router/entry.js (3019 modules)"
+      ]
+    }
+  },
+  "nativeCameraConfiguration": "unchanged",
+  "physicalDeviceVisualTest": "not performed",
+  "physicalDeviceAnimationPerformance": "not measured"
+}

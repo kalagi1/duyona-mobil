@@ -1,0 +1,50 @@
+DUYONA STORY – REFERANS GÖRSELE GÖRE EDİTÖR DÜZENİ
+2 Kasım 2026
+
+Değişen dosyalar
+modules/stories/editor/StoryEditorScreen.jsx
+modules/stories/StoryCreateScreen.jsx (mevcut paylaşım ekranına bağlantı)
+tests/helpers/story-editor-render.cjs
+tests/story-editor-render.test.cjs
+
+Davranış
+Medya alanı büyütüldü; üst kontroller medya üzerinde overlay oldu.
+Sağdaki dikey sütunda metin, sticker, medya/kırpma, çizim, çıktı hazırlama,
+diğer/katmanlar; videoda ayrıca ses ve kırpma/kapak araçları bulunur.
+Geri al/ileri al ve taslak kaydetme korunur. Araçlar dar ekranlarda kaydırılır.
+Açıklama mevcut document.caption alanına kaydedilir; her medya kendi
+metnini korur. Klavye için mevcut KeyboardAvoidingView kullanılır.
+Alt tarafta Hikâyen, Yakın arkadaşlar ve ilerleme oku vardır. Bu düğmeler
+hedef kitleyi seçip mevcut paylaşım onay ekranını açar; kendiliğinden yükleme
+yapmaz. Yükleme düğmesi mevcut onay ekranında kalır.
+Tek medyada thumbnail şeridi kaldırıldı; medya ekleme Diğer içinden yapılır.
+Çoklu medyada mevcut sıra, geçmiş, thumbnail geçişleri ve medya ekleme korunur.
+Video zaman çizgisi/kırpma ayrıntıları istenince açılır.
+
+Referansın uyarlanması
+Instagram ekranının davranışı mevcut Duyona araçlarına uyarlandı.
+Müzik kataloğu, reklam ortaklığı veya cihaz galerisine indirme altyapısı
+bulunmadığından işlevsiz butonlar eklenmedi. Çıktı hazırla mevcut export
+inceleme akışını açar; bu bir cihaz galerisine indirme butonu değildir.
+Avatar verisi bağlanmadığından Hikâyen düğmesinde nötr profil ikonu kullanılır.
+1080x1920 sahne koordinatları ve export modeli korunur; medya veya katmanlar
+referansı taklit etmek için otomatik kırpılmaz. Kamera ve Viewer değiştirilmedi.
+
+Kontroller
+Tüm Story testleri: 177 geçti, 0 başarısız, 0 atlandı.
+Yeni testler: hedef kitle/share callback'i, yükleme başlatılmaması,
+modal açıkken paylaşımın engellenmesi, açıklamanın medya başına korunması,
+tekli/çoklu medya alanı ve küçük/büyük ekranlarda araç/aksiyon boyutları.
+Mevcut metin, sticker, çizim, gesture, katman, video, trim, cover ve export
+testleri korundu. Native API sınırları testlerde mock'tur.
+ESLint: değişen dört dosyada 0 hata, 0 uyarı.
+
+Gerçek cihazda görsel test yapılmadı. Referansla piksel düzeyinde karşılaştırma,
+klavye açıldığında yerleşim, uzun açıklama, sürükleme ile sağ araçların çakışması,
+çentikli/yatay cihazlar ve gerçek paylaşımın uçtan uca davranışı cihazda
+ayrıca doğrulanmalıdır. Bu çalışma sırasında paylaşım/yükleme yapılmadı.
+
+Son sürüm doğrulaması: 14 editör render testi geçti; lint temiz.
+ios: production Metro/Hermes bundle BAŞARILI. iOS Bundled 23440ms node_modules/expo-router/entry.js (2926 modules)
+android: production Metro/Hermes bundle BAŞARILI. Android Bundled 23976ms node_modules/expo-router/entry.js (3019 modules)
+Native IPA/APK üretimi veya cihaz üzerinde görsel doğrulama yapılmadı.

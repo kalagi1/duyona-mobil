@@ -1,0 +1,418 @@
+{
+  "phase": "Duyona Stories 04B",
+  "date": "2026-11-02",
+  "crossPlatformDeviceValidationComplete": false,
+  "implementation": {
+    "ios": "Local Expo SDK 57 module: AVMutableComposition inserts the actual shared A/V time range at zero; AVAssetReader streams decoded frames; Core Image composites background/cropped/transformed video and shared-renderer PNG layers; AVAssetWriter writes H.264/AAC MP4. Native frame generator reads cover from the finished composited MP4.",
+    "android": "Local Expo SDK 57 module: Media3 Transformer 1.9.0, matching installed expo-video, with actual ClippingConfiguration and custom BaseGlShaderProgram effect. Trim optimization/edit-list trimming explicitly disabled; portrait encoding enabled; max 4 encoder frames. Transparent PNG underlay/overlay, inverse frame transform/crop, GPU approximate Gaussian background and linear-light alpha compositing. MediaMetadataRetriever generates cover from the completed MP4.",
+    "sharedScene": "VideoOverlayScene uses existing LayerContent and StaticLayerFrame with bundled font readiness and layout gates. Layers are split below/above the media in existing scene order; hidden overlays are omitted.",
+    "dependencies": {
+      "newNpmPackages": [],
+      "newIOSLibraries": [],
+      "newAndroidArtifacts": [
+        "androidx.media3:media3-transformer:1.9.0",
+        "androidx.media3:media3-effect:1.9.0"
+      ],
+      "reason": "Installed expo-video provides playback and native thumbnails, not a scene/video encoder. Android editing artifacts use the same Media3 version already used by expo-video.",
+      "alternatives": "A preview-only trim cannot produce a cut file; a bundled general-purpose transcoder would add substantially more packaging/licensing/maintenance surface than platform AVFoundation/Media3."
+    }
+  },
+  "operations": [
+    "real cut file, authoritative source duration and validated range",
+    "source remains unchanged; durable source copy and originalUri audit retained",
+    "source display transform, crop/fit, pan, scale, editor rotation and canvas ratio",
+    "blurred background",
+    "shared-renderer text/emoji/sticker/date/time/location/mention/Duyona/drawing textures",
+    "media-relative z-order and visibility",
+    "mute removes real audio track; absent audio does not synthesize a track",
+    "cover extracted at the selected relative time from the rendered MP4",
+    "ordered mixed photo/video results; per-item failure isolation; durable files validated before metadata commit",
+    "native progress from timestamps/Transformer; UI count advances after persistence",
+    "cancel, native background/destroy cancellation, probe timeout, native encoding watchdog, scoped cleanup and rollback"
+  ],
+  "output": {
+    "container": "MP4",
+    "videoCodec": "H.264",
+    "audioCodec": "AAC when audio retained; no track if muted/absent",
+    "defaultResolution": [
+      1080,
+      1920
+    ],
+    "otherRatios": "Uses document.canvas; even output dimensions and <=4,194,304 pixels. Media crop remains existing crop; no forced 9:16 replacement.",
+    "fps": "Preserves source timestamps/cadence; source nominal FPS informs encoder/bitrate. Unknown native FPS falls back to 30 for planning.",
+    "bitrate": "Target clamp(width*height*fps*0.13, 2,000,000, 16,000,000) bits/s; actual encoded bitrate may be lower.",
+    "audioIOS": "Mono/stereo AAC, <=48 kHz; multichannel is downmixed to stereo.",
+    "limits": [
+      "Source <=4096 pixels per side and <=4096*2160 pixels",
+      "Source <=120 FPS",
+      "HDR is rejected explicitly; SDR output only",
+      "Device encoder/decoder must support requested portrait H.264 size; no silent resolution fallback"
+    ]
+  },
+  "integration": {
+    "model": "videoExport follows photoExport artifact/result conventions, with uri, coverUri, sourceUri, originalUri on media, sourceDurationMs, trimStartMs, trimEndMs, durationMs, fps, codec/audioCodec, requested/actual bitrate where available, signature and exportId.",
+    "draftCommit": "Copy MP4 and cover to unique owned paths, revalidate both before storage commit; rollback newly created export paths on failure; prior generated output retained until successful commit.",
+    "nextAction": "useStoryExport/mixed manager processes input media order serially. Callback contains ordered exports plus compatible photoExports/videoExports arrays. Rebase owned source/cover URI without adding undo entry; edits invalidate derived exports.",
+    "newNativeBuildRequired": true,
+    "expoGoSupported": false,
+    "commandsAfterNativeToolingIsReady": [
+      "npx expo run:ios",
+      "npx expo run:android"
+    ],
+    "backendOrPublishingAdded": false
+  },
+  "files": {
+    "created": [
+      "modules/duyona-story-video/android/build.gradle",
+      "modules/duyona-story-video/android/src/main/AndroidManifest.xml",
+      "modules/duyona-story-video/android/src/main/java/expo/modules/duyonastoryvideo/DuyonaStoryVideoModule.kt",
+      "modules/duyona-story-video/android/src/main/java/expo/modules/duyonastoryvideo/StorySceneEffect.kt",
+      "modules/duyona-story-video/expo-module.config.json",
+      "modules/duyona-story-video/ios/DuyonaStoryVideo.podspec",
+      "modules/duyona-story-video/ios/DuyonaStoryVideoModule.swift",
+      "modules/duyona-story-video/ios/StoryVideoEngine.swift",
+      "modules/duyona-story-video/package.json",
+      "modules/stories/export/video/VideoExportPreview.jsx",
+      "modules/stories/export/video/VideoOverlayHost.jsx",
+      "modules/stories/export/video/adapter.js",
+      "modules/stories/export/video/manager.js",
+      "modules/stories/export/video/nativeDriver.js",
+      "modules/stories/export/video/service.js",
+      "modules/stories/export/video/validateVideo.js",
+      "modules/stories/export/mixedManager.js",
+      "modules/stories/export/useStoryExport.js",
+      "tests/story-video-export.test.mjs",
+      "tests/story-video-export-render.test.cjs",
+      "tests/native/StoryVideoCheck.swift",
+      "scripts/test-story-video-native.py",
+      "scripts/check-story-video-ios.py"
+    ],
+    "modified": [
+      "modules/stories/StoryCreateScreen.jsx",
+      "modules/stories/core/document.js",
+      "modules/stories/storage/createDraftRepository.js",
+      "modules/stories/storage/drafts.js",
+      "modules/stories/export/manager.js",
+      "modules/stories/export/PhotoExportProgress.jsx",
+      "tests/helpers/story-editor-render.cjs"
+    ]
+  },
+  "validation": {
+    "javascript": {
+      "command": "node --test tests/story-*.test.*",
+      "tests": 177,
+      "passed": 177,
+      "failed": 0,
+      "phase04BTestsAdded": 20,
+      "nativeMocks": true,
+      "scope": "18 model/manager/storage tests plus 2 actual JSX tests with mocked Expo/native capture boundaries; other existing Story tests run as regressions. The 20 phase tests do not prove Android/iOS native execution."
+    },
+    "realNative": {
+      "platform": "macOS using the exact shared Swift AVFoundation engine, not iOS device or simulator execution",
+      "command": "python3 scripts/test-story-video-native.py --artifacts artifacts/story-video-export-phase-04b/native-proof",
+      "passedScenarios": 14,
+      "nativeMocks": false,
+      "fixture": "Generated H.264/AAC testsrc2 with explicit BT.709 tags; synthetic transparent green overlay PNG, not a device-captured text/sticker texture.",
+      "checks": [
+        "1.0–2.2 second real cut and 36 output frames",
+        "H.264/AAC codecs, 1080x1920, 30 FPS and actual stream start/duration",
+        "burned-in overlay and independently scaled/cropped first-frame comparison",
+        "selected cover compared against independently decoded output frame",
+        "real mute and no-audio source",
+        "crop/rotation/blur output generation",
+        "rotated source metadata compared against independently rotated reference frame",
+        "non-frame-aligned and invalid cover times",
+        "hidden foreground pixels",
+        "bad range, corrupt input and unsupported FFV1/Matroska rejection",
+        "before/during cancellation and timeout leave no output/cover",
+        "source SHA-256 unchanged",
+        "real timestamp-based progress samples monotonic and ending at 1.0"
+      ],
+      "limits": "Not a full codec matrix or mobile hardware benchmark. Full edit-layer pixel equivalence from real device capture remains unverified."
+    },
+    "lint": {
+      "scope": "modules/stories plus changed/new JS tests and helper",
+      "errors": 0,
+      "warnings": 0,
+      "files": 59
+    },
+    "iosNativeModule": {
+      "command": "python3 scripts/check-story-video-ios.py",
+      "sdkTarget": "iOS 16.4 arm64 simulator",
+      "result": "Object compilation passed against installed ExpoModulesCore/ExpoModulesJSI SDK 57 xcframeworks",
+      "exitCode": 0,
+      "compilerWarnings": 6,
+      "warningOrigin": "Existing ExpoModulesCore Objective-C headers: nullability/protocol forward declarations. No new Swift engine warning.",
+      "fullApplicationLinkedOrSigned": false,
+      "simulatorExecuted": false
+    },
+    "androidNative": {
+      "compiled": false,
+      "reason": "No Android SDK/platforms, Gradle or Kotlin compiler available in this workspace environment. No APK build or shader/device execution claimed."
+    },
+    "metro": {
+      "entry": "modules/stories/StoryCreateScreen.bundle",
+      "ios": 200,
+      "android": 200,
+      "limits": "JavaScript bundling is not a native build."
+    },
+    "autolinking": {
+      "apple": {
+        "packageName": "duyona-story-video",
+        "pods": [
+          {
+            "podName": "DuyonaStoryVideo",
+            "podspecDir": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/duyona-story-video/ios"
+          }
+        ],
+        "swiftModuleNames": [
+          "DuyonaStoryVideo"
+        ],
+        "modules": [
+          {
+            "name": null,
+            "class": "DuyonaStoryVideoModule"
+          }
+        ],
+        "appDelegateSubscribers": [],
+        "reactDelegateHandlers": [],
+        "debugOnly": false,
+        "packageVersion": "1.0.0"
+      },
+      "android": {
+        "packageName": "duyona-story-video",
+        "projects": [
+          {
+            "name": "duyona-story-video",
+            "sourceDir": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/duyona-story-video/android",
+            "modules": [
+              {
+                "classifier": "expo.modules.duyonastoryvideo.DuyonaStoryVideoModule",
+                "name": null
+              }
+            ],
+            "services": [],
+            "packages": []
+          }
+        ],
+        "packageVersion": "1.0.0"
+      }
+    },
+    "podspec": "pod ipc spec parsed successfully; pod install/full app relink not executed",
+    "physicalDevices": {
+      "ios": "Not executed",
+      "android": "Not executed"
+    }
+  },
+  "proof": {
+    "cover-reference.png": {
+      "path": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/artifacts/story-video-export-phase-04b/native-proof/cover-reference.png",
+      "bytes": 210913,
+      "sha256": "035dc2dc0dbf5b156e21f1865cce7f53dcb4b1d936103f3dbaa70e030680285e"
+    },
+    "source.mp4": {
+      "path": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/artifacts/story-video-export-phase-04b/native-proof/source.mp4",
+      "bytes": 195549,
+      "sha256": "a9c61ac7082f025f5768389ea4291de8c3e8dfc1e0b01ca6f75d20b0e3704466"
+    },
+    "trim-audio-overlay.mp4": {
+      "path": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/artifacts/story-video-export-phase-04b/native-proof/trim-audio-overlay.mp4",
+      "bytes": 342729,
+      "sha256": "b58f0ae2ab6a89098665c27315f1a4860aac95843a96344b9769602ed4dab16b"
+    },
+    "reference.png": {
+      "path": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/artifacts/story-video-export-phase-04b/native-proof/reference.png",
+      "bytes": 285836,
+      "sha256": "30f7745823217d46f63720dd1ddf54ee6782ee9fa5d8a4b595b74a8880bc3691"
+    },
+    "trim-audio-overlay.jpg": {
+      "path": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/artifacts/story-video-export-phase-04b/native-proof/trim-audio-overlay.jpg",
+      "bytes": 110415,
+      "sha256": "14db876a1362ec0e624e487186b106d49faebf5be94113265561d989adb1f355"
+    },
+    "first.png": {
+      "path": "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/artifacts/story-video-export-phase-04b/native-proof/first.png",
+      "bytes": 186383,
+      "sha256": "a04d17b6f95c9decfc3a8605b57c27c78467cde90f25537f6a3c2176057350d6"
+    }
+  },
+  "performance": {
+    "realMacSample": {
+      "scenario": "trim-audio-overlay",
+      "passed": true,
+      "metadata": {
+        "audioCodec": "aac",
+        "bitrate": 2172220,
+        "codec": "avc1",
+        "coverTimeMs": 400,
+        "coverUri": "file:///var/folders/d1/17j4_97568q_8q860nstf8s40000gn/T/duyona-video-native-jqs2d3co/trim-audio-overlay.jpg",
+        "durationMs": 1200,
+        "fileSize": 342729,
+        "fps": 30.000001907348633,
+        "hasAudio": true,
+        "hdr": false,
+        "height": 1920,
+        "mimeType": "video/mp4",
+        "requestedBitrate": 8000000,
+        "uri": "file:///var/folders/d1/17j4_97568q_8q860nstf8s40000gn/T/duyona-video-native-jqs2d3co/trim-audio-overlay.mp4",
+        "width": 1080
+      },
+      "elapsedSeconds": 1.0761554589989828,
+      "nativeProgressSamples": 37,
+      "pixelMeanAbsoluteError": [
+        3.554850755360624,
+        1.4008315058479532,
+        3.4410057261208578
+      ],
+      "coverMeanAbsoluteError": [
+        1.649717399691358,
+        1.063022762345679,
+        1.253410011574074
+      ],
+      "independentStreams": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+          "profile": "High",
+          "codec_type": "video",
+          "codec_tag_string": "avc1",
+          "codec_tag": "0x31637661",
+          "width": 1080,
+          "height": 1920,
+          "coded_width": 1080,
+          "coded_height": 1920,
+          "has_b_frames": 2,
+          "pix_fmt": "yuv420p",
+          "level": 40,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_transfer": "bt709",
+          "color_primaries": "bt709",
+          "chroma_location": "left",
+          "field_order": "progressive",
+          "refs": 1,
+          "is_avc": "true",
+          "nal_length_size": "4",
+          "id": "0x1",
+          "r_frame_rate": "30/1",
+          "avg_frame_rate": "30/1",
+          "time_base": "1/600",
+          "start_pts": 0,
+          "start_time": "0.000000",
+          "duration_ts": 720,
+          "duration": "1.200000",
+          "bit_rate": "2172220",
+          "bits_per_raw_sample": "8",
+          "nb_frames": "36",
+          "extradata_size": 36,
+          "disposition": {
+            "default": 1,
+            "dub": 0,
+            "original": 0,
+            "comment": 0,
+            "lyrics": 0,
+            "karaoke": 0,
+            "forced": 0,
+            "hearing_impaired": 0,
+            "visual_impaired": 0,
+            "clean_effects": 0,
+            "attached_pic": 0,
+            "timed_thumbnails": 0,
+            "non_diegetic": 0,
+            "captions": 0,
+            "descriptions": 0,
+            "metadata": 0,
+            "dependent": 0,
+            "still_image": 0,
+            "multilayer": 0
+          },
+          "tags": {
+            "creation_time": "2026-11-02T11:13:15.000000Z",
+            "language": "und",
+            "handler_name": "Core Media Video",
+            "vendor_id": "[0][0][0][0]"
+          }
+        },
+        {
+          "index": 1,
+          "codec_name": "aac",
+          "codec_long_name": "AAC (Advanced Audio Coding)",
+          "profile": "LC",
+          "codec_type": "audio",
+          "codec_tag_string": "mp4a",
+          "codec_tag": "0x6134706d",
+          "sample_fmt": "fltp",
+          "sample_rate": "48000",
+          "channels": 1,
+          "channel_layout": "mono",
+          "bits_per_sample": 0,
+          "initial_padding": 0,
+          "id": "0x2",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "time_base": "1/48000",
+          "start_pts": 0,
+          "start_time": "0.000000",
+          "duration_ts": 57600,
+          "duration": "1.200000",
+          "bit_rate": "94296",
+          "nb_frames": "59",
+          "extradata_size": 2,
+          "disposition": {
+            "default": 1,
+            "dub": 0,
+            "original": 0,
+            "comment": 0,
+            "lyrics": 0,
+            "karaoke": 0,
+            "forced": 0,
+            "hearing_impaired": 0,
+            "visual_impaired": 0,
+            "clean_effects": 0,
+            "attached_pic": 0,
+            "timed_thumbnails": 0,
+            "non_diegetic": 0,
+            "captions": 0,
+            "descriptions": 0,
+            "metadata": 0,
+            "dependent": 0,
+            "still_image": 0,
+            "multilayer": 0
+          },
+          "tags": {
+            "creation_time": "2026-11-02T11:13:15.000000Z",
+            "language": "und",
+            "handler_name": "Core Media Audio",
+            "vendor_id": "[0][0][0][0]"
+          }
+        }
+      ]
+    },
+    "peakDeviceMemoryMeasured": false,
+    "controls": [
+      "Streaming native reader/encoder; no JS frame or base64 video arrays",
+      "Serial mixed-media jobs",
+      "Media3 output texture pool capacity 1 and max 4 encoder frames",
+      "Source 4K/FPS and output 4 MP limits",
+      "Core Image reusable context, cacheIntermediates false and per-frame autorelease pool",
+      "Native image/capture release and owned temporary-file cleanup",
+      "Source-copy plus two estimated output sizes and 32MiB disk-space preflight",
+      "Native progress events throttled to 200ms on both platforms",
+      "15s probe timeout; 60s overlay render timeout; 180s native export timeout"
+    ],
+    "risks": [
+      "4K decoded RGBA frame alone ~32MiB; default 1080x1920 frame ~7.9MiB. Decoder/encoder pools, two PNG textures and GPU blur buffers increase peak substantially. No phone peak memory measurement.",
+      "Android blur is a GPU Gaussian approximation and needs device visual/performance validation. Hardware portrait encoding/codec support may cause a clear per-item failure.",
+      "Target 2–16Mbps corresponds roughly to 15–120MB per minute plus audio; staged output and durable copy temporarily coexist, alongside a durable source copy.",
+      "Native snapshot/fonts/emoji and content-provider permission changes require phone testing; JSX native boundaries are mocked.",
+      "App background policy is cancellation, not resumable/background export. Abrupt process termination may leave cache files; no crash-recovery sweep claimed."
+    ]
+  },
+  "sources": [
+    "https://docs.expo.dev/workflow/customizing/",
+    "https://developer.android.com/media/implement/editing-app",
+    "https://raw.githubusercontent.com/androidx/media/1.9.0/libraries/transformer/src/main/java/androidx/media3/transformer/Transformer.java",
+    "https://developer.apple.com/documentation/avfoundation"
+  ]
+}

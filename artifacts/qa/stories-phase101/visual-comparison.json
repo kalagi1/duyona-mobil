@@ -1,0 +1,21 @@
+{
+  "previewTextBounds1080": [
+    294,
+    837,
+    785,
+    1097
+  ],
+  "jpegTextBounds1080": [
+    294,
+    837,
+    785,
+    1097
+  ],
+  "absoluteEdgeDifferencePixels": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "method": "White text bounding box in central ROI; scene crop normalized from native screenshot. JPEG compression/antialiasing means not a pixel identity assertion."
+}

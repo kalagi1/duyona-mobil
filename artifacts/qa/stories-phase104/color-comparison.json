@@ -1,0 +1,176 @@
+{
+  "warm": [
+    {
+      "point": [
+        100,
+        600
+      ],
+      "preview": [
+        238,
+        45,
+        28
+      ],
+      "export": [
+        237,
+        46,
+        28
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        400,
+        600
+      ],
+      "preview": [
+        238,
+        45,
+        28
+      ],
+      "export": [
+        237,
+        46,
+        28
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        700,
+        600
+      ],
+      "preview": [
+        28,
+        188,
+        98
+      ],
+      "export": [
+        29,
+        188,
+        98
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        100,
+        1100
+      ],
+      "preview": [
+        49,
+        126,
+        225
+      ],
+      "export": [
+        50,
+        126,
+        224
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        700,
+        1100
+      ],
+      "preview": [
+        241,
+        193,
+        0
+      ],
+      "export": [
+        241,
+        192,
+        1
+      ],
+      "maxChannelError": 1
+    }
+  ],
+  "collage": [
+    {
+      "point": [
+        100,
+        600
+      ],
+      "preview": [
+        49,
+        126,
+        225
+      ],
+      "export": [
+        50,
+        126,
+        224
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        400,
+        600
+      ],
+      "preview": [
+        241,
+        192,
+        0
+      ],
+      "export": [
+        241,
+        192,
+        1
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        700,
+        600
+      ],
+      "preview": [
+        27,
+        121,
+        233
+      ],
+      "export": [
+        27,
+        121,
+        234
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        100,
+        1100
+      ],
+      "preview": [
+        211,
+        110,
+        104
+      ],
+      "export": [
+        212,
+        110,
+        105
+      ],
+      "maxChannelError": 1
+    },
+    {
+      "point": [
+        700,
+        1100
+      ],
+      "preview": [
+        115,
+        115,
+        115
+      ],
+      "export": [
+        115,
+        115,
+        115
+      ],
+      "maxChannelError": 0
+    }
+  ]
+}

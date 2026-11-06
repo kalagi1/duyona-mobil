@@ -1,0 +1,4 @@
+
+> duyona-expo2@1.0.1 typecheck:stories
+> tsc -p modules/stories/tsconfig.json
+

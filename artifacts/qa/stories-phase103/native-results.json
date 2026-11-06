@@ -1,0 +1,42 @@
+{
+  "device": "iPhone",
+  "running": false,
+  "passed": true,
+  "result": {
+    "physicalDevice": true,
+    "physicalGestures": false,
+    "programmaticCallbacks": true,
+    "backendMutations": false,
+    "photosSaved": false,
+    "checks": [
+      "Contextual tools and ephemeral center/trash UI",
+      "Native multiline input, real mention lookup, independent layer identities and centered durable transform",
+      "Actual shared scene renders the same centered edits into 1080x1920 native JPEG and MP4"
+    ],
+    "exports": {
+      "jpeg": {
+        "mime": "image/jpeg",
+        "width": 1080,
+        "height": 1920,
+        "bytes": 116163,
+        "durationMs": null
+      },
+      "mp4": {
+        "mime": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "bytes": 112114,
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    },
+    "sessions": [
+      "mw3pgusp-vwi0ffe4",
+      "mw3pgyq5-wayjqy5n"
+    ],
+    "liveTextMentions": false,
+    "originalUnchanged": true,
+    "manualSession": "mw3pgusp-vwi0ffe4",
+    "latestPointerRestored": true
+  }
+}

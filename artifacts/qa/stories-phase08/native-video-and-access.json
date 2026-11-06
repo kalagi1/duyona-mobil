@@ -1,0 +1,23 @@
+{
+  "device": "iPhone",
+  "running": false,
+  "passed": true,
+  "result": {
+    "physical": true,
+    "usesActualViewerForVideo": false,
+    "videoSource": "local exported MP4",
+    "checks": [
+      "live owner viewers GET accepted",
+      "live non-owner viewers GET denied with 403",
+      "live existing DM conversations GET accepted; no message sent",
+      "real local native MP4 clock advances, pause freezes, Viewer ratio uses native duration"
+    ],
+    "video": {
+      "duration": 32.53333333333333,
+      "playingTime": 0.870615792,
+      "pausedAt": 0.871070375,
+      "pausedEnd": 0.871070375,
+      "progress": 0.026760731311475414
+    }
+  }
+}

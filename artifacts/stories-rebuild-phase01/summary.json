@@ -1,0 +1,93 @@
+{
+  "initial": {
+    "branch": "main",
+    "head": "a4e134502474233430f5ef2257fa69b13466d9e0",
+    "files": 11974
+  },
+  "branch": "codex/stories-phase01",
+  "head": "a4e134502474233430f5ef2257fa69b13466d9e0",
+  "baseline_status": {
+    "modified": 203,
+    "deleted": 1,
+    "untracked": 422
+  },
+  "own_modified_existing": [
+    "app/story/index.jsx",
+    "app/story/create.jsx",
+    "app/post/story-camera.jsx"
+  ],
+  "new_source_files": [
+    "modules/stories/next/app/StoryComposerScreen.tsx",
+    "modules/stories/next/app/composerController.ts",
+    "modules/stories/next/app/useStoryComposer.ts",
+    "modules/stories/next/compatibility/legacy.ts",
+    "modules/stories/next/components/StoryIconButton.tsx",
+    "modules/stories/next/core/composerMachine.ts",
+    "modules/stories/next/core/document.ts",
+    "modules/stories/next/core/exportResult.ts",
+    "modules/stories/next/core/types.ts",
+    "modules/stories/next/export/contracts.ts",
+    "modules/stories/next/navigation/exit.ts",
+    "modules/stories/next/navigation/featureFlag.ts",
+    "modules/stories/next/publishing/contracts.ts",
+    "modules/stories/next/storage/contracts.ts",
+    "modules/stories/next/tests/controller-navigation.test.cjs",
+    "modules/stories/next/tests/foundation.test.cjs",
+    "modules/stories/next/tests/runtime.cjs",
+    "modules/stories/next/theme/layout.ts",
+    "modules/stories/next/theme/tokens.ts",
+    "app/story/next.tsx"
+  ],
+  "other_changes_observed": [
+    "app/components/ProfileTabAvatar.tsx",
+    "app/_pages/Tabs.tsx",
+    "app/home/index.jsx"
+  ],
+  "missing_baseline_files": [],
+  "baseline_manifest_files": 11974,
+  "baseline_tests": {
+    "total": 356,
+    "passed": 350,
+    "failed": 6
+  },
+  "final_tests": {
+    "total": 375,
+    "passed": 369,
+    "failed": 6
+  },
+  "new_tests": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0
+  },
+  "baseline_type_errors": 734,
+  "final_type_errors": 733,
+  "next_type_errors": 0,
+  "next_lint_errors": 0,
+  "physical_device_tested": false,
+  "backend_called": false,
+  "legacy_data_migrated": false,
+  "backup_verified_members": 625,
+  "bundles": {
+    "baseline_release": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "final_release": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "next_enabled_development": [
+      "ios",
+      "android",
+      "web"
+    ]
+  },
+  "final_status": {
+    " M": 203,
+    " D": 1,
+    "??": 469
+  }
+}

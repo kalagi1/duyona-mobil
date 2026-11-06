@@ -1,0 +1,20 @@
+@extends('emails.layout', ['subject' => 'Başvurunuz Hakkında'])
+
+@section('content')
+    <h2 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#2d2520;">Başvuru Sonucu</h2>
+    <p style="margin:0 0 20px;font-size:14px;color:#6b5e54;line-height:1.6;">
+        Merhaba <strong>{{ $userName }}</strong>,<br>
+        {{ $roleName }} başvurunuz incelendi ancak şu aşamada onaylanamamıştır.
+    </p>
+
+    @if($reason)
+    <div style="background-color:#fdf2f0;border:1px solid #f5c6cb;border-radius:12px;padding:16px;margin-bottom:24px;">
+        <p style="margin:0 0 4px;font-size:12px;color:#9a8d82;text-transform:uppercase;letter-spacing:0.5px;">Gerekçe</p>
+        <p style="margin:0;font-size:14px;color:#6b5e54;line-height:1.5;">{{ $reason }}</p>
+    </div>
+    @endif
+
+    <p style="margin:0;font-size:13px;color:#9a8d82;line-height:1.6;">
+        Eksik belgelerinizi tamamlayarak tekrar başvurabilirsiniz. Detaylı bilgi için <a href="mailto:info@duyona.com" style="color:#b55340;text-decoration:none;">info@duyona.com</a> adresine yazabilirsiniz.
+    </p>
+@endsection

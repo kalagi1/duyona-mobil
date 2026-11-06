@@ -1,0 +1,6 @@
+{
+  "accepted": false,
+  "reason": "captureScreen omitted the iOS Modal; captureRef produced black images. These images are not menu visual acceptance evidence.",
+  "callbackEvidence": "device-final/sheet-report.json records on-device component callback checks; it is not physical-touch or visual-layout acceptance.",
+  "deletePerformedByProbe": false
+}

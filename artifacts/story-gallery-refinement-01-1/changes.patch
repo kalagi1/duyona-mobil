@@ -1,0 +1,414 @@
+--- a/modules/stories/components/StoryGallery.jsx
++++ b/modules/stories/components/StoryGallery.jsx
+@@ -52,7 +52,7 @@
+   </Pressable>;
+ });
+ 
+-export default function StoryGallery({ onSelect, onCamera, onClose, onDrafts, remaining = STORY_SELECTION_LIMIT }) {
++export default function StoryGallery({ onSelect, onCamera, onClose, onDrafts, active = true, backActionRef, remaining = STORY_SELECTION_LIMIT }) {
+   const colors = useFeedAppearance();
+   const s = useMemo(() => createStyles(colors), [colors]);
+   const insets = useSafeAreaInsets();
+@@ -128,17 +128,29 @@
+     }
+   }, [selection.notice]);
+   useEffect(() => {
+-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
++    if (!active) return;
++    const handleBack = () => {
+       if (locked.current) return true;
+       if (albumsOpen) { setAlbumsOpen(false); return true; }
++      if (previewRef.current) { setPreview(null); return true; }
+       return false;
+-    });
+-    return () => subscription.remove();
+-  }, [albumsOpen]);
++    };
++    if (backActionRef) backActionRef.current = handleBack;
++    const subscription = BackHandler.addEventListener('hardwareBackPress', handleBack);
++    return () => {
++      subscription.remove();
++      if (backActionRef) backActionRef.current = null;
++    };
++  }, [active, albumsOpen, backActionRef]);
+ 
+   const toggle = useCallback(asset => { if (!locked.current) dispatch({ type: 'toggle', asset, limit }); }, [limit]);
+-  const openPreview = useCallback(asset => { if (!locked.current) setPreview(asset); }, []);
++  const openPreview = useCallback(asset => {
++    if (locked.current) return;
++    if (!selection.multi) dispatch({ type: 'single', asset, limit });
++    setPreview(asset);
++  }, [selection.multi, limit]);
+   const changeMode = () => {
++    setPreview(null);
+     if (selection.multi && selection.assets.length > 1) {
+       Alert.alert('Tekli seçime geç', 'İlk seçtiğin medya korunacak, diğer seçimler kaldırılacak.', [
+         { text: 'Vazgeç', style: 'cancel' },
+@@ -157,7 +169,16 @@
+       for (const [index, asset] of assets.slice(0, limit).entries()) {
+         resolved.push(await storyMediaLibrary.resolve(asset, index + 1));
+       }
+-      if (mounted.current) await onSelect(resolved);
++      if (mounted.current) {
++        await onSelect(resolved);
++        // The gallery stays mounted across editor/camera visits to retain its
++        // album and scroll position. A completed handoff starts a fresh choice.
++        if (mounted.current) {
++          setPreview(null);
++          dispatch({ type: 'retain', ids: [] });
++          dispatch({ type: 'mode', multi: false });
++        }
++      }
+     } catch (error) {
+       if (mounted.current) Alert.alert('Medya hazırlanamadı', error.message || 'Tekrar deneyebilirsin.');
+     } finally {
+@@ -175,13 +196,17 @@
+   const renderMedia = useCallback(({ item }) => <MediaTile asset={item} size={tile} order={orders.get(item.id)} multi={selection.multi} disabled={interactionBlocked} onToggle={toggle} onPreview={openPreview} onCamera={onCamera} styles={s} />, [s, tile, orders, selection.multi, interactionBlocked, toggle, openPreview, onCamera]);
+   const gridLayout = useCallback((_, index) => ({ length: rowHeight, offset: rowHeight * index, index }), [rowHeight]);
+   const onScroll = useCallback(event => {
++    if (!active) return;
+     const offset = event.nativeEvent.contentOffset.y;
+     scrollPosition.current.offset = offset;
+     scrollPosition.current.rowRemainder = Math.max(0, offset % rowHeight);
+-  }, [rowHeight]);
++  }, [active, rowHeight]);
++  const restoreScroll = useCallback(() => {
++    if (active) list.current?.scrollToOffset({ offset: scrollPosition.current.offset, animated: false });
++  }, [active]);
+ 
+   return <View style={[s.root, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
+-    <StatusBar style={colors.text === '#F1F3F5' ? 'light' : 'dark'} />
++    {active && <StatusBar style={colors.text === '#F1F3F5' ? 'light' : 'dark'} />}
+     <View style={s.header}>
+       <Pressable accessibilityRole="button" accessibilityLabel="Kapat" disabled={resolving} onPress={onClose} style={s.icon}><Ionicons name="close" size={24} color={colors.text} /></Pressable>
+       <Pressable accessibilityRole="button" accessibilityLabel="Albüm seç" accessibilityState={{ expanded: albumsOpen }} disabled={interactionBlocked || !granted} onPress={() => setAlbumsOpen(value => !value)} style={s.albumButton}>
+@@ -193,8 +218,9 @@
+     </View>
+     {onDrafts && <View style={s.subheader}><Pressable accessibilityRole="button" accessibilityLabel="Hikâye taslakları" disabled={interactionBlocked} onPress={onDrafts} style={s.drafts}><Text style={s.draftsText}>Taslaklar</Text><Ionicons name="albums-outline" size={14} color={BRAND} /></Pressable></View>}
+     {library.permission?.accessPrivileges === 'limited' && <Pressable accessibilityRole="button" disabled={interactionBlocked} onPress={library.manageAccess} style={s.notice}><Text style={s.noticeText}>Yalnızca izin verdiğin medyalar · Erişimi düzenle</Text></Pressable>}
++    {active && preview && !selection.multi && <StoryMediaPreview key={preview.id} inline previewHeight={Math.max(140, Math.min(420, width * 0.9, (height - insets.top - insets.bottom - 108) * 0.42))} asset={preview} selected={orders.has(preview.id)} busy={interactionBlocked} chooseLabel="Düzenle" onChoose={!limit ? undefined : () => finish([preview])} onClose={() => { if (!locked.current) setPreview(null); }} />}
+     <View style={s.body}>
+-      {granted ? <FlatList ref={list} data={data} numColumns={3} keyExtractor={asset => asset.id} extraData={orders} renderItem={renderMedia} onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={VIEWABILITY_CONFIG} onScroll={onScroll} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never"
++      {granted ? <FlatList ref={list} onLayout={restoreScroll} data={data} numColumns={3} keyExtractor={asset => asset.id} extraData={orders} renderItem={renderMedia} onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={VIEWABILITY_CONFIG} onScroll={onScroll} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never"
+         columnWrapperStyle={s.gridRow} ItemSeparatorComponent={GridSeparator} getItemLayout={gridLayout}
+         initialNumToRender={18} maxToRenderPerBatch={12} windowSize={5} onEndReached={() => { if (!library.error && !interactionBlocked) void library.loadMore(); }} onEndReachedThreshold={0.5}
+         ListFooterComponent={<View style={s.gridFooter}>{library.loading ? <ActivityIndicator color={BRAND} /> : library.error ? <Pressable accessibilityRole="button" onPress={library.retry}><Text style={s.noticeText}>{library.error} Yeniden dene</Text></Pressable> : library.assets.length === 0 ? <Text style={s.emptyText}>Bu albümde fotoğraf veya video yok.</Text> : null}</View>} />
+@@ -228,7 +254,7 @@
+         {resolving ? <ActivityIndicator color="#fff" /> : <><Text style={s.continueText}>İleri</Text><Ionicons name="arrow-forward" size={17} color="#fff" /></>}
+       </Pressable>
+     </View> : <View style={{ height: insets.bottom, backgroundColor: colors.background }} />}
+-    {preview && <StoryMediaPreview key={preview.id} asset={preview} selected={orders.has(preview.id)} busy={interactionBlocked} chooseLabel="Düzenle" onChoose={selection.multi || !limit ? undefined : () => finish([preview])} onClose={() => { if (!locked.current) setPreview(null); }} />}
++    {active && preview && selection.multi && <StoryMediaPreview key={preview.id} asset={preview} selected={orders.has(preview.id)} busy={interactionBlocked} onClose={() => { if (!locked.current) setPreview(null); }} />}
+   </View>;
+ }
+ function GridSeparator() { return <View style={{ height: GAP }} />; }
+--- a/modules/stories/media-picker/StoryMediaPreview.jsx
++++ b/modules/stories/media-picker/StoryMediaPreview.jsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useState } from 'react';
+-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
++import { ActivityIndicator, Animated, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+ import Modal from "../../../app/components/AppModal";
+ import { Image } from 'expo-image';
+ import { StatusBar } from 'expo-status-bar';
+@@ -9,8 +9,9 @@
+ import { storyMediaLibrary } from './useStoryMediaLibrary';
+ import { formatMediaDuration } from './selection';
+ 
+-function VideoPreview({ uri }) {
++function VideoPreview({ uri, poster, assetId }) {
+   const [muted, setMuted] = useState(false);
++  const [ready, setReady] = useState(false);
+   const player = useVideoPlayer(uri, video => { video.loop = true; });
+   useEffect(() => {
+     player.play();
+@@ -25,17 +26,30 @@
+     player.muted = muted;
+   }, [player, muted]);
+   return <>
+-    <VideoView player={player} style={s.media} contentFit="contain" nativeControls allowsPictureInPicture={false} />
++    <VideoView player={player} style={s.media} contentFit="contain" surfaceType="textureView" nativeControls allowsPictureInPicture={false} onFirstFrameRender={() => setReady(true)} />
++    {!ready && <View pointerEvents="none" style={StyleSheet.absoluteFill}>
++      <Image source={{ uri: poster }} recyclingKey={assetId} style={s.media} contentFit="contain" transition={0} />
++      <ActivityIndicator style={s.loading} color="#fff" />
++    </View>}
+     <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Sesi aç' : 'Sesi kapat'} onPress={() => setMuted(value => !value)} style={s.sound}>
+       <Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color="#fff" />
+     </Pressable>
+   </>;
+ }
+ 
+-export default function StoryMediaPreview({ asset, onClose, onChoose, selected = false, busy = false, chooseLabel }) {
++export default function StoryMediaPreview({ asset, onClose, onChoose, selected = false, busy = false, chooseLabel, inline = false, previewHeight }) {
+   const insets = useSafeAreaInsets();
+   const [resolved, setResolved] = useState(null);
+   const [error, setError] = useState('');
++  const [motion] = useState(() => new Animated.Value(0));
++  useEffect(() => {
++    if (!inline) return;
++    const animation = Animated.timing(motion, { toValue: 1, duration: 160, useNativeDriver: true });
++    animation.start();
++    // The gallery keys previews by asset ID: switching assets stops the old
++    // transition/player and discards its pending resolution instead of queuing.
++    return () => animation.stop();
++  }, [inline, motion]);
+   useEffect(() => {
+     let active = true;
+     storyMediaLibrary.resolve(asset).then(result => {
+@@ -43,22 +57,24 @@
+     }).catch(reason => { if (active) setError(reason.message || 'Önizleme açılamadı.'); });
+     return () => { active = false; };
+   }, [asset]);
+-  return <Modal visible animationType="fade" onRequestClose={busy ? undefined : onClose} presentationStyle="fullScreen">
+-    <View style={[s.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+-      <StatusBar style="light" />
++  const content = <View style={[s.root, inline ? s.inline : { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
++      {!inline && <StatusBar style="light" />}
+       <View style={s.header}>
+         <Pressable accessibilityRole="button" accessibilityLabel="Önizlemeyi kapat" disabled={busy} onPress={onClose} style={s.icon}><Ionicons name="close" size={25} color="#fff" /></Pressable>
+         <Text style={s.title}>{asset.mediaType === 'video' ? `Video · ${formatMediaDuration(asset.duration)}` : 'Fotoğraf'}</Text>
+         {onChoose ? <Pressable accessibilityRole="button" accessibilityLabel={chooseLabel || "Önizlenen medyayı seç"} disabled={busy || !resolved || !!error} onPress={onChoose} style={[s.choose, (busy || !resolved || !!error) && { opacity: 0.4 }]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={s.chooseText}>{chooseLabel || (selected ? 'Seçildi' : 'Seç')}</Text>}</Pressable> : <View style={s.icon} />}
+       </View>
+-      <View style={s.stage}>
+-        {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : !resolved ? <ActivityIndicator color="#fff" /> : resolved.type === 'video' ? <VideoPreview uri={resolved.uri} /> : <Image source={{ uri: resolved.uri }} style={s.media} contentFit="contain" />}
+-      </View>
+-    </View>
+-  </Modal>;
++      <Animated.View style={[s.stage, inline && { flex: 0, height: previewHeight, opacity: motion.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }), transform: [{ scale: motion.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
++        {resolved?.type === 'video' ? <VideoPreview key={asset.id} uri={resolved.uri} poster={asset.thumbnailUri || asset.uri} assetId={asset.id} /> : <Image source={{ uri: resolved?.uri || asset.thumbnailUri || asset.uri }} recyclingKey={asset.id} style={s.media} contentFit="contain" transition={0} />}
++        {!resolved && !error && <ActivityIndicator style={s.loading} color="#fff" />}
++        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
++      </Animated.View>
++    </View>;
++  return inline ? content : <Modal visible animationType="fade" onRequestClose={busy ? undefined : onClose} presentationStyle="fullScreen">{content}</Modal>;
+ }
+ const s = StyleSheet.create({
+   root: { flex: 1, backgroundColor: '#171416' },
++  inline: { flex: 0, overflow: 'hidden' },
+   header: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
+   icon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+   title: { color: '#fff', fontSize: 14, fontWeight: '600' },
+@@ -66,6 +82,7 @@
+   chooseText: { color: '#EFB49F', fontSize: 14, fontWeight: '600' },
+   stage: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+   media: { width: '100%', height: '100%' },
+-  error: { color: '#fff', padding: 24, textAlign: 'center', lineHeight: 22 },
++  loading: { position: 'absolute', alignSelf: 'center', top: '50%' },
++  error: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#000B', color: '#fff', padding: 12, textAlign: 'center', lineHeight: 20 },
+   sound: { position: 'absolute', top: 12, right: 16, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0009', borderRadius: 22 },
+ });
+--- a/modules/stories/StoryCreateScreen.jsx
++++ b/modules/stories/StoryCreateScreen.jsx
+@@ -33,6 +33,7 @@
+   const [state, dispatch] = useReducer(storyEditorReducer, null, () => createEditorState(createStoryDocument()));
+   const doc = state.document;
+   const [phase, setPhase] = useState('gallery');
++  const galleryBack = useRef(null);
+   const [documents, setDocuments] = useState([]);
+   const [sequenceId, setSequenceId] = useState(newStoryId);
+   const [exportJob, setExportJob] = useState(null);
+@@ -203,6 +204,7 @@
+         return true;
+       }
+       if (phase === 'editor') return false;
++      if (galleryBack.current?.()) return true;
+       if (sequence.length) {
+         setSheet('exit');
+         return true;
+@@ -320,7 +322,10 @@
+       headerShown: false
+     }} />
+     <StatusBar style={phase === 'gallery' ? 'dark' : 'light'} />
+-    {phase === 'gallery' ? <StoryGallery onSelect={selectAssets} onCamera={() => setPhase('camera')} onClose={close} onDrafts={openDrafts} remaining={MAX_STORY_SEQUENCE - sequence.length} /> : phase === 'camera' ? <StoryCameraScreen onCapture={selectAsset} onClose={close} onGallery={gallery} /> : <StoryEditorScreen key={doc.id} state={state} dispatch={dispatch} sequence={sequence} onOpenDocument={openDocument} onAddMedia={gallery} onClose={close} onSaveDraft={saveDraft} busy={busy} blocked={Boolean(sheet)} onNext={completeEditor} />}
++    <View style={phase === 'gallery' ? s.root : { display: 'none' }} pointerEvents={phase === 'gallery' ? 'auto' : 'none'} accessibilityElementsHidden={phase !== 'gallery'} importantForAccessibility={phase === 'gallery' ? 'auto' : 'no-hide-descendants'}>
++      <StoryGallery active={phase === 'gallery'} backActionRef={galleryBack} onSelect={selectAssets} onCamera={() => setPhase('camera')} onClose={close} onDrafts={openDrafts} remaining={MAX_STORY_SEQUENCE - sequence.length} />
++    </View>
++    {phase === 'gallery' ? null : phase === 'camera' ? <StoryCameraScreen onCapture={selectAsset} onClose={close} onGallery={gallery} /> : <StoryEditorScreen key={doc.id} state={state} dispatch={dispatch} sequence={sequence} onOpenDocument={openDocument} onAddMedia={gallery} onClose={close} onSaveDraft={saveDraft} busy={busy} blocked={Boolean(sheet)} onNext={completeEditor} />}
+ 
+     <PhotoExportHost renderer={storyExporter.photoRenderer} />
+     <VideoOverlayHost renderer={storyExporter.videoOverlayRenderer} />
+--- a/tests/story-media-picker-render.test.cjs
++++ b/tests/story-media-picker-render.test.cjs
+@@ -9,20 +9,23 @@
+ // Native boundaries are mocked. Execute the actual picker JSX and its event
+ // handlers with persistent hook state, then inspect rendered props and handoff.
+ function picker(width = 390, remaining = 10, { realPreview = false, height = 844, dark = false } = {}) {
+-  const slots = [], effects = [], buttons = [], lists = [], alerts = [], delivered = [], albumCalls = [];
+-  let cursor = 0, libraryAssets = [photo('a'), video('b'), photo('c')], permission = { granted: true };
++  const effects = [], buttons = [], lists = [], alerts = [], delivered = [], albumCalls = [];
++  const instances = new Map();
++  let slots = [], cursor = 0, libraryAssets = [photo('a'), video('b'), photo('c')], permission = { granted: true };
+   let resolves = 0, cameraCalls = 0, closeCalls = 0, accessCallback;
+   const scrollCalls = [], animations = [];
++  const backActionRef = {current:null};
+   const videoPlayer={muted:false,playCalls:0,play(){this.playCalls++;},pause(){}};
++  const equal=(a,b)=>a && b && a.length===b.length && a.every((v,i)=>Object.is(v,b[i]));
+   const hooks = {
+     ...React,
+     memo: fn => fn,
+-    useState(initial) { const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial; return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }]; },
++    useState(initial) { const storage=slots; const index = cursor++; if (!(index in storage)) storage[index] = typeof initial === 'function' ? initial() : initial; return [storage[index], next => { storage[index] = typeof next === 'function' ? next(storage[index]) : next; }]; },
+     useReducer(reducer, initial) { const [state, set] = hooks.useState(initial); return [state, action => set(previous => reducer(previous, action))]; },
+     useRef(initial) { const [ref] = hooks.useState(() => ({ current: initial })); return ref; },
+-    useMemo(fn) { cursor++; return fn(); },
+-    useCallback(fn) { cursor++; return fn; },
+-    useEffect(fn) { cursor++; effects.push(fn); },
++    useMemo(fn, deps) { const i=cursor++; if (!slots[i] || !equal(slots[i].deps,deps)) slots[i]={deps,value:fn()}; return slots[i].value; },
++    useCallback(fn, deps) { return hooks.useMemo(()=>fn,deps); },
++    useEffect(fn, deps) { const i=cursor++; if (!slots[i] || !equal(slots[i].deps,deps)) { const previous=slots[i], current={deps}; slots[i]=current; effects.push(()=>{previous?.cleanup?.(); current.cleanup=fn();}); } },
+   };
+   const library = {
+     permission,
+@@ -37,7 +40,7 @@
+     FlatList: props => { lists.push(props); if(props.ref) props.ref.current={scrollToOffset: options=>scrollCalls.push(options),scrollToEnd: options=>scrollCalls.push({end:true,...options})}; return React.createElement('FlatList', null, props.data.map((item, index) => React.createElement(React.Fragment, { key: item.id }, props.renderItem({ item, index }))), props.ListFooterComponent); },
+     StyleSheet: { create: s => s, absoluteFillObject: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, absoluteFill: { position: 'absolute' } },
+     useWindowDimensions: () => ({ width, height }),
+-    Animated: { View: 'AnimatedView', Value: class { constructor(value){this.value=value;} interpolate(options){return options;} }, timing(value, options){ animations.push(options); return {start(){value.value=options.toValue;},stop(){}}; } },
++    Animated: { View: 'AnimatedView', Value: class { constructor(value){this.value=value;} interpolate(options){return options;} }, timing(value, options){ animations.push(options); return {start(){value.value=options.toValue;},stop(){options.stopped=true;}}; } },
+     Alert: { alert: (...args) => alerts.push(args) },
+     BackHandler: { addEventListener: () => ({ remove() {} }) }, Linking: { openSettings: async () => {} },
+   };
+@@ -69,25 +72,34 @@
+     return mod.exports;
+   }
+   const Gallery = load(path.resolve('modules/stories/components/StoryGallery.jsx')).default;
+-  let tree;
+-  function expand(element) {
++  let tree, live, active = true;
++  function expand(element, location = 'root') {
+     if (!element || typeof element !== 'object') return element;
+-    if (Array.isArray(element)) return element.map(expand);
+-    if (typeof element.type === 'function') return expand(element.type(element.props));
+-    if (element.type === React.Fragment) return expand(element.props.children);
++    if (Array.isArray(element)) return element.map((child,i)=>expand(child,`${location}/${child?.key ?? i}`));
++    if (typeof element.type === 'function') {
++      const key=`${location}:${element.type.name}:${element.key ?? ''}`;
++      live.add(key);
++      if (!instances.has(key)) instances.set(key,[]);
++      const parentSlots=slots, parentCursor=cursor; slots=instances.get(key);cursor=0;
++      const result=element.type(element.props);
++      slots=parentSlots;cursor=parentCursor;
++      return expand(result,`${key}/render`);
++    }
++    if (element.type === React.Fragment) return expand(element.props.children,location);
+     if (element.type === 'Pressable') buttons.push(element.props);
+-    return { type: element.type, props: element.props, children: expand(element.props?.children) };
++    return { type: element.type, props: element.props, children: expand(element.props?.children,`${location}/children`) };
+   }
+   function render() {
+-    cursor = 0; effects.length = 0; buttons.length = 0; lists.length = 0;
+-    tree = expand(Gallery({ remaining, onSelect: items => delivered.push(items), onCamera: () => cameraCalls++, onClose: () => closeCalls++ }));
++    live=new Set(); cursor = 0; effects.length = 0; buttons.length = 0; lists.length = 0;
++    tree = expand(React.createElement(Gallery, { remaining, active, backActionRef, onSelect: items => delivered.push(items), onCamera: () => cameraCalls++, onClose: () => closeCalls++ }));
++    for (const [key, storage] of instances) if (!live.has(key)) { for (const slot of storage) slot?.cleanup?.(); instances.delete(key); }
+     for (const effect of effects.splice(0)) effect();
+     return tree;
+   }
+   function button(label) { const result = buttons.find(p => p.accessibilityLabel === label); assert.ok(result, label); return result; }
+   function walk(tree, type, found = []) { if (Array.isArray(tree)) tree.forEach(t => walk(t, type, found)); else if (tree && typeof tree === 'object') { if (tree.type === type) found.push(tree); walk(tree.children, type, found); } return found; }
+   render();
+-  return { render, button, buttons, lists, alerts, delivered, library, mediaApi, videoPlayer, albumCalls, scrollCalls, animations, notify: (...args)=>accessCallback(...args), get resolves() { return resolves; }, get cameraCalls() { return cameraCalls; }, find: type => walk(tree, type) };
++  return { backActionRef, setActive(value){active=value;}, render, button, buttons, lists, alerts, delivered, library, mediaApi, videoPlayer, albumCalls, scrollCalls, animations, notify: (...args)=>accessCallback(...args), get resolves() { return resolves; }, get cameraCalls() { return cameraCalls; }, find: type => walk(tree, type) };
+ }
+ const photo = id => ({ id, uri: `ph://${id}`, mediaType: 'photo', duration: 0 });
+ const video = id => ({ ...photo(id), mediaType: 'video', duration: 12 });
+@@ -111,11 +123,13 @@
+     r.lists[0].onScroll({nativeEvent:{contentOffset:{y:520}}});
+     r.button(label).onPress(); r.render();
+     assert.equal(r.delivered.length, 0);
++    assert.ok(r.button(`${label}, 1. seçili`));
++    assert.equal(r.find('Preview')[0].props.inline,true);
+     assert.equal(r.lists.some(l => l.horizontal), false);
+     assert.equal(r.buttons.some(p => p.accessibilityLabel === 'Seçili medyalarla devam et'), false);
+     r.find('Preview')[0].props.onClose(); r.render();
+     assert.equal(r.scrollCalls.length, 0);
+-    r.button(label).onPress(); r.render();
++    r.button(`${label}, 1. seçili`).onPress(); r.render();
+     const edit = r.find('Preview')[0].props.onChoose;
+     await Promise.all([edit(), edit()]);
+     assert.equal(r.delivered.length, 1);
+@@ -247,6 +261,7 @@
+   r.button('Video').onPress();r.render();
+   await new Promise(done=>setImmediate(done));r.render();
+   assert.equal(r.find('VideoView')[0].props.nativeControls,true);
++  assert.equal(r.find('VideoView')[0].props.surfaceType,'textureView');
+   assert.ok(r.videoPlayer.playCalls>0);
+   r.button('Sesi kapat').onPress();r.render();
+   assert.equal(r.videoPlayer.muted,true);assert.ok(r.button('Sesi aç'));
+@@ -289,3 +304,76 @@
+   r.find('Preview')[0].props.onClose();r.render();
+   assert.equal(r.find('Preview').length,0);
+ });
++
++test('rapid single taps select the latest asset and cancel stale animation and media resolutions', async () => {
++  const r=picker(390,10,{realPreview:true});
++  const pending=new Map();
++  r.mediaApi.resolve=asset=>new Promise((resolve,reject)=>pending.set(asset.id,{resolve,reject}));
++  r.button('Fotoğraf').onPress(); r.render();
++  const first=r.animations.find(a=>a.duration===160);
++  assert.ok(first && first.useNativeDriver);
++  assert.equal(r.find('Modal').length,0);
++  assert.ok(r.find('Image').some(n=>n.props.source.uri==='ph://a'));
++  r.button('Video').onPress(); r.render();
++  assert.equal(first.stopped,true);
++  r.buttons.filter(p=>p.accessibilityLabel==='Fotoğraf').at(-1).onPress(); r.render();
++  assert.ok(r.button('Fotoğraf, 1. seçili'));
++  assert.equal(r.find('Modal').length,0);
++  pending.get('c').resolve({...photo('c'),uri:'file:///current-c',type:'image'});
++  await new Promise(done=>setImmediate(done));r.render();
++  pending.get('a').resolve({...photo('a'),uri:'file:///stale-a',type:'image'});
++  pending.get('b').reject(Error('stale video error'));
++  await new Promise(done=>setImmediate(done));r.render();
++  assert.equal(r.find('VideoView').length,0);
++  assert.deepEqual(r.find('Image').filter(n=>n.props.source.uri.startsWith('file:')).map(n=>n.props.source.uri),['file:///current-c']);
++  assert.ok(!r.find('Text').some(n=>n.props.children==='stale video error'));
++  assert.equal(r.button('Düzenle').disabled,false);
++  assert.equal(r.animations.filter(a=>a.duration===160 && !a.stopped).length,1);
++});
++test('video keeps its own poster until the first decoded frame is ready', async () => {
++  const r=picker(390,10,{realPreview:true});
++  const resolve=r.mediaApi.resolve;
++  r.mediaApi.resolve=async(...args)=>({...await resolve(...args),type:'video'});
++  r.button('Video').onPress();r.render();
++  assert.equal(r.find('Modal').length,0);
++  assert.equal(r.find('Image').filter(n=>n.props.source.uri==='ph://b').length,2);
++  await new Promise(done=>setImmediate(done));r.render();
++  assert.equal(r.find('Image').filter(n=>n.props.source.uri==='ph://b').length,2);
++  r.find('VideoView')[0].props.onFirstFrameRender();r.render();
++  assert.equal(r.find('Image').filter(n=>n.props.source.uri==='ph://b').length,1);
++});
++test('editor handoff and gallery reactivation keep the album and scroll but clear consumed selection', async () => {
++  const r=picker();
++  r.button('Albüm seç').onPress();r.render();r.button('Albüm: Kamera').onPress();r.render();
++  r.lists[0].onScroll({nativeEvent:{contentOffset:{y:520}}});
++  r.button('Fotoğraf').onPress();r.render();
++  await r.find('Preview')[0].props.onChoose();r.render();
++  r.setActive(false);r.render();
++  assert.equal(r.find('Preview').length,0);
++  assert.equal(r.find('StatusBar').length,0);
++  assert.equal(r.backActionRef.current,null);
++  r.lists[0].onScroll({nativeEvent:{contentOffset:{y:0}}});
++  r.setActive(true);r.render();r.lists[0].onLayout();
++  assert.deepEqual(r.scrollCalls.at(-1),{offset:520,animated:false});
++  assert.equal(r.library.album.id,'other');
++  assert.ok(!r.buttons.some(p=>p.accessibilityState?.selected && p.accessibilityLabel?.startsWith('Fotoğraf')));
++  assert.equal(r.delivered.length,1);
++});
++test('inline preview closes on hardware back before the host handles navigation', () => {
++  const r=picker();r.button('Fotoğraf').onPress();r.render();
++  assert.equal(r.backActionRef.current(),true);r.render();
++  assert.equal(r.find('Preview').length,0);
++  assert.equal(r.backActionRef.current(),false);
++  assert.ok(r.button('Fotoğraf, 1. seçili'));
++});
++test('switching to multi removes the inline preview and retains the instant single choice', () => {
++  const r=picker();r.button('Video').onPress();r.render();
++  r.button('Çoklu seçim').onPress();r.render();
++  assert.equal(r.find('Preview').length,0);
++  assert.deepEqual(r.lists.find(l=>l.horizontal).data.map(a=>a.id),['b']);
++  r.button('Fotoğraf').onPress();r.render();
++  assert.deepEqual(r.lists.find(l=>l.horizontal).data.map(a=>a.id),['b','a']);
++  r.button('Video, 1. seçili').onLongPress();r.render();
++  assert.equal(r.find('Preview')[0].props.inline,undefined);
++  assert.equal(r.find('Preview')[0].props.onChoose,undefined);
++});

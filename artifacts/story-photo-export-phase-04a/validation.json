@@ -1,0 +1,160 @@
+{
+  "phase": "Duyona Stories 04A",
+  "date": "2026-11-02",
+  "scope": "Photo export only; no video encoder, backend upload, publishing, viewer, archive or new share screen.",
+  "files": {
+    "created": [
+      "modules/stories/export/PhotoExportHost.jsx",
+      "modules/stories/export/PhotoExportPreview.jsx",
+      "modules/stories/export/PhotoExportProgress.jsx",
+      "modules/stories/export/PhotoExportScene.jsx",
+      "modules/stories/export/adapter.js",
+      "modules/stories/export/cancellation.js",
+      "modules/stories/export/fonts.js",
+      "modules/stories/export/layerRenderer.jsx",
+      "modules/stories/export/manager.js",
+      "modules/stories/export/nativeFiles.js",
+      "modules/stories/export/nativeRenderer.js",
+      "modules/stories/export/sceneBuilder.js",
+      "modules/stories/export/service.js",
+      "modules/stories/export/temporaryFiles.js",
+      "modules/stories/export/usePhotoExport.js",
+      "modules/stories/export/validatePhoto.js",
+      "tests/story-photo-export.test.mjs",
+      "tests/story-photo-export-render.test.cjs"
+    ],
+    "modified": [
+      "modules/stories/StoryCreateScreen.jsx",
+      "modules/stories/core/document.js",
+      "modules/stories/core/editorModel.js",
+      "modules/stories/editor/StoryScene.jsx",
+      "modules/stories/storage/createDraftRepository.js",
+      "modules/stories/storage/drafts.js",
+      "modules/stories/components/StoryExportScene.jsx",
+      "tests/helpers/story-editor-render.cjs"
+    ],
+    "validationArtifacts": [
+      "artifacts/story-photo-export-phase-04a/validation.json",
+      "artifacts/story-photo-export-phase-04a/tests.tap",
+      "artifacts/story-photo-export-phase-04a/lint.json"
+    ]
+  },
+  "dependencies": {
+    "installed": {
+      "expo": "57.0.21",
+      "react-native": "0.86.3",
+      "react-native-view-shot": "5.1.0",
+      "expo-image": "57.0.4",
+      "expo-file-system": "57.0.6",
+      "expo-font": "57.0.3",
+      "react-native-svg": "15.15.4"
+    },
+    "added": [],
+    "nativeDependencyRequired": false
+  },
+  "render": {
+    "method": "Existing native react-native-view-shot captureRef of the shared StoryScene; explicit format/quality/pixel dimensions; tmpfile result; native decoded ImageRef and SVG drawings. No base64 bitmap transfer to JS.",
+    "rationale": "Reuse the editor presentation components to avoid a second typography/sticker/drawing renderer; installed ViewShot 5.1 capture() takes no arguments, so the new engine calls captureRef with explicit options.",
+    "readiness": [
+      "required fonts loaded",
+      "source image decoded and main/background onLoad received",
+      "root and visible frame layouts ready",
+      "canonical scene plan parity",
+      "two animation frames before capture"
+    ],
+    "operations": [
+      "source position / pan / zoom / scale / rotation",
+      "normalized crop and fit mode",
+      "canvas ratio",
+      "scaled blurred background",
+      "text font/color/weight/italic/shadow/alignment/background/letter spacing",
+      "emoji, date/time/location/mention/Duyona sticker content via shared LayerContent",
+      "SVG drawing color/stroke width/round joins/points/transforms",
+      "visible layer z-order; hidden overlays and hidden media omitted"
+    ],
+    "output": {
+      "default": [
+        1080,
+        1920
+      ],
+      "formats": [
+        "JPEG (jpg, quality 0.96 default)",
+        "PNG (forced for transparent backgrounds)"
+      ],
+      "aspect": "Uses document.canvas; crop remains the existing media crop; no forced 9:16 conversion.",
+      "maxOutputPixels": 12582912,
+      "decodeTargetMaxPixels": 12582912
+    },
+    "sourceOrientation": "Read bounded JPEG EXIF metadata, swap dimensions for orientations 5-8, render with native Expo Image decoded dimensions; require orientation 1 on exported JPEG. HEIC/unknown format falls back to native decoder. Device correctness unverified."
+  },
+  "flow": {
+    "order": "One photo at a time, ordered index results, video marked skipped. Independent snapshots and per-item errors.",
+    "progress": "Completed item count and actual preparing/rendering/validating/saving stages; no simulated native capture percentage.",
+    "persistence": "Validate capture bytes and native decode, copy to an owned draft export path, validate the persisted copy, then commit metadata. Original media is copied to owned draft storage and never edited.",
+    "rollback": "Failed validation/storage commit deletes only newly created export targets and preserves previous artifact metadata; cleanup failures are reported.",
+    "cleanup": "Per-item finally releases native capture, deletes staged file and owned temporary directory. Timeout/cancel/unmount late capture is released by bridge. Source ImageRef is released on unmount.",
+    "history": "Attach artifact without an undo entry; rebase history onto durable source; visual edits and undo/redo invalidate derived artifact."
+  },
+  "validation": {
+    "automated": {
+      "command": "node --test tests/story-*.test.*",
+      "tests": 139,
+      "passed": 139,
+      "failed": 0,
+      "newTests": 27,
+      "newScopes": {
+        "adapterModelFileLifecycle": 23,
+        "actualJSXWithMockedNativeBoundaries": 4
+      },
+      "limits": "Native captureRef, Expo image decoding, fonts and filesystem are mocked/injected in automated tests; header fixtures test parsing, not real JPEG/PNG encoding. No real exported device image or pixel-diff test was produced."
+    },
+    "lint": {
+      "scope": "modules/stories plus changed/new test files",
+      "files": 50,
+      "errors": 0,
+      "warnings": 0
+    },
+    "metro": {
+      "entry": "modules/stories/StoryCreateScreen.bundle",
+      "ios": {
+        "http": 200,
+        "exportModulesIncluded": true
+      },
+      "android": {
+        "http": 200,
+        "exportModulesIncluded": true
+      },
+      "nativeBuild": false
+    },
+    "physicalDevice": {
+      "ios": "Not executed",
+      "android": "Not executed"
+    },
+    "simulator": {
+      "ios": "Not executed; no booted iOS simulator in final inventory",
+      "android": "Not executed"
+    },
+    "visualComparison": "Runtime preview toggles actual artifact URI and shared editor scene. Automated comparison covers canonical geometry, layer order, typography values, drawings and blur scale; does not prove pixel equality."
+  },
+  "performance": {
+    "measuredNativeExportLatency": null,
+    "measuredPeakMemory": null,
+    "controls": [
+      "serial photo jobs",
+      "bounded source decode target",
+      "bounded header reads <=256KiB",
+      "tmpfile capture rather than base64",
+      "density-adjusted logical render size",
+      "explicit ImageRef and native capture release",
+      "yield to event loop between photos",
+      "60-second renderer timeout and AppState cancellation"
+    ],
+    "risks": [
+      "12Mi-pixel source target alone can require about 48MiB RGBA; default output bitmap about 7.9MiB. Decoder intermediates, blurred background, GPU textures and capture buffers increase peak memory. Native allocation limits are not guaranteed by target hints.",
+      "High zoom/crop on large originals can reach decode cap and reduce detail.",
+      "Native snapshot/encoding may briefly occupy the UI thread; no device timing/scroll-freeze benchmark was performed.",
+      "OS fonts/emoji, blur implementation, transparent PNG behavior, HEIC/EXIF variants and dense drawings require iOS/Android device pixel comparison.",
+      "Abrupt process termination can leave cache files; normal success/error/cancel/unmount cleanup is implemented and tested, no crash recovery sweep is claimed."
+    ]
+  }
+}

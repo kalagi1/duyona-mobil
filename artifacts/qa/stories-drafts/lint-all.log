@@ -1,0 +1,83 @@
+
+> duyona-expo2@1.0.1 lint:stories
+> eslint modules/stories app/story --ext .ts,.tsx
+
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/EditorScreen.tsx
+  7:10  warning  'Image' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/EditorVideo.tsx
+  13:3    warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/immutability')
+  18:7    warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/immutability')
+  38:8    warning  'clock' is already defined                                                                   @typescript-eslint/no-redeclare
+  45:122  error    No duplicate props allowed                                                                   react/jsx-no-duplicate-props
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/WidgetForm.tsx
+  11:94  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/WidgetForm.tsx:11:94
+   9 |  const [options,setOptions]=useState(initial?.kind==='poll'?[...initial.options]:[{id:'option-1',label:''},{id:'option-2',label:''}]);
+  10 |  const [emoji,setEmoji]=useState(initial?.kind==='slider'?initial.emoji:'❤️');
+> 11 |  const [date,setDate]=useState(initial?.kind==='countdown'?new Date(initial.endsAt):new Date(Date.now()+3600000));
+     |                                                                                              ^^^^^^^^^^ Cannot call impure function
+  12 |  const [picker,setPicker]=useState<'date'|'time'|null>(null),[error,setError]=useState('');
+  13 |  const input={color:'white',backgroundColor:'#ffffff12',borderRadius:10,padding:12,fontSize:16} as const;
+  14 |  function commit(){try{  react-hooks/purity
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/stickers/WidgetCard.tsx
+  14:62  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/stickers/WidgetCard.tsx:14:62
+  12 |  return <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="Emoji tepkisi" accessibilityValue={{min:0,max:100,now:Math.round(preview*100)}} accessibilityActions={[{name:'increment'},{name:'decrement'},{name:'activate',label:'Tepkiyi gönder'}]} onAccessibilityAction={e=>{if(!disabled){if(e.nativeEvent.actionName==='activate'){onValue(Math.round(current.current*100)/100);return;}const next=Math.max(0,Math.min(1,preview+(e.nativeEvent.actionName==='increment'?.1:-.1)));current.current=next;setPreview(next);}}} onLayout={e=>{track.current=e.nativeEvent.layout.width;}} style={{height:38,justifyContent:'center'}}><View pointerEvents="none" style={{height:8,borderRadius:4,backgroundColor:'#8885'}}/><View pointerEvents="none" style={{position:'absolute',height:8,width:`${preview*100}%`,borderRadius:4,backgroundColor:'#B55239'}}/><Text pointerEvents="none" style={{position:'absolute',left:`${preview*88}%`,fontSize:26}}>{emoji}</Text></View>;
+  13 | }
+> 14 | export default function WidgetCard({content,width,height,now=Date.now(),counts,total,average,onVote,onQuestion,slider,footer}:{content:WidgetContent;width:number;height:number;now?:number;counts?:Record<string,number>;total?:number|null;average?:number|null;onVote?:(id:string)=>void;onQuestion?:()=>void;slider?:React.ReactNode;footer?:React.ReactNode}){
+     |                                                              ^^^^^^^^^^ Cannot call impure function
+  15 |  const dark=content.tone!=='paper',bg=content.tone==='brand'?'#B55239':dark?'#171717':'#FFFFFF',fg=dark?'#FFFFFF':'#171717';
+  16 |  const size=width/.74;
+  17 |  const label=(text:string)=><Text allowFontScaling={false} numberOfLines={2} style={{fontSize:size*.037,color:fg,textAlign:'center'}}>{text}</Text>;  react-hooks/purity
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/viewer/ViewerScreen.tsx
+  139:33  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/viewer/ViewerScreen.tsx:139:33
+  137 |   // Capture deliberate vertical drags from sticker/header children without
+  138 |   // claiming their short taps. Pressable cancels its activation on termination.
+> 139 |   const [dismissPan] = useState(() => PanResponder.create({
+      |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 140 |     onMoveShouldSetPanResponderCapture: (_, gesture) => heldWidgets.current.size===0 && gesture.dy > 18 && gesture.dy > Math.abs(gesture.dx)*1.2,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 141 |     onPanResponderGrant: () => setHeld(true),
+      …
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 148 |     onPanResponderTerminate: () => { setHeld(false); Animated.spring(translate,{ toValue: 0, useNativeDriver: true }).start(); },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 149 |   }));
+      | ^^^^^ Passing a ref to a function may read its value during render
+  150 |   async function like() {
+  151 |     if (likeLock.current || likeUncertain) return; likeLock.current = true; setLiking(true); setNotice('');
+  152 |     try { const value = await toggleLike(item.id); if (alive.current) setLiked(value); await onRefresh(); }  react-hooks/refs
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/viewer/WidgetTarget.tsx
+  15:133  error    Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/viewer/WidgetTarget.tsx:15:133
+  13 |  const query=useQuery({queryKey:key,queryFn:({signal})=>getWidget(storyId,layer.id,signal),enabled:active,retry:false,staleTime:0});
+  14 |  const [busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState(''),[modal,setModal]=useState<'question'|'results'|null>(null),[text,setText]=useState('');
+> 15 |  const [results,setResults]=useState<WidgetState|null>(null),[resultLoading,setResultLoading]=useState(false),[now,setNow]=useState(Date.now());
+     |                                                                                                                                     ^^^^^^^^^^ Cannot call impure function
+  16 |  const pending=useRef<WidgetAnswer|null>(null),lock=useRef(false),alive=useRef(true),request=useRef<AbortController|null>(null),resultsLock=useRef(false);
+  17 |  useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current?.abort();hold(false);};},[hold]);
+  18 |  useEffect(()=>{const listener=AppState.addEventListener('change',state=>{if(state==='active')void query.refetch();});return()=>listener.remove();},[query.refetch]);  react-hooks/purity
+  18:149  warning  React Hook useEffect has a missing dependency: 'query'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/exhaustive-deps
+
+✖ 10 problems (5 errors, 5 warnings)
+  0 errors and 2 warnings potentially fixable with the `--fix` option.
+

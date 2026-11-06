@@ -1,0 +1,11 @@
+env: load .env.local
+env: export EXPO_PUBLIC_API_ORIGIN EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK
+Networking has been disabled
+Starting project at /Users/abdurrahmanislamoglu/Downloads/duyona-mobil
+🔍 [expo-iap] Config values: horizonAppId=undefined, isHorizonEnabled=false, isOnsideEnabled=false
+📦 [expo-iap] Using OpenIAP from CocoaPods
+› Port 8093 is being used by another process
+Input is required, but 'npx expo' is in non-interactive mode.
+Required input:
+> Use port null instead?
+› Skipping dev server

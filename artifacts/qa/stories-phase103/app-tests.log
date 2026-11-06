@@ -1,0 +1,1560 @@
+TAP version 13
+# Subtest: all three password fields scroll into view on focus and keyboard appearance or height changes
+ok 1 - all three password fields scroll into view on focus and keyboard appearance or height changes
+  ---
+  duration_ms: 305.553042
+  ...
+# Subtest: show/hide keeps each value and the continue controls move through the password fields
+ok 2 - show/hide keeps each value and the continue controls move through the password fields
+  ---
+  duration_ms: 119.802
+  ...
+# Subtest: return key progresses without blurring next inputs; final continue preserves password validation
+ok 3 - return key progresses without blurring next inputs; final continue preserves password validation
+  ---
+  duration_ms: 73.802125
+  ...
+# Subtest: Android retains native resize and has no iOS keyboard accessory
+ok 4 - Android retains native resize and has no iOS keyboard accessory
+  ---
+  duration_ms: 16.443833
+  ...
+# Subtest: SE-sized viewport leaves each focused password frame above keyboard and accessory at different keyboard heights
+ok 5 - SE-sized viewport leaves each focused password frame above keyboard and accessory at different keyboard heights
+  ---
+  duration_ms: 31.775084
+  ...
+# Subtest: password form requests email code before changing password, validates code and logs out on success
+ok 6 - password form requests email code before changing password, validates code and logs out on success
+  ---
+  duration_ms: 399.68775
+  ...
+# Subtest: wrong/expired codes and server resend limits surface without clearing password or logging out
+ok 7 - wrong/expired codes and server resend limits surface without clearing password or logging out
+  ---
+  duration_ms: 106.704042
+  ...
+# Subtest: email change uses its own challenge and target instead of the old profile update endpoint
+ok 8 - email change uses its own challenge and target instead of the old profile update endpoint
+  ---
+  duration_ms: 81.887375
+  ...
+# Subtest: invalid password confirmation prevents sending a code
+ok 9 - invalid password confirmation prevents sending a code
+  ---
+  duration_ms: 86.692583
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: editorial cards retain complete headlines, real dates and the open action on mobile widths
+ok 10 - editorial cards retain complete headlines, real dates and the open action on mobile widths
+  ---
+  duration_ms: 622.997916
+  ...
+# Subtest: missing or invalid publication dates stay absent; category objects safely fall back
+ok 11 - missing or invalid publication dates stay absent; category objects safely fall back
+  ---
+  duration_ms: 48.271542
+  ...
+# Subtest: actual home entry preserves agenda navigation and publication metadata
+ok 12 - actual home entry preserves agenda navigation and publication metadata
+  ---
+  duration_ms: 154.048334
+  ...
+# Subtest: detail page renders the editorial intro and keeps all share destinations
+ok 13 - detail page renders the editorial intro and keeps all share destinations
+  ---
+  duration_ms: 284.622209
+  ...
+# Subtest: newspaper columns adapt to narrow screens and large text without losing topics
+ok 14 - newspaper columns adapt to narrow screens and large text without losing topics
+  ---
+  duration_ms: 381.002875
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: reference header geometry wins over old screen styling
+ok 15 - reference header geometry wins over old screen styling
+  ---
+  duration_ms: 357.426458
+  ...
+# Subtest: back control retains its handler and standard shape
+ok 16 - back control retains its handler and standard shape
+  ---
+  duration_ms: 58.264458
+  ...
+# Subtest: busy actions disable back without removing the title or action area
+ok 17 - busy actions disable back without removing the title or action area
+  ---
+  duration_ms: 49.78475
+  ...
+# Subtest: profile keeps its custom header geometry and safe top remains separate
+ok 18 - profile keeps its custom header geometry and safe top remains separate
+  ---
+  duration_ms: 46.931167
+  ...
+# Subtest: tab root header has a title without a fake back control
+ok 19 - tab root header has a title without a fake back control
+  ---
+  duration_ms: 25.726875
+  ...
+# Subtest: transparent headers override white screen styling without changing safe-area or back geometry
+ok 20 - transparent headers override white screen styling without changing safe-area or back geometry
+  ---
+  duration_ms: 68.739167
+  ...
+# Subtest: login accepts username and retains the session
+ok 21 - login accepts username and retains the session
+  ---
+  duration_ms: 175.987792
+  ...
+# Subtest: login accepts email and retains the session
+ok 22 - login accepts email and retains the session
+  ---
+  duration_ms: 28.512417
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: adding and removing friends preserves membership and does not navigate
+ok 23 - adding and removing friends preserves membership and does not navigate
+  ---
+  duration_ms: 397.066375
+  ...
+# Subtest: search, profile access and pull to refresh remain available
+ok 24 - search, profile access and pull to refresh remain available
+  ---
+  duration_ms: 91.226
+  ...
+# Subtest: failed membership change leaves the list intact and reports an error
+ok 25 - failed membership change leaves the list intact and reports an error
+  ---
+  duration_ms: 106.778667
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# "textShadow*" style props are deprecated. Use "textShadow".
+# Subtest: profile editor cover reaches the top while compact controls remain below each iPhone safe inset
+ok 26 - profile editor cover reaches the top while compact controls remain below each iPhone safe inset
+  ---
+  duration_ms: 1802.42825
+  ...
+# Subtest: editor status bar stays readable over cover and form, restores on exit, and deep links have a back fallback
+ok 27 - editor status bar stays readable over cover and form, restores on exit, and deep links have a back fallback
+  ---
+  duration_ms: 73.613916
+  ...
+# Subtest: book cover camera has no opaque top header and honors the safe area and permission screen
+ok 28 - book cover camera has no opaque top header and honors the safe area and permission screen
+  ---
+  duration_ms: 60.466958
+  ...
+# Subtest: wifi: failed/unknown reachability does not mean device offline
+ok 29 - wifi: failed/unknown reachability does not mean device offline
+  ---
+  duration_ms: 0.898667
+  ...
+# Subtest: cellular: failed/unknown reachability does not mean device offline
+ok 30 - cellular: failed/unknown reachability does not mean device offline
+  ---
+  duration_ms: 0.082292
+  ...
+# Subtest: unknown startup and unsuccessful probes never create an offline warning
+ok 31 - unknown startup and unsuccessful probes never create an offline warning
+  ---
+  duration_ms: 0.127791
+  ...
+# Subtest: Wi-Fi to cellular transient disconnect is suppressed and recovery cancels confirmation
+ok 32 - Wi-Fi to cellular transient disconnect is suppressed and recovery cancels confirmation
+  ---
+  duration_ms: 0.09075
+  ...
+# Subtest: persistent device disconnection is confirmed, then manual retry clears the banner
+ok 33 - persistent device disconnection is confirmed, then manual retry clears the banner
+  ---
+  duration_ms: 0.110375
+  ...
+# Subtest: stale disconnected event is rechecked before displaying offline
+ok 34 - stale disconnected event is rechecked before displaying offline
+  ---
+  duration_ms: 0.069958
+  ...
+# Subtest: background clears stale warning and foreground refreshes device state
+ok 35 - background clears stale warning and foreground refreshes device state
+  ---
+  duration_ms: 0.163458
+  ...
+# Subtest: late probe responses cannot override newer network events or unmounted state
+ok 36 - late probe responses cannot override newer network events or unmounted state
+  ---
+  duration_ms: 0.093416
+  ...
+# Subtest: API timeout, HTTP errors and transport failures have separate retry messages
+ok 37 - API timeout, HTTP errors and transport failures have separate retry messages
+  ---
+  duration_ms: 0.150584
+  ...
+# Subtest: messages displays a timeout separately, preserves existing conversations and recovers on retry
+ok 38 - messages displays a timeout separately, preserves existing conversations and recovers on retry
+  ---
+  duration_ms: 400.695584
+  ...
+# Subtest: directory follows every page and identifies same-name people by ID
+ok 39 - directory follows every page and identifies same-name people by ID
+  ---
+  duration_ms: 299.685667
+  ...
+# Subtest: save/remove publish confirmed preferences only and stale events cannot cross accounts
+ok 40 - save/remove publish confirmed preferences only and stale events cannot cross accounts
+  ---
+  duration_ms: 38.511416
+  ...
+# Subtest: screen loads all managers, searches Turkish names/usernames and filters favorites
+ok 41 - screen loads all managers, searches Turkish names/usernames and filters favorites
+  ---
+  duration_ms: 124.591709
+  ...
+# Subtest: add/remove control updates only the chosen ID and reports save failures
+ok 42 - add/remove control updates only the chosen ID and reports save failures
+  ---
+  duration_ms: 52.213417
+  ...
+# (node:14270) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/feedHeaderScroll.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: scrolling down hides the header and the first upward gesture restores it mid-feed
+ok 43 - scrolling down hides the header and the first upward gesture restores it mid-feed
+  ---
+  duration_ms: 1.17875
+  ...
+# Subtest: small scroll events accumulate, jitter does not toggle the header
+ok 44 - small scroll events accumulate, jitter does not toggle the header
+  ---
+  duration_ms: 0.267583
+  ...
+# Subtest: top refresh and short feeds always show the header; bottom bounce does not reveal it
+ok 45 - top refresh and short feeds always show the header; bottom bounce does not reveal it
+  ---
+  duration_ms: 0.131625
+  ...
+# (node:14271) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/textPostLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: all target viewport widths fit the feed and retain a readable capped column
+ok 46 - all target viewport widths fit the feed and retain a readable capped column
+  ---
+  duration_ms: 0.545459
+  ...
+# Subtest: portrait and panoramic images preserve original ratios with a fallback for missing dimensions
+ok 47 - portrait and panoramic images preserve original ratios with a fallback for missing dimensions
+  ---
+  duration_ms: 0.07475
+  ...
+# Subtest: poetry preserves internal whitespace, indentation and multiple stanza gaps
+ok 48 - poetry preserves internal whitespace, indentation and multiple stanza gaps
+  ---
+  duration_ms: 0.576
+  ...
+# Subtest: thought quotes are presentation only and do not double-wrap existing quotes
+ok 49 - thought quotes are presentation only and do not double-wrap existing quotes
+  ---
+  duration_ms: 0.091708
+  ...
+# Subtest: book metadata keeps fractional rating, spoilers, quote mode, status and summary
+ok 50 - book metadata keeps fractional rating, spoilers, quote mode, status and summary
+  ---
+  duration_ms: 0.17875
+  ...
+# Subtest: legacy categories and empty data remain supported
+ok 51 - legacy categories and empty data remain supported
+  ---
+  duration_ms: 0.133542
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# "textShadow*" style props are deprecated. Use "textShadow".
+# Image: style.tintColor is deprecated. Please use props.tintColor.
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: all content variants render through the shared shell without native runtime errors
+ok 52 - all content variants render through the shared shell without native runtime errors
+  ---
+  duration_ms: 1203.445875
+  ...
+# Subtest: legacy media covers keep book metadata and spoilers, including like/comment actions
+ok 53 - legacy media covers keep book metadata and spoilers, including like/comment actions
+  ---
+  duration_ms: 586.45625
+  ...
+# Subtest: anonymous author and hidden counters do not leak identity or unavailable actions
+ok 54 - anonymous author and hidden counters do not leak identity or unavailable actions
+  ---
+  duration_ms: 499.221917
+  ...
+# Subtest: action presses stop parent navigation and dispatch exact post id once
+ok 55 - action presses stop parent navigation and dispatch exact post id once
+  ---
+  duration_ms: 81.474
+  ...
+# Subtest: dark preference applies shared semantic colors with readable text contrast
+ok 56 - dark preference applies shared semantic colors with readable text contrast
+  ---
+  duration_ms: 4.208042
+  ...
+# Subtest: anonymous poetry does not expose the profile name in the fallback author
+ok 57 - anonymous poetry does not expose the profile name in the fallback author
+  ---
+  duration_ms: 503.858917
+  ...
+# Subtest: image and video taps open media without triggering post navigation
+ok 58 - image and video taps open media without triggering post navigation
+  ---
+  duration_ms: 614.645584
+  ...
+# Subtest: full-screen media fills its page with the installed native StyleSheet API
+ok 59 - full-screen media fills its page with the installed native StyleSheet API
+  ---
+  duration_ms: 251.850125
+  ...
+# Subtest: single images and galleries use half-screen width and preserve their own proportions
+ok 60 - single images and galleries use half-screen width and preserve their own proportions
+  ---
+  duration_ms: 3258.855625
+  ...
+# Subtest: video first render uses metadata or cached dimensions without a guessed frame
+ok 61 - video first render uses metadata or cached dimensions without a guessed frame
+  ---
+  duration_ms: 11.686042
+  ...
+# Subtest: shared post cards retain half-screen video sizing in lists and detail for both video URL fields
+ok 62 - shared post cards retain half-screen video sizing in lists and detail for both video URL fields
+  ---
+  duration_ms: 566.769583
+  ...
+# Subtest: decoded video dimensions override square post metadata and determine frame height
+ok 63 - decoded video dimensions override square post metadata and determine frame height
+  ---
+  duration_ms: 8.800375
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: deleted-post feedback renders as a compact dismissible notice with no confirmation buttons
+ok 64 - deleted-post feedback renders as a compact dismissible notice with no confirmation buttons
+  ---
+  duration_ms: 352.737959
+  ...
+# Subtest: confirmation renders inside its existing modal, puts cancel last, and only the destructive button deletes
+ok 65 - confirmation renders inside its existing modal, puts cancel last, and only the destructive button deletes
+  ---
+  duration_ms: 105.264292
+  ...
+# Subtest: short messages are non-blocking, while long messages and callback acknowledgements remain sheets
+ok 66 - short messages are non-blocking, while long messages and callback acknowledgements remain sheets
+  ---
+  duration_ms: 0.646958
+  ...
+# Subtest: backdrop never confirms deletion and cancellation runs exactly once
+ok 67 - backdrop never confirms deletion and cancellation runs exactly once
+  ---
+  duration_ms: 0.119916
+  ...
+# Subtest: noncancelable actions and acknowledgement-only callbacks wait for an explicit button
+ok 68 - noncancelable actions and acknowledgement-only callbacks wait for an explicit button
+  ---
+  duration_ms: 0.161083
+  ...
+# Subtest: a confirmation completes before its callback result notification is presented
+ok 69 - a confirmation completes before its callback result notification is presented
+  ---
+  duration_ms: 0.111167
+  ...
+# Subtest: nested modal hosts take priority and closing them restores the same notification to its parent
+ok 70 - nested modal hosts take priority and closing them restores the same notification to its parent
+  ---
+  duration_ms: 0.101375
+  ...
+# Subtest: queued declarative alerts can be withdrawn on unmount without running stale callbacks
+ok 71 - queued declarative alerts can be withdrawn on unmount without running stale callbacks
+  ---
+  duration_ms: 0.084458
+  ...
+# Subtest: a failing action releases the queue and surfaces an error instead of leaving an open modal
+ok 72 - a failing action releases the queue and surfaces an error instead of leaving an open modal
+  ---
+  duration_ms: 0.066208
+  ...
+# (node:14275) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/floatingButtonDrag.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: initial position remains the existing right/bottom anchor
+ok 73 - initial position remains the existing right/bottom anchor
+  ---
+  duration_ms: 0.800125
+  ...
+# Subtest: dragging cannot escape safe edges or cover the bottom navigation
+ok 74 - dragging cannot escape safe edges or cover the bottom navigation
+  ---
+  duration_ms: 0.132542
+  ...
+# Subtest: placement survives resizing and collapsed bounds stay finite
+ok 75 - placement survives resizing and collapsed bounds stay finite
+  ---
+  duration_ms: 0.10025
+  ...
+# (node:14276) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/floatingNavigationLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: standalone pages do not reserve a nonexistent tab bar
+ok 76 - standalone pages do not reserve a nonexistent tab bar
+  ---
+  duration_ms: 1.086875
+  ...
+# Subtest: create button clears the real bar on iOS and Android across screen widths
+ok 77 - create button clears the real bar on iOS and Android across screen widths
+  ---
+  duration_ms: 0.350084
+  ...
+# (node:14277) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/game2048.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: single, multiple, spaced and unequal merges follow the one-merge-per-tile rule
+ok 78 - single, multiple, spaced and unequal merges follow the one-merge-per-tile rule
+  ---
+  duration_ms: 0.821541
+  ...
+# Subtest: all four directions merge toward the correct edge
+ok 79 - all four directions merge toward the correct edge
+  ---
+  duration_ms: 0.856167
+  ...
+# Subtest: full rows with unequal values stay unchanged and full mergeable rows remain playable
+ok 80 - full rows with unequal values stay unchanged and full mergeable rows remain playable
+  ---
+  duration_ms: 0.647166
+  ...
+# Subtest: valid moves spawn exactly one tile; no-op moves do not spawn or change score
+ok 81 - valid moves spawn exactly one tile; no-op moves do not spawn or change score
+  ---
+  duration_ms: 0.25175
+  ...
+# Subtest: new tiles choose only free cells with the 90/10 value threshold, including full-board safety
+ok 82 - new tiles choose only free cells with the 90/10 value threshold, including full-board safety
+  ---
+  duration_ms: 0.18125
+  ...
+# Subtest: merge score accumulates, best score never falls, and 2048 wins only once before continuing
+ok 83 - merge score accumulates, best score never falls, and 2048 wins only once before continuing
+  ---
+  duration_ms: 0.302333
+  ...
+# Subtest: a final spawn that fills the board without neighbours ends the game
+ok 84 - a final spawn that fills the board without neighbours ends the game
+  ---
+  duration_ms: 0.134584
+  ...
+# Subtest: all 256 four-cell lines conserve tile values in every direction and repeated updates are deterministic
+ok 85 - all 256 four-cell lines conserve tile values in every direction and repeated updates are deterministic
+  ---
+  duration_ms: 48.585
+  ...
+# Subtest: 2048 disables edge and full-screen back gestures in both navigation layers
+ok 86 - 2048 disables edge and full-screen back gestures in both navigation layers
+  ---
+  duration_ms: 211.644166
+  ...
+# Subtest: four directional swipes move tiles without invoking back navigation
+ok 87 - four directional swipes move tiles without invoking back navigation
+  ---
+  duration_ms: 425.047583
+  ...
+# Subtest: rapid edge-originating swipes use the latest board without navigation or lost tiles
+ok 88 - rapid edge-originating swipes use the latest board without navigation or lost tiles
+  ---
+  duration_ms: 400.825041
+  ...
+# Subtest: cancelled swipes and short touches do not perform moves; the separate back button works
+ok 89 - cancelled swipes and short touches do not perform moves; the separate back button works
+  ---
+  duration_ms: 63.303875
+  ...
+# Subtest: winning can continue, loss blocks swipes, and restarting keeps the best score
+ok 90 - winning can continue, loss blocks swipes, and restarting keeps the best score
+  ---
+  duration_ms: 193.13775
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: initial tiles render before any animation or storage callback runs on every screen width
+ok 91 - initial tiles render before any animation or storage callback runs on every screen width
+  ---
+  duration_ms: 969.613833
+  ...
+# Subtest: large numbers and result screens render with readable text and working action labels
+ok 92 - large numbers and result screens render with readable text and working action labels
+  ---
+  duration_ms: 287.818833
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: memory and Stroop open with readable instructions at 320px
+ok 93 - memory and Stroop open with readable instructions at 320px
+  ---
+  duration_ms: 596.838291
+  ...
+# Subtest: memory and Stroop open with readable instructions at 390px
+ok 94 - memory and Stroop open with readable instructions at 390px
+  ---
+  duration_ms: 338.609791
+  ...
+# Subtest: memory and Stroop open with readable instructions at 430px
+ok 95 - memory and Stroop open with readable instructions at 430px
+  ---
+  duration_ms: 313.1335
+  ...
+# Subtest: direction buttons provide four large independent touch actions
+ok 96 - direction buttons provide four large independent touch actions
+  ---
+  duration_ms: 8.381208
+  ...
+# Subtest: settings omits games without empty sections or changes to neighboring navigation
+ok 97 - settings omits games without empty sections or changes to neighboring navigation
+  ---
+  duration_ms: 136.569542
+  ...
+# Subtest: discover and profile shortcuts retain the same six-game destination
+ok 98 - discover and profile shortcuts retain the same six-game destination
+  ---
+  duration_ms: 197.175334
+  ...
+# Subtest: shared games hub retains all six launch actions and existing game routes
+ok 99 - shared games hub retains all six launch actions and existing game routes
+  ---
+  duration_ms: 241.771042
+  ...
+# Subtest: group avatars use the current profile photo and normalize storage paths
+ok 100 - group avatars use the current profile photo and normalize storage paths
+  ---
+  duration_ms: 8.395125
+  ...
+# Subtest: message history retains sender photos instead of dropping the API field
+ok 101 - message history retains sender photos instead of dropping the API field
+  ---
+  duration_ms: 153.442667
+  ...
+# Subtest: new group member picker renders the photo with an initials fallback
+ok 102 - new group member picker renders the photo with an initials fallback
+  ---
+  duration_ms: 299.939292
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: group chat shows photos and unique usernames for multiple senders and links each profile
+ok 103 - group chat shows photos and unique usernames for multiple senders and links each profile
+  ---
+  duration_ms: 746.309625
+  ...
+# Subtest: long names retain constrained sender rows at compact and larger widths
+ok 104 - long names retain constrained sender rows at compact and larger widths
+  ---
+  duration_ms: 758.116583
+  ...
+# Subtest: direct chats and deleted group messages keep their existing presentation
+ok 105 - direct chats and deleted group messages keep their existing presentation
+  ---
+  duration_ms: 392.619667
+  ...
+# Subtest: sender identity supports API, realtime and normalized message fields
+ok 106 - sender identity supports API, realtime and normalized message fields
+  ---
+  duration_ms: 28.692083
+  ...
+# Subtest: sender avatar displays the supplied photo and falls back when missing or broken
+ok 107 - sender avatar displays the supplied photo and falls back when missing or broken
+  ---
+  duration_ms: 2.803292
+  ...
+# Subtest: direct Story replies show a card and the reply body, with the correct owner on each side
+ok 108 - direct Story replies show a card and the reply body, with the correct owner on each side
+  ---
+  duration_ms: 223.528333
+  ...
+# Subtest: deleted replies and group text cannot expose a Story preview
+ok 109 - deleted replies and group text cannot expose a Story preview
+  ---
+  duration_ms: 438.614542
+  ...
+# Subtest: group chat has exactly one notification switch before and after loading
+ok 110 - group chat has exactly one notification switch before and after loading
+  ---
+  duration_ms: 596.350875
+  ...
+# Subtest: notification off/on persists through reopening the group chat
+ok 111 - notification off/on persists through reopening the group chat
+  ---
+  duration_ms: 600.422334
+  ...
+# Subtest: saving blocks duplicate writes and failed requests keep the saved preference
+ok 112 - saving blocks duplicate writes and failed requests keep the saved preference
+  ---
+  duration_ms: 175.409875
+  ...
+# Subtest: saved boolean and numeric notification preferences are read consistently
+ok 113 - saved boolean and numeric notification preferences are read consistently
+  ---
+  duration_ms: 1203.108084
+  ...
+# Subtest: iOS group detail retains all 6 participants (member)
+ok 114 - iOS group detail retains all 6 participants (member)
+  ---
+  duration_ms: 385.205208
+  ...
+# Subtest: iOS group detail retains all 6 participants (admin)
+ok 115 - iOS group detail retains all 6 participants (admin)
+  ---
+  duration_ms: 102.894166
+  ...
+# Subtest: iOS group detail retains all 10 participants (member)
+ok 116 - iOS group detail retains all 10 participants (member)
+  ---
+  duration_ms: 79.742708
+  ...
+# Subtest: iOS group detail retains all 10 participants (admin)
+ok 117 - iOS group detail retains all 10 participants (admin)
+  ---
+  duration_ms: 123.7555
+  ...
+# Subtest: iOS group detail retains all 25 participants (member)
+ok 118 - iOS group detail retains all 25 participants (member)
+  ---
+  duration_ms: 41.63025
+  ...
+# Subtest: iOS group detail retains all 25 participants (admin)
+ok 119 - iOS group detail retains all 25 participants (admin)
+  ---
+  duration_ms: 91.332625
+  ...
+# Subtest: iOS group detail retains all 50 participants (member)
+ok 120 - iOS group detail retains all 50 participants (member)
+  ---
+  duration_ms: 40.138375
+  ...
+# Subtest: iOS group detail retains all 50 participants (admin)
+ok 121 - iOS group detail retains all 50 participants (admin)
+  ---
+  duration_ms: 51.744917
+  ...
+# Subtest: last participant remains manageable and removal updates the complete list
+ok 122 - last participant remains manageable and removal updates the complete list
+  ---
+  duration_ms: 79.84675
+  ...
+# Subtest: bare hash displays popular suggestions and pressing one opens its feed
+ok 123 - bare hash displays popular suggestions and pressing one opens its feed
+  ---
+  duration_ms: 31.696584
+  ...
+# Subtest: typing filters the catalog and no matches have a distinct empty state
+ok 124 - typing filters the catalog and no matches have a distinct empty state
+  ---
+  duration_ms: 4.775583
+  ...
+# Subtest: server failure shows retry and can recover to suggestions
+ok 125 - server failure shows retry and can recover to suggestions
+  ---
+  duration_ms: 18.588459
+  ...
+# Subtest: a selected tag requests its posts and separates feed errors from empty feeds
+ok 126 - a selected tag requests its posts and separates feed errors from empty feeds
+  ---
+  duration_ms: 7.706958
+  ...
+# Subtest: late suggestions never replace the results for the latest query
+ok 127 - late suggestions never replace the results for the latest query
+  ---
+  duration_ms: 24.14125
+  ...
+# (node:14287) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/hashtagSearch.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: bare hash loads popular tags from the catalog rather than the post feed
+ok 128 - bare hash loads popular tags from the catalog rather than the post feed
+  ---
+  duration_ms: 3.259667
+  ...
+# Subtest: partial words filter suggestions with Turkish casing and deduplicate tags
+ok 129 - partial words filter suggestions with Turkish casing and deduplicate tags
+  ---
+  duration_ms: 0.293458
+  ...
+# Subtest: missing tags are empty while server failures and invalid responses reject
+ok 130 - missing tags are empty while server failures and invalid responses reject
+  ---
+  duration_ms: 0.642375
+  ...
+# Subtest: suggestion selection routes to the existing hashtag feed
+ok 131 - suggestion selection routes to the existing hashtag feed
+  ---
+  duration_ms: 1.299625
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Animated: `useNativeDriver` is not supported because the native animated module is missing. Falling back to JS-based animation. To resolve this, add `RCTAnimation` module to this app, or remove `useNativeDriver`. Make sure to run `bundle exec pod install` first. Read more about autolinking: https://github.com/react-native-community/cli/blob/master/docs/autolinking.md
+# Subtest: home owns its safe top with the header outside explicitly bounded scrolling content
+ok 132 - home owns its safe top with the header outside explicitly bounded scrolling content
+  ---
+  duration_ms: 1219.508167
+  ...
+# Subtest: tab switches do not change shared top padding; the rooms tab owns its safe top
+ok 133 - tab switches do not change shared top padding; the rooms tab owns its safe top
+  ---
+  duration_ms: 93.181959
+  ...
+# Subtest: fast scrolling and iOS bounce keep the header within its own 0–52 point slot
+ok 134 - fast scrolling and iOS bounce keep the header within its own 0–52 point slot
+  ---
+  duration_ms: 6.58675
+  ...
+# Subtest: tab changes, back navigation, foreground and reopening restore the header and cancel stale animation
+ok 135 - tab changes, back navigation, foreground and reopening restore the header and cancel stale animation
+  ---
+  duration_ms: 46.482833
+  ...
+# Subtest: main destinations enter the tab shell; repeated requests have distinct identities and preserve incoming parameters
+ok 136 - main destinations enter the tab shell; repeated requests have distinct identities and preserve incoming parameters
+  ---
+  duration_ms: 229.944584
+  ...
+# Subtest: tab bar remains present for every selected tab, stale hiding styles and foreground redraws
+ok 137 - tab bar remains present for every selected tab, stale hiding styles and foreground redraws
+  ---
+  duration_ms: 117.981375
+  ...
+# Subtest: live window and safe-area changes keep the bar above the home indicator and content layers
+ok 138 - live window and safe-area changes keep the bar above the home indicator and content layers
+  ---
+  duration_ms: 25.040541
+  ...
+# Subtest: modal back and forward preserve the source router entry and restore selection
+ok 139 - modal back and forward preserve the source router entry and restore selection
+  ---
+  duration_ms: 1.127667
+  ...
+# Subtest: unrelated navigation and other cards do not consume browser history
+ok 140 - unrelated navigation and other cards do not consume browser history
+  ---
+  duration_ms: 0.299834
+  ...
+# Subtest: failed pinch recognition cannot undo double-tap zoom
+ok 141 - failed pinch recognition cannot undo double-tap zoom
+  ---
+  duration_ms: 178.596
+  ...
+# Subtest: pinch keeps paging locked while enlarged and releases it at original size
+ok 142 - pinch keeps paging locked while enlarged and releases it at original size
+  ---
+  duration_ms: 36.826042
+  ...
+# (node:14292) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/mediaZoom.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: portrait and landscape media fit without stretching
+ok 143 - portrait and landscape media fit without stretching
+  ---
+  duration_ms: 1.451708
+  ...
+# Subtest: zoom is limited to original size through six times
+ok 144 - zoom is limited to original size through six times
+  ---
+  duration_ms: 0.149917
+  ...
+# Subtest: letterboxed media cannot be dragged into empty space
+ok 145 - letterboxed media cannot be dragged into empty space
+  ---
+  duration_ms: 0.134917
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: closed cards use a question mark, dashed border and explicit closed label without revealing the symbol
+ok 146 - closed cards use a question mark, dashed border and explicit closed label without revealing the symbol
+  ---
+  duration_ms: 18.430625
+  ...
+# Subtest: open cards show a symbol and open label with a solid frame and no match checkmark
+ok 147 - open cards show a symbol and open label with a solid frame and no match checkmark
+  ---
+  duration_ms: 17.178292
+  ...
+# Subtest: matched cards add a checkmark and matched label, keep their symbol and are disabled
+ok 148 - matched cards add a checkmark and matched label, keep their symbol and are disabled
+  ---
+  duration_ms: 3.942666
+  ...
+# Subtest: state labels and symbol cues remain available at small and large card sizes
+ok 149 - state labels and symbol cues remain available at small and large card sizes
+  ---
+  duration_ms: 141.544667
+  ...
+# Subtest: ID-only Story mentions resolve through the user profile API and use fetched identity
+ok 150 - ID-only Story mentions resolve through the user profile API and use fetched identity
+  ---
+  duration_ms: 340.919792
+  ...
+# Subtest: comment mention identity is retained while loading and each user gets separate screen state
+ok 151 - comment mention identity is retained while loading and each user gets separate screen state
+  ---
+  duration_ms: 69.875417
+  ...
+# Subtest: profile avatar resolves relative storage paths and preserves external URLs
+ok 152 - profile avatar resolves relative storage paths and preserves external URLs
+  ---
+  duration_ms: 205.2185
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: composer grows, scrolls at the cap, shrinks and resets across screen and text sizes
+ok 153 - composer grows, scrolls at the cap, shrinks and resets across screen and text sizes
+  ---
+  duration_ms: 231.414
+  ...
+# Subtest: iOS keyboard show/hide preserves draft and adjusts bottom safe area without shrinking composer
+ok 154 - iOS keyboard show/hide preserves draft and adjusts bottom safe area without shrinking composer
+  ---
+  duration_ms: 390.434334
+  ...
+# Subtest: group chat sends the entire multiline draft and clears composer
+ok 155 - group chat sends the entire multiline draft and clears composer
+  ---
+  duration_ms: 231.15825
+  ...
+# Subtest: direct chat sends the entire multiline draft and clears composer
+ok 156 - direct chat sends the entire multiline draft and clears composer
+  ---
+  duration_ms: 255.500958
+  ...
+# Subtest: failed send retains full multiline text in the retryable message
+ok 157 - failed send retains full multiline text in the retryable message
+  ---
+  duration_ms: 191.30825
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: messages has exactly one archive entry, including when the options menu is open
+ok 158 - messages has exactly one archive entry, including when the options menu is open
+  ---
+  duration_ms: 329.677625
+  ...
+# Subtest: archive and restore preserve other conversations and allow opening the restored chat
+ok 159 - archive and restore preserve other conversations and allow opening the restored chat
+  ---
+  duration_ms: 258.56
+  ...
+# Subtest: read and archived delete actions retain their existing behavior
+ok 160 - read and archived delete actions retain their existing behavior
+  ---
+  duration_ms: 192.657791
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: mobile source has no retired imports, routes, endpoints or local native modules
+ok 161 - mobile source has no retired imports, routes, endpoints or local native modules
+  ---
+  duration_ms: 3047.861416
+  ...
+# Subtest: share menu preserves all six remaining creation actions and hides itself on login
+ok 162 - share menu preserves all six remaining creation actions and hides itself on login
+  ---
+  duration_ms: 283.000792
+  ...
+# Subtest: photo grid opens automatically once and forwards a single photo and agenda context
+ok 163 - photo grid opens automatically once and forwards a single photo and agenda context
+  ---
+  duration_ms: 39.563792
+  ...
+# Subtest: multiple grid selections retain user order in the editor
+ok 164 - multiple grid selections retain user order in the editor
+  ---
+  duration_ms: 41.06825
+  ...
+# Subtest: canceling the photo grid returns instead of reopening or entering an empty editor
+ok 165 - canceling the photo grid returns instead of reopening or entering an empty editor
+  ---
+  duration_ms: 57.614292
+  ...
+# Subtest: leaving while native selection is pending never redirects from the new screen
+ok 166 - leaving while native selection is pending never redirects from the new screen
+  ---
+  duration_ms: 41.175459
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: history loading, today update, refresh and past month toggle keep their actions
+ok 167 - history loading, today update, refresh and past month toggle keep their actions
+  ---
+  duration_ms: 598.500584
+  ...
+# Subtest: mood selection still requires a note and saves trimmed text
+ok 168 - mood selection still requires a note and saves trimmed text
+  ---
+  duration_ms: 260.137833
+  ...
+# Subtest: history entries still open the detail sheet
+ok 169 - history entries still open the detail sheet
+  ---
+  duration_ms: 164.526459
+  ...
+# (node:14299) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/notificationActor.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: follow notifications resolve the sender, not the notification recipient
+ok 170 - follow notifications resolve the sender, not the notification recipient
+  ---
+  duration_ms: 0.570458
+  ...
+# Subtest: nested senders and empty legacy avatar fields fall back correctly
+ok 171 - nested senders and empty legacy avatar fields fall back correctly
+  ---
+  duration_ms: 0.280917
+  ...
+# (node:14301) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/postActionLock.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: feed and viewer taps for the same action share one request and unlock after failures
+ok 172 - feed and viewer taps for the same action share one request and unlock after failures
+  ---
+  duration_ms: 1.683666
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# "textShadow*" style props are deprecated. Use "textShadow".
+# Image: style.tintColor is deprecated. Please use props.tintColor.
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: every post type opens detail at the top when its comment icon is pressed
+ok 173 - every post type opens detail at the top when its comment icon is pressed
+  ---
+  duration_ms: 3521.845458
+  ...
+# Subtest: detail comment action stays on the page and invokes its scroll handler
+ok 174 - detail comment action stays on the page and invokes its scroll handler
+  ---
+  duration_ms: 145.4005
+  ...
+# Subtest: closed comments expose no comment action
+ok 175 - closed comments expose no comment action
+  ---
+  duration_ms: 138.107875
+  ...
+# Subtest: photo and video viewers close before opening the selected post detail on mobile and desktop
+ok 176 - photo and video viewers close before opening the selected post detail on mobile and desktop
+  ---
+  duration_ms: 1868.2165
+  ...
+# (node:14304) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/postMediaFeed.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: media viewer follows source order, includes galleries and skips audio and empty posts
+ok 177 - media viewer follows source order, includes galleries and skips audio and empty posts
+  ---
+  duration_ms: 2.058833
+  ...
+# Subtest: opens exactly the tapped gallery image or video without jumping to first media
+ok 178 - opens exactly the tapped gallery image or video without jumping to first media
+  ---
+  duration_ms: 0.340667
+  ...
+# Subtest: source-only access, duplicate reposts and malformed media are handled safely
+ok 179 - source-only access, duplicate reposts and malformed media are handled safely
+  ---
+  duration_ms: 1.122042
+  ...
+# Subtest: vertical page snapping stays bounded across screen sizes and overscroll
+ok 180 - vertical page snapping stays bounded across screen sizes and overscroll
+  ---
+  duration_ms: 0.208416
+  ...
+# Subtest: opening and layout transitions keep the tapped video selected until a new page is visible
+ok 181 - opening and layout transitions keep the tapped video selected until a new page is visible
+  ---
+  duration_ms: 0.231375
+  ...
+# Subtest: photos and videos share one queue regardless of the tapped media type
+ok 182 - photos and videos share one queue regardless of the tapped media type
+  ---
+  duration_ms: 0.430416
+  ...
+# Subtest: both image response fields are read without repeating the same media
+ok 183 - both image response fields are read without repeating the same media
+  ---
+  duration_ms: 0.131125
+  ...
+# Subtest: portrait video can fill the screen while landscape and square video remain uncropped
+ok 184 - portrait video can fill the screen while landscape and square video remain uncropped
+  ---
+  duration_ms: 0.160958
+  ...
+# Subtest: swiping forward from a video includes earlier photos and appended media
+ok 185 - swiping forward from a video includes earlier photos and appended media
+  ---
+  duration_ms: 0.461125
+  ...
+# (node:14305) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/postNotification.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: comment and reply notifications open the post and exact comment
+ok 186 - comment and reply notifications open the post and exact comment
+  ---
+  duration_ms: 1.797583
+  ...
+# Subtest: old comment notifications still open comments, likes only open the post
+ok 187 - old comment notifications still open comments, likes only open the post
+  ---
+  duration_ms: 0.175958
+  ...
+# Subtest: detail accepts direct and wrapped posts but rejects empty or unrelated responses
+ok 188 - detail accepts direct and wrapped posts but rejects empty or unrelated responses
+  ---
+  duration_ms: 0.205083
+  ...
+# Subtest: locates comments outside the initial render window and expands the correct reply thread
+ok 189 - locates comments outside the initial render window and expands the correct reply thread
+  ---
+  duration_ms: 0.349417
+  ...
+# Subtest: one person: Bitti returns to the composer, reopening and back retain the tag, both upload formats retain it
+ok 190 - one person: Bitti returns to the composer, reopening and back retain the tag, both upload formats retain it
+  ---
+  duration_ms: 502.311166
+  ...
+# Subtest: multiple people/photos: duplicate selection moves a tag, deletion and close preserve the remaining published tags
+ok 191 - multiple people/photos: duplicate selection moves a tag, deletion and close preserve the remaining published tags
+  ---
+  duration_ms: 287.653042
+  ...
+# Subtest: removing a photo drops its tags and updates the remaining photo index before publishing
+ok 192 - removing a photo drops its tags and updates the remaining photo index before publishing
+  ---
+  duration_ms: 228.948667
+  ...
+# Subtest: restore identifies the signed-in user even before bootstrap runs
+ok 193 - restore identifies the signed-in user even before bootstrap runs
+  ---
+  duration_ms: 257.536583
+  ...
+# Subtest: account switch logs into the new account before restoring
+ok 194 - account switch logs into the new account before restoring
+  ---
+  duration_ms: 63.380125
+  ...
+# Subtest: fresh membership check invalidates stale SDK data
+ok 195 - fresh membership check invalidates stale SDK data
+  ---
+  duration_ms: 49.81425
+  ...
+# Subtest: successful verification replaces stale profile and stored user flags
+ok 196 - successful verification replaces stale profile and stored user flags
+  ---
+  duration_ms: 47.797625
+  ...
+# Subtest: server errors are surfaced and do not mark the local profile premium
+ok 197 - server errors are surfaced and do not mark the local profile premium
+  ---
+  duration_ms: 49.142667
+  ...
+# Subtest: expired memberships are not restored as active
+ok 198 - expired memberships are not restored as active
+  ---
+  duration_ms: 16.982417
+  ...
+# Subtest: monthly selection cannot silently purchase the only annual package
+ok 199 - monthly selection cannot silently purchase the only annual package
+  ---
+  duration_ms: 17.237708
+  ...
+# Subtest: concurrent SDK entry points configure the customer once
+ok 200 - concurrent SDK entry points configure the customer once
+  ---
+  duration_ms: 15.379208
+  ...
+# Subtest: premium screens render active membership without selling another plan
+ok 201 - premium screens render active membership without selling another plan
+  ---
+  duration_ms: 287.886
+  ...
+# Subtest: Android restore accepts the fresh active purchase and platform token field
+ok 202 - Android restore accepts the fresh active purchase and platform token field
+  ---
+  duration_ms: 9.207209
+  ...
+# Subtest: store renewal and expiration refresh the server-verified profile badge state
+ok 203 - store renewal and expiration refresh the server-verified profile badge state
+  ---
+  duration_ms: 41.689875
+  ...
+# Subtest: store callbacks never grant an unverified badge or overwrite another signed-in account
+ok 204 - store callbacks never grant an unverified badge or overwrite another signed-in account
+  ---
+  duration_ms: 52.54875
+  ...
+# Subtest: own profile preserves verified active, inactive and renewed badge state
+ok 205 - own profile preserves verified active, inactive and renewed badge state
+  ---
+  duration_ms: 315.508208
+  ...
+# Subtest: user profile preserves verified active, inactive and renewed badge state
+ok 206 - user profile preserves verified active, inactive and renewed badge state
+  ---
+  duration_ms: 128.897333
+  ...
+# Subtest: psychologist profile preserves verified active, inactive and renewed badge state
+ok 207 - psychologist profile preserves verified active, inactive and renewed badge state
+  ---
+  duration_ms: 62.665209
+  ...
+# Subtest: badge validates flags and accepts SQL-format dates without treating malformed dates as active
+ok 208 - badge validates flags and accepts SQL-format dates without treating malformed dates as active
+  ---
+  duration_ms: 25.372042
+  ...
+# Subtest: open profile badge expires on its timer and reappears after verified renewal
+ok 209 - open profile badge expires on its timer and reappears after verified renewal
+  ---
+  duration_ms: 20.33225
+  ...
+# Subtest: profile refresh handles focus, renewal polling and foreground without polling hidden screens
+ok 210 - profile refresh handles focus, renewal polling and foreground without polling hidden screens
+  ---
+  duration_ms: 0.209625
+  ...
+# Subtest: failed external profile refresh keeps that profile and never loads the signed-in user badge
+ok 211 - failed external profile refresh keeps that profile and never loads the signed-in user badge
+  ---
+  duration_ms: 47.166542
+  ...
+# Subtest: privacy UI changes only after server confirmation, merges cache and persists reopening state
+ok 212 - privacy UI changes only after server confirmation, merges cache and persists reopening state
+  ---
+  duration_ms: 177.980458
+  ...
+# Subtest: reopening an account shows the confirmed public state
+ok 213 - reopening an account shows the confirmed public state
+  ---
+  duration_ms: 17.523958
+  ...
+# Subtest: failed, missing or contradictory server acknowledgements never claim privacy is enabled
+ok 214 - failed, missing or contradictory server acknowledgements never claim privacy is enabled
+  ---
+  duration_ms: 158.570875
+  ...
+# Subtest: local storage failure does not roll back a successful server update
+ok 215 - local storage failure does not roll back a successful server update
+  ---
+  duration_ms: 76.89125
+  ...
+# Subtest: SQL boolean flags are interpreted correctly and unknown profile state disables the switch
+ok 216 - SQL boolean flags are interpreted correctly and unknown profile state disables the switch
+  ---
+  duration_ms: 107.450459
+  ...
+# Subtest: private profile posts stay locked for strangers and pending followers, for every role
+ok 217 - private profile posts stay locked for strangers and pending followers, for every role
+  ---
+  duration_ms: 0.472208
+  ...
+# Subtest: actual profile loader honors server locks for psychologists and clears stale posts on errors
+ok 218 - actual profile loader honors server locks for psychologists and clears stale posts on errors
+  ---
+  duration_ms: 181.677291
+  ...
+# Subtest: profile photo fills its frame without the removed absoluteFillObject API
+ok 219 - profile photo fills its frame without the removed absoluteFillObject API
+  ---
+  duration_ms: 126.211625
+  ...
+# Subtest: loading and failed photos retain a visible profile icon
+ok 220 - loading and failed photos retain a visible profile icon
+  ---
+  duration_ms: 45.888208
+  ...
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: a quote of a quote shows both authors and routes parent/source independently
+ok 221 - a quote of a quote shows both authors and routes parent/source independently
+  ---
+  duration_ms: 502.742958
+  ...
+# Subtest: long chains stay flat and link to the next quote instead of rendering recursively
+ok 222 - long chains stay flat and link to the next quote instead of rendering recursively
+  ---
+  duration_ms: 154.036666
+  ...
+# Subtest: unavailable inner source preserves the parent but exposes no source action
+ok 223 - unavailable inner source preserves the parent but exposes no source action
+  ---
+  duration_ms: 218.315834
+  ...
+# Subtest: encoded layout metadata is never printed in parent or source captions
+ok 224 - encoded layout metadata is never printed in parent or source captions
+  ---
+  duration_ms: 114.230708
+  ...
+# Subtest: old preview loads only its direct parent detail and supports response envelopes
+ok 225 - old preview loads only its direct parent detail and supports response envelopes
+  ---
+  duration_ms: 284.250375
+  ...
+# Subtest: legacy detail cannot reveal private, anonymous, blocked or deleted sources
+ok 226 - legacy detail cannot reveal private, anonymous, blocked or deleted sources
+  ---
+  duration_ms: 181.107792
+  ...
+# Subtest: unrelated responses and network failures stay retryable, not fabricated missing sources
+ok 227 - unrelated responses and network failures stay retryable, not fabricated missing sources
+  ---
+  duration_ms: 48.069
+  ...
+# (node:14315) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/replyMention.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: repeated reply taps leave one mention, including before the target state updates
+ok 228 - repeated reply taps leave one mention, including before the target state updates
+  ---
+  duration_ms: 1.238166
+  ...
+# Subtest: repeated taps preserve the complete message, whitespace and other mentions
+ok 229 - repeated taps preserve the complete message, whitespace and other mentions
+  ---
+  duration_ms: 0.169417
+  ...
+# Subtest: switching reply targets replaces only the previous leading mention
+ok 230 - switching reply targets replaces only the previous leading mention
+  ---
+  duration_ms: 0.111458
+  ...
+# Subtest: first reply preserves existing message text and checks complete username boundaries
+ok 231 - first reply preserves existing message text and checks complete username boundaries
+  ---
+  duration_ms: 0.122916
+  ...
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: owner sees the saved preference and can turn reposts off or back on
+ok 232 - owner sees the saved preference and can turn reposts off or back on
+  ---
+  duration_ms: 265.308792
+  ...
+# Subtest: other users have no preference control; pending saves disable the owner button
+ok 233 - other users have no preference control; pending saves disable the owner button
+  ---
+  duration_ms: 14.463792
+  ...
+# Subtest: repost action disappears when disabled but an existing repost can still be undone
+ok 234 - repost action disappears when disabled but an existing repost can still be undone
+  ---
+  duration_ms: 311.84625
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: planned room offers reservation and posts to reservation endpoint
+ok 235 - planned room offers reservation and posts to reservation endpoint
+  ---
+  duration_ms: 50.225833
+  ...
+# Subtest: existing reservation can be cancelled even when full
+ok 236 - existing reservation can be cancelled even when full
+  ---
+  duration_ms: 33.921792
+  ...
+# Subtest: full rooms and pending reservations disable the action
+ok 237 - full rooms and pending reservations disable the action
+  ---
+  duration_ms: 54.166125
+  ...
+# Subtest: live and opened planned rooms keep joining; owner keeps starting
+ok 238 - live and opened planned rooms keep joining; owner keeps starting
+  ---
+  duration_ms: 47.48325
+  ...
+# Subtest: shadow matching permits reservations while continuing to block live joins
+ok 239 - shadow matching permits reservations while continuing to block live joins
+  ---
+  duration_ms: 43.28625
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: live discovery renders status and preserves join actions
+ok 240 - live discovery renders status and preserves join actions
+  ---
+  duration_ms: 62.066334
+  ...
+# Subtest: without live rooms, nearest scheduled room is still directly visible
+ok 241 - without live rooms, nearest scheduled room is still directly visible
+  ---
+  duration_ms: 28.9995
+  ...
+# Subtest: failed and loading requests are not described as no live rooms
+ok 242 - failed and loading requests are not described as no live rooms
+  ---
+  duration_ms: 60.447625
+  ...
+# Subtest: both room sections remain visible without tabs and search handles no matches
+ok 243 - both room sections remain visible without tabs and search handles no matches
+  ---
+  duration_ms: 42.010125
+  ...
+# Subtest: initial list is bounded with a visible expansion action
+ok 244 - initial list is bounded with a visible expansion action
+  ---
+  duration_ms: 111.214958
+  ...
+# Subtest: room detail sheet retains reservation states and expandable description
+ok 245 - room detail sheet retains reservation states and expandable description
+  ---
+  duration_ms: 252.305541
+  ...
+# (node:14351) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/roomDiscovery.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: upcoming discovery orders nearest future first and retains waiting sessions
+ok 246 - upcoming discovery orders nearest future first and retains waiting sessions
+  ---
+  duration_ms: 1.754416
+  ...
+# Subtest: search matches Turkish titles, host names and topics without accent sensitivity
+ok 247 - search matches Turkish titles, host names and topics without accent sensitivity
+  ---
+  duration_ms: 0.587542
+  ...
+# Subtest: empty discovery results and undated schedules remain safe
+ok 248 - empty discovery results and undated schedules remain safe
+  ---
+  duration_ms: 0.182959
+  ...
+# Subtest: only explicitly marked, unexpired demo rooms may be shown without participants
+ok 249 - only explicitly marked, unexpired demo rooms may be shown without participants
+  ---
+  duration_ms: 0.170833
+  ...
+# Subtest: all four corner cells keep the entire pulsing apple and snake head inside the card
+ok 250 - all four corner cells keep the entire pulsing apple and snake head inside the card
+  ---
+  duration_ms: 7.180916
+  ...
+# Subtest: food generation can select each fully visible corner without overlapping the snake
+ok 251 - food generation can select each fully visible corner without overlapping the snake
+  ---
+  duration_ms: 3.2565
+  ...
+# Subtest: the snake can enter and eat an apple in each corner using the real movement loop
+ok 252 - the snake can enter and eat an apple in each corner using the real movement loop
+  ---
+  duration_ms: 13.770708
+  ...
+# Subtest: relaxed default pace and normal pace both drive the real timer and pause on speed changes
+ok 253 - relaxed default pace and normal pace both drive the real timer and pause on speed changes
+  ---
+  duration_ms: 3.212792
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: team photos match names and never substitute other people or ambiguous records
+ok 254 - team photos match names and never substitute other people or ambiguous records
+  ---
+  duration_ms: 207.671625
+  ...
+# Subtest: site and storage photo paths resolve correctly; non-web URL schemes are rejected
+ok 255 - site and storage photo paths resolve correctly; non-web URL schemes are rejected
+  ---
+  duration_ms: 23.734583
+  ...
+# Subtest: mobile about page retains names, roles and existing sections at narrow and large-text sizes
+ok 256 - mobile about page retains names, roles and existing sections at narrow and large-text sizes
+  ---
+  duration_ms: 800.366
+  ...
+# Subtest: failed photo falls back without hiding the member name or role
+ok 257 - failed photo falls back without hiding the member name or role
+  ---
+  duration_ms: 39.101916
+  ...
+# (node:14354) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/messageReply.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: existing Story replies separate the exact reference from their full multiline body
+ok 258 - existing Story replies separate the exact reference from their full multiline body
+  ---
+  duration_ms: 2.823709
+  ...
+# Subtest: ordinary messages, malformed IDs and partial prefix matches remain plain text
+ok 259 - ordinary messages, malformed IDs and partial prefix matches remain plain text
+  ---
+  duration_ms: 0.119416
+  ...
+# Subtest: replying to a Story reply uses human-readable context and honors deleted messages
+ok 260 - replying to a Story reply uses human-readable context and honors deleted messages
+  ---
+  duration_ms: 0.143375
+  ...
+# (node:14355) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/sudokuDraft.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: discard runs after an in-flight autosave and readers wait until deletion finishes
+ok 261 - discard runs after an in-flight autosave and readers wait until deletion finishes
+  ---
+  duration_ms: 4.842083
+  ...
+# Subtest: a failed write propagates to the explicit save action and a later retry succeeds
+ok 262 - a failed write propagates to the explicit save action and a later retry succeeds
+  ---
+  duration_ms: 0.764333
+  ...
+# Subtest: resume discovery ignores completed, lost and corrupt games and sorts remaining saves by recency
+ok 263 - resume discovery ignores completed, lost and corrupt games and sorts remaining saves by recency
+  ---
+  duration_ms: 0.41425
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: Sudoku reserves a square board within the remaining area on small phones and tablets
+ok 264 - Sudoku reserves a square board within the remaining area on small phones and tablets
+  ---
+  duration_ms: 447.854833
+  ...
+# Subtest: rotation moves controls beside the board and restores the portrait layout
+ok 265 - rotation moves controls beside the board and restores the portrait layout
+  ---
+  duration_ms: 148.921167
+  ...
+# Subtest: all numbers remain usable and retain the selected cell across layout changes
+ok 266 - all numbers remain usable and retain the selected cell across layout changes
+  ---
+  duration_ms: 109.359708
+  ...
+# Subtest: game content does not use a scrolling container and respects the bottom safe area
+ok 267 - game content does not use a scrolling container and respects the bottom safe area
+  ---
+  duration_ms: 76.709334
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: header and system back both offer all exit choices; returning keeps the game
+ok 268 - header and system back both offer all exit choices; returning keeps the game
+  ---
+  duration_ms: 425.173208
+  ...
+# Subtest: save and exit persists the latest move before replaying the original navigation
+ok 269 - save and exit persists the latest move before replaying the original navigation
+  ---
+  duration_ms: 286.45275
+  ...
+# Subtest: discard waits for pending autosaves, removes the game and cannot resurrect it
+ok 270 - discard waits for pending autosaves, removes the game and cannot resurrect it
+  ---
+  duration_ms: 213.279709
+  ...
+# (node:14357) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: a failed explicit save leaves the player in the game and allows retry
+ok 271 - a failed explicit save leaves the player in the game and allows retry
+  ---
+  duration_ms: 79.551875
+  ...
+# Subtest: background recovery restores entries, wrong numbers, notes, selection, time and progress after a restart
+ok 272 - background recovery restores entries, wrong numbers, notes, selection, time and progress after a restart
+  ---
+  duration_ms: 195.783084
+  ...
+# Subtest: levels show the latest saved game and resume the correct difficulty and level
+ok 273 - levels show the latest saved game and resume the correct difficulty and level
+  ---
+  duration_ms: 102.172833
+  ...
+# Subtest: levels hide resume when only invalid or completed drafts exist
+ok 274 - levels hide resume when only invalid or completed drafts exist
+  ---
+  duration_ms: 26.934125
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# (node:14358) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: wrong entry remains red after time passes, selecting another cell and returning
+ok 275 - wrong entry remains red after time passes, selecting another cell and returning
+  ---
+  duration_ms: 393.207042
+  ...
+# Subtest: correcting or erasing a wrong number clears red styling; undo restores the wrong value
+ok 276 - correcting or erasing a wrong number clears red styling; undo restores the wrong value
+  ---
+  duration_ms: 138.501667
+  ...
+# Subtest: returning to an unfinished game restores wrong entries, selection and remaining lives
+ok 277 - returning to an unfinished game restores wrong entries, selection and remaining lives
+  ---
+  duration_ms: 219.054541
+  ...
+# Subtest: filling the last empty cell cannot complete a board with another wrong value
+ok 278 - filling the last empty cell cannot complete a board with another wrong value
+  ---
+  duration_ms: 80.091167
+  ...
+# Subtest: fixed cells reject edits, and a lost game clears the resumable draft
+ok 279 - fixed cells reject edits, and a lost game clears the resumable draft
+  ---
+  duration_ms: 173.381125
+  ...
+# Subtest: a saved correction stays correct after reopening, while malformed drafts start a new game
+ok 280 - a saved correction stays correct after reopening, while malformed drafts start a new game
+  ---
+  duration_ms: 169.679958
+  ...
+# Subtest: number correction and hints complete the game only when every value is correct
+ok 281 - number correction and hints complete the game only when every value is correct
+  ---
+  duration_ms: 95.3565
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# "textShadow*" style props are deprecated. Use "textShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Image: style.tintColor is deprecated. Please use props.tintColor.
+# Subtest: published poetry and notes pass exact editor text to the renderer at different widths
+ok 282 - published poetry and notes pass exact editor text to the renderer at different widths
+  ---
+  duration_ms: 1291.849667
+  ...
+# (node:14360) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/textPostLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: poem: composing, storage and publication preserve the exact preview body
+ok 283 - poem: composing, storage and publication preserve the exact preview body
+  ---
+  duration_ms: 1.890542
+  ...
+# Subtest: book: composing, storage and publication preserve the exact preview body
+ok 284 - book: composing, storage and publication preserve the exact preview body
+  ---
+  duration_ms: 0.426791
+  ...
+# Subtest: thought: composing, storage and publication preserve the exact preview body
+ok 285 - thought: composing, storage and publication preserve the exact preview body
+  ---
+  duration_ms: 0.478625
+  ...
+# Subtest: layout metadata round trip preserves leading, trailing and internal whitespace
+ok 286 - layout metadata round trip preserves leading, trailing and internal whitespace
+  ---
+  duration_ms: 0.207375
+  ...
+# Subtest: legacy poetry headers are removed without deleting matching body lines
+ok 287 - legacy poetry headers are removed without deleting matching body lines
+  ---
+  duration_ms: 1.198375
+  ...
+# Subtest: legacy notes retain empty paragraphs and indented lines
+ok 288 - legacy notes retain empty paragraphs and indented lines
+  ---
+  duration_ms: 0.239625
+  ...
+1..288
+# tests 288
+# suites 0
+# pass 288
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10030.280375

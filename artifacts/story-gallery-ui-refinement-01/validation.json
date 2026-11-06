@@ -1,0 +1,28 @@
+{
+  "storyTests": {
+    "passed": 160,
+    "failed": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "bundles": {
+    "ios": {
+      "status": "passed",
+      "bundling": [
+        "iOS Bundled 21920ms node_modules/expo-router/entry.js (2926 modules)"
+      ],
+      "output": "/tmp/duyona-gallery-ios"
+    },
+    "android": {
+      "status": "passed",
+      "bundling": [
+        "Android Bundled 23347ms node_modules/expo-router/entry.js (3019 modules)"
+      ],
+      "output": "/tmp/duyona-gallery-android"
+    }
+  },
+  "physicalDevice": "not tested"
+}

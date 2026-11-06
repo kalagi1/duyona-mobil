@@ -1,0 +1,196 @@
+DUYONA STORIES REBUILD — PHASE 01
+Safe Legacy Isolation & Architecture Foundation
+
+1. BAŞLANGIÇ VE BİTİŞ GIT DURUMU
+
+Başlangıç branch: main. Çalışma branch: codex/stories-phase01.
+Başlangıç ve bitiş HEAD: a4e134502474233430f5ef2257fa69b13466d9e0.
+Başlangıç: 203 değiştirilmiş, 1 önceden silinmiş, 422 izlenmeyen dosya.
+Bitiş sayıları ve dosya bazında envanter: yanındaki summary.json.
+Commit, reset, clean, stash, toplu geri alma veya dosya silme yapılmadı.
+Önceden silinmiş backend app.zip dosyasına dokunulmadı.
+
+2. YEDEKLEME VE KORUMA
+
+backup/working-changes.tar.gz başlangıçtaki değiştirilmiş ve Git tarafından
+izlenmeyen, ignore edilmeyen mevcut dosyaları içerir. Git çalışma/index
+patch'leri, başlangıç durumu ve branch/HEAD ayrıca kaydedildi.
+backup/baseline-sha256.json 11974 mevcut dosyanın hash manifestidir.
+node_modules, derleme cache'leri ve ignore edilmiş ortam dosyaları yedek kapsamı
+dışındadır; bu çalışmada düzenlenmedi. Yedek kendi içeriğine dahil edilmedi.
+Başlangıçtaki mevcut dosyalardan kaybolan: 0.
+
+Çalışma sırasında hash değişikliği gözlenen ve tarafımızdan düzenlenmeyenler:
+- app/_pages/Tabs.tsx
+- app/components/ProfileTabAvatar.tsx
+- app/home/index.jsx
+Bu eşzamanlı çalışmalar geri alınmadı. Gözlenen son kopyalar backup/concurrent/
+altına alındı; başlangıç kopyaları working-changes.tar.gz içinde korunuyor.
+Bu çalışmanın mevcut dosya değişiklikleri yalnız bölüm 4'teki üç dosyadır.
+
+3. OLUŞTURULAN YENİ DOSYALAR
+
+modules/stories/next/ altında:
+- app/StoryComposerScreen.tsx
+- app/useStoryComposer.ts
+- app/composerController.ts
+- core/types.ts
+- core/document.ts
+- core/exportResult.ts
+- core/composerMachine.ts
+- compatibility/legacy.ts
+- components/StoryIconButton.tsx
+- export/contracts.ts
+- storage/contracts.ts
+- publishing/contracts.ts
+- navigation/featureFlag.ts
+- navigation/exit.ts
+- theme/tokens.ts
+- theme/layout.ts
+- tests/runtime.cjs
+- tests/foundation.test.cjs
+- tests/controller-navigation.test.cjs
+
+Ayrıca app/story/next.tsx, bu rapor, summary.json ve backup/validation kanıtları.
+Boş gelecek modül klasörleri oluşturulmadı. Paket eklenmedi.
+
+4. DEĞİŞTİRİLEN MEVCUT DOSYALAR
+
+- app/story/index.jsx: varsayılan eski giriş korunarak flag seçimi eklendi.
+- app/story/create.jsx: eski oluşturucu korunarak flag seçimi eklendi.
+- app/post/story-camera.jsx: eski kamera gövdesi korunarak giriş sarmalayıcı eklendi.
+
+Normal gönderi oluşturucu, seçim ekranı, profiller, global buton, eski taslak
+servisleri, backend ve paket dosyaları bu çalışma tarafından değiştirilmedi.
+İlk iki route başlangıçta zaten izlenmeyen kullanıcı dosyalarıydı; yedeklendi.
+
+5. İZOLE EDİLEN ESKİ BİLEŞENLER
+
+next/ eski kamera, galeri, editör, viewer, tema, export veya core modüllerinden
+import yapmaz. Story/ ve looklive/ dosyaları korunmuştur. Ortak gönderi
+ekranının Story/ bağımlılıkları yerinde bırakılmıştır.
+Eski ekranlar yalnız app/ route adaptörlerinde seçilebilir; next modülü eski
+UI'yi tanımaz. A dosyaları silinmedi; B işlevleri yeni namespace'te kuruldu;
+C/D/E altyapıları ve mevcut veri okuyucuları korundu.
+
+6. YENİ MİMARİ VE BAĞIMLILIK HARİTASI
+
+app/story ve eski kamera route'u -> feature flag -> eski ekran VEYA yeni shell
+StoryComposerScreen -> useStoryComposer -> composerController
+composerController -> composerMachine -> document + exportResult
+core -> yalnız core içindeki TypeScript sözleşmeleri
+controller -> enjekte edilen export ve draft portları (varsayılan uygulama yok)
+publishing/contracts -> yalnız servis tipleri ve endpoint tanımları
+compatibility -> yalnız salt okunur format keşfi
+
+UI yeni components/theme/navigation kullanır. Expo Router, React Native,
+Safe Area, Expo Status Bar ve mevcut Ionicons korunur. İkinci navigator yoktur.
+Gerçek kamera/galeri, editor araçları, native export, viewer ve arşiv sonraki
+fazlara bırakıldı. Bunları taklit eden mock ürün servisi eklenmedi.
+
+7. CORE BELGE MODELİ
+
+StoryDocument schema=duyona.story.document, version=1. Bu sürüm eski belgenin
+version=2 alanından farklı schema ile ayrılır; otomatik migration yapılmaz.
+StoryMedia fotoğraf/video kaynağını ve kaynak metadata'sını tutar.
+StoryScene 9:16'dır; öğe sırası çizim sırasıdır. Katman paneli yoktur.
+StoryTransform x/y ve öğe boyutları 0..1 sahne oranlarıdır. Rotation turn
+birimindedir; scale boyutsuzdur. Trim ve öğe zamanları 0..1 aralığındadır.
+Kaynak width/height/durationMs medya metadata'sıdır; cihaz ekran pikseli
+kalıcı sahne geometrisine yazılmaz. StoryElement, StoryDraft, StoryAudience,
+StoryExportResult ve StoryPublishingState ayrı tiplerdir.
+Validator bilinmeyen sürümü, NaN/Infinity değerlerini, geçersiz medya/zaman,
+öğe tipini ve yinelenen öğe kimliklerini reddeder. Veri yerinde dönüştürülmez.
+Core React, Router, AsyncStorage, API veya native export import etmez.
+
+8. COMPOSER STATE MACHINE
+
+CAMERA/GALLERY -> MEDIA_READY -> PREVIEW -> EDIT_PREVIEW -> EDITOR
+EDITOR -> START_EXPORT -> EXPORT -> tüm çıktılar geçerliyse PUBLISH
+PUBLISH yalnız hazır olma durumudur; HTTP yayını veya yayın aksiyonu yoktur.
+
+PREVIEW geri: kaynağına. GALLERY geri: kamera veya mevcut editöre.
+EDITOR geri: belgeyi koruyarak kameraya. PUBLISH geri: editöre.
+İptal/kök geri: belge yoksa tek çıkış, düzenleme varsa onay.
+Çift işlem dokunuşu yok sayılır. İşlem kimliği geç sonuçları reddeder.
+Arka plan export/taslak işlemini iptal sinyaliyle durdurur; belgeyi korur.
+İzin reddi ve eksik medya sorun durumudur; belgeleri silmez.
+Kısmi export başarısızlığında editöre dönülür. Doğrulanmış başarılar korunur;
+tekrar denemede yalnız başarısız belgeler export portuna gönderilir.
+Draft portu enjekte edilmedikçe SAVE_DRAFT hiçbir depoya yazmaz.
+DRAFT_FINISHED yalnız doğru işlem kimliğiyle kabul edilir.
+Portların AbortSignal'a uyması ileriki adaptörlerin sorumluluğudur.
+
+9. FEATURE FLAG VE TEST NAVİGASYONU
+
+Varsayılan: kapalı. Etkili flag:
+__DEV__ && EXPO_PUBLIC_STORIES_NEXT_ENABLED === 'true'
+
+Açmak için mevcut development client ile:
+EXPO_PUBLIC_STORIES_NEXT_ENABLED=true npm run start:device
+
+Geliştirme rotası: /story/next (scheme: duyonaexpo2://story/next).
+Aynı flag ile /story ve /story/create yeni shell'i açar; source=gallery destekli.
+Ana sayfa, global oluşturucu ve profil mevcut /story girişlerini korur.
+Kullanıcı profili /story/create üzerinden seçimi alır. /post/hikaye ve
+/post/select Story yönlendirmeleri yerinde kalır. Eski kamera route'u da flag
+ile seçilir. draft_id veya eski serialize medya parametreleri daima eski
+okuyucuda kalır. Taslak listesi, library ve /post/create devam akışı değişmez.
+Flag kapalı: /story/next -> /story. Geri yönlendirme döngüsü yoktur.
+Production'da ortam değişkeni true olsa bile yeni deneyim kapalıdır.
+Mevcut üretilmiş Expo route tiplerinde /story JSX rotası eksik olduğundan yalnız
+bilinen bu redirect literal'i Href olarak işaretlendi. Generated dosya elle değişmedi.
+
+10. TESTLER VE SONUÇLAR
+
+Başlangıç: node --test tests/*.test.mjs tests/*.test.cjs
+356 test: 350 geçti, 6 başarısız. Altı hata room-discovery-render.test.cjs
+harness'ının ../src/lib/feedback/store modülünü çözememesinden kaynaklanıyor.
+
+Son: node --test tests/*.test.mjs tests/*.test.cjs modules/stories/next/tests/*.test.cjs
+375 test: 369 geçti, aynı 6 başlangıç hatası kaldı. Yeni 19 testin tamamı geçti.
+Model sürümleme/geometri, geçişler, iptal/geç sonuç, çift dokunma, kısmi export,
+read-only compatibility, import sınırları, flag kombinasyonları, gerçek route
+seçimi, normal post seçim dalı, shell geri aksiyonları ve beş viewport'ta
+safe area/9:16 yerleşimi test edildi.
+
+Yeni modül ve yeni TS route scoped TypeScript kontrolü: geçti.
+Yeni kaynaklar ve route'lar ESLint: geçti.
+Eski kamera route'u başlangıç/son ESLint: her ikisi de temiz.
+Proje geneli TypeScript: başlangıç 734, son 733 tanı; geçmedi.
+Fark, düzenlemediğimiz Tabs/ProfileTabAvatar dosyalarındaki eşzamanlı değişiklikler.
+Yeni modül/route kaynaklı TypeScript tanısı kalmadı.
+
+Başlangıç production JS/Hermes export: iOS/Android/web geçti.
+Son production ve flag açık --dev export: iOS/Android/web geçti.
+Kanıtlar validation/ altındadır. Bunlar native Xcode/Gradle derlemesi değildir.
+Canlı API, veri migration'ı, gerçek çekim ve fiziksel cihaz testi yapılmadı.
+
+11. BİLİNEN SORUNLAR
+
+- Mevcut altı test hatası ve proje geneli TS borcu bu faz kapsamı dışında.
+- Yerel backend sürümü/canlı migration durumu doğrulanmadı.
+- Gerçek export, kalıcı draft yazıcısı ve HTTP publisher henüz bağlı değil.
+- Eski /stories yayın uyumsuzluğu flag kapalı legacy akışta mevcut kalıyor.
+- Kamera/galeri shell'leri hazır olma mesajı gösterir; çekim ve seçim devre dışı.
+  Boş galeri gerçek kullanıcı albümü gibi sunulmaz; sahte fotoğraf kullanılmaz.
+- iOS/Android fiziksel davranışları, native geri gesture ve gerçek izinler henüz
+  doğrulanmadı. Route ve UI testleri native sınırları ikame eden testlerdir.
+- Offline Metro dev-server denemesi hazır duruma ulaşmadan kapatıldı. Canlı
+  dev-client açılışı test edilmiş sayılmıyor; flag açık development bundle üretildi.
+- docs/references/duyona-story-reference.png yok. Kullanıcının dört ek görseli
+  organizasyon referansı olarak alındı; marka/özel görsel varlık kopyalanmadı.
+
+12. PHASE 02 İÇİN HAZIR OLAN ALANLAR
+
+Bağımsız TypeScript core, geçiş denetleyicisi, kontrollü route seçimi, normalize
+sahne sözleşmesi, iptal/yarış koruması, safe-area shell ve test altyapısı hazır.
+Backend sınırı beş endpointi tanımlar; gerçek transport/orchestrator eklenmedi.
+Sonraki fazda gerçek kamera/galeri adaptörleri ve yeni deneyim kurulabilir.
+
+Eski anahtarlar ve dizin yalnız compatibility sabitlerinde tanımlıdır:
+@duyona_story_drafts, @duyona_story_documents_v2, story-documents/.
+Caption marker'ları: __DUYONA_STORY_META__=, __DUYONA_STORY_V2__=.
+Hiçbirine yazma/silme veya otomatik dönüştürme yapılmadı. Backend tabloları,
+Story kayıtları, kullanıcı ilişkileri ve görüntüleme geçmişi değiştirilmedi.
+Phase 02 otomatik başlatılmadı.

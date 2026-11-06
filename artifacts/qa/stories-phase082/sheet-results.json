@@ -1,0 +1,5 @@
+{
+  "passed": false,
+  "error": "Inspector disconnected during final capture retry. Earlier callback-only evidence is preserved in device-final/sheet-report.json.",
+  "visualAccepted": false
+}

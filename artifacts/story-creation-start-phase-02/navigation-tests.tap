@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: fresh Story creation opens the existing camera; gallery shortcut fades in the retained gallery
+ok 1 - fresh Story creation opens the existing camera; gallery shortcut fades in the retained gallery
+  ---
+  duration_ms: 309.847458
+  ...
+# Subtest: camera close and hardware back exit once; root entry uses a safe fallback route
+ok 2 - camera close and hardware back exit once; root entry uses a safe fallback route
+  ---
+  duration_ms: 166.624917
+  ...
+# Subtest: existing capture and gallery callbacks still enter the editor and preserve a draft on return
+ok 3 - existing capture and gallery callbacks still enter the editor and preserve a draft on return
+  ---
+  duration_ms: 110.44425
+  ...
+# Subtest: opening an existing draft bypasses fresh camera startup
+ok 4 - opening an existing draft bypasses fresh camera startup
+  ---
+  duration_ms: 75.526042
+  ...
+# Subtest: camera entry does not request photo access or query a cover when gallery access is denied
+ok 5 - camera entry does not request photo access or query a cover when gallery access is denied
+  ---
+  duration_ms: 68.155583
+  ...
+# Subtest: thumbnail refresh after foreground clears media when access has been revoked
+ok 6 - thumbnail refresh after foreground clears media when access has been revoked
+  ---
+  duration_ms: 65.254708
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 914.253792

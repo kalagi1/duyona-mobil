@@ -1,0 +1,25 @@
+{
+  "owner": 16,
+  "previous": "{\"id\":\"mw3q0h85-l3k8dxop\"}",
+  "source": "file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/story-export-qa/base.png",
+  "originalHash": "ece4b06e3c917c0315a5b8d25ec7fbb8",
+  "ids": [
+    "mw3q3vnk-hkty3pix",
+    "mw3q3w0v-t20sh0i8",
+    "mw3q3w23-fe3abyfo"
+  ],
+  "expected": {
+    "mw3q3vnk-hkty3pix": "{\"schemaVersion\":1,\"id\":\"mw3q3vnk-hkty3pix\",\"revision\":2,\"canvas\":{\"width\":1080,\"height\":1920},\"background\":{\"kind\":\"single\",\"asset\":{\"id\":\"draft-qa-photo\",\"kind\":\"photo\",\"uri\":\"file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/captures/mw3q3vnk-hkty3pix/source.jpg\",\"width\":1080,\"height\":1920},\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1,\"rotation\":0},\"muted\":false},\"layers\":[{\"id\":\"layer-mw3q3w0d-caj3dc4\",\"kind\":\"text\",\"text\":\"Taslak denemesi\\n@juliette\\nOtomatik kayıt\",\"fontId\":\"classic\",\"color\":\"#FFFFFF\",\"background\":\"#171717\",\"alignment\":\"center\",\"fontSize\":0.055,\"width\":0.84,\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1,\"rotation\":0},\"mentions\":[{\"start\":16,\"end\":25,\"userId\":\"175\",\"username\":\"juliette\"}]},{\"id\":\"layer-mw3q3w0d-igvbnh8\",\"kind\":\"sticker\",\"content\":{\"kind\":\"emoji\",\"value\":\"✨\"},\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1,\"rotation\":0},\"width\":0.18,\"height\":0.10124999999999999,\"appearance\":\"paper\"},{\"id\":\"draft-ink\",\"kind\":\"stroke\",\"tool\":\"brush\",\"color\":\"#B55239\",\"width\":0.012,\"points\":[{\"x\":0.2,\"y\":0.7},{\"x\":0.5,\"y\":0.8},{\"x\":0.8,\"y\":0.7}]}]}",
+    "mw3q3w0v-t20sh0i8": "{\"schemaVersion\":1,\"id\":\"mw3q3w0v-t20sh0i8\",\"revision\":1,\"canvas\":{\"width\":1080,\"height\":1920},\"background\":{\"kind\":\"collage\",\"templateId\":\"grid-2\",\"cells\":[{\"id\":\"cell-0\",\"photo\":{\"id\":\"draft-qa-photo\",\"kind\":\"photo\",\"uri\":\"file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/captures/mw3q3w0v-t20sh0i8/photo-0.jpg\",\"width\":1080,\"height\":1920},\"frame\":{\"x\":0,\"y\":0,\"width\":1,\"height\":0.5},\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1.4,\"rotation\":0}},{\"id\":\"cell-1\",\"photo\":{\"id\":\"draft-qa-second\",\"kind\":\"photo\",\"uri\":\"file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/captures/mw3q3w0v-t20sh0i8/photo-1.jpg\",\"width\":1080,\"height\":1920},\"frame\":{\"x\":0,\"y\":0.5,\"width\":1,\"height\":0.5},\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1.4,\"rotation\":0}}]},\"layers\":[{\"id\":\"layer-mw3q3w1z-m61qfzi\",\"kind\":\"sticker\",\"content\":{\"kind\":\"emoji\",\"value\":\"✨\"},\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1,\"rotation\":0},\"width\":0.18,\"height\":0.10124999999999999,\"appearance\":\"paper\"}]}",
+    "mw3q3w23-fe3abyfo": "{\"schemaVersion\":1,\"id\":\"mw3q3w23-fe3abyfo\",\"revision\":0,\"canvas\":{\"width\":1080,\"height\":1920},\"background\":{\"kind\":\"single\",\"asset\":{\"id\":\"draft-qa-video\",\"kind\":\"video\",\"uri\":\"file:///var/mobile/Containers/Data/Application/134C2891-81ED-40B7-A3E5-4AFC0E3251B1/Documents/duyona-stories-v1/captures/mw3q3w23-fe3abyfo/source.mov\",\"width\":1080,\"height\":1920,\"durationMs\":3000,\"hasAudio\":true},\"transform\":{\"x\":0.5,\"y\":0.5,\"scale\":1,\"rotation\":0},\"muted\":false},\"layers\":[]}"
+  },
+  "physicalTouches": false,
+  "backendMutations": false,
+  "checks": [
+    "in-progress text and real mention autosaved before Done",
+    "three durable local drafts",
+    "cross-account listing isolated",
+    "same composition after native process termination/relaunch",
+    "original source hash unchanged"
+  ]
+}

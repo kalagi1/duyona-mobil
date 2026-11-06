@@ -1,0 +1,112 @@
+DUYONA STORIES — PHASE 05: METİN DÜZENLEME DENEYİMİ
+Tarih: 2 Kasım 2026
+
+Değiştirilen dosyalar
+modules/stories/editor/StoryTextComposer.jsx
+modules/stories/editor/StoryEditorScreen.jsx (metin açma/kaydetme ve sahne bağlantısı)
+modules/stories/editor/StoryTransformFrame.jsx (yalnızca metin dönüşüm sınırları)
+modules/stories/editor/StoryScene.jsx (metin görünümü için ortak stiller)
+modules/stories/editor/controls.jsx (metin slider'ları için isteğe bağlı 44 pt alan)
+modules/stories/core/editorModel.js (constrainTextTransform yardımcı fonksiyonu)
+tests/helpers/story-editor-render.cjs
+tests/story-editor-render.test.cjs
+
+Yeni dosyalar
+modules/stories/editor/textStyles.js
+tests/story-text-experience.test.mjs
+tests/story-text-render.test.cjs
+artifacts/story-text-phase-05/ (rapor, test logları, font denetimi)
+
+İnceleme ve korunan model
+Eski composer opak bir form/modal kullanıyor, girişteki font boyutunu
+sahnedekinden farklı gösteriyor ve kayıtta text.trim() çağırıyordu.
+Mevcut modelde text/fontFamily/fontSize/color/background/align ve x/y/scale/
+rotation alanları; history'de add/update/delete/undo/redo ve gesture gruplaması
+zaten vardı. PhotoExportScene, StoryScene ve aynı katman renderer'ını kullanır.
+Yeni bir metin veri modeli veya export motoru oluşturulmadı.
+
+Yeni deneyim
+Metin aracı şeffaf overFullScreen katmanı ile mevcut Story medyasının üzerinde
+aynı 9:16 sahne koordinatlarına bağlı bir TextInput açar. Navigation route'u
+veya yeni bir form ekranı açılmaz; opak büyük kart yoktur. Düzenlenen metnin
+eski görüntüsü geçici olarak gizlenir; diğer öğeler ve medya görünür kalır.
+Yazma, font, renk, hizalama, arka plan ve boyut değişimleri anında görünür.
+Üstte kapat, font, hizalama, arka plan, renk ve Tamam ikonları vardır.
+Font, renk, boyut ve aralık kontrolleri küçük drawer'larda açılır; ikonlar,
+font seçenekleri, renkler, biçim düğmeleri ve metin slider'ları 44 pt alan kullanır.
+
+Metin ve klavye
+Çok satır, boş satırlar, baştaki/sondaki boşluklar aynen kaydedilir.
+600 karakterlik mevcut sınır korunur. Native contentSize ölçümü kullanılabilir
+olduğunda ilk satır sarma tahmininin yerini alır. Sahneye sığmayan uzun metin
+sessizce kırpılmaz; boyutu/satır sayısı düzeltilene kadar Tamam devre dışıdır.
+Klavye iOS'te padding, Android'de height davranışıyla karşılanır. Yazı tipi
+hazırlanınca ve modal gösterilince input açıkça focus edilir. Caret için yalnızca
+düzenleme viewport'u kaydırılır; belge konumu değiştirilmez. Klavye açıkken geri
+önce klavyeyi kapatır; taslak metni silmez. Vazgeç belgeyi/history'yi değiştirmez.
+
+Fontlar ve lisans kontrolü
+7 seçenek: Sade/Roboto, Duyona/StoryNeo, İnce/StoryDidot, Dar/StoryCondensed,
+Kompakt/StoryType, Eğik/StoryMarker, Hafif/StorySerif.
+Hepsi uygulama ve exporter'ın zaten kullandığı yerel font alias'larıdır.
+Dosyaların gömülü name tablosundaki lisans kaydı SIL OFL 1.1 belirtir;
+yeni font dosyası indirilmedi/eklenmedi. font-audit.json gerçek dosya hash'lerini,
+aile ve lisans metadata'sını içerir. Bu denetim ayrı bir lisans sözleşmesi
+incelemesi değildir. Mevcut TAN Pearl için çalışma alanında ayrı lisans belgesi
+doğrulanamadığından yeni seçenekler listesine alınmadı. Önceden TAN Pearl ile
+kaydedilmiş metinler kendi font alias'ını korur ve mevcut export desteğini kullanır.
+
+Renk, arka plan ve hizalama
+20 renkli yatay palette beyaz, koyu, Duyona #B55239 ve geniş renk seçenekleri vardır.
+Arka plan Yok -> Dolu -> Yarı saydam -> Yok olarak döner. Dolu/yarı saydam
+zemin metin rengine göre beyaz veya koyu seçilir. Sol/orta/sağ hizalama anında
+uygulanır. Kalın/italik/gölge, font boyutu, harf ve satır aralığı korunur.
+
+Sahnede düzenleme ve history
+Tek dokunuş seçer; çift dokunuş veya Metni düzenle tekrar composer'ı açar.
+Mevcut pan/pinch/rotation gesture altyapısı kullanılır. Normal boyuttaki metin
+canvas içinde tutulur; çok büyük/döndürülmüş metnin en az bir bölümü erişilebilir
+kalır. Aynı sınırlar live input ve kayıtta kullanılır, kaydederken ek konum sıçraması
+oluşturulmaz. İki parmakla ölçekleme/döndürme aynı anda tek gesture history kaydıdır.
+Tamam bir ekleme veya tek update-layer oluşturur; her tuşa history yazılmaz.
+Çift Tamam tek kayıt üretir. Bir metnin düzenlenmesi diğer metinleri değiştirmez.
+Mevcut seçili öğeyi sil etkileşimi ve undo/redo kullanılır. Kullanıcıya teknik
+katman paneli eklenmedi. Sticker/çizim sistemine yeni işlev eklenmedi.
+
+Export uyumluluğu
+TextInput ve StoryScene metni aynı textTypography/textSurface fonksiyonlarını
+kullanır; font boyutu, padding, lineHeight, letterSpacing, renk, arka plan,
+hizalama ve gölge aynı canonical birimlerden üretilir. Metinde OS font scaling
+kapatılarak sahne/output ölçü tutarlılığı korunur. Photo Export Engine değiştirilmedi;
+mevcut export sahnesi aynı StoryScene içerik renderer'ını kullanmayı sürdürür.
+Satır sonları, sıra, renk/arka plan, font ve x/y/scale/rotation plan testlerinde
+korunur. Gerçek dosyanın cihazda piksel karşılaştırması yapılmadı.
+
+Testler
+node --test tests/story-*.test.*
+226 geçti, 0 başarısız, 0 atlandı.
+Metin render testleri gerçek JSX, model ve renderer'ı native sınırları mock'layarak
+çalıştırır. Canlı taslak, şeffaf medya arka planı, boşluk/satır sonları, font/renk/
+arka plan/hizalama, tek commit ve çift Tamam, çoklu metin bağımsızlığı, tekrar
+edit/iptal, sil/undo/redo, gesture gruplaması, bounds, font readiness/focus,
+iOS/Android klavye event'leri, overflow ve export render stilleri doğrulandı.
+Fontların gerçekten mevcut dosyalara ve gömülü OFL kaydına bağlandığı test edildi.
+Mevcut Story testleri korundu; Duyona font seçimi testi yeni OFL alias'ına uyarlandı.
+ESLint: değişen/yeni 11 dosyada 0 hata, 0 uyarı.
+
+Gerçek cihazda test edilmemiş / görsel olarak doğrulanmamış noktalar
+Gerçek iOS/Android cihazında görsel test yapılmadı. Native klavye, IME/caret,
+emojiler/Türkçe glyph'ler, dönüş sırasında TextInput cursor'u, çok uzun metnin
+native satır sarımı, keyboard gesture/navigation etkileşimleri ve parmaklarla
+pan/pinch/rotation ayrıca denenmeli. Kamera/medya renkleri üzerinde yarı saydam
+kontrast, font weight/italic ve export dosyasıyla piksel eşleşmesi cihazda
+karşılaştırılmadı. Animasyon/klavye FPS'i ve yön değiştirme davranışı ölçülmedi.
+Özel HEX/eyedropper seçici eklenmedi; 20 renkli mevcut yerel palet kullanılır.
+Görsel düzen kompakt uygulandı; Instagram ile piksel eşitliği doğrulanmadı.
+
+Son sürüm platform kontrolleri
+ios: Metro/Hermes production bundle BAŞARILI. iOS Bundled 15181ms node_modules/expo-router/entry.js (2936 modules)
+CI=1 npx expo export --platform ios --output-dir /tmp/duyona-text-phase05-ios --max-workers 2
+android: Metro/Hermes production bundle BAŞARILI. Android Bundled 15400ms node_modules/expo-router/entry.js (3029 modules)
+CI=1 npx expo export --platform android --output-dir /tmp/duyona-text-phase05-android --max-workers 2
+IPA/APK native build veya gerçek cihaz görsel testi yapılmadı.

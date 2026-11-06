@@ -1,0 +1,102 @@
+DUYONA STORIES — PHASE 02: STORY OLUŞTURMA BAŞLANGIÇ EKRANI
+2 Kasım 2026
+
+1. İnceleme ve kapsam
+/story/create doğrudan StoryCreateScreen'e bağlıdır. Eski başlangıç phase'i
+gallery idi. Kamera, Gallery ve Review zaten mevcut ve çalışır durumdaydı.
+Kamera çekim session'ı, Expo Camera 57 CameraView ayarları, medya kütüphanesi,
+seçim modeli, editör, yayınlama ve export motorları yeniden yazılmadı.
+Bu faz yalnızca başlangıç ekranını ve gerekli navigation bağlantılarını değiştirir.
+
+2. Değiştirilen dosyalar
+modules/stories/StoryCreateScreen.jsx
+modules/stories/camera/StoryCameraScreen.jsx
+modules/stories/camera/useStoryCamera.js (yalnızca leave için tek geçiş koruması)
+tests/story-camera-render.test.cjs
+
+3. Yeni dosyalar
+modules/stories/camera/useStoryCameraThumbnail.js
+tests/story-create-navigation.test.cjs
+artifacts/story-creation-start-phase-02/ (rapor, değişiklik patch'i ve test logları)
+
+4. Başlangıç ekranı ve çalışan bağlantılar
+Normal Story oluşturma doğrudan mevcut tam ekran kamerayı açar.
+Mevcut draft_id ile açılış eski taslağı editöre yüklemeye devam eder.
+Kapatma sol üstte; flaş ve ön/arka kamera sağ üsttedir. Ek seçenekler
+üst sağ gruptan ve alt hızlı araç düğmesinden açılır. İkonlar 21 px,
+dokunma alanları 44x44; ana kontroller beyaz/transparan koyudur.
+Tam ekran CameraView, safe-area ve responsive beyaz shutter korunur.
+Fotoğraf tek dokunuş; video 280 ms basılı tutma veya Video modunda dokunma;
+60 saniye sınırı, kayıt süresi, kırmızı kayıt geri bildirimi ve mevcut Review
+korunur. Normal/Video dışında desteklenmeyen mod gösterilmez.
+Yardımcı alt açıklama kaldırılarak kamera alanı sadeleştirildi.
+
+Sol alttaki son medya için mevcut storyMediaLibrary repository'sinin
+permission(false), clearCovers ve cover(RECENT_ALBUM) metotları kullanılır.
+Yeni medya listeleme/pagination veya izin mekanizması yazılmadı. Bu küçük
+hook yalnızca mevcut izinle tek kapak ister; izin istemez, original çözmez.
+Galeri boşsa/erişim yoksa ikon görünür. Foreground dönüşünde izin tekrar
+kontrol edilir; iptal edilmiş izin thumbnail'ı temizler. Geç async sonuçlar
+revision ve cleanup ile yok sayılır.
+Önceden gizli Gallery başlangıçta mount oluyor ve ilk izin isteğini
+başlatabiliyordu. Gallery artık ilk kısayol dokunuşunda mount edilir;
+sonrasında önceki gibi aynı instance korunarak scroll/album devam eder.
+Gallery uygulama dosyası, medya kütüphanesi ve seçim davranışı değiştirilmedi.
+
+Kısayol mevcut Gallery'yi 160 ms native-driver fade ile açar. Kamera
+hazır/generation geçişindeki tam opak siyah animasyon maskesi kaldırıldı;
+yerine çok hafif transparan bir tint kullanılır. Kamera hardware'inin
+hazırlık süresi beklenir; yapay gecikme eklenmez. Shutter basma ve capture
+animasyonları mevcut Animated altyapısındadır; yeni paket eklenmedi.
+Hızlı kısayol/X dokunuşları tek leave callback'i üretir. Kamera ayrılmadan
+session.setActive(false) çalışır; eski stop/cleanup davranışı korunur.
+Yeni boş başlangıçta X veya Android geri oluşturma akışından çıkar;
+navigation history yoksa mevcut '/' fallback'i kullanılır. Önceden eklenmiş
+medya varsa kamera/galeri kapatıldığında düzenlemeler korunup editöre dönülür.
+
+5. Korunan altyapının kontrolü
+StoryGallery.jsx, StoryCameraReview.jsx ve cameraSession.js önceki kopyalarla
+byte düzeyinde aynı. CameraView JSX prop'ları önceki sürümle birebir aynı.
+useStoryCamera içindeki izin, kayıt, microphone ve AppState mekanizması aynı;
+yalnızca navigation leave callback'ine tekrar giriş kilidi eklendi.
+Editör, yayınlama ekranı, Viewer ve export dosyaları bu fazda değiştirilmedi.
+
+6. Testler
+node --test tests/story-*.test.*
+185 geçti; 0 başarısız; 0 atlandı.
+Yeni host testleri gerçek StoryCreateScreen ve document modelini çalıştırır;
+kamera, Gallery ve dış servis sınırları mock'tur. Yeni testler: camera-first
+başlangıç, lazy Gallery, fade, thumbnail veri bağlantısı, X/geri tek çıkışı,
+root fallback, capture -> editor callback'i, geri dönüşte düzenlemenin
+korunması, draft açılışı, galeri izin talebi yapılmaması ve foreground'da
+fotoğraf izni iptalinin thumbnail'a yansıması.
+Kamera UI testleri sol X/sağ flaş-lens yerleşimini ve hızlı Gallery/X
+kombinasyonunda tek callback + native camera kaldırılmasını doğrular.
+Mevcut photo/video/hold, 60 saniye, flaş/torch, ön-arka, zoom, zamanlayıcı,
+background iptali, dosya cleanup, Gallery/Review ve editör/export testleri geçti.
+ESLint: değişen/yeni 6 dosyada 0 hata, 0 uyarı.
+
+7. Gerçek cihazda test edilmemiş noktalar
+Gerçek cihaz görsel veya animasyon performans testi yapılmadı. Kamera
+hardware açılış süresi, siyah ilk kare olup olmaması, crop/merkezleme, lens
+geçişi, flash/torch desteği, shutter hissi, FPS ve bellek ölçülmedi.
+Native kamera -> Review -> Gallery geçişi, OS izin pencereleri, sınırlı
+Photos izni, foreground dönüşü, küçük/büyük ekranlar, Dynamic Island,
+home-button iPhone ve Android gesture/üç tuş alanları cihazda doğrulanmalı.
+Testler canlı kamera çekimi veya cihaz navigation testi değildir.
+
+8. Instagram referansına göre tamamlanmamış görsel noktalar
+Birebir kamera referans ekran görüntüsü ve cihaz karşılaştırması olmadan
+piksel eşitliği doğrulanmadı. Yerleşim verilen tarifteki kontrol konumlarına
+uyarlandı. Instagram'ın efekt/filtre carousel'i ve diğer desteklenmeyen modları
+uygulanmadı veya aktifmiş gibi gösterilmedi. Native kamera ilk kare gecikmesi
+cihazda ölçülmedi; sıfır siyah kare garantisi verilmez.
+
+Kanıtlar: changes.patch, tests.tap, navigation-tests.tap ve lint.log.
+
+9. iOS / Android kontrol sonuçları
+ios: Metro/Hermes production bundle BAŞARILI. iOS Bundled 24437ms node_modules/expo-router/entry.js (2927 modules)
+CI=1 npx expo export --platform ios --output-dir /tmp/duyona-story-start-ios --max-workers 2
+android: Metro/Hermes production bundle BAŞARILI. Android Bundled 24903ms node_modules/expo-router/entry.js (3020 modules)
+CI=1 npx expo export --platform android --output-dir /tmp/duyona-story-start-android --max-workers 2
+Native IPA/APK build, fiziksel cihaz çalıştırması veya görsel doğrulama yapılmadı.

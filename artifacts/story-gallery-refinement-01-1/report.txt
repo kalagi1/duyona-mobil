@@ -1,0 +1,82 @@
+DUYONA STORIES – GALLERY REFINEMENT 01.1
+Tarih: 2 Kasım 2026
+
+Değişen dosyalar
+- modules/stories/components/StoryGallery.jsx
+- modules/stories/media-picker/StoryMediaPreview.jsx
+- modules/stories/StoryCreateScreen.jsx (yalnızca galeri yaşam döngüsü ve geri tuşu bağlantısı)
+- tests/story-media-picker-render.test.cjs
+
+Davranış
+Tekli modda dokunma, mevcut reducer'ın single eylemiyle medyayı anında seçer
+ve gridin üstünde geniş bir önizleme açar. Grid erişilebilir kalır; başka
+hücreye dokunma seçimi ve önizlemeyi değiştirir. Ayrı modal veya seçim onayı
+yoktur. Düzenle mevcut onSelect üzerinden editöre aktarır.
+Önizlemeyi kapatma seçimi silmez. Editöre başarılı aktarım tamamlanınca
+kullanılmış seçim temizlenir ve sonraki ekleme tekli modda başlar.
+
+Animasyon ve yarış durumları
+Mevcut React Native Animated kullanıldı; yeni bağımlılık eklenmedi.
+İzin verilen scale/fade alternatifi uygulandı: 160 ms, scale 0.96 -> 1,
+opacity 0.85 -> 1, native driver. Grid hücresi ölçümüne bağlı gerçek bir
+shared-element geçişi uygulanmadı.
+Her önizleme asset ID ile anahtarlanır. Medya değiştiğinde eski animasyon
+stop ile durdurulur, eski çözümleme isteğinin geç gelen sonucu/error'u
+unmount cleanup ile yok sayılır. Yeni medyanın thumbnail'ı hemen gösterilir.
+Video hazırlanırken kendi thumbnail'ı korunur; onFirstFrameRender gelince
+poster kaldırılır. Android'de üst üste katman ve scale/fade için mevcut
+VideoView'un textureView seçeneği kullanıldı. Oyuncu önizleme kaldırılınca
+mevcut useVideoPlayer yaşam döngüsüyle serbest bırakılır.
+
+Galeriye dönüş
+StoryCreateScreen daha önce galeriyi editör/kamera geçişinde kaldırıyordu.
+Galeri artık aynı instance olarak gizlenir; albüm, yüklenen sayfalar ve
+scroll konumu korunur. Gizliyken önizleme/player ve galeri status bar'ı
+kaldırılır, geri tuşu dinleyicisi temizlenir. Grid layout tekrar oluştuğunda
+kaydedilen offset geri uygulanır; gizli gridin scroll olayları yok sayılır.
+Ana ekranın geri tuşu akışı, açık önizlemeyi/menüyü önce kapatacak şekilde
+galeriye yönlendirilir; sonraki geri davranışı mevcut akışı izler.
+Bu yaklaşım yüklü grid metadata'sını bellekte tutar; gerçek cihaz bellek
+ölçümü yapılmadı.
+
+Korunan kapsam
+4:5 grid, üç sütun, marka rengi ve önceki galeri tasarımı korundu.
+Çoklu dokunma seçer/kaldırır; sıralama, numaralar, kompakt thumbnail şeridi,
+İleri ve basılı tutarak modal önizleme davranışı korundu.
+useStoryMediaLibrary.js, library.js, selection.js değiştirilmedi.
+Kamera, editör ve export uygulama kodları değiştirilmedi.
+
+Doğrulama
+node --test tests/story-*.test.*
+167 test geçti; 0 başarısız; 0 atlandı.
+Mevcut testler korundu. Test harness'ı component anahtarları, effect
+bağımlılıkları ve unmount cleanup'ı takip edecek şekilde iyileştirildi.
+Yeni kontroller: tek dokunuşta anlık seçim ve inline önizleme, fotoğraf/video,
+hızlı fotoğraf -> video -> fotoğraf geçişi, ters sırada biten istekler,
+eski hata sonucunun yok sayılması, animasyon iptali, ilk video karesine
+kadar poster, editöre tek aktarım, galeri active=false/true dönüşünde albüm
+ve offset'in korunması, gizliyken scroll olayları, geri tuşu ve çoklu
+moda geçiş regresyonu. Kamera/editör/export mevcut Story testleri de geçti.
+Node MODULE_TYPELESS_PACKAGE_JSON uyarıları mevcut ESM dosyaları için
+üretildi; test hatası oluşturmadı.
+
+ESLint: değişen dört dosyada 0 hata, 0 uyarı.
+
+Sınırlar / gerçek cihaz kontrolü
+Testlerde native API'ler ve React scheduler mock'tur. Editörden dönüş
+kontrolü galeri active yaşam döngüsü üzerinden simüle edildi; gerçek
+navigasyonun uçtan uca cihaz testi yapılmadı.
+Gerçek cihaz animasyon performansı, FPS, thumbnail gecikmesi, video ilk
+kare/siyah ekran davranışı ve bellek tüketimi ölçülmedi. iOS/Android'de hızlı
+karışık medya dokunmaları, küçük/büyük ekranlar, Android geri tuşu, uzun
+scroll sonrası editör/kamera dönüşü, sınırlı izin ve bulut medyası cihazda
+ayrıca doğrulanmalı.
+
+Kanıtlar: tests.tap, lint.log, changes.patch ve platform bundle logları.
+
+Son sürüm bundling doğrulaması
+ios: BAŞARILI. iOS Bundled 24562ms node_modules/expo-router/entry.js (2926 modules)
+CI=1 npx expo export --platform ios --output-dir /tmp/duyona-gallery-011-ios --max-workers 2
+android: BAŞARILI. Android Bundled 24806ms node_modules/expo-router/entry.js (3019 modules)
+CI=1 npx expo export --platform android --output-dir /tmp/duyona-gallery-011-android --max-workers 2
+Metro/Hermes production bundle export doğrulandı; IPA/APK veya cihaz testi yapılmadı.

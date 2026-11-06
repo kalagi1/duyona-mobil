@@ -1,0 +1,246 @@
+DUYONA STORIES REBUILD — PHASE 02
+Instagram-style Camera & Real Media Capture
+
+Durum: Kamera modülü kod seviyesinde uygulandı. Fiziksel cihaz kabulü bekliyor.
+Branch: codex/stories-phase01
+HEAD: a4e134502474233430f5ef2257fa69b13466d9e0
+
+1. EKLENEN DOSYALAR
+
+modules/stories/next/ altında:
+camera/CameraScreen.tsx
+camera/CapturePreview.tsx
+camera/RecordingRing.tsx
+camera/capabilities.ts
+camera/captureSession.ts
+camera/config.ts
+camera/permissions.ts
+camera/useCameraController.ts
+camera/useGalleryThumbnail.ts
+core/framing.ts
+media/cameraMediaAdapter.ts
+media/captureFiles.ts
+media/nativeCapture.ts
+tests/camera-media.test.cjs
+tests/camera-render.test.cjs
+tests/camera-session.test.cjs
+
+Eşzamanlı çalışmadan gelen ve bütünleştirilerek korunan dosyalar:
+navigation/useStoryFocused.ts, tests/home-entry.test.cjs.
+Rapor, doğrulama logları, görseller, yedek ve envanter bu artifacts klasöründe.
+Boş modül klasörleri, yeni paket veya mock ürün servisi eklenmedi.
+
+2. DEĞİŞTİRİLEN DOSYALAR VE KORUMA
+
+next/app/StoryComposerScreen.tsx: gerçek kamera/önizleme, retake/ileri ve
+route değişiminde kamera/geri handler'ı devre dışı bırakma.
+next/core/composerMachine.ts: RETAKE ve RETURN_TO_PREVIEW geçişleri.
+next/core/document.ts ve types.ts: opsiyonel çekim metadata'sı ve doğrulaması.
+next/theme/layout.ts: kontrol alanı ayırmak yerine 9:16 medya üstüne kontroller.
+next/tests/controller-navigation.test.cjs, foundation.test.cjs ve runtime.cjs:
+yeni akış, native adaptör sınırları ve test harness uyarlamaları.
+
+İki teknik altyapı dosyasında eklemeli, salt okunur metot:
+modules/duyona-story-video/ios/DuyonaStoryVideoModule.swift
+modules/duyona-story-video/android/src/main/java/expo/modules/duyonastoryvideo/DuyonaStoryVideoModule.kt
+Expo Camera JS API'si flaş/zoom/donanım varlığını bildirmediğinden mevcut C
+sınıfı native altyapıya getCaptureCapabilities eklendi. Yeni kamera davranışı
+next/ içindedir; eski kamera, viewer veya export UI'si kullanılmadı. Mevcut
+probe/export metotlarının sözleşmesi değiştirilmedi. Yeni native metot için
+development build yenilenmelidir; yalnız Metro reload yeterli değildir.
+
+Başlangıç Git: 203 M, 1 önceden D, 471 izlenmeyen dosya.
+Bitiş Git sayıları ve tam dosya listeleri: summary.json.
+Başlangıçta 674 değiştirilmiş/izlenmeyen dosya arşivlendi ve SHA-256 ile
+doğrulandı. Başlangıçtaki hiçbir mevcut dosya kaybolmadı. Git reset/clean,
+stash, commit veya eski Story dosyası silme yapılmadı.
+
+Çalışma sırasında birçok bağımsız ekran, input, mesaj, backend, paket-script ve
+ana sayfa dosyası eşzamanlı değişti. Bunlar geri alınmadı. Tam liste ve gözlenen
+son kopyalar summary.json ve backup/concurrent/ altında; ilk kopyalar backup/
+working-changes.tar.gz içinde. Bu çalışma normal gönderi ekranı, backend,
+veritabanı ve eski taslak depolarını düzenlemedi veya çalıştırmadı. İlgili
+dosyalar eşzamanlı değişmiş olduğundan tüm ağacın değişmediği iddia edilmiyor.
+Geliştirme bilgi kutusu metni korunup yalnız EDITOR durumuna sınırlandırıldı;
+hazır kamera veya fotoğraf önizlemesinde kadrajı kapatmıyor.
+
+3. KAMERA BİLEŞEN MİMARİSİ
+
+StoryComposerScreen -> CameraScreen -> useCameraController -> captureSession
+captureSession -> izin portları + CameraView handle + cameraMediaAdapter
+cameraMediaAdapter -> captureFiles + nativeCapture metadata okuyucuları
+Başarılı belge -> composer MEDIA_READY -> CapturePreview
+
+CaptureSession React, Router, dosya sistemi veya native modül import etmez.
+Core yalnız kendi TypeScript modeline bağlıdır. Native dosya işlemleri media/
+adaptörlerindedir. Yeni UI eski Story tema, geometri veya ekranını import etmez.
+Tek CameraView, view-generation ve nativeBusy kilidiyle yönetilir. Odak, Expo
+pathname ve AppState birlikte değerlendirilir. Başka route açılınca kamera
+deaktive edilir ve eski Android back handler'ı kaldırılır.
+
+4. FOTOĞRAF ÇEKİM AKIŞI
+
+Kısa basma -> ready kontrolü -> tek uçuş kilidi -> takePictureAsync
+(quality .95, exif true, skipProcessing false) -> gerçek native dosya URI'si
+-> güvenli kopya -> dosya/header ve bitmap doğrulaması -> StoryDocument
+-> fotoğraf önizlemesi. Aynı dokunuş tekrar fotoğraf oluşturamaz.
+Fotoğraf native sonucuna kadar CameraView korunur. Ardından kaynaklar kapanır.
+20 saniyelik takılma sınırı sonrası hata gösterilir; geç sonuç önizleme açmaz.
+
+5. VIDEO KAYIT AKIŞI
+
+280 ms basılı tutma -> gerektiğinde mikrofon izni -> video native modu
+-> yeni generation onCameraReady -> recordAsync. Bırakma -> stopRecording
+yalnız bir kez -> Promise'in gerçek dosyayla tamamlanmasını bekleme -> native
+metadata incelemesi -> video önizlemesi. Bırakma ayrıca fotoğraf tetiklemez.
+Video moduna hazırlanırken bırakılırsa kayıt başlamaz.
+
+Merkezi sınırlar: 60 saniye, 28 MiB, hedef 3 Mbps, videoQuality 1080p.
+Kayıt bitişi takılırsa 15 saniye sonra açıklamalı hata; native sonuç geç gelirse
+temizlenir. Gerçek süre JS duvar saatinden değil dosyadan okunur.
+Kayıtta Reanimated progress halkası #B55239; süre metni 250 ms aralıklarla.
+Kamera değiştirme ve galeri kayıt sırasında kilitlidir. Fotoğraf flaşı yalnız
+native donanım desteği biliniyorsa gösterilir. Destek yoksa veya bilinmiyorsa
+flaş/zoom/karşı kamera kontrolü taklit edilmez. Pinch güncellemeleri sınırlıdır.
+
+6. İZİN YÖNETİMİ
+
+checking, required, requesting, denied, blocked, unavailable, starting,
+ready ve error durumları ayrıdır. Kamera erişimi kullanıcı aksiyonuyla istenir.
+Kalıcı ret için Ayarları aç aksiyonu vardır. Uygulama geri geldiğinde mevcut
+izin tekrar okunur; önceki sonuç kalıcı izin varsayılmaz.
+Mikrofon yalnız video denemesinde ele alınır. Ret durumunda sesli kayıt
+başlamaz; açık Sessiz video çek seçeneği gerekir. Native mute video modu
+kurulmadan önce verilir ve dosyadaki ses izi ayrıca doğrulanır.
+
+Mevcut app.json CAMERA/RECORD_AUDIO ve Expo Camera plugin ayarları ile iOS
+Info.plist kamera/mikrofon açıklamaları kontrol edildi. Yapılandırma değiştirilmedi.
+Android native proje/SDK bu ortamda bulunmadığından üretilmiş Manifest doğrulanamadı.
+
+7. MEDYA DOSYASI YÖNETİMİ
+
+Her composer için ayrı cache alanı:
+cacheDirectory/stories-next-capture/<ownerId>/<mediaId>.<extension>
+Dosya varlığı, pozitif boyut, 28 MiB sınırı ve kopya boyutu doğrulanır.
+Fotoğraf JPEG/PNG header ve gerçek native bitmap çözümlemesiyle kontrol edilir;
+bitmap referansı bırakılır. Video mevcut native probe ile okunur.
+Metadata okuması iptal ve 20 saniye zaman aşımı sınırına sahiptir.
+
+StoryMedia: id, URI, kaynak camera, tür, oriented boyutlar, dosyadan süre,
+muted/trim/transform. capture alanı: bytes, MIME, MIME doğrulama bayrağı,
+native codec, yön sınıfı, mevcutsa EXIF Orientation/rotation, ses izi, facing,
+mirror ve geçici dosya sahibi. Video container MIME'ı uzantıdan çıkarıldığı
+için doğrulanmış olarak işaretlenmez; codec native probe'dan gelir.
+Fotoğraf/video kaynak byte'ları editör için kırpılmaz. 9:16 merkez-cover crop
+kaynak oranlarında hesaplanır. Kaynak rotasyon bilgisi dosyada korunur;
+iOS probe display boyutlarında preferredTransform'u, Android rotation'ı kullanır.
+
+Normal kapanışta yalnız bu oturum klasörü temizlenir. Başarılı kopyadan sonra
+yalnız uygulamanın Camera/ cache kaynağı bırakılır. Galeri orijinalleri ve eski
+taslak dizinleri silinmez. Süreç zorla kapatılırsa 24 saatten eski yalnız bu
+namespace'e ait oturum klasörleri sonraki çekim başlangıcında temizlenir.
+StrictMode effect tekrarında aktif dosyaların silinmemesi için lease kullanılır.
+
+28 MiB ham çekim, yayınlanabilir dosya demek değildir. Sonraki export fazında
+9:16 çıktı, çözünürlük, 30 MiB backend sınırı, JPEG/PNG veya H.264/AAC MP4 ve
+video kapağı tekrar doğrulanmalıdır. Bu fazda HTTP yüklemesi/yayını yoktur.
+
+8. ÖNİZLEME AKIŞI
+
+Fotoğraf: gerçek yerel URI, 9:16 cover, geri/kapat, yeniden çek ve ileri.
+Video: expo-video, gerçek oynatma, duraklatma ve ses kontrolü. Dosya varlığı ve
+oynatıcı/bitmap hazır olma durumu doğrulanmadan İleri açılmaz. Arka plan,
+odak kaybı veya çıkış onayında oynatma durur. Tekrar çekme idempotent geçiştir.
+İleri EDITOR durumuna geçer; henüz gerçek editör olmadığı açıkça belirtilir,
+çekim korunur ve önizlemeye dönülebilir. Metin/sticker/çizim/export eklenmedi.
+Galeri kısayolu izin istemeden mümkünse son medyayı gösterir. Video/izinsiz/
+açılamayan küçük resim için ikon vardır. Dokunma mevcut GALLERY placeholder'ına
+gider; çalışır grid veya sahte seçim sunulmaz.
+
+9. GÖRSEL DOĞRULAMA
+
+visuals/camera.jpg, recording.jpg, permission.jpg ve photo-preview.jpg.
+HTML karşılıkları ve render-visuals.cjs yeniden üretim amacıyla saklandı.
+Gerçek CameraScreen/CapturePreview bileşenleri RN Web üzerinde, native sınırlar
+ikame edilerek render edildi; Ionicons glyph'leri paket fontundan geldi.
+Görseller kamera sensörü, fiziksel kayıt veya gerçek çekilmiş fotoğraf kanıtı
+değildir. Önizleme görseli yalnız kadraj için sentetik test desenidir. Ürün
+koduna bu kamera/medya ikameleri eklenmedi. Tarayıcıda tam sayfa, safe area,
+kontrol sırası ve erişilebilir aksiyonlar görsel olarak incelendi.
+
+10. TEST SONUÇLARI
+
+Bu faz başlangıcı: 377 test, 371 başarılı, 6 mevcut room-discovery harness hatası.
+Son genel çalışma: 417 test, 411 başarılı, aynı 6 hata.
+Next alanı: 54/54 başarılı (önceki core/navigasyon testleri dahil).
+Ara kontrolde eşzamanlı grup-avatar harness hatası görülmüştü; son kontrolde yok.
+Kanıt: validation/baseline-tests.log, final-tests.log, next-tests.log.
+
+Kapsam: izinler, ready/generation, fotoğraf, hold/release ayrımı, tekrar dokunma,
+kayıt limiti ve takılma zaman aşımı, flip/flaş/zoom, bilinmeyen donanım,
+arka plan/çıkış/route değişimi, geç native sonuçlar, gerçek filesystem kopyası,
+bozuk/eksik dosya, metadata, sessiz video, kaynak-crop, StrictMode temizliği,
+fotoğraf/video önizleme ve feature flag izolasyonu.
+
+Next scoped TypeScript ve ESLint: geçti. Proje geneli TypeScript geçmedi:
+başlangıç 743, son kayıtlı kontrolde 740 tanı. Eşzamanlı kapsam dışı ekran
+değişiklikleri sonucu tanılar/satırlar değişti; yeni modülde TS tanısı yoktur.
+JS/Hermes iOS/Android/web export üretildi; flag açık development kontrolü var.
+Yeni native metot dahil iOS native modül object derlemesi: exit 0, 6 uyarı.
+Bu tam uygulama linklemesi veya cihazda çalıştırma değildir.
+Tam Xcode build disk baskısı nedeniyle durduruldu; yalnız bu denemenin kendi
+geçici derived-data klasörü temizlendi, log saklandı. Android SDK/adb yok;
+Android native build yapılmadı. Native build tamamlandı iddiası yoktur.
+
+11. IOS VE ANDROID FARKLILIKLARI
+
+iOS: fotoğraf yönünü skipProcessing=false ile SDK işler; video MOV olabilir;
+codec seçimi avc1 ve AVFoundation metadata okuması. CameraView.active iOS'ta
+etkilidir; yine de odak kaybında bileşen her iki platformda unmount edilir.
+Android: Kamera2 karakteristikleri ve MediaMetadataRetriever rotation bilgisi;
+recordAsync codec seçeneği iOS'a özgüdür, gerçek codec dosyadan okunur.
+VideoView textureView kullanır. Üretilecek Android native izinler app.json
+üzerinden mevcut Expo Camera plugin'iyle sağlanmalıdır.
+Tap-to-focus JS desteği olmadığı için sahte odak aksiyonu eklenmedi.
+
+12. BİLİNEN SORUNLAR
+
+- Tam native uygulama derlemesi ve gerçek cihaz kabulü tamamlanmadı.
+- Güncel native API için development build gerekir; eski binary'de donanım
+  bilgisi bilinmiyorsa destek kanıtı olmayan kontroller gizlenir. Probe modülü
+  bulunmayan binary'de video için güncel build mesajı gösterilir.
+- Android native proje/SDK yok; Android runtime davranışı doğrulanmadı.
+- Yerel backend canlı ortamla karşılaştırılmadı; backend çağrısı yapılmadı.
+- Eski 6 genel test hatası ve proje TypeScript borcu ayrı çalışmadır.
+- Kalıcı draft, export ve yayın bu fazın kapsamı dışında. Geçici cache kalıcı
+  kayıt sayılmaz; süreç öldüğünde anlık JS temizliği garanti edilemez.
+
+13. GERÇEK CİHAZ KABUL LİSTESİ
+
+Bağlı iOS cihazı envanterde görüldü; üzerine kurulum, izin değiştirme veya
+fiziksel çekim yapılmadı. Aşağıdaki maddeler yalnız kod/birim test düzeyindedir:
+[ ] Güncel native build ile /story/next açılışı, kamera ready ve kadraj.
+[ ] Kısa/çift dokunmada tek fotoğraf; ön/arka kamera; donanım flaşı ve pinch.
+[ ] Basılı tutma/bırakma; kısa video; 60 sn/28 MiB otomatik sınır.
+[ ] Mikrofon ilk izin, ret, kalıcı ret ve açık sessiz kayıt seçimi.
+[ ] Telefon görüşmesi, kilit, arka plan, route değişimi ve geri dönüş.
+[ ] Kamera izninin Ayarlar'dan kaldırılması, başka uygulama kamera kullanımı.
+[ ] Fotoğraf ve videoda yön/mirror, 9:16 önizleme ve kaynak dosya eşleşmesi.
+[ ] Video ses/oynatma, retake, İleri ve geliştirme editöründen dönüş.
+[ ] Kapatma, süreç öldürme ve tekrar açılışta cache sahipliği/temizlik.
+[ ] iOS/Android'de eski Story ve normal gönderi akışlarıyla cihaz regresyonu.
+Bu maddeler gerçek cihazda geçti olarak işaretlenmedi.
+
+14. PHASE 03 HAZIRLIK DURUMU
+
+Kamera portları, normalize StoryMedia, güvenli geçici dosya sahipliği,
+önizleme ve composer geçişleri hazır. Galeri grid'i bu fazda oluşturulmadı.
+Flag varsayılan kapalı; yalnız __DEV__ ve EXPO_PUBLIC_STORIES_NEXT_ENABLED=true
+ile açılır. Geliştirme rotası /story/next. Bu çalışma diğer girişleri zorla
+değiştirmedi; eşzamanlı flag giriş/script düzenlemeleri korunmuştur.
+Eski taslaklar, caption marker'ları, yayınlar ve kullanıcı ilişkileri korunur.
+Phase 03 otomatik başlatılmadı. Fiziksel kamera kabulü beklemektedir.
+
+SDK kaynakları:
+https://docs.expo.dev/versions/v57.0.0/sdk/camera/
+https://docs.expo.dev/versions/v57.0.0/sdk/video/

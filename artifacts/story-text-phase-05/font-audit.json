@@ -1,0 +1,72 @@
+[
+  {
+    "alias": "Roboto",
+    "file": "app/assets/fonts/Roboto-Regular.ttf",
+    "sha256": "dbd285b518e398832f6f4a736109c355ce25a49546bfce41bab256c9ef7e56eb",
+    "embeddedNames": {
+      "1": "Roboto",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  },
+  {
+    "alias": "StoryNeo",
+    "file": "app/assets/fonts/Roboto-Black.ttf",
+    "sha256": "59cc48c96047bb30b250bb287f06906e468e49f92832bd473447d13a602aee61",
+    "embeddedNames": {
+      "1": "Roboto Black",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  },
+  {
+    "alias": "StoryDidot",
+    "file": "app/assets/fonts/Roboto-Thin.ttf",
+    "sha256": "0655f84356b7168bb342cf5aadc560524daf8e26091159faf92daeb33fc1bb0d",
+    "embeddedNames": {
+      "1": "Roboto Thin",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  },
+  {
+    "alias": "StoryCondensed",
+    "file": "app/assets/fonts/Roboto_Condensed-Bold.ttf",
+    "sha256": "12cf15436ba8fcd04ea33eeb8a8f9d3ed71d2b820a6ed1a4eec0391ba22bcb3c",
+    "embeddedNames": {
+      "1": "Roboto Condensed",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  },
+  {
+    "alias": "StoryType",
+    "file": "app/assets/fonts/Roboto_Condensed-Regular.ttf",
+    "sha256": "d8e6f7c5a1356d41dd82b0c00219febd21c791cc5cd1ecf8a0323cbeafe6496c",
+    "embeddedNames": {
+      "1": "Roboto Condensed",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  },
+  {
+    "alias": "StoryMarker",
+    "file": "app/assets/fonts/Roboto-BoldItalic.ttf",
+    "sha256": "8234add45022e40d0ad293c8a2854a8f387e53db5c433698fe6d89c8d1b5362e",
+    "embeddedNames": {
+      "1": "Roboto",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  },
+  {
+    "alias": "StorySerif",
+    "file": "app/assets/fonts/Roboto-LightItalic.ttf",
+    "sha256": "92ee7da87e6b5f389549914e0eb2cce4ec8f5c090947743957764436043d77d9",
+    "embeddedNames": {
+      "1": "Roboto Light",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "14": "https://openfontlicense.org"
+    }
+  }
+]

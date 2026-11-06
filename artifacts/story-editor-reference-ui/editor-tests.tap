@@ -1,0 +1,80 @@
+TAP version 13
+# Subtest: text composer applies real typography styles only on confirmation and undo restores the previous document
+ok 1 - text composer applies real typography styles only on confirmation and undo restores the previous document
+  ---
+  duration_ms: 353.388958
+  ...
+# Subtest: sticker creation, ordering, visibility and deletion run through the actual editor UI
+ok 2 - sticker creation, ordering, visibility and deletion run through the actual editor UI
+  ---
+  duration_ms: 147.87125
+  ...
+# Subtest: pan, pinch and rotation finalize as one undo entry, including a failed recognizer
+ok 3 - pan, pinch and rotation finalize as one undo entry, including a failed recognizer
+  ---
+  duration_ms: 120.085042
+  ...
+# Subtest: each media keeps its edits and undo history; the sequence remains in selection order
+ok 4 - each media keeps its edits and undo history; the sequence remains in selection order
+  ---
+  duration_ms: 126.570458
+  ...
+# Subtest: video trimming, mute, cover capture and background pause use the actual player integration
+ok 5 - video trimming, mute, cover capture and background pause use the actual player integration
+  ---
+  duration_ms: 126.399375
+  ...
+# Subtest: bounded image decoding, local save and the next-stage composition never rewrite the source
+ok 6 - bounded image decoding, local save and the next-stage composition never rewrite the source
+  ---
+  duration_ms: 113.502291
+  ...
+# Subtest: actual drawing tool batches a stroke, partially erases it, clears, and restores it through undo
+ok 7 - actual drawing tool batches a stroke, partially erases it, clears, and restores it through undo
+  ---
+  duration_ms: 125.256625
+  ...
+# Subtest: a cover save finishing after a media switch cannot overwrite the next media
+ok 8 - a cover save finishing after a media switch cannot overwrite the next media
+  ---
+  duration_ms: 113.9495
+  ...
+# Subtest: video clock updates preserve the same gesture configuration and modal boundaries pause playback
+ok 9 - video clock updates preserve the same gesture configuration and modal boundaries pause playback
+  ---
+  duration_ms: 109.90425
+  ...
+# Subtest: the separate photo export scene waits for image, blurred background and layout before capture
+ok 10 - the separate photo export scene waits for image, blurred background and layout before capture
+  ---
+  duration_ms: 126.693959
+  ...
+# Subtest: a hidden media layer does not deadlock the independent photo export
+ok 11 - a hidden media layer does not deadlock the independent photo export
+  ---
+  duration_ms: 106.767958
+  ...
+# Subtest: reference-style share controls open the requested audience without starting an export
+ok 12 - reference-style share controls open the requested audience without starting an export
+  ---
+  duration_ms: 104.767625
+  ...
+# Subtest: caption edits persist per media and the single-media screen keeps the canvas clear of a thumbnail tray
+ok 13 - caption edits persist per media and the single-media screen keeps the canvas clear of a thumbnail tray
+  ---
+  duration_ms: 217.9115
+  ...
+# Subtest: right-hand tools and compact share controls fit narrow and large screens without changing canvas coordinates
+ok 14 - right-hand tools and compact share controls fit narrow and large screens without changing canvas coordinates
+  ---
+  duration_ms: 209.178333
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2220.613416

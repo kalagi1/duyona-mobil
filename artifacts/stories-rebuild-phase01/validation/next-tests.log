@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: default controller cannot write drafts, export or publish
+ok 1 - default controller cannot write drafts, export or publish
+  ---
+  duration_ms: 13.18325
+  ...
+# Subtest: controller deduplicates rapid export taps, aborts on background, ignores late results
+ok 2 - controller deduplicates rapid export taps, aborts on background, ignores late results
+  ---
+  duration_ms: 30.194833
+  ...
+# Subtest: partial export retains verified successes and retries only failed documents
+ok 3 - partial export retains verified successes and retries only failed documents
+  ---
+  duration_ms: 18.795459
+  ...
+# Subtest: draft port is single-flight and cancellation blocks late completion
+ok 4 - draft port is single-flight and cancellation blocks late completion
+  ---
+  duration_ms: 13.610375
+  ...
+# Subtest: flag is opt-in and development-only; old media and drafts always retain legacy
+ok 5 - flag is opt-in and development-only; old media and drafts always retain legacy
+  ---
+  duration_ms: 3.287583
+  ...
+# Subtest: actual route adapters select legacy by default and opt-in shell without redirects
+ok 6 - actual route adapters select legacy by default and opt-in shell without redirects
+  ---
+  duration_ms: 31.887833
+  ...
+# Subtest: publishing boundary uses only the five protocol paths with encoded keys
+ok 7 - publishing boundary uses only the five protocol paths with encoded keys
+  ---
+  duration_ms: 2.319208
+  ...
+# Subtest: camera/gallery shell, hardware back and repeated close exit once; background blocks input
+ok 8 - camera/gallery shell, hardware back and repeated close exit once; background blocks input
+  ---
+  duration_ms: 73.234458
+  ...
+# Subtest: 9:16 stage stays inside safe area on compact, large, landscape and tablet windows
+ok 9 - 9:16 stage stays inside safe area on compact, large, landscape and tablet windows
+  ---
+  duration_ms: 98.068208
+  ...
+# Subtest: photo and video share normalized scene geometry and roundtrip without migration
+ok 10 - photo and video share normalized scene geometry and roundtrip without migration
+  ---
+  duration_ms: 21.733875
+  ...
+# Subtest: unknown versions, nonfinite geometry, invalid time and duplicate elements fail closed
+ok 11 - unknown versions, nonfinite geometry, invalid time and duplicate elements fail closed
+  ---
+  duration_ms: 14.411334
+  ...
+# Subtest: gallery/capture preview, editor, back, cancel and confirmation are explicit
+ok 12 - gallery/capture preview, editor, back, cancel and confirmation are explicit
+  ---
+  duration_ms: 20.999625
+  ...
+# Subtest: permission denial and missing media preserve documents; invalid transitions do nothing
+ok 13 - permission denial and missing media preserve documents; invalid transitions do nothing
+  ---
+  duration_ms: 19.028208
+  ...
+# Subtest: busy requests are idempotent, background invalidates jobs and late results are rejected
+ok 14 - busy requests are idempotent, background invalidates jobs and late results are rejected
+  ---
+  duration_ms: 10.432333
+  ...
+# Subtest: partial, stale, duplicate and malformed exports cannot enter publish
+ok 15 - partial, stale, duplicate and malformed exports cannot enter publish
+  ---
+  duration_ms: 67.45275
+  ...
+# Subtest: draft completion is correlated, and edits require a newer valid revision
+ok 16 - draft completion is correlated, and edits require a newer valid revision
+  ---
+  duration_ms: 11.645458
+  ...
+# Subtest: compatibility only inspects old formats and never mutates them
+ok 17 - compatibility only inspects old formats and never mutates them
+  ---
+  duration_ms: 2.822042
+  ...
+# Subtest: new module has no legacy/native/API/storage imports; core has only local imports
+ok 18 - new module has no legacy/native/API/storage imports; core has only local imports
+  ---
+  duration_ms: 1.133833
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 457.314459

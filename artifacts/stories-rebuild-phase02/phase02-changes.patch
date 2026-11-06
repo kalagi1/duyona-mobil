@@ -1,0 +1,1555 @@
+--- a/modules/duyona-story-video/android/src/main/java/expo/modules/duyonastoryvideo/DuyonaStoryVideoModule.kt
++++ b/modules/duyona-story-video/android/src/main/java/expo/modules/duyonastoryvideo/DuyonaStoryVideoModule.kt
+@@ -3,6 +3,9 @@
+ import android.media.MediaExtractor
+ import android.media.MediaFormat
+ import android.media.MediaMetadataRetriever
++import android.content.Context
++import android.hardware.camera2.CameraCharacteristics
++import android.hardware.camera2.CameraManager
+ import android.net.Uri
+ import android.os.Handler
+ import android.os.Looper
+@@ -31,6 +34,19 @@
+   override fun definition() = ModuleDefinition {
+     Name("DuyonaStoryVideo")
+     Events("onProgress")
++    // Read-only characteristics; capture remains owned by Expo Camera.
++    AsyncFunction("getCaptureCapabilities") {
++      val context = requireNotNull(appContext.reactContext)
++      val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
++      fun capabilities(facing: Int): Map<String, Boolean> {
++        val camera = manager.cameraIdList.map { manager.getCameraCharacteristics(it) }
++          .firstOrNull { it.get(CameraCharacteristics.LENS_FACING) == facing }
++        return mapOf("available" to (camera != null),
++          "flash" to (camera?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true),
++          "zoom" to ((camera?.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f) > 1f))
++      }
++      mapOf("front" to capabilities(CameraCharacteristics.LENS_FACING_FRONT), "back" to capabilities(CameraCharacteristics.LENS_FACING_BACK))
++    }
+     AsyncFunction("probe") { uri: String -> probe(uri) }
+     AsyncFunction("exportVideo") { spec: Map<String,Any?>, promise: Promise -> start(spec,promise) }.runOnQueue(Queues.MAIN)
+     AsyncFunction("cancel") { id: String -> active?.takeIf { it.id==id }?.let { fail(it,"CANCELLED","Video işlemi iptal edildi.") } }.runOnQueue(Queues.MAIN)
+--- a/modules/duyona-story-video/ios/DuyonaStoryVideoModule.swift
++++ b/modules/duyona-story-video/ios/DuyonaStoryVideoModule.swift
+@@ -1,5 +1,6 @@
+ import ExpoModulesCore
+ import Foundation
++import AVFoundation
+ 
+ private final class StoryVideoProgressGate: @unchecked Sendable {
+   private let lock = NSLock()
+@@ -12,6 +13,16 @@
+   public func definition() -> ModuleDefinition {
+     Name("DuyonaStoryVideo")
+     Events("onProgress")
++    // Read-only capabilities for the independent next camera. No camera session is opened.
++    AsyncFunction("getCaptureCapabilities") { () -> [String: [String: Bool]] in
++      func capabilities(_ position: AVCaptureDevice.Position) -> [String: Bool] {
++        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) else {
++          return ["available": false, "flash": false, "zoom": false]
++        }
++        return ["available": true, "flash": device.hasFlash, "zoom": device.maxAvailableVideoZoomFactor > 1]
++      }
++      return ["front": capabilities(.front), "back": capabilities(.back)]
++    }
+     AsyncFunction("probe") { (uri: String) async throws -> [String: Any] in try await StoryVideoEngine.probe(uri) }
+     AsyncFunction("exportVideo") { (config: [String: Any]) async throws -> [String: Any] in
+       guard let id = config["jobId"] as? String, id.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else { throw StoryVideoFailure(code: "CONFIG", message: "Geçersiz işlem kimliği.") }
+--- a/modules/stories/next/app/StoryComposerScreen.tsx
++++ b/modules/stories/next/app/StoryComposerScreen.tsx
+@@ -1,74 +1,83 @@
+-import { useEffect, useState } from 'react';
+-import { BackHandler, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+-import { Stack, router } from 'expo-router';
++import { useCallback, useEffect, useState } from 'react';
++import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
++import { Stack, router, usePathname } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ import { Ionicons } from '@expo/vector-icons';
++import CameraScreen from '../camera/CameraScreen';
++import CapturePreview from '../camera/CapturePreview';
++import { createNativeCaptureRuntime } from '../media/nativeCapture';
+ import StoryIconButton from '../components/StoryIconButton';
+-import { composerLayout } from '../theme/layout';
+ import { STORY_NEXT as T } from '../theme/tokens';
+ import { createStoryExit } from '../navigation/exit';
++import type { StoryDocument } from '../core/types';
+ import useStoryComposer from './useStoryComposer';
+ 
+ export default function StoryComposerScreen({ source = 'camera' }: { source?: 'camera' | 'gallery' }) {
+   const { state, send } = useStoryComposer(source);
+-  const insets = useSafeAreaInsets(), window = useWindowDimensions();
+-  const geometry = composerLayout(window.width, window.height, insets);
++  const insets = useSafeAreaInsets();
++  const pathname = usePathname();
++  const [entryPath] = useState(pathname);
++  const screenActive = pathname === entryPath && state.foreground && !state.finished;
++  const [runtime] = useState(createNativeCaptureRuntime);
+   const [exit] = useState(() => createStoryExit(router));
++  useEffect(() => runtime.retain(), [runtime]);
+   useEffect(() => { if (state.finished) exit(); }, [state.finished, exit]);
++  const captured = useCallback((document: StoryDocument) => send({ type: 'MEDIA_READY', document }), [send]);
++  const preview = state.preview || state.documents[state.documents.length - 1];
++  const retake = useCallback(() => {
++    if (state.preview) void runtime.store.remove(state.preview.media.uri).catch(() => {});
++    send({ type: 'RETAKE' });
++  }, [state.preview, runtime, send]);
+   useEffect(() => {
+-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { send({ type: 'BACK' }); return true; });
++    if (!screenActive) return;
++    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
++      if (state.exitRequested) send({ type: 'KEEP_EDITING' });
++      else if (state.phase === 'PREVIEW') retake();
++      else if (state.phase === 'EDITOR') send({ type: 'RETURN_TO_PREVIEW' });
++      else send({ type: 'BACK' });
++      return true;
++    });
+     return () => subscription.remove();
+-  }, [send]);
+-  const gallery = state.phase === 'GALLERY';
++  }, [send, state.phase, state.exitRequested, retake, screenActive]);
+   return <View testID="stories-next-composer" style={styles.root}>
+     <Stack.Screen options={{ headerShown: false, gestureEnabled: false, contentStyle: { backgroundColor: T.background } }} />
+     <StatusBar style="light" />
+-    {gallery ? <View testID="stories-next-gallery-shell" style={[styles.gallery, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
++    {state.phase === 'GALLERY' ? <View testID="stories-next-gallery-shell" style={[styles.gallery, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
+       <View style={styles.header}>
+         <StoryIconButton label="Hikâyeyi kapat" icon="close" onPress={() => send({ type: 'CANCEL' })} />
+         <Text accessibilityRole="header" style={styles.title}>Hikâyene ekle</Text>
+         <StoryIconButton label="Kameraya dön" icon="camera-outline" onPress={() => send({ type: 'OPEN_CAMERA' })} />
+       </View>
+-      <View style={styles.albumRow}><Text style={styles.album}>Son kullanılanlar</Text><Text style={styles.disabledText}>Seç</Text></View>
+-      <View style={styles.empty}><Ionicons name="images-outline" size={30} color={T.muted} /><Text style={styles.emptyTitle}>Galeri henüz kullanıma hazır değil</Text></View>
+-    </View> : <>
+-      <View testID="stories-next-stage" style={[styles.stage, { top: geometry.top, width: geometry.stageWidth, height: geometry.stageHeight }]}>
+-        <View style={styles.header}>
+-          <StoryIconButton label="Hikâyeyi kapat" icon="close" onPress={() => send({ type: 'CANCEL' })} />
+-          <View style={styles.flex} />
+-          <StoryIconButton label="Flaş henüz kullanılamıyor" icon="flash-off-outline" disabled />
+-        </View>
+-        <View style={styles.empty}><Ionicons name="camera-outline" size={32} color={T.muted} /><Text style={styles.emptyTitle}>Kamera henüz kullanıma hazır değil</Text></View>
+-        <Pressable testID="stories-next-shutter" accessibilityRole="button" accessibilityLabel="Çekim henüz kullanılamıyor" accessibilityState={{ disabled: true }} disabled style={styles.shutter}><View style={styles.shutterInner} /></Pressable>
+-      </View>
+-      <View style={[styles.footer, { bottom: insets.bottom, left: insets.left, right: insets.right, height: geometry.footerHeight }]}>
+-        <StoryIconButton label="Galeriyi aç" icon="images-outline" onPress={() => send({ type: 'OPEN_GALLERY' })} />
+-        <Text style={styles.mode}>HİKÂYE</Text>
+-        <StoryIconButton label="Kamera çevirme henüz kullanılamıyor" icon="camera-reverse-outline" disabled />
+-      </View>
+-    </>}
++      <View style={styles.empty}><Ionicons name="images-outline" size={30} color={T.muted} /><Text style={styles.copy}>Galeri henüz kullanıma hazır değil.</Text></View>
++    </View> : (state.phase === 'PREVIEW' || state.phase === 'EDITOR') && preview ? <CapturePreview key={preview.id} document={preview}
++      active={screenActive && !state.exitRequested} editorPending={state.phase === 'EDITOR'}
++      onRetake={retake} onClose={() => send({ type: 'CANCEL' })} onNext={() => send({ type: 'EDIT_PREVIEW' })}
++      onReturn={() => send({ type: 'RETURN_TO_PREVIEW' })} verifyMedia={runtime.store.exists} /> : <CameraScreen runtime={runtime}
++      active={screenActive && !state.exitRequested} onCapture={captured}
++      onClose={() => send({ type: 'CANCEL' })} onGallery={() => send({ type: 'OPEN_GALLERY' })} />}
++    {state.phase === 'EDITOR' && <View testID="stories-next-development-status" pointerEvents="none" style={[styles.developmentStatus, { top: insets.top + 60, left: insets.left + 16, right: insets.right + 16 }]}>
++      <Text style={styles.developmentTitle}>Yeni Hikâye · Geliştirme</Text>
++      <Text style={styles.developmentCopy}>Fotoğraf/video çekimi ve önizleme test edilebilir.</Text>
++      <Text style={styles.developmentCopy}>Henüz hazır değil: galeri, editör, taslak kaydetme, dışa aktarma ve paylaşım.</Text>
++    </View>}
+     <Modal transparent visible={state.exitRequested} animationType="fade" onRequestClose={() => send({ type: 'KEEP_EDITING' })}>
+-      <View style={styles.confirm}><Text style={styles.title}>Düzenlemelerden çıkılsın mı?</Text><Text style={styles.emptyTitle}>Kaydedilmemiş düzenlemeler kapanacak.</Text>
+-        <Pressable accessibilityRole="button" onPress={() => send({ type: 'KEEP_EDITING' })} style={styles.confirmAction}><Text style={styles.title}>Düzenlemeye devam et</Text></Pressable>
++      <View style={styles.confirm}><Text style={styles.title}>Çekimden çıkılsın mı?</Text><Text style={styles.copy}>Kaydedilmemiş çekim bu oturumla birlikte kapanacak.</Text>
++        <Pressable accessibilityRole="button" onPress={() => send({ type: 'KEEP_EDITING' })} style={styles.confirmAction}><Text style={styles.title}>Devam et</Text></Pressable>
+         <Pressable accessibilityRole="button" onPress={() => send({ type: 'CONFIRM_EXIT' })} style={styles.confirmAction}><Text style={styles.danger}>Çık</Text></Pressable>
+       </View>
+     </Modal>
+   </View>;
+ }
+ const styles = StyleSheet.create({
+-  root: { flex: 1, backgroundColor: T.background },
+-  stage: { position: 'absolute', alignSelf: 'center', backgroundColor: T.stage, overflow: 'hidden' },
++  developmentStatus: { position: 'absolute', borderRadius: 14, padding: 12, gap: 4, backgroundColor: '#111111CC' },
++  developmentTitle: { color: T.foreground, fontSize: 12, fontWeight: '700' },
++  developmentCopy: { color: T.muted, fontSize: 11, lineHeight: 16 },
++  root: { flex: 1, backgroundColor: T.background }, gallery: { flex: 1 },
+   header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
+-  flex: { flex: 1 }, title: { color: T.foreground, fontSize: 16, fontWeight: '600' },
++  title: { color: T.foreground, fontSize: 16, fontWeight: '600' },
+   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
+-  emptyTitle: { color: T.muted, fontSize: 14, textAlign: 'center', lineHeight: 21 },
+-  shutter: { width: 76, height: 76, borderWidth: 2, borderColor: T.foreground, borderRadius: 38, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 20, opacity: 0.4 },
+-  shutterInner: { width: 64, height: 64, borderRadius: 32, backgroundColor: T.foreground },
+-  footer: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
+-  mode: { color: T.brand, fontSize: 12, fontWeight: '700', letterSpacing: 1.2 },
+-  gallery: { flex: 1 }, albumRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
+-  album: { color: T.foreground, fontSize: 16 }, disabledText: { color: T.muted, fontSize: 13 },
++  copy: { color: T.muted, fontSize: 14, textAlign: 'center', lineHeight: 21 },
+   confirm: { flex: 1, backgroundColor: '#000000EE', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
+   confirmAction: { minHeight: 44, justifyContent: 'center' }, danger: { color: T.brand, fontSize: 16 },
+ });
+--- a/modules/stories/next/core/composerMachine.ts
++++ b/modules/stories/next/core/composerMachine.ts
+@@ -18,7 +18,7 @@
+   readonly finished: boolean;
+ }
+ export type ComposerEvent =
+-  | { type: 'OPEN_CAMERA' | 'OPEN_GALLERY' | 'BACK' | 'CANCEL' | 'KEEP_EDITING' | 'CONFIRM_EXIT' | 'EDIT_PREVIEW' | 'START_EXPORT' | 'SAVE_DRAFT' | 'CLEAR_ISSUE' }
++  | { type: 'OPEN_CAMERA' | 'OPEN_GALLERY' | 'BACK' | 'CANCEL' | 'KEEP_EDITING' | 'CONFIRM_EXIT' | 'EDIT_PREVIEW' | 'RETAKE' | 'RETURN_TO_PREVIEW' | 'START_EXPORT' | 'SAVE_DRAFT' | 'CLEAR_ISSUE' }
+   | { type: 'MEDIA_READY'; document: StoryDocument }
+   | { type: 'UPDATE_DOCUMENT'; document: StoryDocument }
+   | { type: 'APP_STATE'; active: boolean }
+@@ -79,6 +79,11 @@
+   }
+   if (state.operation) return state;
+   switch (event.type) {
++    case 'RETAKE': return state.phase === 'PREVIEW' ? { ...state, phase: state.previewReturn, preview: null, issue: null } : state;
++    case 'RETURN_TO_PREVIEW': {
++      const preview = state.documents[state.documents.length - 1];
++      return state.phase === 'EDITOR' && preview ? { ...state, phase: 'PREVIEW', preview, previewReturn: preview.media.source === 'camera' ? 'CAMERA' : 'GALLERY', documents: state.documents.slice(0, -1), exportResults: [] } : state;
++    }
+     case 'CLEAR_ISSUE': return { ...state, issue: null };
+     case 'PROBLEM': return { ...state, issue: event.issue };
+     case 'OPEN_GALLERY': return ['CAMERA', 'EDITOR'].includes(state.phase) ? { ...state, phase: 'GALLERY', issue: null } : state;
+--- a/modules/stories/next/core/document.ts
++++ b/modules/stories/next/core/document.ts
+@@ -36,6 +36,13 @@
+     check(range(media.trim), 'media.trim');
+     check(media.kind !== 'image' || (object(media.trim) && media.trim.start === 0 && media.trim.end === 1), 'media.imageTrim');
+     check(transform(media.transform), 'media.transform');
++    if (media.capture !== undefined) {
++      const capture = media.capture;
++      check(object(capture) && Number.isSafeInteger(capture.bytes) && (capture.bytes as number) > 0 &&
++        typeof capture.mime === 'string' && typeof capture.mimeVerified === 'boolean' && typeof capture.hasAudio === 'boolean' &&
++        ['portrait', 'landscape', 'square'].includes(String(capture.orientation)) &&
++        object(capture.temporary) && text(capture.temporary.ownerId, 160) && capture.temporary.storage === 'app-cache', 'media.capture');
++    }
+   }
+   const scene = value.scene;
+   if (!object(scene)) issues.push('scene');
+--- a/modules/stories/next/core/types.ts
++++ b/modules/stories/next/core/types.ts
+@@ -10,6 +10,20 @@
+   readonly rotation: number;
+ }
+ export interface StoryTimeRange { readonly start: number; readonly end: number }
++export interface StoryCaptureMetadata {
++  readonly bytes: number;
++  readonly mime: string;
++  readonly mimeVerified: boolean;
++  readonly codec?: string;
++  readonly orientation: 'portrait' | 'landscape' | 'square';
++  readonly exifOrientation?: number;
++  readonly rotationDegrees?: number;
++  readonly hasAudio: boolean;
++  readonly facing: 'front' | 'back';
++  readonly mirrored: boolean;
++  readonly temporary: { readonly ownerId: string; readonly storage: 'app-cache'; readonly createdAt: string };
++  readonly framing: { readonly aspectRatio: number; readonly crop: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } };
++}
+ export interface StoryMedia {
+   readonly id: string;
+   readonly uri: string;
+@@ -22,6 +36,7 @@
+   readonly fit: 'cover' | 'contain';
+   readonly trim: StoryTimeRange;
+   readonly transform: StoryTransform;
++  readonly capture?: StoryCaptureMetadata;
+ }
+ interface ElementBase {
+   readonly id: string;
+--- a/modules/stories/next/tests/controller-navigation.test.cjs
++++ b/modules/stories/next/tests/controller-navigation.test.cjs
+@@ -93,26 +93,24 @@
+   for (const canGoBack of [true, false]) {
+     const h = createShell({ canGoBack });
+     try {
+-      assert.equal(h.find(n => n.props.testID === 'stories-next-stage').length, 1);
+-      h.press('Çekim henüz kullanılamıyor'); assert.equal(h.find(n => n.props.testID === 'stories-next-stage').length, 1);
+-      h.foreground(false); h.press('Galeriyi aç'); assert.equal(h.find(n => n.props.testID === 'stories-next-gallery-shell').length, 0);
++      assert.equal(h.find(n => n.type === 'CameraBoundary').length, 1);
++      h.foreground(false); h.back(); assert.equal(h.find(n => n.props.testID === 'stories-next-gallery-shell').length, 0);
+       h.foreground(true); h.press('Galeriyi aç'); assert.equal(h.find(n => n.props.testID === 'stories-next-gallery-shell').length, 1);
+-      assert.equal(h.back(), true); assert.equal(h.find(n => n.props.testID === 'stories-next-stage').length, 1);
++      assert.equal(h.back(), true); assert.equal(h.find(n => n.type === 'CameraBoundary').length, 1);
+       h.press('Hikâyeyi kapat'); h.press('Hikâyeyi kapat'); h.back();
+       assert.equal(h.calls.back, canGoBack ? 1 : 0); assert.deepEqual(h.calls.replace, canGoBack ? [] : ['/']);
+     } finally { h.unmount(); }
+   }
+ });
+-test('9:16 stage stays inside safe area on compact, large, landscape and tablet windows', () => {
++test('9:16 camera/preview stage fills the screen width with controls overlaid in safe areas', () => {
+   const { composerLayout } = loadNext('theme/layout.ts');
+   const insets = { top: 59, bottom: 34, left: 0, right: 0 };
+   for (const [width, height] of [[320, 568], [390, 844], [430, 932], [844, 390], [768, 1024]]) {
+     const g = composerLayout(width, height, insets);
+     assert.ok(Math.abs(g.stageWidth / g.stageHeight - 9 / 16) < .00001);
+-    assert.ok(g.top >= insets.top); assert.ok(g.stageWidth <= width); assert.ok(g.top + g.stageHeight + g.footerHeight <= height - insets.bottom + .001);
++    assert.ok(g.top >= 0); assert.ok(g.stageWidth <= width); assert.ok(g.top + g.stageHeight <= height + .001);
+     const h = createShell({ width, height, insets });
+     try {
+-      const stage = h.find(n => n.props.testID === 'stories-next-stage')[0]; assert.equal(stage.props.style[1].width, g.stageWidth);
+       const stack = h.find(n => n.type === 'StackScreen')[0]; assert.equal(stack.props.options.gestureEnabled, false);
+     } finally { h.unmount(); }
+   }
+--- a/modules/stories/next/tests/foundation.test.cjs
++++ b/modules/stories/next/tests/foundation.test.cjs
+@@ -90,14 +90,15 @@
+   assert.equal(identifyLegacyDraft(Object.freeze({ assets: [] })), 'legacy');
+   assert.equal(identifyLegacyDraft({ version: 99, assets: [] }), 'unsupported');
+ });
+-test('new module has no legacy/native/API/storage imports; core has only local imports', () => {
++test('new module has no legacy/API/storage imports; native file access stays in media adapters', () => {
+   const visit = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(item => item.isDirectory() ? item.name === 'tests' ? [] : visit(path.join(directory, item.name)) : [path.join(directory, item.name)]);
+   for (const file of visit(root)) {
+     const source = fs.readFileSync(file, 'utf8');
+     for (const match of source.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
+       const name = match[1];
+       if (name.startsWith('.')) assert.ok(path.resolve(path.dirname(file), name).startsWith(root + path.sep), file);
+-      assert.ok(!/async-storage|file-system|apiClient|duyona-story-video/.test(name), `${file}: ${name}`);
++      assert.ok(!/async-storage|apiClient|duyona-story-video/.test(name), `${file}: ${name}`);
++      if (name.includes('file-system')) assert.ok(file.includes('/media/'), file);
+       if (file.includes('/core/')) assert.ok(name.startsWith('./'), `${file}: ${name}`);
+     }
+   }
+--- a/modules/stories/next/tests/runtime.cjs
++++ b/modules/stories/next/tests/runtime.cjs
+@@ -35,39 +35,47 @@
+ const document = (id = 'doc-1', kind = 'image') => loadNext('core/document.ts').createStoryDocument(id, media(kind));
+ const success = doc => ({ documentId: doc.id, revision: doc.revision, status: 'success', artifact: { uri: 'file:///output.jpg', mime: doc.media.kind === 'video' ? 'video/mp4' : 'image/jpeg', width: 1080, height: 1920, bytes: 1234, ...(doc.media.kind === 'video' ? { coverUri: 'file:///cover.jpg', durationMs: 12000 } : {}) } });
+ 
+-function createShell({ width = 390, height = 844, insets = { top: 47, bottom: 34, left: 0, right: 0 }, source = 'camera', canGoBack = true } = {}) {
++function createShell({ width = 390, height = 844, insets = { top: 47, bottom: 34, left: 0, right: 0 }, source = 'camera', canGoBack = true, screenFile = 'app/StoryComposerScreen.tsx', props = {}, overrides = {} } = {}) {
+   const slots = [], effects = [], foreground = new Set(), backs = new Set();
+   let index = 0, dirty = false, tree, alive = true;
++  let pathname = '/story/next';
+   const calls = { back: 0, replace: [] };
+   const same = (a, b) => a && b && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+   const hooks = { ...React,
+-    useState(initial) { const i = index++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; dirty = true; }]; },
++    useState(initial) { const i = index++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { const next = typeof value === 'function' ? value(slots[i]) : value; if (!Object.is(next, slots[i])) { slots[i] = next; dirty = true; } }]; },
++    useMemo(fn) { return fn(); }, useCallback(fn) { return fn; },
+     useRef(initial) { const i = index++; return slots[i] ||= { current: initial }; },
+     useEffect(fn, deps) { const i = index++, old = slots[i]; if (!old || !same(old.deps, deps)) { slots[i] = { deps, cleanup: old?.cleanup }; effects.push(() => { old?.cleanup?.(); slots[i].cleanup = fn(); }); } },
+     useSyncExternalStore(subscribe, snapshot) { hooks.useEffect(() => subscribe(() => { dirty = true; }), [subscribe]); return snapshot(); },
+   };
+   const native = {
+     View: 'View', Text: 'Text', Pressable: 'Pressable', Modal: props => props.visible ? React.createElement('Modal', props, props.children) : null,
+-    StyleSheet: { create: x => x }, useWindowDimensions: () => ({ width, height }),
++    StyleSheet: { create: x => x, absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } }, useWindowDimensions: () => ({ width, height }),
++    ActivityIndicator: 'ActivityIndicator', Linking: { openSettings: async () => {} },
++    Animated: { View: 'AnimatedView', Value: class { setValue() {} }, timing: () => ({ start() {}, stop() {} }) },
+     BackHandler: { addEventListener: (_, cb) => { backs.add(cb); return { remove: () => backs.delete(cb) }; } },
+     AppState: { currentState: 'active', addEventListener: (_, cb) => { foreground.add(cb); return { remove: () => foreground.delete(cb) }; } },
+   };
+   const load = createLoader({
+-    react: hooks, 'react-native': native, 'expo-router': { Stack: { Screen: 'StackScreen' }, router: { canGoBack: () => canGoBack, back: () => calls.back++, replace: value => calls.replace.push(value) } },
++    react: hooks, 'react-native': native, 'expo-router': { Stack: { Screen: 'StackScreen' }, usePathname: () => pathname, router: { canGoBack: () => canGoBack, back: () => calls.back++, replace: value => calls.replace.push(value) } },
+     'expo-status-bar': { StatusBar: 'StatusBar' }, '@expo/vector-icons': { Ionicons: 'Icon' },
+     'react-native-safe-area-context': { useSafeAreaInsets: () => insets },
++    '../media/nativeCapture': { createNativeCaptureRuntime: () => ({ retain: () => () => {}, store: { remove: async () => {} } }) },
++    '../camera/CameraScreen': { __esModule: true, default: props => React.createElement('CameraBoundary', props, React.createElement('Pressable', { accessibilityLabel: 'Galeriyi aç', onPress: props.onGallery }), React.createElement('Pressable', { accessibilityLabel: 'Hikâyeyi kapat', onPress: props.onClose })) },
++    '../camera/CapturePreview': { __esModule: true, default: props => React.createElement('PreviewBoundary', props) },
++    ...overrides,
+   });
+-  const Screen = load(path.join(root, 'app/StoryComposerScreen.tsx')).default;
++  const Screen = load(path.join(root, screenFile)).default;
+   const expand = el => {
+     if (!el || typeof el !== 'object') return el;
+     if (Array.isArray(el)) return el.map(expand);
+     if (typeof el.type === 'function') return expand(el.type(el.props));
+     return { type: el.type, props: el.props, children: expand(el.props?.children) };
+   };
+-  const render = () => { if (!alive) return; dirty = false; index = 0; tree = expand(React.createElement(Screen, { source })); effects.splice(0).forEach(fn => fn()); };
++  const render = () => { if (!alive) return; dirty = false; index = 0; tree = expand(React.createElement(Screen, { source, ...props })); effects.splice(0).forEach(fn => fn()); };
+   const settle = () => { for (let n = 0; dirty && n < 10; n++) render(); };
+-  const find = (predicate, node = tree) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(n => find(predicate, n)) : [...(predicate(node) ? [node] : []), ...(node.children ? find(predicate, node.children) : [])];
++  const find = (predicate, node = tree) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(n => n == null ? [] : find(predicate, n)) : [...(predicate(node) ? [node] : []), ...(node.children ? find(predicate, node.children) : [])];
+   render(); settle();
+-  return { calls, find, settle, press(label) { const button = find(n => n.type === 'Pressable' && n.props.accessibilityLabel === label)[0]; if (!button) throw Error(label); if (!button.props.disabled) button.props.onPress?.(); settle(); }, back() { const consumed = [...backs].some(cb => cb()); settle(); return consumed; }, foreground(active) { foreground.forEach(cb => cb(active ? 'active' : 'background')); settle(); }, unmount() { alive = false; slots.forEach(slot => slot?.cleanup?.()); } };
++  return { calls, find, render, settle, async flush() { for (let n=0;n<8;n++) { await new Promise(r => setImmediate(r)); settle(); } }, navigate(path) { pathname = path; render(); settle(); }, press(label) { const button = find(n => n.type === 'Pressable' && n.props.accessibilityLabel === label)[0]; if (!button) throw Error(label); if (!button.props.disabled) button.props.onPress?.(); settle(); }, back() { const consumed = [...backs].some(cb => cb()); settle(); return consumed; }, foreground(active) { foreground.forEach(cb => cb(active ? 'active' : 'background')); settle(); }, unmount() { alive = false; slots.forEach(slot => slot?.cleanup?.()); } };
+ }
+ module.exports = { createLoader, loadNext, root, media, document, success, createShell };
+--- a/modules/stories/next/theme/layout.ts
++++ b/modules/stories/next/theme/layout.ts
+@@ -1,9 +1,8 @@
+ /** Pure geometry shared by the shell and layout tests; no legacy helpers. */
+ export function composerLayout(width: number, height: number, insets: { top: number; bottom: number; left: number; right: number }) {
+   const availableWidth = Math.max(0, width - insets.left - insets.right);
+-  const availableHeight = Math.max(0, height - insets.top - insets.bottom);
+-  const footerHeight = Math.min(72, availableHeight);
+-  const stageHeight = Math.min(Math.max(0, availableHeight - footerHeight), availableWidth * 16 / 9);
++  // The media occupies the screen width; controls overlay it inside safe areas.
++  const stageHeight = Math.min(height, availableWidth * 16 / 9);
+   const stageWidth = stageHeight * 9 / 16;
+-  return { stageWidth, stageHeight, footerHeight, top: insets.top + Math.max(0, (availableHeight - footerHeight - stageHeight) / 2) };
++  return { stageWidth, stageHeight, top: (height - stageHeight) / 2 };
+ }
+--- /dev/null
++++ b/modules/stories/next/camera/CameraScreen.tsx
+@@ -0,0 +1,103 @@
++import { useMemo, useState } from 'react';
++import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
++import { CameraView } from 'expo-camera';
++import { Image } from 'expo-image';
++import { Ionicons } from '@expo/vector-icons';
++import { Gesture, GestureDetector } from 'react-native-gesture-handler';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { useCameraController } from './useCameraController';
++import { useGalleryThumbnail } from './useGalleryThumbnail';
++import RecordingRing from './RecordingRing';
++import { CAPTURE_LIMITS } from './config';
++import { composerLayout } from '../theme/layout';
++import { STORY_NEXT as T } from '../theme/tokens';
++import StoryIconButton from '../components/StoryIconButton';
++import type { createNativeCaptureRuntime } from '../media/nativeCapture';
++import type { StoryDocument } from '../core/types';
++
++export interface CameraScreenProps {
++  runtime: ReturnType<typeof createNativeCaptureRuntime>;
++  active: boolean;
++  onCapture(document: StoryDocument): void;
++  onClose(): void;
++  onGallery(): void;
++}
++export default function CameraScreen({ runtime, active: enabled, onCapture, onClose, onGallery }: CameraScreenProps) {
++  const { camera, session, state, active, mountCamera } = useCameraController(runtime, onCapture, enabled);
++  const insets = useSafeAreaInsets(), window = useWindowDimensions(), thumbnail = useGalleryThumbnail(active);
++  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
++  const geometry = composerLayout(window.width, window.height, insets);
++  const ready = state.status === 'ready', recording = state.status === 'recording';
++  const capability = state.capabilities?.[state.facing];
++  const canFlip = state.capabilities?.[state.facing === 'back' ? 'front' : 'back'].available;
++  const pinch = useMemo(() => {
++    return Gesture.Pinch().runOnJS(true).enabled(active && !!capability?.zoom && (ready || recording))
++      .onStart(session.beginZoom)
++      .onUpdate(event => session.pinchZoom(event.scale));
++  }, [active, ready, recording, session, capability?.zoom]);
++  const permission = ['required', 'denied', 'blocked'].includes(state.status);
++  const unavailable = state.status === 'unavailable' || state.status === 'error';
++  const settings = () => { void Linking.openSettings().catch(() => session.mountError(state.generation, 'Ayarlar açılamadı. Duyona izinlerini cihaz ayarlarından düzenle.')); };
++  const close = () => { session.setActive(false); onClose(); };
++  return <View testID="stories-next-camera" style={styles.root}>
++    <GestureDetector gesture={pinch}>
++      <View testID="stories-next-stage" style={[styles.stage, { top: geometry.top, width: geometry.stageWidth, height: geometry.stageHeight }]}>
++        {mountCamera && <CameraView ref={camera} key={state.generation} testID="stories-next-native-camera" style={StyleSheet.absoluteFill}
++          facing={state.facing} flash={state.flash} zoom={state.zoom} mode={state.nativeMode} mute={state.silent}
++          mirror={state.facing === 'front'} active={active} videoQuality="1080p" videoBitrate={CAPTURE_LIMITS.videoBitrate}
++          autofocus="on" animateShutter
++          onCameraReady={() => session.ready(state.generation)}
++          onMountError={event => session.mountError(state.generation, event.message)} />}
++      </View>
++    </GestureDetector>
++    <View style={[styles.header, { top: insets.top + 4, left: insets.left + 8, right: insets.right + 8 }]}>
++      <StoryIconButton label="Hikâyeyi kapat" icon="close" onPress={close} />
++      {capability?.flash && state.nativeMode === 'picture' && <StoryIconButton label={`Flaş: ${state.flash === 'auto' ? 'otomatik' : state.flash === 'on' ? 'açık' : 'kapalı'}`} icon={state.flash === 'off' ? 'flash-off-outline' : 'flash-outline'} disabled={!ready} onPress={session.toggleFlash} />}
++    </View>
++    {(permission || unavailable) && <View pointerEvents="box-none" style={styles.notice}>
++      <Ionicons name={permission ? 'camera-outline' : 'alert-circle-outline'} color={T.foreground} size={32} />
++      <Text accessibilityRole="alert" style={styles.noticeText}>{permission ? 'Fotoğraf ve video çekmek için kamera erişimine izin ver.' : state.error || 'Kamera bu cihazda kullanılamıyor.'}</Text>
++      <Pressable accessibilityRole="button" accessibilityLabel={state.status === 'blocked' ? 'Kamera ayarlarını aç' : permission ? 'Kamera erişimine izin ver' : 'Kamerayı yeniden dene'} style={styles.action} onPress={state.status === 'blocked' ? settings : session.requestPermission}><Text style={styles.actionText}>{state.status === 'blocked' ? 'Ayarları aç' : permission ? 'Erişime izin ver' : 'Yeniden dene'}</Text></Pressable>
++    </View>}
++    {['checking', 'requesting', 'starting', 'processing', 'stopping'].includes(state.status) && <View pointerEvents="none" style={styles.loading}><ActivityIndicator color={T.foreground} /></View>}
++    {state.microphoneDenied && <View style={[styles.micNotice, { top: insets.top + 64 }]}>
++      <Text accessibilityRole="alert" style={styles.noticeText}>Sesli video için mikrofon erişimi gerekli.</Text>
++      <View style={styles.micActions}><Pressable accessibilityRole="button" accessibilityLabel="Sessiz video çek" onPress={session.allowSilentVideo} style={styles.action}><Text style={styles.actionText}>Sessiz video çek</Text></Pressable>
++        {state.microphoneBlocked && <Pressable accessibilityRole="button" onPress={settings} style={styles.action}><Text style={styles.actionText}>Ayarları aç</Text></Pressable>}</View>
++    </View>}
++    {state.error && !unavailable && <Text accessibilityRole="alert" style={[styles.error, { bottom: insets.bottom + 150 }]}>{state.error}</Text>}
++    {recording && <View style={[styles.recording, { top: insets.top + 62 }]}><View style={styles.recordingDot} /><Text style={styles.clock}>{Math.floor(state.elapsedMs / 1000)} sn</Text></View>}
++    {state.silent && !permission && <View style={[styles.silent, { top: insets.top + 60 }]}><Ionicons name="mic-off-outline" size={18} color={T.foreground} /><Text style={styles.silentText}>Sessiz video</Text></View>}
++    <View style={[styles.controls, { bottom: insets.bottom + 38, left: insets.left + 22, right: insets.right + 22 }]}>
++      <Pressable accessibilityRole="button" accessibilityLabel="Galeriyi aç" disabled={!ready} onPress={() => { session.setActive(false); onGallery(); }} style={[styles.gallery, !ready && styles.dim]}>
++        {thumbnail && !thumbnail.video && failedThumbnail !== thumbnail.uri ? <Image source={{ uri: thumbnail.uri }} contentFit="cover" style={StyleSheet.absoluteFill} onError={() => setFailedThumbnail(thumbnail.uri)} /> : <Ionicons name={thumbnail?.video ? 'videocam-outline' : 'images-outline'} size={24} color={T.foreground} />}
++      </Pressable>
++      <Pressable testID="stories-next-shutter" accessibilityRole="button" accessibilityLabel={recording ? 'Video kaydediliyor, bitirmek için bırak' : 'Fotoğraf çek; video için basılı tut'} accessibilityState={{ disabled: !ready && !state.holding }}
++        disabled={!ready && !state.holding} delayLongPress={CAPTURE_LIMITS.holdDelayMs}
++        onPressIn={session.pressIn} onLongPress={session.longPress} onPressOut={session.pressOut} onPress={session.press}
++        onTouchCancel={session.cancelGesture} style={({ pressed }) => [styles.shutter, pressed && styles.pressed, !ready && !state.holding && styles.dim]}>
++        <View style={[styles.shutterInner, recording && styles.recordingInner]} /><RecordingRing recording={recording} />
++      </Pressable>
++      {canFlip ? <StoryIconButton label="Kamerayı çevir" icon="camera-reverse-outline" disabled={!ready} onPress={session.flip} /> : <View style={{ width: 44 }} />}
++    </View>
++    <Text pointerEvents="none" style={[styles.mode, { bottom: insets.bottom + 8 }]}>HİKÂYE</Text>
++  </View>;
++}
++const styles = StyleSheet.create({
++  root: { flex: 1, backgroundColor: T.background }, stage: { position: 'absolute', alignSelf: 'center', overflow: 'hidden' },
++  header: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  controls: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  gallery: { width: 44, height: 44, borderRadius: 5, borderWidth: 1, borderColor: '#FFFFFFAA', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
++  shutter: { width: 80, height: 80, borderWidth: 2, borderColor: T.foreground, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
++  shutterInner: { width: 68, height: 68, borderRadius: 34, backgroundColor: T.foreground },
++  pressed: { transform: [{ scale: .94 }] }, recordingInner: { width: 32, height: 32, borderRadius: 5 }, dim: { opacity: .35 },
++  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
++  notice: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 18, paddingHorizontal: 36 },
++  noticeText: { color: T.foreground, fontSize: 14, lineHeight: 21, textAlign: 'center' },
++  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }, actionText: { color: T.foreground, fontSize: 14, fontWeight: '600' },
++  micNotice: { position: 'absolute', alignSelf: 'center', backgroundColor: '#000000CC', padding: 12 }, micActions: { flexDirection: 'row', justifyContent: 'center' },
++  error: { position: 'absolute', left: 24, right: 24, textAlign: 'center', color: T.foreground, fontSize: 13 },
++  recording: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6 }, recordingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: T.brand }, clock: { color: T.foreground, fontSize: 13, fontVariant: ['tabular-nums'] },
++  silent: { position: 'absolute', left: 20, flexDirection: 'row', alignItems: 'center', gap: 6 }, silentText: { color: T.foreground, fontSize: 12 },
++  mode: { position: 'absolute', alignSelf: 'center', color: T.foreground, fontSize: 11, letterSpacing: 1.2, fontWeight: '600' },
++});
+--- /dev/null
++++ b/modules/stories/next/camera/CapturePreview.tsx
+@@ -0,0 +1,87 @@
++/* eslint-disable react-hooks/immutability -- Expo Video exposes a mutable native player. */
++import { useCallback, useEffect, useState } from 'react';
++import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
++import { Image } from 'expo-image';
++import { VideoView, useVideoPlayer } from 'expo-video';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { useStoryFocused } from '../navigation/useStoryFocused';
++import { composerLayout } from '../theme/layout';
++import { STORY_NEXT as T } from '../theme/tokens';
++import StoryIconButton from '../components/StoryIconButton';
++import type { StoryDocument } from '../core/types';
++
++function PreviewVideo({ uri, active, muted, paused, onReady, onError }: { uri: string; active: boolean; muted: boolean; paused: boolean; onReady(): void; onError(): void }) {
++  const player = useVideoPlayer(uri, p => { p.loop = true; });
++  useEffect(() => {
++    const sub = player.addListener('statusChange', event => {
++      if (event.status === 'readyToPlay') onReady();
++      if (event.status === 'error') onError();
++    });
++    if (player.status === 'readyToPlay') onReady();
++    return () => sub.remove();
++  }, [player, onReady, onError]);
++  useEffect(() => {
++    player.muted = muted;
++    if (active && !paused) player.play(); else player.pause();
++  }, [player, active, paused, muted]);
++  return <VideoView testID="stories-next-preview-video" player={player} contentFit="cover" nativeControls={false} surfaceType="textureView" style={StyleSheet.absoluteFill} />;
++}
++
++interface Props {
++  document: StoryDocument;
++  active: boolean;
++  editorPending: boolean;
++  onRetake(): void;
++  onClose(): void;
++  onNext(): void;
++  onReturn(): void;
++  verifyMedia(uri: string): Promise<boolean>;
++}
++export default function CapturePreview({ document, active: foreground, editorPending, onRetake, onClose, onNext, onReturn, verifyMedia }: Props) {
++  const insets = useSafeAreaInsets(), window = useWindowDimensions(), focused = useStoryFocused();
++  const active = foreground && focused, media = document.media, video = media.kind === 'video';
++  const geometry = composerLayout(window.width, window.height, insets);
++  const [exists, setExists] = useState(false), [ready, setReady] = useState(false), [failed, setFailed] = useState(false);
++  const [paused, setPaused] = useState(false), [muted, setMuted] = useState(media.muted);
++  const [opacity] = useState(() => new Animated.Value(0));
++  useEffect(() => {
++    let current = true;
++    if (active) void verifyMedia(media.uri).then(valid => {
++      if (current) { setExists(valid); setFailed(!valid); }
++    }).catch(() => { if (current) setFailed(true); });
++    return () => { current = false; };
++  }, [active, media.uri, verifyMedia]);
++  useEffect(() => { const animation = Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }); animation.start(); return () => animation.stop(); }, [opacity]);
++  const loaded = useCallback(() => setReady(true), []), error = useCallback(() => { setFailed(true); setReady(false); }, []);
++  return <Animated.View testID="stories-next-capture-preview" style={[styles.root, { opacity }]}>
++    <View testID="stories-next-stage" style={[styles.stage, { top: geometry.top, width: geometry.stageWidth, height: geometry.stageHeight }]}>
++      {exists && !failed && (video ? <PreviewVideo uri={media.uri} active={active} paused={paused} muted={muted} onReady={loaded} onError={error} /> : <Image testID="stories-next-preview-photo" source={{ uri: media.uri }} contentFit="cover" style={StyleSheet.absoluteFill} onLoad={loaded} onError={error} />)}
++      {!ready && !failed && <View style={styles.loading}><ActivityIndicator color={T.foreground} /></View>}
++      {failed && <View style={styles.loading}><Text accessibilityRole="alert" style={styles.copy}>Çekim dosyası açılamadı. Yeniden çekebilirsin.</Text></View>}
++    </View>
++    <View style={[styles.header, { top: insets.top + 4, left: insets.left + 8, right: insets.right + 8 }]}>
++      <StoryIconButton label={editorPending ? 'Önizlemeye dön' : 'Yeniden çek'} icon="chevron-back" onPress={editorPending ? onReturn : onRetake} />
++      <View style={styles.flex} />
++      {video && <>
++        <StoryIconButton label={paused ? 'Videoyu oynat' : 'Videoyu duraklat'} icon={paused ? 'play-outline' : 'pause-outline'} disabled={!ready || failed} onPress={() => setPaused(value => !value)} />
++        <StoryIconButton label={muted ? 'Video sesini aç' : 'Video sesini kapat'} icon={muted ? 'volume-mute-outline' : 'volume-high-outline'} disabled={!media.capture?.hasAudio || failed} onPress={() => setMuted(value => !value)} />
++      </>}
++      <StoryIconButton label="Hikâyeyi kapat" icon="close" onPress={onClose} />
++    </View>
++    <View style={[styles.footer, { bottom: insets.bottom + 16, left: insets.left + 20, right: insets.right + 20 }]}>
++      {editorPending ? <><Text style={styles.copy}>Editör henüz kullanıma hazır değil. Çekimin bu oturumda korunuyor.</Text><Pressable accessibilityRole="button" onPress={onReturn} style={styles.next}><Text style={styles.action}>Önizlemeye dön</Text></Pressable></> : <>
++        <Pressable accessibilityRole="button" accessibilityLabel="Çekimi yeniden yap" onPress={onRetake} style={styles.secondary}><Text style={styles.action}>Yeniden çek</Text></Pressable>
++        <Pressable accessibilityRole="button" accessibilityLabel="Çekimle devam et" disabled={!ready || failed || !active} onPress={onNext} style={[styles.next, (!ready || failed || !active) && styles.dim]}><Text style={styles.action}>İleri</Text></Pressable>
++      </>}
++    </View>
++  </Animated.View>;
++}
++const styles = StyleSheet.create({
++  root: { flex: 1, backgroundColor: T.background }, stage: { position: 'absolute', alignSelf: 'center', overflow: 'hidden' },
++  header: { position: 'absolute', flexDirection: 'row', alignItems: 'center' }, flex: { flex: 1 },
++  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24 },
++  footer: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
++  copy: { flexShrink: 1, color: T.foreground, fontSize: 13, lineHeight: 20, textAlign: 'center', textShadowColor: '#000000', textShadowRadius: 4 },
++  action: { color: T.foreground, fontSize: 14, fontWeight: '600' }, secondary: { minHeight: 44, justifyContent: 'center' },
++  next: { minHeight: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: T.brand, justifyContent: 'center' }, dim: { opacity: .35 },
++});
+--- /dev/null
++++ b/modules/stories/next/camera/RecordingRing.tsx
+@@ -0,0 +1,19 @@
++import { useEffect } from 'react';
++import Svg, { Circle } from 'react-native-svg';
++import Animated, { cancelAnimation, Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
++import { CAPTURE_LIMITS } from './config';
++import { STORY_NEXT } from '../theme/tokens';
++
++const AnimatedCircle = Animated.createAnimatedComponent(Circle), radius = 40, circumference = Math.PI * 2 * radius;
++export default function RecordingRing({ recording }: { recording: boolean }) {
++  const progress = useSharedValue(0);
++  useEffect(() => {
++    if (recording) { progress.set(0); progress.set(withTiming(1, { duration: CAPTURE_LIMITS.maxDurationSeconds * 1000, easing: Easing.linear })); }
++    else { cancelAnimation(progress); progress.set(0); }
++    return () => cancelAnimation(progress);
++  }, [recording, progress]);
++  const props = useAnimatedProps(() => ({ strokeDashoffset: circumference * (1 - progress.get()) }));
++  return <Svg pointerEvents="none" width={88} height={88} style={{ position: 'absolute', left: -6, top: -6 }}>
++    <AnimatedCircle cx={44} cy={44} r={radius} fill="none" stroke={STORY_NEXT.brand} strokeWidth={4} strokeDasharray={`${circumference}`} rotation={-90} origin="44, 44" animatedProps={props} />
++  </Svg>;
++}
+--- /dev/null
++++ b/modules/stories/next/camera/capabilities.ts
+@@ -0,0 +1,4 @@
++export interface CaptureCapabilities {
++  readonly front: { readonly available: boolean; readonly flash: boolean; readonly zoom: boolean };
++  readonly back: { readonly available: boolean; readonly flash: boolean; readonly zoom: boolean };
++}
+--- /dev/null
++++ b/modules/stories/next/camera/captureSession.ts
+@@ -0,0 +1,196 @@
++import { CAPTURE_LIMITS } from './config';
++import { cameraPermissionState } from './permissions';
++import type { CapturePermissions } from './permissions';
++import type { CameraMediaAdapter, RawCapture } from '../media/cameraMediaAdapter';
++import type { CaptureFileStore } from '../media/captureFiles';
++import type { StoryDocument } from '../core/types';
++import type { CaptureCapabilities } from './capabilities';
++
++export interface CaptureCamera {
++  takePictureAsync(options: { quality: number; exif: boolean; skipProcessing: boolean }): Promise<RawCapture>;
++  recordAsync(options: { maxDuration: number; maxFileSize: number; codec: 'avc1' }): Promise<RawCapture | undefined>;
++  stopRecording(): void;
++}
++export type CaptureStatus = 'suspended' | 'checking' | 'required' | 'denied' | 'blocked' | 'requesting' | 'unavailable' | 'starting' | 'ready' | 'preparing-video' | 'capturing' | 'recording' | 'stopping' | 'processing' | 'captured' | 'error';
++export interface CaptureState {
++  status: CaptureStatus;
++  generation: number;
++  facing: 'front' | 'back';
++  flash: 'off' | 'auto' | 'on';
++  nativeMode: 'picture' | 'video';
++  zoom: number;
++  silent: boolean;
++  microphoneDenied: boolean;
++  microphoneBlocked: boolean;
++  elapsedMs: number;
++  holding: boolean;
++  capabilities: CaptureCapabilities | null;
++  error: string | null;
++}
++interface Dependencies {
++  camera(): CaptureCamera | null;
++  permissions: CapturePermissions;
++  media: CameraMediaAdapter;
++  files: Pick<CaptureFileStore, 'remove' | 'releaseCameraSource'>;
++  onCapture(document: StoryDocument): void;
++  videoAvailable: boolean;
++  capabilities(): Promise<CaptureCapabilities | null>;
++  now?: () => number;
++}
++
++/** Native handles/permissions/files are ports. Only one outstanding native capture. */
++export function createCaptureSession(deps: Dependencies) {
++  let state: CaptureState = { status: 'suspended', generation: 0, facing: 'back', flash: 'off', nativeMode: 'picture', zoom: 0, silent: false, microphoneDenied: false, microphoneBlocked: false, elapsedMs: 0, holding: false, capabilities: null, error: null };
++  let active = false, operation = 0, nativeBusy = false, stopped = false;
++  let recordingCamera: CaptureCamera | null = null, abort: AbortController | null = null;
++  let intent: { token: number; approved: boolean } | null = null;
++  let gesture = { down: false, long: false, cancelled: true };
++  let pinchStartZoom = 0, lastZoomUpdate = 0;
++  let timer: ReturnType<typeof setTimeout> | null = null, deadline: ReturnType<typeof setTimeout> | null = null;
++  let tick: ReturnType<typeof setInterval> | null = null;
++  let captureDeadline: ReturnType<typeof setTimeout> | null = null;
++  const listeners = new Set<() => void>(), now = deps.now || (() => performance.now());
++  const emit = (patch: Partial<CaptureState>) => { state = { ...state, ...patch }; listeners.forEach(fn => fn()); };
++  const valid = (token: number) => active && operation === token;
++  const clearReadyTimer = () => { if (timer) clearTimeout(timer); timer = null; };
++  const clearRecordingTimers = () => { if (tick) clearInterval(tick); if (deadline) clearTimeout(deadline); if (captureDeadline) clearTimeout(captureDeadline); tick = deadline = captureDeadline = null; };
++  const stopNative = () => {
++    if (!recordingCamera || stopped) return;
++    stopped = true;
++    try { recordingCamera.stopRecording(); } catch { /* Session unmount may already have stopped it. */ }
++  };
++  const invalidate = () => { operation++; intent = null; gesture.down = false; abort?.abort(); abort = null; clearReadyTimer(); clearRecordingTimers(); stopNative(); };
++  const configure = (mode: 'picture' | 'video' = 'picture') => {
++    clearReadyTimer();
++    emit({ status: 'starting', nativeMode: mode, generation: state.generation + 1, elapsedMs: 0, error: null });
++    const generation = state.generation;
++    timer = setTimeout(() => { if (active && generation === state.generation && state.status === 'starting') fail(new Error('Kamera hazırlanamadı. Yeniden dene.')); }, CAPTURE_LIMITS.readyTimeoutMs);
++  };
++  const fail = (error: unknown) => {
++    invalidate();
++    emit({ status: active ? 'error' : 'suspended', error: error instanceof Error ? error.message : 'Çekim tamamlanamadı. Yeniden dene.' });
++  };
++  const refresh = async (request: boolean) => {
++    const token = ++operation;
++    emit({ status: request ? 'requesting' : 'checking', error: null });
++    try {
++      const permission = await deps.permissions.camera(request);
++      if (!valid(token)) return;
++      const status = cameraPermissionState(permission);
++      if (status !== 'granted') { emit({ status }); return; }
++      const available = await deps.permissions.available();
++      if (!valid(token)) return;
++      const capabilities = available ? await deps.capabilities() : null;
++      if (!valid(token)) return;
++      const facing = capabilities && !capabilities[state.facing].available ? (state.facing === 'back' ? 'front' : 'back') : state.facing;
++      emit({ capabilities, facing });
++      if (!available || (capabilities && !capabilities.front.available && !capabilities.back.available)) emit({ status: 'unavailable' });
++      else if (!nativeBusy) configure();
++      else emit({ status: 'suspended' });
++    } catch (error) { if (valid(token)) fail(error); }
++  };
++  const finish = async (raw: RawCapture | undefined, kind: 'image' | 'video', token: number) => {
++    if (!raw?.uri) { if (valid(token)) fail(new Error('Kamera dosya oluşturamadı. Yeniden çek.')); return; }
++    if (!valid(token)) { await deps.files.releaseCameraSource(raw.uri).catch(() => {}); return; }
++    emit({ status: 'processing' });
++    const controller = new AbortController(); abort = controller;
++    try {
++      const document = await deps.media.prepare(raw, kind, { facing: state.facing, silent: state.silent, signal: controller.signal });
++      if (!valid(token)) { await deps.files.remove(document.media.uri).catch(() => {}); return; }
++      emit({ status: 'captured' }); deps.onCapture(document);
++    } catch (error) { if (valid(token)) fail(error); }
++    finally { if (abort === controller) abort = null; }
++  };
++  const settledNative = (token: number) => {
++    nativeBusy = false; recordingCamera = null;
++    if (active && token !== operation && state.status === 'suspended') void refresh(false);
++  };
++  const photo = async () => {
++    const camera = deps.camera();
++    if (!active || nativeBusy || state.status !== 'ready' || state.nativeMode !== 'picture' || !camera) return;
++    nativeBusy = true; const token = ++operation;
++    emit({ status: 'capturing', error: null });
++    captureDeadline = setTimeout(() => { if (valid(token)) fail(new Error('Fotoğraf tamamlanamadı. Kamerayı kapatıp yeniden aç.')); }, CAPTURE_LIMITS.photoTimeoutMs);
++    try {
++      const raw = await camera.takePictureAsync({ quality: CAPTURE_LIMITS.photoQuality, exif: true, skipProcessing: false });
++      clearRecordingTimers(); settledNative(token); await finish(raw, 'image', token);
++    } catch (error) { clearRecordingTimers(); settledNative(token); if (valid(token)) fail(error); }
++  };
++  const record = async () => {
++    const pending = intent;
++    if (!pending?.approved || !valid(pending.token) || !gesture.down || nativeBusy || state.nativeMode !== 'video' || state.status !== 'ready') return;
++    const camera = deps.camera(); if (!camera) return;
++    intent = null; nativeBusy = true; recordingCamera = camera; stopped = false;
++    const token = pending.token, startedAt = now();
++    emit({ status: 'recording', elapsedMs: 0, error: null });
++    tick = setInterval(() => { if (valid(token)) emit({ elapsedMs: Math.min(CAPTURE_LIMITS.maxDurationSeconds * 1000, now() - startedAt) }); }, 250);
++    deadline = setTimeout(() => api.stop(), CAPTURE_LIMITS.maxDurationSeconds * 1000);
++    try {
++      const raw = await camera.recordAsync({ maxDuration: CAPTURE_LIMITS.maxDurationSeconds, maxFileSize: CAPTURE_LIMITS.maxCaptureBytes, codec: 'avc1' });
++      clearRecordingTimers(); settledNative(token); await finish(raw, 'video', token);
++    } catch (error) { clearRecordingTimers(); settledNative(token); if (valid(token)) fail(error); }
++  };
++  const beginVideo = async () => {
++    if (!active || state.status !== 'ready' || !gesture.down || nativeBusy) return;
++    if (!deps.videoAvailable) { emit({ error: 'Video için güncel Duyona development build gerekli.' }); return; }
++    const token = ++operation; intent = { token, approved: false };
++    emit({ status: 'preparing-video', error: null });
++    try {
++      if (!state.silent) {
++        const current = await deps.permissions.microphone(false);
++        if (!valid(token) || !intent || !gesture.down) return;
++        const permission = current.granted || !current.canAskAgain ? current : await deps.permissions.microphone(true);
++        if (!valid(token) || !intent || !gesture.down) return;
++        if (!permission.granted) {
++          intent = null; emit({ status: 'ready', microphoneDenied: true, microphoneBlocked: !permission.canAskAgain }); return;
++        }
++      }
++      if (!valid(token) || !intent || !gesture.down) return;
++      intent.approved = true; configure('video');
++    } catch (error) { if (valid(token)) fail(error); }
++  };
++  const api = {
++    getSnapshot: () => state,
++    subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
++    setActive(value: boolean) {
++      if (active === value) return;
++      active = value;
++      if (!value) { invalidate(); emit({ status: 'suspended', holding: false }); }
++      else void refresh(false);
++    },
++    requestPermission() {
++      if (active && nativeBusy) { emit({ status: 'error', error: 'Kamera işlemi henüz sonlanmadı. Kamerayı kapatıp yeniden aç.' }); return; }
++      if (active && ['required', 'denied', 'blocked', 'error', 'unavailable'].includes(state.status)) void refresh(state.status !== 'blocked');
++    },
++    ready(generation: number) {
++      if (!active || generation !== state.generation || state.status !== 'starting') return;
++      clearReadyTimer(); emit({ status: 'ready' });
++      if (intent?.approved && gesture.down) void record();
++    },
++    mountError(generation: number, message: string) { if (active && generation === state.generation) fail(new Error(message || 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir.')); },
++    flip() { const facing = state.facing === 'back' ? 'front' : 'back'; if (active && state.status === 'ready' && !nativeBusy && state.capabilities?.[facing].available) { operation++; emit({ facing, flash: 'off', zoom: 0 }); configure(); } },
++    toggleFlash() { if (active && state.status === 'ready' && state.capabilities?.[state.facing].flash && state.nativeMode === 'picture') emit({ flash: state.flash === 'off' ? 'auto' : state.flash === 'auto' ? 'on' : 'off' }); },
++    zoom(value: number) { if (active && state.capabilities?.[state.facing].zoom && ['ready', 'recording'].includes(state.status) && Number.isFinite(value)) emit({ zoom: Math.max(0, Math.min(1, value)) }); },
++    beginZoom() { pinchStartZoom = state.zoom; lastZoomUpdate = 0; },
++    pinchZoom(scale: number) { const at = now(); if (at - lastZoomUpdate >= 32 && Number.isFinite(scale)) { lastZoomUpdate = at; api.zoom(pinchStartZoom + Math.log(Math.max(.1, scale)) * .25); } },
++    allowSilentVideo() { if (active && state.status === 'ready' && state.microphoneDenied) emit({ silent: true, microphoneDenied: false, error: null }); },
++    pressIn() { gesture = { down: active && state.status === 'ready', long: false, cancelled: false }; emit({ holding: gesture.down }); },
++    longPress() { if (gesture.down) { gesture.long = true; void beginVideo(); } },
++    pressOut() {
++      gesture.down = false;
++      emit({ holding: false });
++      if (!gesture.long) return;
++      if (intent) { operation++; intent = null; configure(); }
++      else api.stop();
++    },
++    press() { if (!gesture.long && !gesture.cancelled) { gesture.cancelled = true; void photo(); } },
++    cancelGesture() { gesture.cancelled = true; gesture.down = false; emit({ holding: false }); if (intent) { operation++; intent = null; configure(); } else api.stop(); },
++    stop() { if (state.status === 'recording') {
++      emit({ status: 'stopping' }); stopNative();
++      const token = operation;
++      captureDeadline = setTimeout(() => { if (valid(token) && state.status === 'stopping') fail(new Error('Video tamamlanamadı. Kamerayı kapatıp yeniden aç.')); }, CAPTURE_LIMITS.finalizationTimeoutMs);
++    } },
++  };
++  return api;
++}
++export type CaptureSession = ReturnType<typeof createCaptureSession>;
+--- /dev/null
++++ b/modules/stories/next/camera/config.ts
+@@ -0,0 +1,9 @@
++/** Capture budgets leave room for future H.264/AAC export under 30 MiB. */
++export const CAPTURE_LIMITS = Object.freeze({
++  holdDelayMs: 280, maxDurationSeconds: 60, maxCaptureBytes: 28 * 1024 * 1024,
++  videoBitrate: 3_000_000, photoQuality: 0.95, readyTimeoutMs: 15000,
++  metadataTimeoutMs: 20000, staleSessionMs: 24 * 60 * 60 * 1000,
++  photoTimeoutMs: 20000, finalizationTimeoutMs: 15000,
++});
++let sequence = 0;
++export const captureId = () => `capture-${Date.now()}-${++sequence}-${Math.random().toString(36).slice(2, 10)}`;
+--- /dev/null
++++ b/modules/stories/next/camera/permissions.ts
+@@ -0,0 +1,12 @@
++export interface PermissionValue { readonly granted: boolean; readonly canAskAgain: boolean; readonly status: string }
++export type CameraPermissionState = 'granted' | 'required' | 'denied' | 'blocked';
++export function cameraPermissionState(value: PermissionValue): CameraPermissionState {
++  if (value.granted) return 'granted';
++  if (!value.canAskAgain) return 'blocked';
++  return value.status === 'undetermined' ? 'required' : 'denied';
++}
++export interface CapturePermissions {
++  camera(request: boolean): Promise<PermissionValue>;
++  microphone(request: boolean): Promise<PermissionValue>;
++  available(): Promise<boolean>;
++}
+--- /dev/null
++++ b/modules/stories/next/camera/useCameraController.ts
+@@ -0,0 +1,37 @@
++import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
++import { AppState, Platform } from 'react-native';
++import { Camera, CameraView } from 'expo-camera';
++import { useStoryFocused } from '../navigation/useStoryFocused';
++import { createCaptureSession } from './captureSession';
++import { captureCapabilities, videoMetadataAvailable } from '../media/nativeCapture';
++import type { createNativeCaptureRuntime } from '../media/nativeCapture';
++import type { StoryDocument } from '../core/types';
++
++export function useCameraController(runtime: ReturnType<typeof createNativeCaptureRuntime>, onCapture: (document: StoryDocument) => void, enabled: boolean) {
++  const camera = useRef<CameraView | null>(null), focused = useStoryFocused();
++  const [foreground, setForeground] = useState(AppState.currentState === 'active');
++  const [session] = useState(() => createCaptureSession({
++    camera: () => camera.current, media: runtime.adapter, files: runtime.store, onCapture,
++    videoAvailable: videoMetadataAvailable,
++    capabilities: captureCapabilities,
++    permissions: {
++      camera: request => request ? Camera.requestCameraPermissionsAsync() : Camera.getCameraPermissionsAsync(),
++      microphone: request => request ? Camera.requestMicrophonePermissionsAsync() : Camera.getMicrophonePermissionsAsync(),
++      // isAvailableAsync is web-only in expo-camera. Native hardware is checked
++      // by captureCapabilities and CameraView's onMountError instead.
++      available: async () => Platform.OS === 'ios' || Platform.OS === 'android',
++    },
++  }));
++  const state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
++  const active = enabled && focused && foreground;
++  useEffect(() => { session.setActive(active); return () => session.setActive(false); }, [active, session]);
++  useEffect(() => {
++    const sub = AppState.addEventListener('change', value => {
++      if (value !== 'active') session.setActive(false);
++      setForeground(value === 'active');
++    });
++    return () => sub.remove();
++  }, [session]);
++  const mountCamera = active && ['starting', 'ready', 'preparing-video', 'capturing', 'recording', 'stopping'].includes(state.status);
++  return { camera, session, state, active, mountCamera };
++}
+--- /dev/null
++++ b/modules/stories/next/camera/useGalleryThumbnail.ts
+@@ -0,0 +1,25 @@
++import { useEffect, useState } from 'react';
++import { Platform } from 'react-native';
++import * as MediaLibrary from 'expo-media-library/legacy';
++
++/** Permission inspection only. The gallery shortcut must never prompt on entry. */
++export function useGalleryThumbnail(active: boolean) {
++  const [thumbnail, setThumbnail] = useState<{ uri: string; video: boolean } | null>(null);
++  useEffect(() => {
++    if (!active || Platform.OS === 'web') return;
++    let current = true;
++    const load = async () => {
++      try {
++        const permission = await MediaLibrary.getPermissionsAsync(false, ['photo', 'video']);
++        if (!permission.granted && permission.accessPrivileges !== 'limited') { if (current) setThumbnail(null); return; }
++        const page = await MediaLibrary.getAssetsAsync({ first: 1, mediaType: ['photo', 'video'], sortBy: [['creationTime', false]] });
++        const asset = page.assets[0];
++        if (current) setThumbnail(asset ? { uri: asset.uri, video: asset.mediaType === 'video' } : null);
++      } catch { if (current) setThumbnail(null); }
++    };
++    void load();
++    const subscription = MediaLibrary.addListener(() => { void load(); });
++    return () => { current = false; subscription.remove(); };
++  }, [active]);
++  return thumbnail;
++}
+--- /dev/null
++++ b/modules/stories/next/core/framing.ts
+@@ -0,0 +1,8 @@
++/** Center-cover in source fractions; do not destructively crop captured bytes. */
++export function storyCoverCrop(width: number, height: number, aspectRatio = 9 / 16) {
++  if (![width, height, aspectRatio].every(n => Number.isFinite(n) && n > 0)) throw new Error('Medya boyutları okunamadı.');
++  const sourceRatio = width / height;
++  const w = sourceRatio > aspectRatio ? aspectRatio / sourceRatio : 1;
++  const h = sourceRatio < aspectRatio ? sourceRatio / aspectRatio : 1;
++  return { x: (1 - w) / 2, y: (1 - h) / 2, width: w, height: h };
++}
+--- /dev/null
++++ b/modules/stories/next/media/cameraMediaAdapter.ts
+@@ -0,0 +1,42 @@
++import { centeredTransform, createStoryDocument } from '../core/document';
++import { storyCoverCrop } from '../core/framing';
++import { CAPTURE_LIMITS, captureId } from '../camera/config';
++import type { CaptureFileStore } from './captureFiles';
++export interface RawCapture { uri: string; width?: number; height?: number; format?: string; exif?: { Orientation?: number }; codec?: string }
++export interface VideoMetadata { width: number; height: number; durationMs: number; hasAudio: boolean; codec: string; rotation?: number }
++export interface CaptureMetadataReader {
++  photo(uri: string, signal: AbortSignal): Promise<{ width: number; height: number; mime: string }>;
++  video(uri: string, signal: AbortSignal): Promise<VideoMetadata>;
++}
++export function createCameraMediaAdapter(store: CaptureFileStore, reader: CaptureMetadataReader) {
++  return {
++    async prepare(raw: RawCapture, kind: 'image' | 'video', options: { facing: 'front' | 'back'; silent: boolean; signal: AbortSignal }) {
++      const id = captureId(), extension = kind === 'image' ? raw.format === 'png' ? 'png' : 'jpg' : /\.mov$/i.test(raw.uri) ? 'mov' : 'mp4';
++      const saved = await store.adopt(raw.uri, id, extension);
++      try {
++        options.signal.throwIfAborted();
++        const video = kind === 'video' ? await reader.video(saved.uri, options.signal) : null;
++        const photo = kind === 'image' ? await reader.photo(saved.uri, options.signal) : null;
++        options.signal.throwIfAborted();
++        const width = (video || photo)!.width, height = (video || photo)!.height;
++        if (![width, height].every(n => Number.isFinite(n) && n > 0)) throw new Error('Medya boyutları okunamadı.');
++        if (video && (!Number.isFinite(video.durationMs) || video.durationMs < 100 || video.durationMs > (CAPTURE_LIMITS.maxDurationSeconds + 1) * 1000 || typeof video.hasAudio !== 'boolean' || typeof video.codec !== 'string' || !video.codec)) throw new Error('Video bilgisi geçersiz. Yeniden çek.');
++        if (video && options.silent && video.hasAudio) throw new Error('Sessiz kayıt doğrulanamadı.');
++        const mime = photo?.mime || (extension === 'mov' ? 'video/quicktime' : 'video/mp4');
++        return createStoryDocument(id, {
++          id, uri: saved.uri, kind, source: 'camera', width, height,
++          durationMs: video?.durationMs || 0, muted: !video?.hasAudio,
++          fit: 'cover', trim: { start: 0, end: 1 }, transform: centeredTransform(),
++          capture: { bytes: saved.bytes, mime, mimeVerified: kind === 'image', codec: video?.codec,
++            orientation: height === width ? 'square' : height > width ? 'portrait' : 'landscape',
++            exifOrientation: raw.exif?.Orientation, rotationDegrees: video?.rotation, hasAudio: video?.hasAudio || false,
++            facing: options.facing, mirrored: options.facing === 'front',
++            temporary: { ownerId: store.ownerId, storage: 'app-cache', createdAt: new Date().toISOString() },
++            framing: { aspectRatio: 9 / 16, crop: storyCoverCrop(width, height) },
++          },
++        });
++      } catch (error) { await store.remove(saved.uri).catch(() => {}); throw error; }
++    },
++  };
++}
++export type CameraMediaAdapter = ReturnType<typeof createCameraMediaAdapter>;
+--- /dev/null
++++ b/modules/stories/next/media/captureFiles.ts
+@@ -0,0 +1,76 @@
++import { CAPTURE_LIMITS } from '../camera/config';
++
++export interface CaptureFileInfo { exists: boolean; isDirectory?: boolean; size?: number; modificationTime?: number }
++export interface CaptureFiles {
++  cacheDirectory: string | null;
++  getInfoAsync(uri: string): Promise<CaptureFileInfo>;
++  makeDirectoryAsync(uri: string, options: { intermediates: boolean }): Promise<void>;
++  copyAsync(options: { from: string; to: string }): Promise<void>;
++  deleteAsync(uri: string, options: { idempotent: boolean }): Promise<void>;
++  readDirectoryAsync(uri: string): Promise<string[]>;
++}
++const safeId = (id: string) => /^[a-zA-Z0-9_-]+$/.test(id);
++function inside(uri: string, directory: string): boolean {
++  try {
++    const path = new URL(uri), root = new URL(directory);
++    return path.protocol === 'file:' && !path.host && !path.search && !path.hash &&
++      decodeURIComponent(path.pathname).startsWith(decodeURIComponent(root.pathname)) && !/%2f|%5c|%2e|\\/i.test(uri);
++  } catch { return false; }
++}
++
++/** Owns only one app cache directory. Never deletes a gallery or external URI. */
++export function createCaptureFileStore(files: CaptureFiles, ownerId: string) {
++  if (!safeId(ownerId)) throw new Error('Geçersiz çekim oturumu.');
++  const base = files.cacheDirectory ? `${files.cacheDirectory}stories-next-capture/` : null;
++  const folder = base ? `${base}${ownerId}/` : null;
++  let closed = false, initialized: Promise<void> | null = null;
++  const pending = new Set<Promise<unknown>>();
++  const requireOpen = () => { if (closed || !folder) throw new Error('Çekim alanı kullanılamıyor.'); return folder; };
++  const initialize = () => initialized ||= (async () => {
++    requireOpen(); await files.makeDirectoryAsync(base!, { intermediates: true });
++    // Reclaim only expired directories from this namespace after process death.
++    const names = await files.readDirectoryAsync(base!);
++    for (const name of names) if (safeId(name) && name !== ownerId) {
++      const path = `${base}${name}/`, info = await files.getInfoAsync(path);
++      if (info.exists && info.isDirectory && info.modificationTime && Date.now() - info.modificationTime * 1000 > CAPTURE_LIMITS.staleSessionMs) await files.deleteAsync(path, { idempotent: true });
++    }
++    requireOpen(); await files.makeDirectoryAsync(folder!, { intermediates: true });
++  })().catch(error => { initialized = null; throw error; });
++  const remove = async (uri: string) => { if (folder && inside(uri, folder)) await files.deleteAsync(uri, { idempotent: true }); };
++  const releaseCameraSource = async (uri: string) => {
++    if (files.cacheDirectory && inside(uri, `${files.cacheDirectory}Camera/`)) await files.deleteAsync(uri, { idempotent: true });
++  };
++  return {
++    ownerId,
++    async exists(uri: string) {
++      if (!folder || !inside(uri, folder) || closed) return false;
++      try { const info = await files.getInfoAsync(uri); return !!(info.exists && !info.isDirectory && info.size && info.size > 0); }
++      catch { return false; }
++    },
++    async adopt(uri: string, id: string, extension: 'jpg' | 'png' | 'mp4' | 'mov') {
++      const work = (async () => {
++        const destination = `${requireOpen()}${id}.${extension}`;
++        if (!safeId(id) || !files.cacheDirectory || !inside(uri, files.cacheDirectory)) throw new Error('Kamera yerel bir cache dosyası döndürmedi.');
++        const original = await files.getInfoAsync(uri);
++        if (!original.exists || original.isDirectory || !original.size || original.size > CAPTURE_LIMITS.maxCaptureBytes) throw new Error('Çekim dosyası eksik, boş veya 28 MiB sınırını aşıyor.');
++        await initialize(); requireOpen();
++        if ((await files.getInfoAsync(destination)).exists) throw new Error('Çekim dosyası zaten var.');
++        try {
++          await files.copyAsync({ from: uri, to: destination });
++          const copy = await files.getInfoAsync(destination);
++          if (closed || !copy.exists || copy.size !== original.size) throw new Error('Çekim dosyası güvenli alana alınamadı.');
++          return { uri: destination, bytes: copy.size! };
++        } catch (error) { await remove(destination).catch(() => {}); throw error; }
++      })();
++      pending.add(work);
++      try { return await work; } finally { pending.delete(work); await releaseCameraSource(uri).catch(() => {}); }
++    },
++    remove,
++    releaseCameraSource,
++    async close() {
++      closed = true; await Promise.allSettled([...pending]);
++      if (folder) await files.deleteAsync(folder, { idempotent: true });
++    },
++  };
++}
++export type CaptureFileStore = ReturnType<typeof createCaptureFileStore>;
+--- /dev/null
++++ b/modules/stories/next/media/nativeCapture.ts
+@@ -0,0 +1,59 @@
++import * as FileSystem from 'expo-file-system/legacy';
++import { Image } from 'expo-image';
++import { requireOptionalNativeModule } from 'expo';
++import { CAPTURE_LIMITS, captureId } from '../camera/config';
++import { createCaptureFileStore } from './captureFiles';
++import { createCameraMediaAdapter } from './cameraMediaAdapter';
++import type { VideoMetadata } from './cameraMediaAdapter';
++import type { CaptureCapabilities } from '../camera/capabilities';
++
++// Existing platform media infrastructure only; no legacy camera/export JS imports.
++const probe = requireOptionalNativeModule<{ probe(uri: string): Promise<VideoMetadata>; getCaptureCapabilities?: () => Promise<CaptureCapabilities> }>('DuyonaStoryVideo');
++export const videoMetadataAvailable = typeof probe?.probe === 'function';
++export async function captureCapabilities(): Promise<CaptureCapabilities | null> {
++  if (!probe?.getCaptureCapabilities) return null;
++  const controller = new AbortController();
++  try {
++    const value = await cancellable(probe.getCaptureCapabilities(), controller.signal);
++    return ['front', 'back'].every(key => {
++      const side = value[key as 'front' | 'back'];
++      return side && ['available', 'flash', 'zoom'].every(field => typeof side[field as keyof typeof side] === 'boolean');
++    }) ? value : null;
++  } catch { return null; }
++}
++function cancellable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
++  return new Promise((resolve, reject) => {
++    let settled = false;
++    const cleanup = () => { clearTimeout(timeout); signal.removeEventListener('abort', abort); };
++    const complete = (callback: () => void) => { if (!settled) { settled = true; cleanup(); callback(); } };
++    const abort = () => complete(() => reject(new Error('Medya işlemi iptal edildi.')));
++    const timeout = setTimeout(() => complete(() => reject(new Error('Medya bilgisi okunamadı. Yeniden çek.'))), CAPTURE_LIMITS.metadataTimeoutMs);
++    signal.addEventListener('abort', abort, { once: true });
++    if (signal.aborted) abort();
++    work.then(value => complete(() => resolve(value)), error => complete(() => reject(error)));
++  });
++}
++export function createNativeCaptureRuntime() {
++  const store = createCaptureFileStore(FileSystem, captureId());
++  const adapter = createCameraMediaAdapter(store, {
++    async photo(uri, signal) {
++      const header = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64, position: 0, length: 32 });
++      const mime = header.startsWith('/9j/') ? 'image/jpeg' : header.startsWith('iVBORw0KGgo') ? 'image/png' : null;
++      if (!mime) throw new Error('Fotoğraf dosyası geçersiz.');
++      const image = await cancellable(Image.loadAsync(uri).then(ref => {
++        // Return only metadata and release the decoded bitmap even after cancellation.
++        try { return { width: ref.width, height: ref.height, mime }; } finally { ref.release(); }
++      }), signal);
++      return image;
++    },
++    async video(uri, signal) {
++      if (!probe) throw new Error('Video için güncel Duyona development build gerekli.');
++      return cancellable(probe.probe(uri), signal);
++    },
++  });
++  let leases = 0, generation = 0;
++  return { store, adapter, retain() { leases++; generation++; return () => {
++    leases--; const token = ++generation;
++    void Promise.resolve().then(() => { if (!leases && token === generation) return store.close().catch(() => {}); });
++  }; } };
++}
+--- /dev/null
++++ b/modules/stories/next/navigation/useStoryFocused.ts
+@@ -0,0 +1,11 @@
++import { useIsFocused } from '@react-navigation/native';
++
++// The app also hosts Expo Router routes outside its independent navigation tree.
++// Those routes use the composer's active flag and AppState for their lifecycle.
++export function useStoryFocused(): boolean {
++  try {
++    return useIsFocused();
++  } catch {
++    return true;
++  }
++}
+--- /dev/null
++++ b/modules/stories/next/tests/camera-media.test.cjs
+@@ -0,0 +1,101 @@
++const test = require('node:test');
++const { Buffer } = require('node:buffer');
++const assert = require('node:assert/strict');
++const fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
++const { pathToFileURL, fileURLToPath } = require('node:url');
++const { loadNext } = require('./runtime.cjs');
++const { createCaptureFileStore } = loadNext('media/captureFiles.ts');
++const { createCameraMediaAdapter } = loadNext('media/cameraMediaAdapter.ts');
++const { storyCoverCrop } = loadNext('core/framing.ts');
++
++async function files(t) {
++  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'duyona-next-capture-test-'));
++  t.after(() => fs.rm(directory, { recursive: true, force: true }));
++  const cacheDirectory = pathToFileURL(directory).href + '/';
++  const api = {
++    cacheDirectory,
++    getInfoAsync: async uri => { try { const s = await fs.stat(fileURLToPath(uri)); return { exists: true, isDirectory: s.isDirectory(), size: s.size, modificationTime: s.mtimeMs / 1000 }; } catch { return { exists: false }; } },
++    makeDirectoryAsync: async uri => { await fs.mkdir(fileURLToPath(uri), { recursive: true }); },
++    copyAsync: async ({ from, to }) => fs.copyFile(fileURLToPath(from), fileURLToPath(to)),
++    deleteAsync: async uri => fs.rm(fileURLToPath(uri), { recursive: true, force: true }),
++    readDirectoryAsync: async uri => fs.readdir(fileURLToPath(uri)),
++  };
++  await fs.mkdir(path.join(directory, 'Camera'));
++  const raw = cacheDirectory + 'Camera/source.jpg'; await fs.writeFile(fileURLToPath(raw), Buffer.from([255, 216, 255, 217]));
++  return { directory, api, raw };
++}
++const reader = { photo: async () => ({ width: 4032, height: 3024, mime: 'image/jpeg' }), video: async () => ({ width: 1080, height: 1920, durationMs: 1400, hasAudio: false, codec: 'avc1', rotation: 90 }) };
++test('real file copy is verified, source is released and only owned cache is deleted', async t => {
++  const { api, raw } = await files(t), store = createCaptureFileStore(api, 'session-1');
++  const saved = await store.adopt(raw, 'shot-1', 'jpg'); assert.equal(saved.bytes, 4);
++  assert.equal((await api.getInfoAsync(saved.uri)).exists, true); assert.equal((await api.getInfoAsync(raw)).exists, false);
++  const album = api.cacheDirectory + 'my-gallery.jpg'; await fs.writeFile(fileURLToPath(album), 'original');
++  await store.remove(album); await store.releaseCameraSource(album); await store.close();
++  assert.equal((await api.getInfoAsync(album)).exists, true); assert.equal((await api.getInfoAsync(saved.uri)).exists, false);
++  await assert.rejects(store.adopt(album, 'late', 'jpg'));
++});
++test('missing, empty, external and traversal sources cannot become a successful capture', async t => {
++  const { api } = await files(t), store = createCaptureFileStore(api, 'session');
++  for (const uri of [api.cacheDirectory + 'missing.jpg', 'ph://album', 'file:///outside.jpg']) await assert.rejects(store.adopt(uri, 'shot', 'jpg'));
++  await assert.rejects(store.adopt(api.cacheDirectory + 'Camera/source.jpg', '../other', 'jpg'));
++  const original = api.cacheDirectory + 'Camera/keep.jpg'; await fs.writeFile(fileURLToPath(original), 'keep');
++  await store.remove(api.cacheDirectory + 'stories-next-capture/session/../../Camera/keep.jpg');
++  assert.equal((await api.getInfoAsync(original)).exists, true); await store.close();
++});
++test('failed/partial copy is removed and cannot reach the preview adapter', async t => {
++  const { api, raw } = await files(t);
++  const bad = { ...api, copyAsync: async ({ to }) => fs.writeFile(fileURLToPath(to), 'x') };
++  const store = createCaptureFileStore(bad, 'partial'); await assert.rejects(store.adopt(raw, 'shot', 'jpg'));
++  assert.equal((await api.getInfoAsync(api.cacheDirectory + 'stories-next-capture/partial/shot.jpg')).exists, false); await store.close();
++});
++test('closing during a pending copy prevents late ownership or recreated files', async t => {
++  const { api, raw } = await files(t); let resolve, entered;
++  const started = new Promise(r => { entered = r; });
++  const store = createCaptureFileStore({ ...api, copyAsync: async args => { entered(); await new Promise(r => { resolve = r; }); await api.copyAsync(args); } }, 'closing');
++  const job = store.adopt(raw, 'shot', 'jpg'); const assertion = assert.rejects(job); await started;
++  const closed = store.close(); resolve(); await assertion; await closed;
++  assert.equal((await api.getInfoAsync(api.cacheDirectory + 'stories-next-capture/closing/')).exists, false);
++});
++test('media adapter retains oriented source dimensions, metadata and normalized center crop', async t => {
++  const { api, raw } = await files(t), store = createCaptureFileStore(api, 'photo'), adapter = createCameraMediaAdapter(store, reader);
++  const doc = await adapter.prepare({ uri: raw, exif: { Orientation: 1 } }, 'image', { facing: 'back', silent: false, signal: new AbortController().signal });
++  assert.equal(doc.media.width, 4032); assert.equal(doc.media.height, 3024); assert.equal(doc.media.capture.mimeVerified, true); assert.equal(doc.media.capture.orientation, 'landscape');
++  assert.deepEqual(doc.media.capture.framing.crop, storyCoverCrop(4032, 3024));
++  assert.equal(doc.media.capture.temporary.ownerId, 'photo'); assert.ok(doc.media.uri.includes('stories-next-capture/photo/')); await store.close();
++});
++test('video adapter uses probed duration/audio/rotation and rejects invalid/silent audio', async t => {
++  const { api, raw } = await files(t), store = createCaptureFileStore(api, 'video');
++  const adapter = createCameraMediaAdapter(store, reader);
++  const doc = await adapter.prepare({ uri: raw }, 'video', { facing: 'front', silent: true, signal: new AbortController().signal });
++  assert.equal(doc.media.durationMs, 1400); assert.equal(doc.media.capture.rotationDegrees, 90); assert.equal(doc.media.capture.codec, 'avc1'); assert.equal(doc.media.capture.mirrored, true);
++  const other = api.cacheDirectory + 'Camera/bad.mp4'; await fs.writeFile(fileURLToPath(other), 'data');
++  const bad = createCameraMediaAdapter(store, { ...reader, video: async () => ({ ...await reader.video(), hasAudio: true }) });
++  await assert.rejects(bad.prepare({ uri: other }, 'video', { facing: 'back', silent: true, signal: new AbortController().signal }), /Sessiz/);
++  await store.close();
++});
++test('abort after file adoption removes output; source survives only outside owned camera cache', async t => {
++  const { api, raw } = await files(t), store = createCaptureFileStore(api, 'abort'), controller = new AbortController(); controller.abort();
++  await assert.rejects(createCameraMediaAdapter(store, reader).prepare({ uri: raw }, 'image', { facing: 'back', silent: false, signal: controller.signal }));
++  assert.deepEqual(await api.readDirectoryAsync(api.cacheDirectory + 'stories-next-capture/abort/'), []); await store.close();
++});
++test('crop/cover is identical for photo and video regardless of sensor aspect/orientation', () => {
++  for (const [w, h] of [[4032,3024],[1920,1080],[1080,1920],[3024,4032]]) {
++    const c = storyCoverCrop(w, h); assert.ok(Math.abs((c.width*w)/(c.height*h)-9/16) < .00001);
++    assert.ok(c.x >= 0 && c.y >= 0 && c.x+c.width <= 1 && c.y+c.height <= 1);
++  }
++  assert.throws(() => storyCoverCrop(0, 1));
++});
++test('native adapter releases decoded bitmaps and StrictMode lease replay does not erase active media', async t => {
++  const { api, raw } = await files(t); let released = 0;
++  const { createNativeCaptureRuntime } = loadNext('media/nativeCapture.ts', {
++    'expo-file-system/legacy': { ...api, EncodingType: { Base64: 'base64' }, readAsStringAsync: async uri => (await fs.readFile(fileURLToPath(uri))).subarray(0, 32).toString('base64') },
++    'expo-image': { Image: { loadAsync: async () => ({ width: 4032, height: 3024, release() { released++; } }) } },
++    expo: { requireOptionalNativeModule: () => null },
++  });
++  const runtime = createNativeCaptureRuntime(), first = runtime.retain(); first(); const second = runtime.retain();
++  await new Promise(r => setImmediate(r));
++  const doc = await runtime.adapter.prepare({ uri: raw }, 'image', { facing: 'back', silent: false, signal: new AbortController().signal });
++  assert.equal(released, 1); assert.equal(await runtime.store.exists(doc.media.uri), true);
++  second(); for (let n = 0; n < 5; n++) await new Promise(r => setImmediate(r));
++  assert.equal(await runtime.store.exists(doc.media.uri), false);
++});
+--- /dev/null
++++ b/modules/stories/next/tests/camera-render.test.cjs
+@@ -0,0 +1,154 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createShell, document, loadNext } = require('./runtime.cjs');
++function renderCamera(initial = {}) {
++  let state = { status: 'ready', generation: 1, facing: 'back', flash: 'off', nativeMode: 'picture', zoom: 0, silent: false, holding: false, microphoneDenied: false, elapsedMs: 0, error: null, capabilities: { front: { available: true, flash: false, zoom: true }, back: { available: true, flash: true, zoom: true } }, ...initial }, active = true;
++  const calls = { ready: [], press: 0, flip: 0, flash: 0, gallery: 0, close: 0, permission: 0, silent: 0 };
++  const session = { getSnapshot: () => state, ready: n => calls.ready.push(n), mountError() {}, beginZoom() {}, pinchZoom() {},
++    setActive: value => { active = value; }, press: () => calls.press++, pressIn() {}, pressOut() {}, longPress() {}, cancelGesture() {},
++    flip: () => calls.flip++, toggleFlash: () => calls.flash++, requestPermission: () => calls.permission++, allowSilentVideo: () => calls.silent++,
++  };
++  const chain = () => { const g = {}; for (const name of ['runOnJS', 'enabled', 'onStart', 'onUpdate']) g[name] = () => g; return g; };
++  const h = createShell({ screenFile: 'camera/CameraScreen.tsx', props: { runtime: {}, active: true, onCapture() {}, onGallery: () => calls.gallery++, onClose: () => calls.close++ }, overrides: {
++    './useCameraController': { useCameraController: () => ({ camera: { current: null }, session, state, active, mountCamera: active && ['ready', 'starting', 'recording', 'stopping', 'capturing'].includes(state.status) }) },
++    './useGalleryThumbnail': { useGalleryThumbnail: () => null }, './RecordingRing': { __esModule: true, default: props => require('react').createElement('RecordingRing', props) },
++    'expo-camera': { CameraView: 'CameraView' }, 'expo-image': { Image: 'Image' },
++    'react-native-gesture-handler': { Gesture: { Pinch: chain }, GestureDetector: 'GestureDetector' },
++  } });
++  return { ...h, calls, set(patch) { state = { ...state, ...patch }; h.render(); }, background() { active = false; h.render(); } };
++}
++test('actual camera component binds one CameraView, flash, facing, zoom and release handlers', () => {
++  const h = renderCamera({ zoom: .3 });
++  try {
++    const camera = h.find(n => n.type === 'CameraView'); assert.equal(camera.length, 1);
++    assert.equal(camera[0].props.zoom, .3); assert.equal(camera[0].props.facing, 'back'); assert.equal(camera[0].props.flash, 'off');
++    camera[0].props.onCameraReady(); assert.deepEqual(h.calls.ready, [1]);
++    h.press('Flaş: kapalı'); h.press('Kamerayı çevir'); assert.equal(h.calls.flash, 1); assert.equal(h.calls.flip, 1);
++    const shutter = h.find(n => n.props.testID === 'stories-next-shutter')[0]; assert.equal(shutter.props.delayLongPress, 280); assert.equal(typeof shutter.props.onPressOut, 'function'); assert.equal(typeof shutter.props.onTouchCancel, 'function');
++    h.background(); assert.equal(h.find(n => n.type === 'CameraView').length, 0);
++  } finally { h.unmount(); }
++});
++test('recording locks flip/gallery, binds video/audio configuration, and front camera hides flash', () => {
++  const h = renderCamera({ status: 'recording', nativeMode: 'video', silent: true, holding: true });
++  try {
++    assert.equal(h.find(n => n.type === 'CameraView')[0].props.mute, true);
++    assert.equal(h.find(n => n.type === 'RecordingRing')[0].props.recording, true);
++    h.press('Kamerayı çevir'); h.press('Galeriyi aç'); assert.equal(h.calls.flip, 0); assert.equal(h.calls.gallery, 0);
++    h.set({ status: 'ready', nativeMode: 'picture', facing: 'front' }); assert.equal(h.find(n => String(n.props.accessibilityLabel).startsWith('Flaş:')).length, 0);
++    assert.equal(h.find(n => n.type === 'CameraView')[0].props.mirror, true);
++  } finally { h.unmount(); }
++});
++test('permission screen is actionable and never mounts a blank native camera', () => {
++  const h = renderCamera({ status: 'denied' });
++  try {
++    assert.equal(h.find(n => n.type === 'CameraView').length, 0); h.press('Kamera erişimine izin ver'); assert.equal(h.calls.permission, 1);
++    h.press('Hikâyeyi kapat'); assert.equal(h.calls.close, 1);
++  } finally { h.unmount(); }
++});
++test('unsupported or unknown flash/zoom/facing controls stay hidden in the actual camera UI', () => {
++  const h = renderCamera({ capabilities: null });
++  try {
++    assert.equal(h.find(n => String(n.props.accessibilityLabel).startsWith('Flaş:')).length, 0);
++    assert.equal(h.find(n => n.props.accessibilityLabel === 'Kamerayı çevir').length, 0);
++    assert.equal(h.find(n => n.type === 'CameraView').length, 1);
++  } finally { h.unmount(); }
++});
++test('actual image preview verifies the file, waits for decode and exposes retake/next', async () => {
++  let next = 0, retake = 0;
++  const h = createShell({ screenFile: 'camera/CapturePreview.tsx', props: { document: document(), active: true, editorPending: false, verifyMedia: async () => true, onNext: () => next++, onRetake: () => retake++, onClose() {}, onReturn() {} }, overrides: {
++    'expo-image': { Image: 'Image' }, 'expo-video': {}, '@react-navigation/native': { useIsFocused: () => true },
++  } });
++  try {
++    await h.flush(); h.press('Çekimle devam et'); assert.equal(next, 0);
++    h.find(n => n.type === 'Image')[0].props.onLoad(); h.settle(); h.press('Çekimle devam et'); assert.equal(next, 1);
++    h.press('Çekimi yeniden yap'); assert.equal(retake, 1);
++  } finally { h.unmount(); }
++});
++test('missing preview file blocks next; actual video player pauses when inactive and has sound controls', async () => {
++  let next = 0, plays = 0, pauses = 0;
++  const missing = createShell({ screenFile: 'camera/CapturePreview.tsx', props: { document: document(), active: true, editorPending: false, verifyMedia: async () => false, onNext: () => next++, onRetake() {}, onClose() {}, onReturn() {} }, overrides: { 'expo-image': { Image: 'Image' }, 'expo-video': {}, '@react-navigation/native': { useIsFocused: () => true } } });
++  await missing.flush(); missing.press('Çekimle devam et'); assert.equal(next, 0); assert.equal(missing.find(n => n.type === 'Image').length, 0); missing.unmount();
++  const doc = document('video', 'video'); doc.media.capture = { hasAudio: true };
++  const props = { document: doc, active: true, editorPending: false, verifyMedia: async () => true, onNext() {}, onRetake() {}, onClose() {}, onReturn() {} };
++  const player = { status: 'readyToPlay', loop: false, muted: false, play() { plays++; }, pause() { pauses++; }, addListener: () => ({ remove() {} }) };
++  const h = createShell({ screenFile: 'camera/CapturePreview.tsx', props, overrides: { 'expo-image': { Image: 'Image' }, 'expo-video': { VideoView: 'VideoView', useVideoPlayer: () => player }, '@react-navigation/native': { useIsFocused: () => true } } });
++  try {
++    await h.flush(); assert.equal(h.find(n => n.type === 'VideoView').length, 1); assert.ok(plays > 0);
++    h.press('Video sesini kapat'); assert.equal(player.muted, true); h.press('Videoyu duraklat'); assert.ok(pauses > 0);
++    props.active = false; h.render(); assert.ok(pauses > 1);
++  } finally { h.unmount(); }
++});
++test('composer preview -> editor pending -> preview -> retake keeps media until discarded', () => {
++  const h = createShell();
++  try {
++    const captured = document();
++    captured.media.source = 'camera';
++    h.find(n => n.type === 'CameraBoundary')[0].props.onCapture(captured); h.settle();
++    let preview = h.find(n => n.type === 'PreviewBoundary')[0]; assert.equal(preview.props.editorPending, false);
++    preview.props.onNext(); h.settle(); preview = h.find(n => n.type === 'PreviewBoundary')[0]; assert.equal(preview.props.editorPending, true);
++    preview.props.onReturn(); h.settle(); preview = h.find(n => n.type === 'PreviewBoundary')[0]; assert.equal(preview.props.document.id, 'doc-1');
++    preview.props.onRetake(); preview.props.onRetake(); h.settle(); assert.equal(h.find(n => n.type === 'CameraBoundary').length, 1); assert.equal(h.calls.back, 0);
++  } finally { h.unmount(); }
++});
++test('pushing another Expo route deactivates camera and unregisters the old back handler', () => {
++  const h = createShell();
++  try {
++    assert.equal(h.find(n => n.type === 'CameraBoundary')[0].props.active, true);
++    h.navigate('/profile'); assert.equal(h.find(n => n.type === 'CameraBoundary')[0].props.active, false); assert.equal(h.back(), false);
++    h.navigate('/story/next'); assert.equal(h.find(n => n.type === 'CameraBoundary')[0].props.active, true);
++  } finally { h.unmount(); }
++});
++
++test('camera controller tolerates missing navigation and still respects focus and foreground', async () => {
++  for (const focused of [undefined, true, false]) {
++   for (const platform of ['ios', 'android', 'web']) {
++    const effects = [], active = [];
++    let dependencies;
++    const session = { subscribe() {}, getSnapshot: () => ({ status: 'ready' }), setActive: value => active.push(value) };
++    const { useCameraController: renderController } = loadNext('camera/useCameraController.ts', {
++      react: {
++        useRef: value => ({ current: value }), useState: init => [typeof init === 'function' ? init() : init, () => {}],
++        useEffect: fn => effects.push(fn), useSyncExternalStore: (_, snapshot) => snapshot(),
++      },
++      'react-native': { Platform: { OS: platform }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } },
++      'expo-camera': { CameraView: { isAvailableAsync() { throw Error('Web-only API called on native'); } } },
++      '@react-navigation/native': { useIsFocused() {
++        if (focused === undefined) throw Error("Couldn't find a navigation object. Is your component inside NavigationContainer?");
++        return focused;
++      } },
++      './captureSession': { createCaptureSession: deps => { dependencies = deps; return session; } }, '../media/nativeCapture': {},
++    });
++    const result = renderController({}, () => {}, true);
++    assert.equal(await dependencies.permissions.available(), platform !== 'web');
++    assert.equal(result.mountCamera, focused !== false);
++    const cleanups = effects.map(fn => fn());
++    assert.equal(active[0], focused !== false);
++    cleanups.forEach(fn => fn?.());
++    assert.equal(active.at(-1), false);
++   }
++  }
++});
++
++test('preview opens without a navigation context and blocks loading when unfocused', async () => {
++  for (const focused of [undefined, false]) {
++    let next = 0;
++    const h = createShell({ screenFile: 'camera/CapturePreview.tsx', props: {
++      document: document(), active: true, editorPending: false, verifyMedia: async () => true,
++      onNext: () => next++, onRetake() {}, onClose() {}, onReturn() {},
++    }, overrides: {
++      'expo-image': { Image: 'Image' }, 'expo-video': {},
++      '@react-navigation/native': { useIsFocused() {
++        if (focused === undefined) throw Error("Couldn't find a navigation object. Is your component inside NavigationContainer?");
++        return focused;
++      } },
++    } });
++    try {
++      await h.flush();
++      const images = h.find(n => n.type === 'Image');
++      assert.equal(images.length, focused === undefined ? 1 : 0);
++      images[0]?.props.onLoad(); h.settle();
++      h.press('Çekimle devam et');
++      assert.equal(next, focused === undefined ? 1 : 0);
++    } finally { h.unmount(); }
++  }
++});
+--- /dev/null
++++ b/modules/stories/next/tests/camera-session.test.cjs
+@@ -0,0 +1,117 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { loadNext, document } = require('./runtime.cjs');
++const { createCaptureSession } = loadNext('camera/captureSession.ts');
++const { cameraPermissionState } = loadNext('camera/permissions.ts');
++const { CAPTURE_LIMITS } = loadNext('camera/config.ts');
++const tick = async () => { for (let n = 0; n < 4; n++) await new Promise(r => setImmediate(r)); };
++const granted = { granted: true, canAskAgain: true, status: 'granted' };
++function harness(t, options = {}) {
++  const calls = { photo: [], video: [], stop: 0, delivered: [], removed: [], released: [], mic: [] };
++  let photoResolve, videoResolve, cameraAccess = options.permission || granted, micAccess = options.microphone || granted;
++  const camera = {
++    takePictureAsync: opts => { calls.photo.push(opts); return options.deferPhoto ? new Promise(r => { photoResolve = r; }) : Promise.resolve({ uri: 'file:///cache/Camera/photo.jpg' }); },
++    recordAsync: opts => { calls.video.push(opts); return new Promise(r => { videoResolve = r; }); },
++    stopRecording: () => { calls.stop++; },
++  };
++  const session = createCaptureSession({
++    camera: () => camera, videoAvailable: options.videoAvailable !== false,
++    capabilities: async () => options.unknownCapabilities ? null : { front: { available: true, flash: false, zoom: true }, back: { available: true, flash: true, zoom: true } },
++    permissions: { camera: async () => cameraAccess, microphone: async request => { calls.mic.push(request); return micAccess; }, available: async () => options.available !== false },
++    media: { prepare: options.prepare || (async (raw, kind, opts) => ({ ...document('captured', kind), media: { ...document('captured', kind).media, uri: raw.uri, source: 'camera', muted: opts.silent } })) },
++    files: { remove: async uri => calls.removed.push(uri), releaseCameraSource: async uri => calls.released.push(uri) },
++    onCapture: doc => calls.delivered.push(doc),
++  });
++  t.after(() => session.setActive(false));
++  return { session, calls, setPermission: p => { cameraAccess = p; }, setMicrophone: p => { micAccess = p; },
++    async activate() { session.setActive(true); await tick(); },
++    ready() { session.ready(session.getSnapshot().generation); },
++    photo() { session.pressIn(); session.pressOut(); session.press(); },
++    completePhoto() { photoResolve?.({ uri: 'file:///cache/Camera/photo.jpg' }); },
++    completeVideo() { videoResolve?.({ uri: 'file:///cache/Camera/video.mov' }); },
++  };
++}
++test('permission states distinguish required, denied, blocked and granted', async t => {
++  for (const [input, expected] of [[{ granted: false, canAskAgain: true, status: 'undetermined' }, 'required'], [{ granted: false, canAskAgain: true, status: 'denied' }, 'denied'], [{ granted: false, canAskAgain: false, status: 'denied' }, 'blocked'], [granted, 'granted']]) {
++    assert.equal(cameraPermissionState(input), expected);
++    const h = harness(t, { permission: input }); await h.activate(); assert.equal(h.session.getSnapshot().status, expected === 'granted' ? 'starting' : expected);
++  }
++});
++test('no capture before ready; late ready generations cannot enable a new camera', async t => {
++  const h = harness(t); await h.activate(); const old = h.session.getSnapshot().generation;
++  h.photo(); assert.equal(h.calls.photo.length, 0); h.ready(); h.session.flip();
++  h.session.ready(old); assert.equal(h.session.getSnapshot().status, 'starting'); h.ready(); assert.equal(h.session.getSnapshot().facing, 'front');
++});
++test('one short tap produces exactly one photo and validated media delivery', async t => {
++  const h = harness(t, { deferPhoto: true }); await h.activate(); h.ready();
++  h.photo(); h.photo(); h.session.press(); assert.equal(h.calls.photo.length, 1); assert.equal(h.session.getSnapshot().status, 'capturing');
++  assert.equal(h.calls.photo[0].skipProcessing, false); h.completePhoto(); await tick();
++  assert.equal(h.calls.delivered.length, 1); assert.equal(h.calls.delivered[0].media.source, 'camera');
++});
++test('hold waits for video mode ready; release stops once and waits for finalized file', async t => {
++  const h = harness(t); await h.activate(); h.ready(); h.session.pressIn(); h.session.longPress(); await tick();
++  assert.equal(h.calls.video.length, 0); assert.equal(h.session.getSnapshot().nativeMode, 'video');
++  h.ready(); assert.equal(h.calls.video.length, 1); assert.equal(h.session.getSnapshot().status, 'recording');
++  assert.equal(h.calls.video[0].maxFileSize, CAPTURE_LIMITS.maxCaptureBytes);
++  h.session.flip(); assert.equal(h.session.getSnapshot().facing, 'back');
++  h.session.pressOut(); h.session.press(); h.session.stop(); assert.equal(h.calls.stop, 1);
++  assert.equal(h.calls.photo.length, 0); assert.equal(h.calls.delivered.length, 0); assert.equal(h.session.getSnapshot().status, 'stopping');
++  h.completeVideo(); await tick(); assert.equal(h.calls.delivered.length, 1); assert.equal(h.calls.delivered[0].media.kind, 'video');
++});
++test('releasing during video preparation cancels without a photo or a late recording', async t => {
++  const h = harness(t); await h.activate(); h.ready(); h.session.pressIn(); h.session.longPress();
++  h.session.pressOut(); h.session.press(); await tick(); h.ready();
++  assert.equal(h.calls.photo.length, 0); assert.equal(h.calls.video.length, 0);
++});
++test('microphone denial does not pretend audio recording; silent capture requires explicit choice', async t => {
++  const h = harness(t, { microphone: { granted: false, canAskAgain: false, status: 'denied' } });
++  await h.activate(); h.ready(); h.session.pressIn(); h.session.longPress(); await tick(); h.session.pressOut();
++  assert.equal(h.calls.video.length, 0); assert.equal(h.session.getSnapshot().microphoneDenied, true);
++  h.session.allowSilentVideo(); assert.equal(h.session.getSnapshot().silent, true);
++  h.session.pressIn(); h.session.longPress(); await tick(); h.ready(); assert.equal(h.calls.video.length, 1);
++  h.session.pressOut(); h.completeVideo(); await tick(); assert.equal(h.calls.delivered[0].media.muted, true);
++});
++test('background stops recording, frees the view and rejects the late file even after resuming', async t => {
++  const h = harness(t); await h.activate(); h.ready(); h.session.pressIn(); h.session.longPress(); await tick(); h.ready();
++  h.session.setActive(false); assert.equal(h.calls.stop, 1); assert.equal(h.session.getSnapshot().status, 'suspended');
++  h.session.setActive(true); await tick(); assert.equal(h.session.getSnapshot().status, 'suspended');
++  h.completeVideo(); await tick(); assert.equal(h.calls.delivered.length, 0); assert.equal(h.calls.released.length, 1); assert.equal(h.session.getSnapshot().status, 'starting');
++});
++test('exit during photo or metadata processing suppresses delivery and cleans owned output', async t => {
++  const h = harness(t, { deferPhoto: true }); await h.activate(); h.ready(); h.photo(); h.session.setActive(false); h.completePhoto(); await tick();
++  assert.equal(h.calls.delivered.length, 0); assert.equal(h.calls.released.length, 1);
++  let complete;
++  const p = harness(t, { prepare: () => new Promise(r => { complete = r; }) }); await p.activate(); p.ready(); p.photo(); await tick();
++  p.session.setActive(false); complete(document()); await tick(); assert.equal(p.calls.delivered.length, 0); assert.equal(p.calls.removed.length, 1);
++});
++test('flip/flash/zoom configure real props and reset safely; touch cancellation never takes a photo', async t => {
++  const h = harness(t); await h.activate(); h.ready(); h.session.toggleFlash(); assert.equal(h.session.getSnapshot().flash, 'auto');
++  h.session.zoom(2); assert.equal(h.session.getSnapshot().zoom, 1); h.session.zoom(NaN); assert.equal(h.session.getSnapshot().zoom, 1);
++  h.session.flip(); h.ready(); h.session.toggleFlash(); assert.equal(h.session.getSnapshot().flash, 'off'); assert.equal(h.session.getSnapshot().zoom, 0);
++  h.session.pressIn(); h.session.cancelGesture(); h.session.pressOut(); h.session.press(); assert.equal(h.calls.photo.length, 0);
++});
++test('unavailable/native failures and permission changes on resume are recoverable', async t => {
++  const u = harness(t, { available: false }); await u.activate(); assert.equal(u.session.getSnapshot().status, 'unavailable');
++  const h = harness(t); await h.activate(); h.session.mountError(h.session.getSnapshot().generation, 'Kamera başka uygulamada'); assert.equal(h.session.getSnapshot().status, 'error');
++  h.session.requestPermission(); await tick(); assert.equal(h.session.getSnapshot().status, 'starting');
++  h.session.setActive(false); h.setPermission({ granted: false, canAskAgain: false, status: 'denied' }); await h.activate(); assert.equal(h.session.getSnapshot().status, 'blocked');
++});
++test('duration budget stops once; a stalled finalization becomes an actionable error', async t => {
++  t.mock.timers.enable({ apis: ['setTimeout'] });
++  const h = harness(t); await h.activate(); h.ready(); h.session.pressIn(); h.session.longPress(); await tick(); h.ready();
++  t.mock.timers.tick(CAPTURE_LIMITS.maxDurationSeconds * 1000);
++  assert.equal(h.calls.stop, 1); assert.equal(h.session.getSnapshot().status, 'stopping');
++  t.mock.timers.tick(CAPTURE_LIMITS.finalizationTimeoutMs);
++  assert.equal(h.session.getSnapshot().status, 'error'); h.session.requestPermission(); assert.equal(h.session.getSnapshot().status, 'error'); h.completeVideo(); await tick(); assert.equal(h.calls.delivered.length, 0);
++});
++test('stalled photo times out and its late file is released instead of previewed', async t => {
++  t.mock.timers.enable({ apis: ['setTimeout'] });
++  const h = harness(t, { deferPhoto: true }); await h.activate(); h.ready(); h.photo();
++  t.mock.timers.tick(CAPTURE_LIMITS.photoTimeoutMs); assert.equal(h.session.getSnapshot().status, 'error');
++  h.completePhoto(); await tick(); assert.equal(h.calls.delivered.length, 0); assert.equal(h.calls.released.length, 1);
++});
++test('unknown hardware capabilities never expose pretend flash, zoom or camera switching', async t => {
++  const h = harness(t, { unknownCapabilities: true }); await h.activate(); h.ready();
++  h.session.flip(); h.session.toggleFlash(); h.session.zoom(.7);
++  assert.equal(h.session.getSnapshot().facing, 'back'); assert.equal(h.session.getSnapshot().flash, 'off'); assert.equal(h.session.getSnapshot().zoom, 0);
++});
+--- /dev/null
++++ b/modules/stories/next/tests/home-entry.test.cjs
+@@ -0,0 +1,60 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const vm = require('node:vm');
++const ts = require('typescript');
++const { loadNext, createShell, document } = require('./runtime.cjs');
++
++const source = fs.readFileSync('app/home/index.jsx', 'utf8');
++const home = ts.createSourceFile('home.jsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
++function find(predicate) {
++  let found;
++  function visit(node) { if (predicate(node)) found = node; else ts.forEachChild(node, visit); }
++  visit(home);
++  assert.ok(found, 'Expected home entry node');
++  return found;
++}
++
++test('actual Hikayen + handler selects next only with the development flag enabled', () => {
++  const callback = find(node => ts.isVariableDeclaration(node) && node.name.getText(home) === 'openStoryComposer').initializer;
++  const plus = find(node => ts.isJsxOpeningElement(node) && node.attributes.properties.some(attr => ts.isJsxAttribute(attr) && attr.name.getText(home) === 'accessibilityLabel' && attr.initializer?.text === 'Hikâye ekle'));
++  const onPress = plus.attributes.properties.find(attr => ts.isJsxAttribute(attr) && attr.name.getText(home) === 'onPress');
++  assert.equal(onPress.initializer.expression.getText(home), 'openStoryComposer');
++  for (const [development, flag, expected] of [
++    [true, 'true', '/story/next'], [true, 'false', '/story'], [true, undefined, '/story'], [false, 'true', '/story'],
++  ]) {
++    const routes = [];
++    const { storyComposerRoute } = loadNext('navigation/featureFlag.ts', {}, { development, flag });
++    const handler = vm.runInNewContext(callback.getText(home), {
++      useCallback: fn => fn, router: { push: href => routes.push(href) }, storyComposerRoute,
++    });
++    handler();
++    assert.deepEqual(routes, [expected]);
++  }
++});
++
++test('camera stays minimal; pending editor marks unfinished features without fake publishing', () => {
++  const h = createShell();
++  try {
++    assert.equal(h.find(node => node.props.testID === 'stories-next-development-status').length, 0);
++    h.press('Galeriyi aç');
++    assert.equal(h.find(node => node.props.children === 'Galeri henüz kullanıma hazır değil.').length, 1);
++    h.back();
++    h.find(node => node.type === 'CameraBoundary')[0].props.onCapture(document()); h.settle();
++    h.find(node => node.type === 'PreviewBoundary')[0].props.onNext(); h.settle();
++    const status = h.find(node => node.props.testID === 'stories-next-development-status');
++    assert.equal(status.length, 1);
++    const text = h.find(node => node.type === 'Text').map(node => node.props.children).join(' ');
++    assert.match(text, /Fotoğraf\/video çekimi ve önizleme test edilebilir/);
++    assert.match(text, /Henüz hazır değil: galeri, editör, taslak kaydetme, dışa aktarma ve paylaşım/);
++    assert.equal(h.find(node => node.type === 'Pressable' && node.props.accessibilityLabel === 'Hikâyeyi paylaş').length, 0);
++  } finally { h.unmount(); }
++});
++
++test('phone launch scripts explicitly select a flag and the LAN development client', () => {
++  const { scripts } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
++  assert.match(scripts['start:stories-next'], /EXPO_PUBLIC_STORIES_NEXT_ENABLED=true/);
++  assert.match(scripts['start:stories-legacy'], /EXPO_PUBLIC_STORIES_NEXT_ENABLED=false/);
++  for (const key of ['start:stories-next', 'start:stories-legacy']) assert.match(scripts[key], /npm run start:device -- --clear/);
++  assert.match(scripts['start:device'], /--dev-client --lan/);
++});

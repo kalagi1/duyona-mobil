@@ -1,0 +1,17 @@
+{
+  "files": {
+    "useStoryCamera.js": {
+      "unchanged": true,
+      "sha256": "011fca4b02585e97d37e3fb8a84e5335571479bea7228266cb96eaaa3ff276fc"
+    },
+    "cameraSession.js": {
+      "unchanged": true,
+      "sha256": "0597b20fce7ed0a8d21645df7972418eb190f08ee807c7b7b3c7da49910ecc73"
+    },
+    "StoryCameraReview.jsx": {
+      "unchanged": true,
+      "sha256": "3370a6d23f8bcf9f547de0d75f1cf758747352a25b69a7afbb971777f1ae4e44"
+    }
+  },
+  "CameraViewPropsUnchanged": true
+}

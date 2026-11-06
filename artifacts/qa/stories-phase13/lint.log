@@ -1,0 +1,4 @@
+
+> duyona-expo2@1.0.1 lint:stories
+> eslint modules/stories app/story --ext .ts,.tsx
+

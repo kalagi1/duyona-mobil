@@ -1,0 +1,175 @@
+TAP version 13
+# Subtest: real screen mounts a full-bleed native camera, keeps safe-area controls, and flips both lenses
+ok 1 - real screen mounts a full-bleed native camera, keeps safe-area controls, and flips both lenses
+  ---
+  duration_ms: 316.003417
+  ...
+# Subtest: photo tap previews the actual captured URI, removes the camera, and confirms into the existing callback
+ok 2 - photo tap previews the actual captured URI, removes the camera, and confirms into the existing callback
+  ---
+  duration_ms: 97.776417
+  ...
+# Subtest: hold recording keeps the same native session until stop and provides a video review with real metadata
+ok 3 - hold recording keeps the same native session until stop and provides a video review with real metadata
+  ---
+  duration_ms: 95.829084
+  ...
+# Subtest: gallery shortcut invokes the custom gallery callback and leaves no active camera
+ok 4 - gallery shortcut invokes the custom gallery callback and leaves no active camera
+  ---
+  duration_ms: 79.439458
+  ...
+# Subtest: permanently denied camera permission shows Settings and still permits custom gallery access
+ok 5 - permanently denied camera permission shows Settings and still permits custom gallery access
+  ---
+  duration_ms: 62.831125
+  ...
+# Subtest: focus loss and backgrounding unmount the camera and cancel recordings without editor delivery
+ok 6 - focus loss and backgrounding unmount the camera and cancel recordings without editor delivery
+  ---
+  duration_ms: 57.823083
+  ...
+# Subtest: effect replay preserves the live controller while real unmount releases it
+ok 7 - effect replay preserves the live controller while real unmount releases it
+  ---
+  duration_ms: 47.999041
+  ...
+# Subtest: releasing before a microphone lookup resolves never opens a late permission prompt
+ok 8 - releasing before a microphone lookup resolves never opens a late permission prompt
+  ---
+  duration_ms: 47.236541
+  ...
+# Subtest: mount failure exposes retry and keeps a route to the custom media picker
+ok 9 - mount failure exposes retry and keeps a route to the custom media picker
+  ---
+  duration_ms: 49.996375
+  ...
+# Subtest: photo and video reviews have a full-screen parent using the installed native StyleSheet API
+ok 10 - photo and video reviews have a full-screen parent using the installed native StyleSheet API
+  ---
+  duration_ms: 107.61175
+  ...
+# Subtest: camera chrome fits compact, notched, home-button and tall phones while preview stays edge to edge
+ok 11 - camera chrome fits compact, notched, home-button and tall phones while preview stays edge to edge
+  ---
+  duration_ms: 287.075125
+  ...
+# Subtest: quick tools retain zoom and timer; flip resets zoom and flash through the original controller
+ok 12 - quick tools retain zoom and timer; flip resets zoom and flash through the original controller
+  ---
+  duration_ms: 54.352958
+  ...
+# Subtest: white video shutter starts and stops once and native torch remains live while recording
+ok 13 - white video shutter starts and stops once and native torch remains live while recording
+  ---
+  duration_ms: 58.820583
+  ...
+# Subtest: capture animations use the native driver and rapid taps cannot create overlapping photos
+ok 14 - capture animations use the native driver and rapid taps cannot create overlapping photos
+  ---
+  duration_ms: 49.718583
+  ...
+# Subtest: gallery button displays the provided library thumbnail without requesting library access
+ok 15 - gallery button displays the provided library thumbnail without requesting library access
+  ---
+  duration_ms: 48.829833
+  ...
+# Subtest: denied microphone keeps photo capture and a working settings route
+ok 16 - denied microphone keeps photo capture and a working settings route
+  ---
+  duration_ms: 57.973083
+  ...
+# Subtest: only a ready camera can capture; a photo preserves the native URI and dimensions
+ok 17 - only a ready camera can capture; a photo preserves the native URI and dimensions
+  ---
+  duration_ms: 6.579042
+  ...
+# Subtest: hold switches to prepared video capture, release stops once, and never falls through to a photo
+ok 18 - hold switches to prepared video capture, release stops once, and never falls through to a photo
+  ---
+  duration_ms: 1.018416
+  ...
+# Subtest: release while microphone permission is pending cancels the intent without starting a late recording
+ok 19 - release while microphone permission is pending cancels the intent without starting a late recording
+  ---
+  duration_ms: 0.440792
+  ...
+# Subtest: release during video camera startup rejects stale readiness and restores photo mode
+ok 20 - release during video camera startup rejects stale readiness and restores photo mode
+  ---
+  duration_ms: 0.585083
+  ...
+# Subtest: microphone denial leaves photo capture available with an explanatory error
+ok 21 - microphone denial leaves photo capture available with an explanatory error
+  ---
+  duration_ms: 0.729208
+  ...
+# Subtest: video mode supports accessible tap to start and tap to stop
+ok 22 - video mode supports accessible tap to start and tap to stop
+  ---
+  duration_ms: 0.643833
+  ...
+# Subtest: the 60 second limit uses native maxDuration and an independent deadline, and all timers end
+ok 23 - the 60 second limit uses native maxDuration and an independent deadline, and all timers end
+  ---
+  duration_ms: 1.717375
+  ...
+# Subtest: lens and mode remain fixed during recording while rear torch and zoom can change
+ok 24 - lens and mode remain fixed during recording while rear torch and zoom can change
+  ---
+  duration_ms: 0.543792
+  ...
+# Subtest: front/back switching resets flash and zoom, front flash is disabled, rear flash cycles
+ok 25 - front/back switching resets flash and zoom, front flash is disabled, rear flash cycles
+  ---
+  duration_ms: 0.505333
+  ...
+# Subtest: backgrounding stops and discards the active recording; late callbacks cannot publish it
+ok 26 - backgrounding stops and discards the active recording; late callbacks cannot publish it
+  ---
+  duration_ms: 1.742709
+  ...
+# Subtest: unmount during a photo removes its late cache result without delivering it
+ok 27 - unmount during a photo removes its late cache result without delivering it
+  ---
+  duration_ms: 0.657333
+  ...
+# Subtest: retake cleans only camera-owned cache; confirm transfers ownership exactly once
+ok 28 - retake cleans only camera-owned cache; confirm transfers ownership exactly once
+  ---
+  duration_ms: 1.081125
+  ...
+# Subtest: a failed handoff keeps the capture for retry rather than deleting it
+ok 29 - a failed handoff keeps the capture for retry rather than deleting it
+  ---
+  duration_ms: 0.640375
+  ...
+# Subtest: mount errors reject old callbacks, expose retry, and stop the native recorder safely
+ok 30 - mount errors reject old callbacks, expose retry, and stop the native recorder safely
+  ---
+  duration_ms: 0.548208
+  ...
+# Subtest: countdown captures after the configured delay and cancels on leaving
+ok 31 - countdown captures after the configured delay and cancels on leaving
+  ---
+  duration_ms: 0.45925
+  ...
+# Subtest: video metadata retains the real URI and does not repeatedly notify for identical values
+ok 32 - video metadata retains the real URI and does not repeatedly notify for identical values
+  ---
+  duration_ms: 0.62275
+  ...
+# Subtest: photo auto flash becomes off when entering video so torch feedback stays accurate
+ok 33 - photo auto flash becomes off when entering video so torch feedback stays accurate
+  ---
+  duration_ms: 0.467875
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1646.975917

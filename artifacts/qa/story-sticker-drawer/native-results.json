@@ -1,0 +1,26 @@
+{
+  "device": "iPhone",
+  "passed": true,
+  "result": {
+    "physical": true,
+    "programmaticCallbacks": true,
+    "published": false,
+    "photosSaved": false,
+    "checks": [
+      "live location and real account mention fit their own bounds; tap action cycles/persists appearance",
+      "actual shared renderer/native encoder exports the styled stickers to real JPEG",
+      "inline bottom sheet exposes person/location/link/native-keyboard choices without GIF",
+      "native keyboard input accepts/persists a complete family emoji sequence"
+    ],
+    "export": {
+      "mime": "image/jpeg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 512933
+    },
+    "originalUnchanged": true,
+    "qaSession": "mw3o4geq-iyw7y1em",
+    "latestPointerRestored": true
+  },
+  "scope": "Native check preceded the final single-line mention and floating-point size correction. Final corrections passed automated tests; device disconnected before rerun."
+}

@@ -1,0 +1,23 @@
+{
+  "physical": true,
+  "programmaticCallbacks": true,
+  "published": false,
+  "photosSaved": false,
+  "checks": [
+    "Native camera photo captured into first Layout tile"
+  ],
+  "exports": [
+    {
+      "count": 2,
+      "width": 1080,
+      "height": 1920,
+      "bytes": 334452
+    }
+  ],
+  "sessions": [
+    "mw3orici-qf9ndyq5"
+  ],
+  "stage": "fill-3",
+  "error": "Timed out: resolved gallery tile",
+  "originalDraftRestored": true
+}

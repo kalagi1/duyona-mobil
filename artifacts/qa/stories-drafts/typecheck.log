@@ -1,0 +1,9 @@
+
+> duyona-expo2@1.0.1 typecheck:stories
+> tsc -p modules/stories/tsconfig.json
+
+modules/stories/editor/EditorVideo.tsx(36,8): error TS2451: Cannot redeclare block-scoped variable 'clock'.
+modules/stories/editor/EditorVideo.tsx(37,8): error TS2451: Cannot redeclare block-scoped variable 'clock'.
+modules/stories/editor/EditorVideo.tsx(42,122): error TS17001: JSX elements cannot have multiple attributes with the same name.
+modules/stories/filters/NativePreview.tsx(5,110): error TS2300: Duplicate identifier 'volume'.
+modules/stories/filters/NativePreview.tsx(5,192): error TS2300: Duplicate identifier 'volume'.

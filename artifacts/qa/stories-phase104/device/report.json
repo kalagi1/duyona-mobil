@@ -1,0 +1,63 @@
+{
+  "nativeDevice": true,
+  "physicalGestures": false,
+  "backendMutations": false,
+  "filterTimes": {
+    "Natural": 349,
+    "Warm": 108,
+    "Cool": 73,
+    "Vintage": 73,
+    "Cinematic": 74,
+    "B&W": 74
+  },
+  "exports": {
+    "original": {
+      "elapsedMs": 169,
+      "bytes": 61988,
+      "durationMs": null,
+      "width": 1080,
+      "height": 1920,
+      "uri": "file:///var/mobile/Containers/Data/Application/2356E09A-1942-4899-B476-66D3718D4191/Documents/duyona-stories-v1/exports/EAFAB497-A920-4639-A548-5EAEB6ACB030.jpg",
+      "mime": "image/jpeg"
+    },
+    "warm": {
+      "elapsedMs": 243,
+      "bytes": 66275,
+      "mime": "image/jpeg",
+      "width": 1080,
+      "uri": "file:///var/mobile/Containers/Data/Application/2356E09A-1942-4899-B476-66D3718D4191/Documents/duyona-stories-v1/exports/D086475E-B009-4EF1-B225-057F5E7167B8.jpg",
+      "height": 1920,
+      "durationMs": null
+    },
+    "bw-video": {
+      "elapsedMs": 877,
+      "durationMs": 3000,
+      "videoStartMs": 0,
+      "mime": "video/mp4",
+      "height": 1920,
+      "width": 1080,
+      "hasAudio": true,
+      "bytes": 41559,
+      "audioStartMs": 0,
+      "uri": "file:///var/mobile/Containers/Data/Application/2356E09A-1942-4899-B476-66D3718D4191/Documents/duyona-stories-v1/exports/6D20BE4F-222E-4161-8113-E6440B268970.mp4",
+      "codec": "h264",
+      "audioCodec": "aac"
+    },
+    "collage": {
+      "elapsedMs": 264,
+      "width": 1080,
+      "height": 1920,
+      "mime": "image/jpeg",
+      "uri": "file:///var/mobile/Containers/Data/Application/2356E09A-1942-4899-B476-66D3718D4191/Documents/duyona-stories-v1/exports/836C1257-2871-478D-BB84-3DF37A106AF6.jpg",
+      "bytes": 79357,
+      "durationMs": null
+    }
+  },
+  "checks": [
+    "Six native photo filters",
+    "JPEG and MP4 through shared export engine",
+    "Four independently filtered collage cells",
+    "Original media hash preserved"
+  ],
+  "originalUnchanged": true
+}

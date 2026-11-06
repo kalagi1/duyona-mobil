@@ -1,0 +1,21 @@
+[
+  "app/.DS_Store",
+  "app/Http/.DS_Store",
+  "app/Http/Controllers/.DS_Store",
+  "app/Http/Controllers/Api/.DS_Store",
+  "app/Http/Controllers/Api/AdminPsychologistController.php.yedek-2026-10-19",
+  "app/Http/Controllers/Api/AgreementController.php.yedek-2026-10-19",
+  "app/Http/Controllers/Api/NetgsmSettingsController.php.yedek-2026-10-19",
+  "app/Http/Controllers/Api/PaytrPaymentController.php.yedek-2026-10-19",
+  "app/Http/Controllers/Api/Post/.DS_Store",
+  "app/Http/Controllers/Api/Post/Relations/.DS_Store",
+  "app/Http/Controllers/Api/ProfileController.php.yedek-2026-10-19",
+  "app/Http/Controllers/Api/PsychologistController.php.yedek-2026-10-19",
+  "app/Http/Controllers/Api/Room/Controllers/RoomController.php",
+  "app/Http/Controllers/Api/RoomController.php.bak-2026-10-29",
+  "app/Http/Controllers/Api/RoomController.php.bak-2026-10-29-v1",
+  "app/Models/User.php.yedek-2026-10-19",
+  "app/Services/AgreementService.php.yedek-2026-10-19",
+  "bootstrap/cache/packages.php",
+  "bootstrap/cache/services.php"
+]

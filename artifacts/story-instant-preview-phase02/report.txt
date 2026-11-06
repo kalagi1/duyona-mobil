@@ -1,0 +1,34 @@
+DUYONA STORIES — PHASE 02
+
+Uygulanan davranış
+- Tek dokunuş seçim reducer'ını anında günceller; onay ekranı yoktur.
+- Aynı galeri içindeki büyük önizleme korunur. Düzenle yalnızca mevcut editöre geçiştir.
+- Hücrenin dokunma koordinatından yön alan 180 ms scale/translate/fade animasyonu native driver ile çalışır. Gerçek shared-element değildir; kontrollü bir benzetimdir.
+- Medya değişiminde yeni küçük görsel yüklenirken önceki sahne korunur ve eski video duraklatılır. Küçük görsel hazır olduğunda sahne tek seferde değiştirilir; farklı medyalar crossfade ile üst üste bindirilmez.
+- Asıl fotoğraf yüklenirken aynı medyanın küçük görseli tutulur. Video ilk karesine kadar kendi posteri korunur.
+- Eski aday görsel olayları, eski çözümleme sonuçları ve iptal edilmiş animasyonlar güncel seçimi değiştiremez. Reduce Motion açıkken animasyon süresi sıfırdır.
+- 3 sütun, 4:5 hücreler, 2 birim grid aralığı, pagination, izinler ve seçim reducer'ı değişmedi.
+- Çoklu seçimde numaralar, sıra, kaldırınca yeniden numaralandırma ve alt şerit korundu. Basılı tutma ile açılan çoklu önizleme modal olarak kaldı.
+- Galeri mounted kaldığı kamera ziyaretlerinde seçim, albüm ve scroll korunur. Mevcut editör handoff'u değiştirilmedi: başarıyla editöre aktarılmış seçimler mevcut davranış gereği temizlenir; albüm ve scroll korunur. Bu, geri dönüşte henüz aktarılmamış seçimin korunmasından farklıdır.
+
+Doğrulama
+- Son önizleme/galeri/geçiş testleri: 30/30 geçti (preview-tests.tap).
+- Geniş Story regresyon koşusu: 190 test, 185 başarılı, 5 başarısız (tests.tap). Son eklenen 3 önizleme testi ayrı 30 testlik koşuda dahildir.
+- Başarısız testlerin tamamı story-camera-render.test.cjs içindedir: ön kamera flaş etiketi, kamera kontrol yerleşimi, hızlı kamera araçları (2 test), çekim animasyonu beklentisi. Bu testlerin çalıştırdığı kamera bileşenleri bu fazda değiştirilmedi ve galeri/önizleme modüllerini yüklemiyor. Kapsam dışı kamera davranışları değiştirilmedi.
+- Değişen üç uygulama dosyasında ESLint: başarılı (lint.log boş).
+- iOS Metro export: başarılı (/tmp/duyona-story-phase02-ios; ios-bundle.log).
+- Android Metro export: başarılı (/tmp/duyona-story-phase02-android; android-bundle.log).
+- 1000/5000/10000 varlıklı mevcut pagination testleri geniş koşuda geçti; bunlar mock native API üzerindeki metadata testleridir, cihaz FPS/bellek ölçümü değildir.
+
+Platform değerlendirmesi ve sınırlar
+- iOS: ph:// küçük görsel yolu ve mevcut original çözümlemesi korunur; native video kontrolleri ve oynatma davranışı devam eder.
+- Android: mevcut textureView korunur; dönüşüm uygulanırken SurfaceView katman sorunundan kaçınılır. content:// ve izin altyapısına müdahale edilmedi.
+- Her iki platformda native-driver transform/opacity kullanılır; grid layout, navigation, kamera, editör ve export altyapısına değişiklik yapılmadı. Yeni paket veya ekran eklenmedi.
+- Gerçek cihaz/simülatör dokunma, iCloud/uzak dosya gecikmesi, soğuk thumbnail cache, decoder geçişi, arka plan/ön plan, FPS ve bellek doğrulaması yapılmadı. Paketleme/test başarısı gerçek cihaz animasyon akıcılığını veya her yükleme koşulunda boş kare görülmeyeceğini doğrulamaz.
+
+Değiştirilen uygulama/test dosyaları
+- modules/stories/components/StoryGallery.jsx
+- modules/stories/media-picker/StoryMediaPreview.jsx
+- modules/stories/media-picker/previewTransition.js
+- tests/story-media-picker-render.test.cjs
+- tests/story-preview-transition.test.mjs

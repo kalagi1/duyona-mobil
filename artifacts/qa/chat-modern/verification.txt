@@ -1,0 +1,4 @@
+Sohbet tasarımı — 5 Kasım 2026
+22 mevcut sohbet testi geçti. ESLint temiz.
+Mesajlaşma işlev gövdeleri önceki sürümle birebir aynı.
+Gerçek ekran bileşeni React Native Web üzerinde örnek mesajlarla 390 ve 320 piksel genişlikte kontrol edildi. Native ikonlar ve servisler önizlemede taklit edildi. Bu bir fiziksel iPhone testi değildir.

@@ -1,0 +1,16 @@
+YER AYIRTMA SAYACI — BACKEND DÜZELTMESİ
+
+Plesk Dosya Yöneticisi: backend/ içindeki dört dosyayı Laravel proje kökündeki
+aynı yolların üzerine yükleyin (public/ klasörüne değil).
+Önceki planlı oda düzeltmesi bu pakette korunmaktadır.
+Laravel route önbelleğini temizleyin. Gerekirse PHP servisini yeniden başlatın.
+
+Mevcut uygulama /reservation endpointi bulunmadığında /reminder endpointine
+geçiyor; bu kayıtlar room_reminders tablosundadır. Sayı bu tablodan hesaplanır.
+Genel oda listesi ve detayına reserved_count, my_reservation, is_full eklendi.
+Oda listesi önbellekte olsa bile sayaç güncel veritabanından okunur.
+Yöneticinin planlı oda listesi de aynı tablodaki kayıtları saymaktadır.
+
+Bu sayaç düzeltmesi için SQL, migration veya mobil build gerekmez.
+Uygulamada listeyi yenileyin veya oda detayını tekrar açın.
+Canlıya bu görevde dosya yüklenmedi.

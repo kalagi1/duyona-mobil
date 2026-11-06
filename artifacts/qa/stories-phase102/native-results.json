@@ -1,0 +1,51 @@
+{
+  "device": "iPhone",
+  "running": false,
+  "passed": true,
+  "result": {
+    "physical": true,
+    "programmaticCallbacks": true,
+    "published": false,
+    "photosSaved": false,
+    "checks": [
+      "Native camera photo captured into first Layout tile",
+      "6 / 2 / 6 template change preserved every source and crop",
+      "Real gallery import mixed with camera in 2/3/4/6 tiles; actual native 1080x1920 JPEG export for each",
+      "Editor tools use right rail; visible undo/redo absent; independent crop retained"
+    ],
+    "exports": [
+      {
+        "count": 2,
+        "width": 1080,
+        "height": 1920,
+        "bytes": 332391
+      },
+      {
+        "count": 3,
+        "width": 1080,
+        "height": 1920,
+        "bytes": 440668
+      },
+      {
+        "count": 4,
+        "width": 1080,
+        "height": 1920,
+        "bytes": 579102
+      },
+      {
+        "count": 6,
+        "width": 1080,
+        "height": 1920,
+        "bytes": 649728
+      }
+    ],
+    "sessions": [
+      "mw3oyc1j-8if76ijo",
+      "mw3oyjus-rvec3iff",
+      "mw3oysdq-ofrm1mq6",
+      "mw3oz8oc-gw17d2tn"
+    ],
+    "stage": "fill-6",
+    "originalDraftRestored": true
+  }
+}

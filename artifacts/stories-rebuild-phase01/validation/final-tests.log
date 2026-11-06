@@ -1,0 +1,2139 @@
+TAP version 13
+# Subtest: default controller cannot write drafts, export or publish
+ok 1 - default controller cannot write drafts, export or publish
+  ---
+  duration_ms: 19.953333
+  ...
+# Subtest: controller deduplicates rapid export taps, aborts on background, ignores late results
+ok 2 - controller deduplicates rapid export taps, aborts on background, ignores late results
+  ---
+  duration_ms: 68.408375
+  ...
+# Subtest: partial export retains verified successes and retries only failed documents
+ok 3 - partial export retains verified successes and retries only failed documents
+  ---
+  duration_ms: 87.385916
+  ...
+# Subtest: draft port is single-flight and cancellation blocks late completion
+ok 4 - draft port is single-flight and cancellation blocks late completion
+  ---
+  duration_ms: 53.857709
+  ...
+# Subtest: flag is opt-in and development-only; old media and drafts always retain legacy
+ok 5 - flag is opt-in and development-only; old media and drafts always retain legacy
+  ---
+  duration_ms: 3.287291
+  ...
+# Subtest: actual route adapters select legacy by default and opt-in shell without redirects
+ok 6 - actual route adapters select legacy by default and opt-in shell without redirects
+  ---
+  duration_ms: 64.915708
+  ...
+# Subtest: publishing boundary uses only the five protocol paths with encoded keys
+ok 7 - publishing boundary uses only the five protocol paths with encoded keys
+  ---
+  duration_ms: 2.135166
+  ...
+# Subtest: old camera route is gated without mounting its legacy camera; normal post selection keeps its branch
+ok 8 - old camera route is gated without mounting its legacy camera; normal post selection keeps its branch
+  ---
+  duration_ms: 252.104458
+  ...
+# Subtest: camera/gallery shell, hardware back and repeated close exit once; background blocks input
+ok 9 - camera/gallery shell, hardware back and repeated close exit once; background blocks input
+  ---
+  duration_ms: 196.599667
+  ...
+# Subtest: 9:16 stage stays inside safe area on compact, large, landscape and tablet windows
+ok 10 - 9:16 stage stays inside safe area on compact, large, landscape and tablet windows
+  ---
+  duration_ms: 409.127958
+  ...
+# Subtest: photo and video share normalized scene geometry and roundtrip without migration
+ok 11 - photo and video share normalized scene geometry and roundtrip without migration
+  ---
+  duration_ms: 80.857292
+  ...
+# Subtest: unknown versions, nonfinite geometry, invalid time and duplicate elements fail closed
+ok 12 - unknown versions, nonfinite geometry, invalid time and duplicate elements fail closed
+  ---
+  duration_ms: 25.545958
+  ...
+# Subtest: gallery/capture preview, editor, back, cancel and confirmation are explicit
+ok 13 - gallery/capture preview, editor, back, cancel and confirmation are explicit
+  ---
+  duration_ms: 90.506292
+  ...
+# Subtest: permission denial and missing media preserve documents; invalid transitions do nothing
+ok 14 - permission denial and missing media preserve documents; invalid transitions do nothing
+  ---
+  duration_ms: 33.189708
+  ...
+# Subtest: busy requests are idempotent, background invalidates jobs and late results are rejected
+ok 15 - busy requests are idempotent, background invalidates jobs and late results are rejected
+  ---
+  duration_ms: 22.534167
+  ...
+# Subtest: partial, stale, duplicate and malformed exports cannot enter publish
+ok 16 - partial, stale, duplicate and malformed exports cannot enter publish
+  ---
+  duration_ms: 147.396792
+  ...
+# Subtest: draft completion is correlated, and edits require a newer valid revision
+ok 17 - draft completion is correlated, and edits require a newer valid revision
+  ---
+  duration_ms: 18.168667
+  ...
+# Subtest: compatibility only inspects old formats and never mutates them
+ok 18 - compatibility only inspects old formats and never mutates them
+  ---
+  duration_ms: 2.752458
+  ...
+# Subtest: new module has no legacy/native/API/storage imports; core has only local imports
+ok 19 - new module has no legacy/native/API/storage imports; core has only local imports
+  ---
+  duration_ms: 2.074667
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# Subtest: reference header geometry wins over old screen styling
+ok 20 - reference header geometry wins over old screen styling
+  ---
+  duration_ms: 235.693042
+  ...
+# Subtest: back control retains its handler and standard shape
+ok 21 - back control retains its handler and standard shape
+  ---
+  duration_ms: 104.14225
+  ...
+# Subtest: busy actions disable back without removing the title or action area
+ok 22 - busy actions disable back without removing the title or action area
+  ---
+  duration_ms: 38.439584
+  ...
+# Subtest: profile keeps its custom header geometry and safe top remains separate
+ok 23 - profile keeps its custom header geometry and safe top remains separate
+  ---
+  duration_ms: 13.813333
+  ...
+# Subtest: tab root header has a title without a fake back control
+ok 24 - tab root header has a title without a fake back control
+  ---
+  duration_ms: 41.38825
+  ...
+# (node:8600) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/feedHeaderScroll.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: scrolling down hides the header and the first upward gesture restores it mid-feed
+ok 25 - scrolling down hides the header and the first upward gesture restores it mid-feed
+  ---
+  duration_ms: 1.319583
+  ...
+# Subtest: small scroll events accumulate, jitter does not toggle the header
+ok 26 - small scroll events accumulate, jitter does not toggle the header
+  ---
+  duration_ms: 0.314583
+  ...
+# Subtest: top refresh and short feeds always show the header; bottom bounce does not reveal it
+ok 27 - top refresh and short feeds always show the header; bottom bounce does not reveal it
+  ---
+  duration_ms: 0.17625
+  ...
+# (node:8601) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/theme/feed.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: all target viewport widths fit the feed and retain a readable capped column
+ok 28 - all target viewport widths fit the feed and retain a readable capped column
+  ---
+  duration_ms: 0.614291
+  ...
+# Subtest: portrait and panoramic images preserve original ratios with a fallback for missing dimensions
+ok 29 - portrait and panoramic images preserve original ratios with a fallback for missing dimensions
+  ---
+  duration_ms: 0.090166
+  ...
+# Subtest: poetry preserves internal whitespace, indentation and multiple stanza gaps
+ok 30 - poetry preserves internal whitespace, indentation and multiple stanza gaps
+  ---
+  duration_ms: 1.045292
+  ...
+# Subtest: thought quotes are presentation only and do not double-wrap existing quotes
+ok 31 - thought quotes are presentation only and do not double-wrap existing quotes
+  ---
+  duration_ms: 0.577792
+  ...
+# Subtest: book metadata keeps fractional rating, spoilers, quote mode, status and summary
+ok 32 - book metadata keeps fractional rating, spoilers, quote mode, status and summary
+  ---
+  duration_ms: 0.381542
+  ...
+# Subtest: legacy categories and empty data remain supported
+ok 33 - legacy categories and empty data remain supported
+  ---
+  duration_ms: 0.731958
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# "textShadow*" style props are deprecated. Use "textShadow".
+# Image: style.tintColor is deprecated. Please use props.tintColor.
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: all content variants render through the shared shell without native runtime errors
+ok 34 - all content variants render through the shared shell without native runtime errors
+  ---
+  duration_ms: 1446.480167
+  ...
+# Subtest: legacy media covers keep book metadata and spoilers, including like/comment actions
+ok 35 - legacy media covers keep book metadata and spoilers, including like/comment actions
+  ---
+  duration_ms: 519.487042
+  ...
+# Subtest: anonymous author and hidden counters do not leak identity or unavailable actions
+ok 36 - anonymous author and hidden counters do not leak identity or unavailable actions
+  ---
+  duration_ms: 637.987
+  ...
+# Subtest: action presses stop parent navigation and dispatch exact post id once
+ok 37 - action presses stop parent navigation and dispatch exact post id once
+  ---
+  duration_ms: 98.055167
+  ...
+# Subtest: dark preference applies shared semantic colors with readable text contrast
+ok 38 - dark preference applies shared semantic colors with readable text contrast
+  ---
+  duration_ms: 9.842875
+  ...
+# Subtest: anonymous poetry does not expose the profile name in the fallback author
+ok 39 - anonymous poetry does not expose the profile name in the fallback author
+  ---
+  duration_ms: 406.552708
+  ...
+# Subtest: image and video taps open media without triggering post navigation
+ok 40 - image and video taps open media without triggering post navigation
+  ---
+  duration_ms: 448.530041
+  ...
+# Subtest: full-screen media fills its page with the installed native StyleSheet API
+ok 41 - full-screen media fills its page with the installed native StyleSheet API
+  ---
+  duration_ms: 157.782666
+  ...
+# Subtest: single images and galleries use half-screen width and preserve their own proportions
+ok 42 - single images and galleries use half-screen width and preserve their own proportions
+  ---
+  duration_ms: 2455.0175
+  ...
+# Subtest: video first render uses metadata or cached dimensions without a guessed frame
+ok 43 - video first render uses metadata or cached dimensions without a guessed frame
+  ---
+  duration_ms: 11.795333
+  ...
+# Subtest: shared post cards retain half-screen video sizing in lists and detail for both video URL fields
+ok 44 - shared post cards retain half-screen video sizing in lists and detail for both video URL fields
+  ---
+  duration_ms: 699.697542
+  ...
+# Subtest: decoded video dimensions override square post metadata and determine frame height
+ok 45 - decoded video dimensions override square post metadata and determine frame height
+  ---
+  duration_ms: 9.1475
+  ...
+# "shadow*" style props are deprecated. Use "boxShadow".
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: deleted-post feedback renders as a compact dismissible notice with no confirmation buttons
+ok 46 - deleted-post feedback renders as a compact dismissible notice with no confirmation buttons
+  ---
+  duration_ms: 347.501916
+  ...
+# Subtest: confirmation renders inside its existing modal, puts cancel last, and only the destructive button deletes
+ok 47 - confirmation renders inside its existing modal, puts cancel last, and only the destructive button deletes
+  ---
+  duration_ms: 39.9305
+  ...
+# Subtest: short messages are non-blocking, while long messages and callback acknowledgements remain sheets
+ok 48 - short messages are non-blocking, while long messages and callback acknowledgements remain sheets
+  ---
+  duration_ms: 1.066292
+  ...
+# Subtest: backdrop never confirms deletion and cancellation runs exactly once
+ok 49 - backdrop never confirms deletion and cancellation runs exactly once
+  ---
+  duration_ms: 0.309875
+  ...
+# Subtest: noncancelable actions and acknowledgement-only callbacks wait for an explicit button
+ok 50 - noncancelable actions and acknowledgement-only callbacks wait for an explicit button
+  ---
+  duration_ms: 0.408875
+  ...
+# Subtest: a confirmation completes before its callback result notification is presented
+ok 51 - a confirmation completes before its callback result notification is presented
+  ---
+  duration_ms: 0.248375
+  ...
+# Subtest: nested modal hosts take priority and closing them restores the same notification to its parent
+ok 52 - nested modal hosts take priority and closing them restores the same notification to its parent
+  ---
+  duration_ms: 0.211875
+  ...
+# Subtest: queued declarative alerts can be withdrawn on unmount without running stale callbacks
+ok 53 - queued declarative alerts can be withdrawn on unmount without running stale callbacks
+  ---
+  duration_ms: 0.175292
+  ...
+# Subtest: a failing action releases the queue and surfaces an error instead of leaving an open modal
+ok 54 - a failing action releases the queue and surfaces an error instead of leaving an open modal
+  ---
+  duration_ms: 0.137875
+  ...
+# (node:8605) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/floatingButtonDrag.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: initial position remains the existing right/bottom anchor
+ok 55 - initial position remains the existing right/bottom anchor
+  ---
+  duration_ms: 1.546209
+  ...
+# Subtest: dragging cannot escape safe edges or cover the bottom navigation
+ok 56 - dragging cannot escape safe edges or cover the bottom navigation
+  ---
+  duration_ms: 0.270709
+  ...
+# Subtest: placement survives resizing and collapsed bounds stay finite
+ok 57 - placement survives resizing and collapsed bounds stay finite
+  ---
+  duration_ms: 0.251459
+  ...
+# (node:8606) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/floatingNavigationLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: standalone pages do not reserve a nonexistent tab bar
+ok 58 - standalone pages do not reserve a nonexistent tab bar
+  ---
+  duration_ms: 0.723041
+  ...
+# Subtest: create button clears the real bar on iOS and Android across screen widths
+ok 59 - create button clears the real bar on iOS and Android across screen widths
+  ---
+  duration_ms: 0.420958
+  ...
+# Subtest: modal back and forward preserve the source router entry and restore selection
+ok 60 - modal back and forward preserve the source router entry and restore selection
+  ---
+  duration_ms: 2.324542
+  ...
+# Subtest: unrelated navigation and other cards do not consume browser history
+ok 61 - unrelated navigation and other cards do not consume browser history
+  ---
+  duration_ms: 0.638833
+  ...
+# Subtest: failed pinch recognition cannot undo double-tap zoom
+ok 62 - failed pinch recognition cannot undo double-tap zoom
+  ---
+  duration_ms: 230.378541
+  ...
+# Subtest: pinch keeps paging locked while enlarged and releases it at original size
+ok 63 - pinch keeps paging locked while enlarged and releases it at original size
+  ---
+  duration_ms: 48.599125
+  ...
+# (node:8609) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/mediaZoom.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: portrait and landscape media fit without stretching
+ok 64 - portrait and landscape media fit without stretching
+  ---
+  duration_ms: 0.750208
+  ...
+# Subtest: zoom is limited to original size through six times
+ok 65 - zoom is limited to original size through six times
+  ---
+  duration_ms: 0.068
+  ...
+# Subtest: letterboxed media cannot be dragged into empty space
+ok 66 - letterboxed media cannot be dragged into empty space
+  ---
+  duration_ms: 0.060792
+  ...
+# (node:8611) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/notificationActor.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: follow notifications resolve the sender, not the notification recipient
+ok 67 - follow notifications resolve the sender, not the notification recipient
+  ---
+  duration_ms: 1.133083
+  ...
+# Subtest: nested senders and empty legacy avatar fields fall back correctly
+ok 68 - nested senders and empty legacy avatar fields fall back correctly
+  ---
+  duration_ms: 0.564417
+  ...
+# (node:8612) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/postActionLock.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: feed and viewer taps for the same action share one request and unlock after failures
+ok 69 - feed and viewer taps for the same action share one request and unlock after failures
+  ---
+  duration_ms: 1.551958
+  ...
+# (node:8613) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/postMediaFeed.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: media viewer follows source order, includes galleries and skips audio and empty posts
+ok 70 - media viewer follows source order, includes galleries and skips audio and empty posts
+  ---
+  duration_ms: 1.452917
+  ...
+# Subtest: opens exactly the tapped gallery image or video without jumping to first media
+ok 71 - opens exactly the tapped gallery image or video without jumping to first media
+  ---
+  duration_ms: 0.642458
+  ...
+# Subtest: source-only access, duplicate reposts and malformed media are handled safely
+ok 72 - source-only access, duplicate reposts and malformed media are handled safely
+  ---
+  duration_ms: 3.556083
+  ...
+# Subtest: vertical page snapping stays bounded across screen sizes and overscroll
+ok 73 - vertical page snapping stays bounded across screen sizes and overscroll
+  ---
+  duration_ms: 0.255875
+  ...
+# Subtest: opening and layout transitions keep the tapped video selected until a new page is visible
+ok 74 - opening and layout transitions keep the tapped video selected until a new page is visible
+  ---
+  duration_ms: 0.381167
+  ...
+# Subtest: photos and videos share one queue regardless of the tapped media type
+ok 75 - photos and videos share one queue regardless of the tapped media type
+  ---
+  duration_ms: 0.230041
+  ...
+# Subtest: both image response fields are read without repeating the same media
+ok 76 - both image response fields are read without repeating the same media
+  ---
+  duration_ms: 0.059833
+  ...
+# Subtest: portrait video can fill the screen while landscape and square video remain uncropped
+ok 77 - portrait video can fill the screen while landscape and square video remain uncropped
+  ---
+  duration_ms: 0.075375
+  ...
+# Subtest: swiping forward from a video includes earlier photos and appended media
+ok 78 - swiping forward from a video includes earlier photos and appended media
+  ---
+  duration_ms: 0.209
+  ...
+# (node:8614) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/postNotification.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: comment and reply notifications open the post and exact comment
+ok 79 - comment and reply notifications open the post and exact comment
+  ---
+  duration_ms: 1.577584
+  ...
+# Subtest: old comment notifications still open comments, likes only open the post
+ok 80 - old comment notifications still open comments, likes only open the post
+  ---
+  duration_ms: 0.146416
+  ...
+# Subtest: detail accepts direct and wrapped posts but rejects empty or unrelated responses
+ok 81 - detail accepts direct and wrapped posts but rejects empty or unrelated responses
+  ---
+  duration_ms: 0.1915
+  ...
+# Subtest: locates comments outside the initial render window and expands the correct reply thread
+ok 82 - locates comments outside the initial render window and expands the correct reply thread
+  ---
+  duration_ms: 0.335125
+  ...
+# Subtest: restore identifies the signed-in user even before bootstrap runs
+ok 83 - restore identifies the signed-in user even before bootstrap runs
+  ---
+  duration_ms: 208.799917
+  ...
+# Subtest: account switch logs into the new account before restoring
+ok 84 - account switch logs into the new account before restoring
+  ---
+  duration_ms: 79.081667
+  ...
+# Subtest: fresh membership check invalidates stale SDK data
+ok 85 - fresh membership check invalidates stale SDK data
+  ---
+  duration_ms: 33.319334
+  ...
+# Subtest: successful verification replaces stale profile and stored user flags
+ok 86 - successful verification replaces stale profile and stored user flags
+  ---
+  duration_ms: 33.692
+  ...
+# Subtest: server errors are surfaced and do not mark the local profile premium
+ok 87 - server errors are surfaced and do not mark the local profile premium
+  ---
+  duration_ms: 27.424208
+  ...
+# Subtest: expired memberships are not restored as active
+ok 88 - expired memberships are not restored as active
+  ---
+  duration_ms: 39.692917
+  ...
+# Subtest: monthly selection cannot silently purchase the only annual package
+ok 89 - monthly selection cannot silently purchase the only annual package
+  ---
+  duration_ms: 42.298709
+  ...
+# Subtest: concurrent SDK entry points configure the customer once
+ok 90 - concurrent SDK entry points configure the customer once
+  ---
+  duration_ms: 10.920166
+  ...
+# Subtest: premium screens render active membership without selling another plan
+ok 91 - premium screens render active membership without selling another plan
+  ---
+  duration_ms: 404.478459
+  ...
+# Subtest: Android restore accepts the fresh active purchase and platform token field
+ok 92 - Android restore accepts the fresh active purchase and platform token field
+  ---
+  duration_ms: 17.322417
+  ...
+# props.pointerEvents is deprecated. Use style.pointerEvents
+# Subtest: a quote of a quote shows both authors and routes parent/source independently
+ok 93 - a quote of a quote shows both authors and routes parent/source independently
+  ---
+  duration_ms: 427.884542
+  ...
+# Subtest: long chains stay flat and link to the next quote instead of rendering recursively
+ok 94 - long chains stay flat and link to the next quote instead of rendering recursively
+  ---
+  duration_ms: 150.292834
+  ...
+# Subtest: unavailable inner source preserves the parent but exposes no source action
+ok 95 - unavailable inner source preserves the parent but exposes no source action
+  ---
+  duration_ms: 297.022875
+  ...
+# Subtest: encoded layout metadata is never printed in parent or source captions
+ok 96 - encoded layout metadata is never printed in parent or source captions
+  ---
+  duration_ms: 86.233042
+  ...
+# Subtest: old preview loads only its direct parent detail and supports response envelopes
+ok 97 - old preview loads only its direct parent detail and supports response envelopes
+  ---
+  duration_ms: 197.914458
+  ...
+# Subtest: legacy detail cannot reveal private, anonymous, blocked or deleted sources
+ok 98 - legacy detail cannot reveal private, anonymous, blocked or deleted sources
+  ---
+  duration_ms: 186.371208
+  ...
+# Subtest: unrelated responses and network failures stay retryable, not fabricated missing sources
+ok 99 - unrelated responses and network failures stay retryable, not fabricated missing sources
+  ---
+  duration_ms: 56.983125
+  ...
+# Subtest: live discovery renders status and preserves join actions
+not ok 100 - live discovery renders status and preserves join actions
+  ---
+  duration_ms: 4.915792
+  location: '/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:51:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '../src/lib/feedback/store'
+    Require stack:
+    - /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)
+    Module._load (node:internal/modules/cjs/loader:1038:27)
+    Module.require (node:internal/modules/cjs/loader:1289:19)
+    require (node:internal/modules/helpers:182:18)
+    /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:114
+    evalmachine.<anonymous>:18:14
+    load (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:75)
+    render (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:46:17)
+    TestContext.<anonymous> (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:52:15)
+    Test.runInAsyncScope (node:async_hooks:206:9)
+    Test.run (node:internal/test_runner/test:796:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:526:18)
+    node:internal/test_runner/harness:255:12
+    node:internal/process/task_queues:140:7
+    AsyncResource.runInAsyncScope (node:async_hooks:206:9)
+    AsyncResource.runMicrotask (node:internal/process/task_queues:137:8)
+  ...
+# Subtest: without live rooms, nearest scheduled room is still directly visible
+not ok 101 - without live rooms, nearest scheduled room is still directly visible
+  ---
+  duration_ms: 0.434791
+  location: '/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:58:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '../src/lib/feedback/store'
+    Require stack:
+    - /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)
+    Module._load (node:internal/modules/cjs/loader:1038:27)
+    Module.require (node:internal/modules/cjs/loader:1289:19)
+    require (node:internal/modules/helpers:182:18)
+    /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:114
+    evalmachine.<anonymous>:18:14
+    load (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:75)
+    render (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:46:17)
+    TestContext.<anonymous> (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:59:15)
+    Test.runInAsyncScope (node:async_hooks:206:9)
+    Test.run (node:internal/test_runner/test:796:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:526:18)
+    Test.postRun (node:internal/test_runner/test:889:19)
+    Test.run (node:internal/test_runner/test:835:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+# Subtest: failed and loading requests are not described as no live rooms
+not ok 102 - failed and loading requests are not described as no live rooms
+  ---
+  duration_ms: 0.349209
+  location: '/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:64:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '../src/lib/feedback/store'
+    Require stack:
+    - /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)
+    Module._load (node:internal/modules/cjs/loader:1038:27)
+    Module.require (node:internal/modules/cjs/loader:1289:19)
+    require (node:internal/modules/helpers:182:18)
+    /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:114
+    evalmachine.<anonymous>:18:14
+    load (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:75)
+    render (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:46:17)
+    TestContext.<anonymous> (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:65:13)
+    Test.runInAsyncScope (node:async_hooks:206:9)
+    Test.run (node:internal/test_runner/test:796:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:526:18)
+    Test.postRun (node:internal/test_runner/test:889:19)
+    Test.run (node:internal/test_runner/test:835:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+# Subtest: both room sections remain visible without tabs and search handles no matches
+not ok 103 - both room sections remain visible without tabs and search handles no matches
+  ---
+  duration_ms: 0.170792
+  location: '/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:70:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '../src/lib/feedback/store'
+    Require stack:
+    - /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)
+    Module._load (node:internal/modules/cjs/loader:1038:27)
+    Module.require (node:internal/modules/cjs/loader:1289:19)
+    require (node:internal/modules/helpers:182:18)
+    /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:114
+    evalmachine.<anonymous>:18:14
+    load (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:75)
+    render (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:46:17)
+    TestContext.<anonymous> (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:71:15)
+    Test.runInAsyncScope (node:async_hooks:206:9)
+    Test.run (node:internal/test_runner/test:796:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:526:18)
+    Test.postRun (node:internal/test_runner/test:889:19)
+    Test.run (node:internal/test_runner/test:835:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+# Subtest: initial list is bounded with a visible expansion action
+not ok 104 - initial list is bounded with a visible expansion action
+  ---
+  duration_ms: 0.162042
+  location: '/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:77:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '../src/lib/feedback/store'
+    Require stack:
+    - /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)
+    Module._load (node:internal/modules/cjs/loader:1038:27)
+    Module.require (node:internal/modules/cjs/loader:1289:19)
+    require (node:internal/modules/helpers:182:18)
+    /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:114
+    evalmachine.<anonymous>:18:14
+    load (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:75)
+    render (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:46:17)
+    TestContext.<anonymous> (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:79:15)
+    Test.runInAsyncScope (node:async_hooks:206:9)
+    Test.run (node:internal/test_runner/test:796:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:526:18)
+    Test.postRun (node:internal/test_runner/test:889:19)
+    Test.run (node:internal/test_runner/test:835:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+# Subtest: room detail sheet retains reservation states and expandable description
+not ok 105 - room detail sheet retains reservation states and expandable description
+  ---
+  duration_ms: 0.149875
+  location: '/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:85:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '../src/lib/feedback/store'
+    Require stack:
+    - /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)
+    Module._load (node:internal/modules/cjs/loader:1038:27)
+    Module.require (node:internal/modules/cjs/loader:1289:19)
+    require (node:internal/modules/helpers:182:18)
+    /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:114
+    evalmachine.<anonymous>:18:14
+    load (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:12:75)
+    render (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:46:17)
+    TestContext.<anonymous> (/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/room-discovery-render.test.cjs:87:20)
+    Test.runInAsyncScope (node:async_hooks:206:9)
+    Test.run (node:internal/test_runner/test:796:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:526:18)
+    Test.postRun (node:internal/test_runner/test:889:19)
+    Test.run (node:internal/test_runner/test:835:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+# (node:8619) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/roomDiscovery.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: upcoming discovery orders nearest future first and retains waiting sessions
+ok 106 - upcoming discovery orders nearest future first and retains waiting sessions
+  ---
+  duration_ms: 1.573875
+  ...
+# Subtest: search matches Turkish titles, host names and topics without accent sensitivity
+ok 107 - search matches Turkish titles, host names and topics without accent sensitivity
+  ---
+  duration_ms: 0.543125
+  ...
+# Subtest: empty discovery results and undated schedules remain safe
+ok 108 - empty discovery results and undated schedules remain safe
+  ---
+  duration_ms: 0.161541
+  ...
+# Subtest: only explicitly marked, unexpired demo rooms may be shown without participants
+ok 109 - only explicitly marked, unexpired demo rooms may be shown without participants
+  ---
+  duration_ms: 0.143625
+  ...
+# Subtest: real screen mounts a full-bleed native camera, keeps safe-area controls, and flips both lenses
+ok 110 - real screen mounts a full-bleed native camera, keeps safe-area controls, and flips both lenses
+  ---
+  duration_ms: 903.080166
+  ...
+# Subtest: photo tap previews the actual captured URI, removes the camera, and confirms into the existing callback
+ok 111 - photo tap previews the actual captured URI, removes the camera, and confirms into the existing callback
+  ---
+  duration_ms: 369.4645
+  ...
+# Subtest: hold recording keeps the same native session until stop and provides a video review with real metadata
+ok 112 - hold recording keeps the same native session until stop and provides a video review with real metadata
+  ---
+  duration_ms: 384.80125
+  ...
+# Subtest: gallery shortcut invokes the custom gallery callback and leaves no active camera
+ok 113 - gallery shortcut invokes the custom gallery callback and leaves no active camera
+  ---
+  duration_ms: 269.000541
+  ...
+# Subtest: permanently denied camera permission shows Settings and still permits custom gallery access
+ok 114 - permanently denied camera permission shows Settings and still permits custom gallery access
+  ---
+  duration_ms: 276.460625
+  ...
+# Subtest: focus loss and backgrounding unmount the camera and cancel recordings without editor delivery
+ok 115 - focus loss and backgrounding unmount the camera and cancel recordings without editor delivery
+  ---
+  duration_ms: 216.597125
+  ...
+# Subtest: effect replay preserves the live controller while real unmount releases it
+ok 116 - effect replay preserves the live controller while real unmount releases it
+  ---
+  duration_ms: 191.890083
+  ...
+# Subtest: releasing before a microphone lookup resolves never opens a late permission prompt
+ok 117 - releasing before a microphone lookup resolves never opens a late permission prompt
+  ---
+  duration_ms: 233.213042
+  ...
+# Subtest: mount failure exposes retry and keeps a route to the custom media picker
+ok 118 - mount failure exposes retry and keeps a route to the custom media picker
+  ---
+  duration_ms: 277.732166
+  ...
+# Subtest: photo and video reviews have a full-screen parent using the installed native StyleSheet API
+ok 119 - photo and video reviews have a full-screen parent using the installed native StyleSheet API
+  ---
+  duration_ms: 427.720042
+  ...
+# Subtest: camera chrome fits compact, notched, home-button and tall phones while preview stays edge to edge
+ok 120 - camera chrome fits compact, notched, home-button and tall phones while preview stays edge to edge
+  ---
+  duration_ms: 1011.453375
+  ...
+# Subtest: pinch controls zoom and compact options retain timer; flip resets the original controller
+ok 121 - pinch controls zoom and compact options retain timer; flip resets the original controller
+  ---
+  duration_ms: 199.094333
+  ...
+# Subtest: white video shutter starts and stops once and native torch remains live while recording
+ok 122 - white video shutter starts and stops once and native torch remains live while recording
+  ---
+  duration_ms: 138.294583
+  ...
+# Subtest: capture animations use Reanimated and rapid taps cannot create overlapping photos
+ok 123 - capture animations use Reanimated and rapid taps cannot create overlapping photos
+  ---
+  duration_ms: 126.6385
+  ...
+# Subtest: gallery button displays the provided library thumbnail without requesting library access
+ok 124 - gallery button displays the provided library thumbnail without requesting library access
+  ---
+  duration_ms: 105.033625
+  ...
+# Subtest: denied microphone keeps photo capture and a working settings route
+ok 125 - denied microphone keeps photo capture and a working settings route
+  ---
+  duration_ms: 139.436416
+  ...
+# Subtest: starting camera has close on the left, flash and lens on the right, and no opaque startup mask
+ok 126 - starting camera has close on the left, flash and lens on the right, and no opaque startup mask
+  ---
+  duration_ms: 140.553083
+  ...
+# Subtest: rapid gallery and close taps deliver only one navigation callback and release the camera
+ok 127 - rapid gallery and close taps deliver only one navigation callback and release the camera
+  ---
+  duration_ms: 124.069334
+  ...
+# Subtest: mode gestures swipe between photo and video and reject another switch during camera preparation
+ok 128 - mode gestures swipe between photo and video and reject another switch during camera preparation
+  ---
+  duration_ms: 124.138083
+  ...
+# Subtest: pinch finalizes the requested zoom, exposes reset, and preserves the live camera generation
+ok 129 - pinch finalizes the requested zoom, exposes reset, and preserves the live camera generation
+  ---
+  duration_ms: 158.204958
+  ...
+# Subtest: dragging a hold off the shutter and back cannot become a photo while microphone permission is pending
+ok 130 - dragging a hold off the shutter and back cannot become a photo while microphone permission is pending
+  ---
+  duration_ms: 115.717708
+  ...
+# Subtest: a cancelled shutter touch is ignored and the next real tap still takes exactly one photo
+ok 131 - a cancelled shutter touch is ignored and the next real tap still takes exactly one photo
+  ---
+  duration_ms: 88.514791
+  ...
+# Subtest: camera geometry and readiness callbacks stay stable when opening and closing compact UI tools
+ok 132 - camera geometry and readiness callbacks stay stable when opening and closing compact UI tools
+  ---
+  duration_ms: 87.328958
+  ...
+# Subtest: gallery chrome fades through Reanimated and rapid navigation still dispatches only one existing callback
+ok 133 - gallery chrome fades through Reanimated and rapid navigation still dispatches only one existing callback
+  ---
+  duration_ms: 123.426125
+  ...
+# Subtest: only a ready camera can capture; a photo preserves the native URI and dimensions
+ok 134 - only a ready camera can capture; a photo preserves the native URI and dimensions
+  ---
+  duration_ms: 6.953541
+  ...
+# Subtest: hold switches to prepared video capture, release stops once, and never falls through to a photo
+ok 135 - hold switches to prepared video capture, release stops once, and never falls through to a photo
+  ---
+  duration_ms: 1.372125
+  ...
+# Subtest: release while microphone permission is pending cancels the intent without starting a late recording
+ok 136 - release while microphone permission is pending cancels the intent without starting a late recording
+  ---
+  duration_ms: 0.922125
+  ...
+# Subtest: release during video camera startup rejects stale readiness and restores photo mode
+ok 137 - release during video camera startup rejects stale readiness and restores photo mode
+  ---
+  duration_ms: 1.682041
+  ...
+# Subtest: microphone denial leaves photo capture available with an explanatory error
+ok 138 - microphone denial leaves photo capture available with an explanatory error
+  ---
+  duration_ms: 1.356416
+  ...
+# Subtest: video mode supports accessible tap to start and tap to stop
+ok 139 - video mode supports accessible tap to start and tap to stop
+  ---
+  duration_ms: 1.018459
+  ...
+# Subtest: the 60 second limit uses native maxDuration and an independent deadline, and all timers end
+ok 140 - the 60 second limit uses native maxDuration and an independent deadline, and all timers end
+  ---
+  duration_ms: 1.543458
+  ...
+# Subtest: lens and mode remain fixed during recording while rear torch and zoom can change
+ok 141 - lens and mode remain fixed during recording while rear torch and zoom can change
+  ---
+  duration_ms: 0.876625
+  ...
+# Subtest: front/back switching resets flash and zoom, front flash is disabled, rear flash cycles
+ok 142 - front/back switching resets flash and zoom, front flash is disabled, rear flash cycles
+  ---
+  duration_ms: 0.346291
+  ...
+# Subtest: backgrounding stops and discards the active recording; late callbacks cannot publish it
+ok 143 - backgrounding stops and discards the active recording; late callbacks cannot publish it
+  ---
+  duration_ms: 1.061416
+  ...
+# Subtest: unmount during a photo removes its late cache result without delivering it
+ok 144 - unmount during a photo removes its late cache result without delivering it
+  ---
+  duration_ms: 0.326542
+  ...
+# Subtest: retake cleans only camera-owned cache; confirm transfers ownership exactly once
+ok 145 - retake cleans only camera-owned cache; confirm transfers ownership exactly once
+  ---
+  duration_ms: 3.075292
+  ...
+# Subtest: a failed handoff keeps the capture for retry rather than deleting it
+ok 146 - a failed handoff keeps the capture for retry rather than deleting it
+  ---
+  duration_ms: 1.456916
+  ...
+# Subtest: mount errors reject old callbacks, expose retry, and stop the native recorder safely
+ok 147 - mount errors reject old callbacks, expose retry, and stop the native recorder safely
+  ---
+  duration_ms: 1.62075
+  ...
+# Subtest: countdown captures after the configured delay and cancels on leaving
+ok 148 - countdown captures after the configured delay and cancels on leaving
+  ---
+  duration_ms: 0.688041
+  ...
+# Subtest: video metadata retains the real URI and does not repeatedly notify for identical values
+ok 149 - video metadata retains the real URI and does not repeatedly notify for identical values
+  ---
+  duration_ms: 0.717584
+  ...
+# Subtest: photo auto flash becomes off when entering video so torch feedback stays accurate
+ok 150 - photo auto flash becomes off when entering video so torch feedback stays accurate
+  ---
+  duration_ms: 0.435708
+  ...
+# (node:8622) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/camera/cameraUi.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 9:16 camera scene remains fully visible on compact, tall, notched and landscape viewports
+ok 151 - 9:16 camera scene remains fully visible on compact, tall, notched and landscape viewports
+  ---
+  duration_ms: 0.694833
+  ...
+# Subtest: pinch zoom preserves its initial level, handles invalid scale, and clamps to the existing native range
+ok 152 - pinch zoom preserves its initial level, handles invalid scale, and clamps to the existing native range
+  ---
+  duration_ms: 0.088541
+  ...
+# Subtest: mode swipe ignores accidental drift and switches only between the implemented photo/video modes
+ok 153 - mode swipe ignores accidental drift and switches only between the implemented photo/video modes
+  ---
+  duration_ms: 0.081333
+  ...
+# Subtest: fresh Story creation opens the existing camera; gallery shortcut fades in the retained gallery
+ok 154 - fresh Story creation opens the existing camera; gallery shortcut fades in the retained gallery
+  ---
+  duration_ms: 708.321708
+  ...
+# Subtest: camera close and hardware back exit once; root entry uses a safe fallback route
+ok 155 - camera close and hardware back exit once; root entry uses a safe fallback route
+  ---
+  duration_ms: 458.912167
+  ...
+# Subtest: existing capture and gallery callbacks still enter the editor and preserve a draft on return
+ok 156 - existing capture and gallery callbacks still enter the editor and preserve a draft on return
+  ---
+  duration_ms: 296.907875
+  ...
+# Subtest: opening an existing draft bypasses fresh camera startup
+ok 157 - opening an existing draft bypasses fresh camera startup
+  ---
+  duration_ms: 214.793791
+  ...
+# Subtest: camera entry does not request photo access or query a cover when gallery access is denied
+ok 158 - camera entry does not request photo access or query a cover when gallery access is denied
+  ---
+  duration_ms: 161.917709
+  ...
+# Subtest: thumbnail refresh after foreground clears media when access has been revoked
+ok 159 - thumbnail refresh after foreground clears media when access has been revoked
+  ---
+  duration_ms: 140.812958
+  ...
+# Subtest: gallery source opens gallery directly without requesting a camera thumbnail
+ok 160 - gallery source opens gallery directly without requesting a camera thumbnail
+  ---
+  duration_ms: 161.337875
+  ...
+# Subtest: confirmed publication shows the success design and back exits without reopening the editor
+ok 161 - confirmed publication shows the success design and back exits without reopening the editor
+  ---
+  duration_ms: 183.262792
+  ...
+# Subtest: partial publication shows recovery design and retries only unconfirmed stories
+ok 162 - partial publication shows recovery design and retries only unconfirmed stories
+  ---
+  duration_ms: 127.839791
+  ...
+# (node:8627) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/storyDeletion.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: deletion matches story IDs without depending on owner field shape
+ok 163 - deletion matches story IDs without depending on owner field shape
+  ---
+  duration_ms: 0.865834
+  ...
+# Subtest: successful deletion updates cache and mounted screens immediately
+ok 164 - successful deletion updates cache and mounted screens immediately
+  ---
+  duration_ms: 0.751708
+  ...
+# Subtest: failed API deletion leaves story cache and UI unchanged
+ok 165 - failed API deletion leaves story cache and UI unchanged
+  ---
+  duration_ms: 0.290041
+  ...
+# Subtest: an older in-flight list response cannot restore the deleted story
+ok 166 - an older in-flight list response cannot restore the deleted story
+  ---
+  duration_ms: 0.595125
+  ...
+# (node:8628) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/export/saveToDevice.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: archive calendar starts Monday and preserves leap days and year boundaries
+ok 167 - archive calendar starts Monday and preserves leap days and year boundaries
+  ---
+  duration_ms: 1.251333
+  ...
+# Subtest: archive day selection isolates real items without changing their order
+ok 168 - archive day selection isolates real items without changing their order
+  ---
+  duration_ms: 0.811333
+  ...
+# Subtest: device save uses rendered artifacts, requests add-only permission, and skips failed exports
+ok 169 - device save uses rendered artifacts, requests add-only permission, and skips failed exports
+  ---
+  duration_ms: 0.4935
+  ...
+# Subtest: denied photo permission never attempts to write to the library
+ok 170 - denied photo permission never attempts to write to the library
+  ---
+  duration_ms: 0.514792
+  ...
+# Subtest: partial device save reports the saved count and leaves remaining exports available
+ok 171 - partial device save reports the saved count and leaves remaining exports available
+  ---
+  duration_ms: 0.311042
+  ...
+# (node:8631) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: undo/redo restores media transforms and layers without mutating earlier snapshots
+ok 172 - undo/redo restores media transforms and layers without mutating earlier snapshots
+  ---
+  duration_ms: 2.968833
+  ...
+# Subtest: video metadata roundtrips without losing typography or rotation; baked images do not duplicate text
+ok 173 - video metadata roundtrips without losing typography or rotation; baked images do not duplicate text
+  ---
+  duration_ms: 0.644875
+  ...
+# Subtest: concurrent draft writes preserve both documents and copy media into permanent app storage
+ok 174 - concurrent draft writes preserve both documents and copy media into permanent app storage
+  ---
+  duration_ms: 1.362833
+  ...
+# Subtest: failed save does not erase existing drafts and removal only touches owned files
+ok 175 - failed save does not erase existing drafts and removal only touches owned files
+  ---
+  duration_ms: 0.61575
+  ...
+# Subtest: corrupt storage fails visibly instead of silently overwriting user drafts
+ok 176 - corrupt storage fails visibly instead of silently overwriting user drafts
+  ---
+  duration_ms: 1.58625
+  ...
+# (node:8634) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/storyLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: safe-area layout 320×568 overlays controls without changing the scene for one and ten items
+ok 177 - safe-area layout 320×568 overlays controls without changing the scene for one and ten items
+  ---
+  duration_ms: 1.930958
+  ...
+# Subtest: safe-area layout 390×844 overlays controls without changing the scene for one and ten items
+ok 178 - safe-area layout 390×844 overlays controls without changing the scene for one and ten items
+  ---
+  duration_ms: 0.252041
+  ...
+# Subtest: safe-area layout 430×932 overlays controls without changing the scene for one and ten items
+ok 179 - safe-area layout 430×932 overlays controls without changing the scene for one and ten items
+  ---
+  duration_ms: 0.657584
+  ...
+# Subtest: safe-area layout 360×800 overlays controls without changing the scene for one and ten items
+ok 180 - safe-area layout 360×800 overlays controls without changing the scene for one and ten items
+  ---
+  duration_ms: 0.117208
+  ...
+# Subtest: safe-area layout 844×390 overlays controls without changing the scene for one and ten items
+ok 181 - safe-area layout 844×390 overlays controls without changing the scene for one and ten items
+  ---
+  duration_ms: 0.24875
+  ...
+# Subtest: drawer geometry and reserved tools do not change canonical coordinates or existing custom canvas aspect
+ok 182 - drawer geometry and reserved tools do not change canonical coordinates or existing custom canvas aspect
+  ---
+  duration_ms: 0.080208
+  ...
+# Subtest: keyboard-sized content still bounds the scene, rail and scrollable drawer
+ok 183 - keyboard-sized content still bounds the scene, rail and scrollable drawer
+  ---
+  duration_ms: 0.068416
+  ...
+# (node:8637) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/storage/createDraftRepository.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: camera and gallery assets use one immutable editor document with real URI, dimensions and duration
+ok 184 - camera and gallery assets use one immutable editor document with real URI, dimensions and duration
+  ---
+  duration_ms: 2.890416
+  ...
+# Subtest: original aspect and 9:16 crop produce proportional geometry without stretching
+ok 185 - original aspect and 9:16 crop produce proportional geometry without stretching
+  ---
+  duration_ms: 0.216542
+  ...
+# Subtest: text styles, transforms and deletion undo atomically without mutating older states
+ok 186 - text styles, transforms and deletion undo atomically without mutating older states
+  ---
+  duration_ms: 0.852417
+  ...
+# Subtest: layer IDs are unique, z order includes media, and visibility is reflected by the scene
+ok 187 - layer IDs are unique, z order includes media, and visibility is reflected by the scene
+  ---
+  duration_ms: 1.134083
+  ...
+# Subtest: history is bounded and no-op transform commits do not duplicate undo entries
+ok 188 - history is bounded and no-op transform commits do not duplicate undo entries
+  ---
+  duration_ms: 1.7065
+  ...
+# Subtest: video trim ranges remain valid and undo restores trim, mute and cover independently
+ok 189 - video trim ranges remain valid and undo restores trim, mute and cover independently
+  ---
+  duration_ms: 0.495083
+  ...
+# Subtest: late gesture, metadata and cover actions are scoped to their originating document
+ok 190 - late gesture, metadata and cover actions are scoped to their originating document
+  ---
+  duration_ms: 0.359167
+  ...
+# Subtest: legacy documents normalize drawing dimensions without changing old source files or stroke width
+ok 191 - legacy documents normalize drawing dimensions without changing old source files or stroke width
+  ---
+  duration_ms: 0.978292
+  ...
+# Subtest: partial erasing splits intersected strokes, preserves unrelated layers, and is undoable
+ok 192 - partial erasing splits intersected strokes, preserves unrelated layers, and is undoable
+  ---
+  duration_ms: 1.609
+  ...
+# Subtest: eraser no-ops keep reference identity and a single-point brush path stays visible
+ok 193 - eraser no-ops keep reference identity and a single-point brush path stays visible
+  ---
+  duration_ms: 0.344
+  ...
+# Subtest: sticker data is serializable, location and mention do not invent backend identities
+ok 194 - sticker data is serializable, location and mention do not invent backend identities
+  ---
+  duration_ms: 20.692333
+  ...
+# Subtest: multiple media retain independent documents and history on switching
+ok 195 - multiple media retain independent documents and history on switching
+  ---
+  duration_ms: 0.393958
+  ...
+# Subtest: the next-stage package is a serializable snapshot independent of subsequent consumer changes
+ok 196 - the next-stage package is a serializable snapshot independent of subsequent consumer changes
+  ---
+  duration_ms: 0.349708
+  ...
+# Subtest: draft persistence takes ownership of generated covers without modifying originals
+ok 197 - draft persistence takes ownership of generated covers without modifying originals
+  ---
+  duration_ms: 1.698959
+  ...
+# Subtest: a missing cover fails draft saving visibly and cannot overwrite an earlier draft
+ok 198 - a missing cover fails draft saving visibly and cannot overwrite an earlier draft
+  ---
+  duration_ms: 1.255541
+  ...
+# Subtest: text composer applies real typography styles only on confirmation and undo restores the previous document
+ok 199 - text composer applies real typography styles only on confirmation and undo restores the previous document
+  ---
+  duration_ms: 991.103708
+  ...
+# Subtest: sticker creation, ordering, visibility and deletion run through the actual editor UI
+ok 200 - sticker creation, ordering, visibility and deletion run through the actual editor UI
+  ---
+  duration_ms: 458.276375
+  ...
+# Subtest: pan, pinch and rotation finalize as one undo entry, including a failed recognizer
+ok 201 - pan, pinch and rotation finalize as one undo entry, including a failed recognizer
+  ---
+  duration_ms: 362.53875
+  ...
+# Subtest: each media keeps its edits and undo history; the sequence remains in selection order
+ok 202 - each media keeps its edits and undo history; the sequence remains in selection order
+  ---
+  duration_ms: 331.824042
+  ...
+# Subtest: video trimming, mute, cover capture and background pause use the actual player integration
+ok 203 - video trimming, mute, cover capture and background pause use the actual player integration
+  ---
+  duration_ms: 415.61325
+  ...
+# Subtest: bounded image decoding, local save and the next-stage composition never rewrite the source
+ok 204 - bounded image decoding, local save and the next-stage composition never rewrite the source
+  ---
+  duration_ms: 285.818709
+  ...
+# Subtest: actual drawing tool batches a stroke, partially erases it, clears, and restores it through undo
+ok 205 - actual drawing tool batches a stroke, partially erases it, clears, and restores it through undo
+  ---
+  duration_ms: 290.354
+  ...
+# Subtest: a cover save finishing after a media switch cannot overwrite the next media
+ok 206 - a cover save finishing after a media switch cannot overwrite the next media
+  ---
+  duration_ms: 264.930792
+  ...
+# Subtest: video clock updates preserve the same gesture configuration and modal boundaries pause playback
+ok 207 - video clock updates preserve the same gesture configuration and modal boundaries pause playback
+  ---
+  duration_ms: 294.090917
+  ...
+# Subtest: the separate photo export scene waits for image, blurred background and layout before capture
+ok 208 - the separate photo export scene waits for image, blurred background and layout before capture
+  ---
+  duration_ms: 226.724084
+  ...
+# Subtest: a hidden media layer does not deadlock the independent photo export
+ok 209 - a hidden media layer does not deadlock the independent photo export
+  ---
+  duration_ms: 220.308208
+  ...
+# Subtest: primary next and top save use the existing export boundary without pretending to publish
+ok 210 - primary next and top save use the existing export boundary without pretending to publish
+  ---
+  duration_ms: 198.034708
+  ...
+# Subtest: caption and gallery remain available in a compact drawer; the single-media screen has no thumbnail tray
+ok 211 - caption and gallery remain available in a compact drawer; the single-media screen has no thumbnail tray
+  ---
+  duration_ms: 448.35925
+  ...
+# Subtest: compact tools fit narrow and large screens, overlay the full media scene and preserve canonical coordinates
+ok 212 - compact tools fit narrow and large screens, overlay the full media scene and preserve canonical coordinates
+  ---
+  duration_ms: 336.44225
+  ...
+# Subtest: one compact animated drawer opens at a time without resizing the media scene
+ok 213 - one compact animated drawer opens at a time without resizing the media scene
+  ---
+  duration_ms: 182.601125
+  ...
+# Subtest: unready, busy and blocked states disable export and editing rather than showing false completion
+ok 214 - unready, busy and blocked states disable export and editing rather than showing false completion
+  ---
+  duration_ms: 156.761583
+  ...
+# Subtest: video timeline is hidden until requested while play/mute remain connected to the existing player
+ok 215 - video timeline is hidden until requested while play/mute remain connected to the existing player
+  ---
+  duration_ms: 129.775333
+  ...
+# Subtest: switching to the last media keeps its active thumbnail in view without changing selection order
+ok 216 - switching to the last media keeps its active thumbnail in view without changing selection order
+  ---
+  duration_ms: 143.228375
+  ...
+# (node:8641) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/storyLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: camera, editor and viewer composition keeps the export ratio on different screens
+ok 217 - camera, editor and viewer composition keeps the export ratio on different screens
+  ---
+  duration_ms: 1.32525
+  ...
+# Subtest: missing safe-area values still reserve room for story actions
+ok 218 - missing safe-area values still reserve room for story actions
+  ---
+  duration_ms: 0.148667
+  ...
+# Subtest: camera controls fit directly below the 9:16 frame without duplicated safe area
+ok 219 - camera controls fit directly below the 9:16 frame without duplicated safe area
+  ---
+  duration_ms: 0.419625
+  ...
+# Subtest: unavailable archive shows an honest state and offers no fictitious collection save
+ok 220 - unavailable archive shows an honest state and offers no fictitious collection save
+  ---
+  duration_ms: 418.647958
+  ...
+# Subtest: archive cards forward real records and unavailable data cannot be opened
+ok 221 - archive cards forward real records and unavailable data cannot be opened
+  ---
+  duration_ms: 143.225917
+  ...
+# Subtest: collection save requires a name and selection, preserves cover, and blocks duplicate submission
+ok 222 - collection save requires a name and selection, preserves cover, and blocks duplicate submission
+  ---
+  duration_ms: 39.518125
+  ...
+# Subtest: collection failure retains the name and selected media for a retry
+ok 223 - collection failure retains the name and selected media for a retry
+  ---
+  duration_ms: 56.831667
+  ...
+# Subtest: initial undetermined permission prompts once and reads only the first grid page
+ok 224 - initial undetermined permission prompts once and reads only the first grid page
+  ---
+  duration_ms: 324.344417
+  ...
+# Subtest: denied access does not prompt repeatedly; granting in Settings refreshes on foreground
+ok 225 - denied access does not prompt repeatedly; granting in Settings refreshes on foreground
+  ---
+  duration_ms: 335.499084
+  ...
+# Subtest: burst library changes refresh only visited pages, keep stable assets, and preserve scroll intent
+ok 226 - burst library changes refresh only visited pages, keep stable assets, and preserve scroll intent
+  ---
+  duration_ms: 326.429625
+  ...
+# Subtest: limited access scope changes discard cached pages and return only the new permitted set on iOS and Android
+ok 227 - limited access scope changes discard cached pages and return only the new permitted set on iOS and Android
+  ---
+  duration_ms: 626.929084
+  ...
+# Subtest: revocation and native permission lookup failures hide old media
+ok 228 - revocation and native permission lookup failures hide old media
+  ---
+  duration_ms: 869.611708
+  ...
+# Subtest: an obsolete album request cannot overwrite a later album or force the old scroll position
+ok 229 - an obsolete album request cannot overwrite a later album or force the old scroll position
+  ---
+  duration_ms: 32.530542
+  ...
+# Subtest: unmount cancels queued refresh work and unsubscribes native listeners
+ok 230 - unmount cancels queued refresh work and unsubscribes native listeners
+  ---
+  duration_ms: 306.334875
+  ...
+# Subtest: 1000 assets load on demand in bounded pages, without resolving originals
+ok 231 - 1000 assets load on demand in bounded pages, without resolving originals
+  ---
+  duration_ms: 14.557208
+  ...
+# {"assets":1000,"requests":17,"maxBatch":60,"firstPageMedianMs":0.042,"fullTraversalMedianMs":0.684,"appendP95MedianMs":0.282,"serializedMetadataKiB":168.8}
+# Subtest: 5000 assets load on demand in bounded pages, without resolving originals
+ok 232 - 5000 assets load on demand in bounded pages, without resolving originals
+  ---
+  duration_ms: 62.67575
+  ...
+# {"assets":5000,"requests":84,"maxBatch":60,"firstPageMedianMs":0.043,"fullTraversalMedianMs":2.809,"appendP95MedianMs":0.045,"serializedMetadataKiB":861.1}
+# Subtest: 10000 assets load on demand in bounded pages, without resolving originals
+ok 233 - 10000 assets load on demand in bounded pages, without resolving originals
+  ---
+  duration_ms: 175.26675
+  ...
+# {"assets":10000,"requests":167,"maxBatch":60,"firstPageMedianMs":0.042,"fullTraversalMedianMs":7.292,"appendP95MedianMs":0.05,"serializedMetadataKiB":1726.6}
+# Subtest: grid uses three 4:5 columns at compact, normal and large phone widths; empty Continue is disabled
+ok 234 - grid uses three 4:5 columns at compact, normal and large phone widths; empty Continue is disabled
+  ---
+  duration_ms: 668.677209
+  ...
+# Subtest: single taps open preview directly; Edit hands off once without a gallery confirmation
+ok 235 - single taps open preview directly; Edit hands off once without a gallery confirmation
+  ---
+  duration_ms: 262.584625
+  ...
+# Subtest: mixed multi selections survive album switches and Continue hands off once in tap order
+ok 236 - mixed multi selections survive album switches and Continue hands off once in tap order
+  ---
+  duration_ms: 93.647417
+  ...
+# Subtest: switching back to single selection asks before removing any choices
+ok 237 - switching back to single selection asks before removing any choices
+  ---
+  duration_ms: 139.283542
+  ...
+# Subtest: denied permissions render access guidance and camera without any media thumbnails
+ok 238 - denied permissions render access guidance and camera without any media thumbnails
+  ---
+  duration_ms: 94.028958
+  ...
+# Subtest: revoked permissions block Continue before resolving any selected original
+ok 239 - revoked permissions block Continue before resolving any selected original
+  ---
+  duration_ms: 90.548708
+  ...
+# Subtest: a failed cloud download never delivers a partial sequence and allows retry
+ok 240 - a failed cloud download never delivers a partial sequence and allows retry
+  ---
+  duration_ms: 86.149625
+  ...
+# Subtest: multi tap toggles immediately and long press previews without mutating selection
+ok 241 - multi tap toggles immediately and long press previews without mutating selection
+  ---
+  duration_ms: 101.585833
+  ...
+# Subtest: album menu animates with native driver, bounds visible rows and resets scroll on album change
+ok 242 - album menu animates with native driver, bounds visible rows and resets scroll on album change
+  ---
+  duration_ms: 83.619375
+  ...
+# Subtest: metadata refresh restores the visible row while retaining selection and view modes
+ok 243 - metadata refresh restores the visible row while retaining selection and view modes
+  ---
+  duration_ms: 147.055083
+  ...
+# Subtest: limited access retains permitted selections in order and removes revoked preview
+ok 244 - limited access retains permitted selections in order and removes revoked preview
+  ---
+  duration_ms: 122.396959
+  ...
+# Subtest: actual photo preview requires resolved media before Edit hands off to the editor
+ok 245 - actual photo preview requires resolved media before Edit hands off to the editor
+  ---
+  duration_ms: 100.079292
+  ...
+# Subtest: actual video preview exposes native playback controls and a working sound toggle
+ok 246 - actual video preview exposes native playback controls and a working sound toggle
+  ---
+  duration_ms: 156.993834
+  ...
+# Subtest: photo-only and video-only multi selections renumber immediately after toggling
+ok 247 - photo-only and video-only multi selections renumber immediately after toggling
+  ---
+  duration_ms: 189.46575
+  ...
+# Subtest: dropdown stays compact on small and large screens and gallery follows app dark preference
+ok 248 - dropdown stays compact on small and large screens and gallery follows app dark preference
+  ---
+  duration_ms: 163.630709
+  ...
+# Subtest: limited access still displays thumbnails and the access management action
+ok 249 - limited access still displays thumbnails and the access management action
+  ---
+  duration_ms: 71.350125
+  ...
+# Subtest: zero remaining slots still allow closing preview and do not expose an editor action
+ok 250 - zero remaining slots still allow closing preview and do not expose an editor action
+  ---
+  duration_ms: 50.030709
+  ...
+# Subtest: rapid single taps select the latest asset and cancel stale animation and media resolutions
+ok 251 - rapid single taps select the latest asset and cancel stale animation and media resolutions
+  ---
+  duration_ms: 86.089208
+  ...
+# Subtest: video keeps its own poster until the first decoded frame is ready
+ok 252 - video keeps its own poster until the first decoded frame is ready
+  ---
+  duration_ms: 90.604041
+  ...
+# Subtest: editor handoff and gallery reactivation keep the album and scroll but clear consumed selection
+ok 253 - editor handoff and gallery reactivation keep the album and scroll but clear consumed selection
+  ---
+  duration_ms: 87.125
+  ...
+# Subtest: inline preview closes on hardware back before the host handles navigation
+ok 254 - inline preview closes on hardware back before the host handles navigation
+  ---
+  duration_ms: 41.090458
+  ...
+# Subtest: switching to multi removes the inline preview and retains the instant single choice
+ok 255 - switching to multi removes the inline preview and retains the instant single choice
+  ---
+  duration_ms: 48.462292
+  ...
+# Subtest: cell origin is forwarded instantly without measuring or resolving the original
+ok 256 - cell origin is forwarded instantly without measuring or resolving the original
+  ---
+  duration_ms: 52.641083
+  ...
+# Subtest: latest thumbnail wins; previous media stays mounted until replacement is ready, without overlapping stages
+ok 257 - latest thumbnail wins; previous media stays mounted until replacement is ready, without overlapping stages
+  ---
+  duration_ms: 107.016167
+  ...
+# Subtest: gallery camera visit preserves both the instant selection and scroll anchor
+ok 258 - gallery camera visit preserves both the instant selection and scroll anchor
+  ---
+  duration_ms: 59.076417
+  ...
+# Subtest: pending replacement pauses the old video and returning to it preserves readiness
+ok 259 - pending replacement pauses the old video and returning to it preserves readiness
+  ---
+  duration_ms: 132.015708
+  ...
+# Subtest: reduce-motion preference removes preview animation duration
+ok 260 - reduce-motion preference removes preview animation duration
+  ---
+  duration_ms: 72.329458
+  ...
+# Subtest: real multi preview remains a modal and never changes selection order
+ok 261 - real multi preview remains a modal and never changes selection order
+  ---
+  duration_ms: 88.50575
+  ...
+# Subtest: single selection replaces, deselects, and survives entering multi mode
+ok 262 - single selection replaces, deselects, and survives entering multi mode
+  ---
+  duration_ms: 1.604417
+  ...
+# Subtest: mixed selections preserve insertion order and renumber after removal
+ok 263 - mixed selections preserve insertion order and renumber after removal
+  ---
+  duration_ms: 0.212083
+  ...
+# Subtest: central limit respects remaining slots, reports overflow and still permits removal
+ok 264 - central limit respects remaining slots, reports overflow and still permits removal
+  ---
+  duration_ms: 0.385334
+  ...
+# Subtest: revoked access removes inaccessible selections without changing retained order
+ok 265 - revoked access removes inaccessible selections without changing retained order
+  ---
+  duration_ms: 0.1555
+  ...
+# Subtest: page queries use native album IDs, newest first, mixed media and bounded pages
+ok 266 - page queries use native album IDs, newest first, mixed media and bounded pages
+  ---
+  duration_ms: 0.337542
+  ...
+# Subtest: albums expose actual counts and synthetic recent/video filters
+ok 267 - albums expose actual counts and synthetic recent/video filters
+  ---
+  duration_ms: 0.24125
+  ...
+# Subtest: pagination deduplicates and stops when the final page arrives
+ok 268 - pagination deduplicates and stops when the final page arrives
+  ---
+  duration_ms: 0.356333
+  ...
+# Subtest: rapid album switches discard stale responses and duplicate pagination requests
+ok 269 - rapid album switches discard stale responses and duplicate pagination requests
+  ---
+  duration_ms: 0.95825
+  ...
+# Subtest: invalidating on permission change prevents an in-flight page from restoring revoked media
+ok 270 - invalidating on permission change prevents an in-flight page from restoring revoked media
+  ---
+  duration_ms: 0.251958
+  ...
+# Subtest: editor handoff resolves only selected real URIs and retains metadata, duration in ms and selection order
+ok 271 - editor handoff resolves only selected real URIs and retains metadata, duration in ms and selection order
+  ---
+  duration_ms: 0.553583
+  ...
+# Subtest: cloud failures block handoff; unknown file size stays null; access checks never download originals
+ok 272 - cloud failures block handoff; unknown file size stays null; access checks never download originals
+  ---
+  duration_ms: 0.632125
+  ...
+# Subtest: permission API asks only for photo and video and duration labels are stable
+ok 273 - permission API asks only for photo and video and duration labels are stable
+  ---
+  duration_ms: 0.298542
+  ...
+# Subtest: explicit single confirmation is idempotent, limited, and cannot replace a multi sequence
+ok 274 - explicit single confirmation is idempotent, limited, and cannot replace a multi sequence
+  ---
+  duration_ms: 0.144917
+  ...
+# Subtest: an asynchronous access audit cannot remove a newly selected item outside its snapshot
+ok 275 - an asynchronous access audit cannot remove a newly selected item outside its snapshot
+  ---
+  duration_ms: 0.202625
+  ...
+# Subtest: refresh replaces visited pages atomically, reuses unchanged thumbnails, and rebases pagination
+ok 276 - refresh replaces visited pages atomically, reuses unchanged thumbnails, and rebases pagination
+  ---
+  duration_ms: 2.463
+  ...
+# Subtest: a stuck native cursor cannot trigger an infinite refresh loop
+ok 277 - a stuck native cursor cannot trigger an infinite refresh loop
+  ---
+  duration_ms: 0.333709
+  ...
+# Subtest: album covers are lazy, deduplicated, limited to three concurrent reads, and reset after permission changes
+ok 278 - album covers are lazy, deduplicated, limited to three concurrent reads, and reset after permission changes
+  ---
+  duration_ms: 9.343333
+  ...
+# Subtest: Android photo-only permission still lists allowed photos and never queries forbidden video files
+ok 279 - Android photo-only permission still lists allowed photos and never queries forbidden video files
+  ---
+  duration_ms: 0.58875
+  ...
+# (node:8648) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/export/adapter.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: actual export JSX waits for fonts, decoded main/background images and every layer layout before native captureRef
+ok 280 - actual export JSX waits for fonts, decoded main/background images and every layer layout before native captureRef
+  ---
+  duration_ms: 963.511958
+  ...
+# Subtest: actual export JSX renders shared text/sticker/drawing styles and omits hidden layers
+ok 281 - actual export JSX renders shared text/sticker/drawing styles and omits hidden layers
+  ---
+  duration_ms: 400.7985
+  ...
+# Subtest: hidden source does not block PNG rendering and source load errors reach the export job
+ok 282 - hidden source does not block PNG rendering and source load errors reach the export job
+  ---
+  duration_ms: 638.445625
+  ...
+# Subtest: native capture returning after unmount is handed back to the bridge for cleanup; decoded image references release
+ok 283 - native capture returning after unmount is handed back to the bridge for cleanup; decoded image references release
+  ---
+  duration_ms: 387.253
+  ...
+# (node:8649) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: photo-only adapter consumes the actual editor package and retains an independent snapshot
+ok 284 - photo-only adapter consumes the actual editor package and retains an independent snapshot
+  ---
+  duration_ms: 2.001334
+  ...
+# Subtest: text styles: canonical positions, style and order survive scaled export
+ok 285 - text styles: canonical positions, style and order survive scaled export
+  ---
+  duration_ms: 0.722167
+  ...
+# Subtest: multiple stickers: canonical positions, style and order survive scaled export
+ok 286 - multiple stickers: canonical positions, style and order survive scaled export
+  ---
+  duration_ms: 0.90125
+  ...
+# Subtest: drawing: canonical positions, style and order survive scaled export
+ok 287 - drawing: canonical positions, style and order survive scaled export
+  ---
+  duration_ms: 0.806833
+  ...
+# Subtest: crop, pan, zoom, rotation, custom canvas and blurred background retain editor geometry
+ok 288 - crop, pan, zoom, rotation, custom canvas and blurred background retain editor geometry
+  ---
+  duration_ms: 1.280667
+  ...
+# Subtest: hidden layers are omitted, visible order is retained including media behind/above overlays
+ok 289 - hidden layers are omitted, visible order is retained including media behind/above overlays
+  ---
+  duration_ms: 0.737416
+  ...
+# Subtest: transparent outputs select PNG and explicit JPEG/PNG formats work
+ok 290 - transparent outputs select PNG and explicit JPEG/PNG formats work
+  ---
+  duration_ms: 1.120209
+  ...
+# Subtest: invalid source, malformed package, unsupported video and oversized output fail explicitly
+ok 291 - invalid source, malformed package, unsupported video and oversized output fail explicitly
+  ---
+  duration_ms: 0.481542
+  ...
+# Subtest: large/rotated/zoomed photo decode bounds stay within the configured pixel budget
+ok 292 - large/rotated/zoomed photo decode bounds stay within the configured pixel budget
+  ---
+  duration_ms: 0.803959
+  ...
+# Subtest: JPEG/PNG file bytes verify dimensions, format, alpha, completion and native decode
+ok 293 - JPEG/PNG file bytes verify dimensions, format, alpha, completion and native decode
+  ---
+  duration_ms: 1.582333
+  ...
+# Subtest: invalid output, missing/truncated file, non-normalized EXIF and decoder errors are rejected
+ok 294 - invalid output, missing/truncated file, non-normalized EXIF and decoder errors are rejected
+  ---
+  duration_ms: 1.373125
+  ...
+# Subtest: multiple photos export serially with own edits, original order, staged file handoff and completed-only progress
+ok 295 - multiple photos export serially with own edits, original order, staged file handoff and completed-only progress
+  ---
+  duration_ms: 2.0285
+  ...
+# Subtest: source failure preserves successful siblings and cleans temporary/native files
+ok 296 - source failure preserves successful siblings and cleans temporary/native files
+  ---
+  duration_ms: 0.940375
+  ...
+# Subtest: render failure preserves successful siblings and cleans temporary/native files
+ok 297 - render failure preserves successful siblings and cleans temporary/native files
+  ---
+  duration_ms: 0.769167
+  ...
+# Subtest: validate failure preserves successful siblings and cleans temporary/native files
+ok 298 - validate failure preserves successful siblings and cleans temporary/native files
+  ---
+  duration_ms: 0.902166
+  ...
+# Subtest: persist failure preserves successful siblings and cleans temporary/native files
+ok 299 - persist failure preserves successful siblings and cleans temporary/native files
+  ---
+  duration_ms: 1.244709
+  ...
+# Subtest: videos are skipped without invoking video rendering or disturbing order
+ok 300 - videos are skipped without invoking video rendering or disturbing order
+  ---
+  duration_ms: 1.831125
+  ...
+# Subtest: cancellation stops subsequent work and rejects concurrent jobs
+ok 301 - cancellation stops subsequent work and rejects concurrent jobs
+  ---
+  duration_ms: 0.899375
+  ...
+# Subtest: native bridge requires mounted host, handles timeout/cancel/unmount and releases late captures
+ok 302 - native bridge requires mounted host, handles timeout/cancel/unmount and releases late captures
+  ---
+  duration_ms: 20.534459
+  ...
+# Subtest: temporary cleanup attempts every owned file even when a native release fails
+ok 303 - temporary cleanup attempts every owned file even when a native release fails
+  ---
+  duration_ms: 0.204375
+  ...
+# Subtest: persisted export is validated before commit; failed replacement rolls back only new output
+ok 304 - persisted export is validated before commit; failed replacement rolls back only new output
+  ---
+  duration_ms: 0.85725
+  ...
+# Subtest: successful export rebases history source paths and any new visual edit invalidates derived output
+ok 305 - successful export rebases history source paths and any new visual edit invalidates derived output
+  ---
+  duration_ms: 0.5515
+  ...
+# Subtest: storage commit failure preserves the prior artifact and removes the newly copied export
+ok 306 - storage commit failure preserves the prior artifact and removes the newly copied export
+  ---
+  duration_ms: 0.667917
+  ...
+# (node:8650) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/media-picker/previewTransition.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: native touch coordinates locate a 4:5 cell without asynchronous measurements
+ok 307 - native touch coordinates locate a 4:5 cell without asynchronous measurements
+  ---
+  duration_ms: 1.518875
+  ...
+# Subtest: origin-aware preview animation remains bounded for far-away scrolled cells
+ok 308 - origin-aware preview animation remains bounded for far-away scrolled cells
+  ---
+  duration_ms: 0.243292
+  ...
+# (node:8651) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: switching and reordering preserves the current edit and does not mutate other documents
+ok 309 - switching and reordering preserves the current edit and does not mutate other documents
+  ---
+  duration_ms: 1.772708
+  ...
+# Subtest: a failed batch stops at the failed item and retries only unconfirmed stories in order
+ok 310 - a failed batch stops at the failed item and retries only unconfirmed stories in order
+  ---
+  duration_ms: 0.293083
+  ...
+# Subtest: server confirmation is retained even if persisting it fails
+ok 311 - server confirmation is retained even if persisting it fails
+  ---
+  duration_ms: 0.162667
+  ...
+# Subtest: sequence drafts restore order and updates replace only their own sequence
+ok 312 - sequence drafts restore order and updates replace only their own sequence
+  ---
+  duration_ms: 1.961792
+  ...
+# Subtest: a failed media copy does not partially replace an existing sequence
+ok 313 - a failed media copy does not partially replace an existing sequence
+  ---
+  duration_ms: 0.548875
+  ...
+# Subtest: multi-select preserves tap order, removes a selection and enforces available capacity
+ok 314 - multi-select preserves tap order, removes a selection and enforces available capacity
+  ---
+  duration_ms: 0.223041
+  ...
+# (node:8652) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/app/src/lib/storyLayout.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: camera and editor share the complete 9:16 scene on 393x852
+ok 315 - camera and editor share the complete 9:16 scene on 393x852
+  ---
+  duration_ms: 0.916083
+  ...
+# Subtest: camera and editor share the complete 9:16 scene on 320x568
+ok 316 - camera and editor share the complete 9:16 scene on 320x568
+  ---
+  duration_ms: 0.166917
+  ...
+# Subtest: camera and editor share the complete 9:16 scene on 360x800
+ok 317 - camera and editor share the complete 9:16 scene on 360x800
+  ---
+  duration_ms: 0.123625
+  ...
+# Subtest: camera and editor share the complete 9:16 scene on 430x932
+ok 318 - camera and editor share the complete 9:16 scene on 430x932
+  ---
+  duration_ms: 0.114958
+  ...
+# Subtest: camera and editor share the complete 9:16 scene on 844x390
+ok 319 - camera and editor share the complete 9:16 scene on 844x390
+  ---
+  duration_ms: 0.049208
+  ...
+# Subtest: camera sensor center-cover and review/editor crop agree for portrait, landscape and square media
+ok 320 - camera sensor center-cover and review/editor crop agree for portrait, landscape and square media
+  ---
+  duration_ms: 1.502042
+  ...
+# Subtest: crop, fit, translation, scale and rotation survive source handoff and export scaling
+ok 321 - crop, fit, translation, scale and rotation survive source handoff and export scaling
+  ---
+  duration_ms: 0.827666
+  ...
+# Subtest: actual photo camera, review and editor component trees use the identical scene
+ok 322 - actual photo camera, review and editor component trees use the identical scene
+  ---
+  duration_ms: 1054.816334
+  ...
+# Subtest: actual video camera, review and editor component trees use the identical scene
+ok 323 - actual video camera, review and editor component trees use the identical scene
+  ---
+  duration_ms: 587.598333
+  ...
+# Subtest: switching among ten source files keeps scene geometry and each media crop intact
+ok 324 - switching among ten source files keeps scene geometry and each media crop intact
+  ---
+  duration_ms: 310.825084
+  ...
+# (node:8653) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/stickers.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: visual sticker forms validate questions, options and quiz answer without pretending to collect responses
+ok 325 - visual sticker forms validate questions, options and quiz answer without pretending to collect responses
+  ---
+  duration_ms: 0.7235
+  ...
+# Subtest: emoji recents remain bounded, valid and unique; Turkish category search returns real emoji
+ok 326 - emoji recents remain bounded, valid and unique; Turkish category search returns real emoji
+  ---
+  duration_ms: 0.410208
+  ...
+# Subtest: mention search uses the existing q parameter and passes cancellation without manufacturing accounts
+ok 327 - mention search uses the existing q parameter and passes cancellation without manufacturing accounts
+  ---
+  duration_ms: 0.2045
+  ...
+# Subtest: typed location search sends no device coordinates or auth, caches results and preserves actual place metadata
+ok 328 - typed location search sends no device coordinates or auth, caches results and preserves actual place metadata
+  ---
+  duration_ms: 0.352875
+  ...
+# Subtest: location errors and cancellation propagate; failed requests are never cached as empty success
+ok 329 - location errors and cancellation propagate; failed requests are never cached as empty success
+  ---
+  duration_ms: 0.313625
+  ...
+# Subtest: eraser masks preserve stroke identity, z order, hidden drawings, text and media, and reject invalid paths
+ok 330 - eraser masks preserve stroke identity, z order, hidden drawings, text and media, and reject invalid paths
+  ---
+  duration_ms: 0.169125
+  ...
+# Subtest: eraser inverse transformation keeps holes attached to rotated and scaled strokes
+ok 331 - eraser inverse transformation keeps holes attached to rotated and scaled strokes
+  ---
+  duration_ms: 0.090541
+  ...
+# Subtest: brush settings, partial erasing and clear participate in the existing history and survive serialization
+ok 332 - brush settings, partial erasing and clear participate in the existing history and survive serialization
+  ---
+  duration_ms: 1.263417
+  ...
+# Subtest: photo composition retains sticker metadata and drawing masks with identical preview/export geometry
+ok 333 - photo composition retains sticker metadata and drawing masks with identical preview/export geometry
+  ---
+  duration_ms: 1.246625
+  ...
+# Subtest: photo export rejects animated GIFs and active interactive stickers rather than baking false functionality
+ok 334 - photo export rejects animated GIFs and active interactive stickers rather than baking false functionality
+  ---
+  duration_ms: 0.330209
+  ...
+# Subtest: compact sticker drawer preserves scene, persists emoji recents, searches categories, and dismisses by backdrop or swipe
+ok 335 - compact sticker drawer preserves scene, persists emoji recents, searches categories, and dismisses by backdrop or swipe
+  ---
+  duration_ms: 745.223291
+  ...
+# Subtest: poll creation and direct editing preserve transforms, show visual-only disclosure and remain undoable
+ok 336 - poll creation and direct editing preserve transforms, show visual-only disclosure and remain undoable
+  ---
+  duration_ms: 360.251708
+  ...
+# Subtest: sticker drag outside deletes on release only, undo restores, cancelled drag never commits
+ok 337 - sticker drag outside deletes on release only, undo restores, cancelled drag never commits
+  ---
+  duration_ms: 306.4725
+  ...
+# Subtest: actual mention search cancels stale requests and creates only the selected real API result
+ok 338 - actual mention search cancels stale requests and creates only the selected real API result
+  ---
+  duration_ms: 1179.595708
+  ...
+# Subtest: locations load only after explicit search and preserve selected place coordinates
+ok 339 - locations load only after explicit search and preserve selected place coordinates
+  ---
+  duration_ms: 251.750042
+  ...
+# Subtest: marker and neon use distinct shared stroke rendering; brush/color/width changes and erasure are undoable
+ok 340 - marker and neon use distinct shared stroke rendering; brush/color/width changes and erasure are undoable
+  ---
+  duration_ms: 261.081833
+  ...
+# (node:8654) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/export/adapter.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: photo export waits for mention avatars, uses native emoji fonts and the same eraser masks
+ok 341 - photo export waits for mention avatars, uses native emoji fonts and the same eraser masks
+  ---
+  duration_ms: 276.136042
+  ...
+# Subtest: failed mention avatar reports export failure and cannot produce a falsely complete file
+ok 342 - failed mention avatar reports export failure and cannot produce a falsely complete file
+  ---
+  duration_ms: 211.667708
+  ...
+# (node:8660) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: every picker font is an existing export alias; typography scales from canonical coordinates
+ok 343 - every picker font is an existing export alias; typography scales from canonical coordinates
+  ---
+  duration_ms: 0.770292
+  ...
+# Subtest: palette has primary and expanded colors; solid/translucent backgrounds contrast with text
+ok 344 - palette has primary and expanded colors; solid/translucent backgrounds contrast with text
+  ---
+  duration_ms: 0.191292
+  ...
+# Subtest: wrapping estimates preserve explicit line breaks and detect long multiline overflow
+ok 345 - wrapping estimates preserve explicit line breaks and detect long multiline overflow
+  ---
+  duration_ms: 0.48025
+  ...
+# Subtest: text drag/scale/rotation bounds keep fitting text inside and oversized text recoverable
+ok 346 - text drag/scale/rotation bounds keep fitting text inside and oversized text recoverable
+  ---
+  duration_ms: 0.405083
+  ...
+# Subtest: multiple text layers retain whitespace, styles, z-order and transforms in the photo export plan
+ok 347 - multiple text layers retain whitespace, styles, z-order and transforms in the photo export plan
+  ---
+  duration_ms: 2.152042
+  ...
+# Subtest: new font choices resolve to bundled files with embedded SIL OFL metadata
+ok 348 - new font choices resolve to bundled files with embedded SIL OFL metadata
+  ---
+  duration_ms: 7.214375
+  ...
+# Subtest: transparent scene composer updates input immediately, preserves whitespace and commits one undo entry
+ok 349 - transparent scene composer updates input immediately, preserves whitespace and commits one undo entry
+  ---
+  duration_ms: 720.975292
+  ...
+# Subtest: multiple texts edit independently, preserve position and cancel without changing history
+ok 350 - multiple texts edit independently, preserve position and cancel without changing history
+  ---
+  duration_ms: 309.202834
+  ...
+# Subtest: text can be selected, double-tap edited, and moved with simultaneous pinch/rotation as one undo entry
+ok 351 - text can be selected, double-tap edited, and moved with simultaneous pinch/rotation as one undo entry
+  ---
+  duration_ms: 305.285542
+  ...
+# Subtest: blank and overflowing text cannot commit; size changes and background cycling remain live
+ok 352 - blank and overflowing text cannot commit; size changes and background cycling remain live
+  ---
+  duration_ms: 293.94075
+  ...
+# Subtest: iOS and Android keyboard events preserve draft and move only the editing viewport
+ok 353 - iOS and Android keyboard events preserve draft and move only the editing viewport
+  ---
+  duration_ms: 451.71875
+  ...
+# Subtest: export scene uses the same typography, background and whitespace as the saved input
+ok 354 - export scene uses the same typography, background and whitespace as the saved input
+  ---
+  duration_ms: 265.678
+  ...
+# Subtest: font readiness gates completion and explicitly focuses the keyboard after fonts are available
+ok 355 - font readiness gates completion and explicitly focuses the keyboard after fonts are available
+  ---
+  duration_ms: 191.452916
+  ...
+# Subtest: video overlay capture uses actual shared text/drawing renderer and waits for fonts plus every visible layer layout
+ok 356 - video overlay capture uses actual shared text/drawing renderer and waits for fonts plus every visible layer layout
+  ---
+  duration_ms: 533.882958
+  ...
+# Subtest: video overlay native capture errors fail the job and do not return a successful texture URI
+ok 357 - video overlay native capture errors fail the job and do not return a successful texture URI
+  ---
+  duration_ms: 393.92125
+  ...
+# (node:8665) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/core/document.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /Users/abdurrahmanislamoglu/Downloads/duyona-mobil/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: video adapter consumes real editor trim and separate cover models with authoritative native source dimensions
+ok 358 - video adapter consumes real editor trim and separate cover models with authoritative native source dimensions
+  ---
+  duration_ms: 4.220333
+  ...
+# Subtest: negative/excess trim values clamp to actual duration, invalid/inverted intervals fail, cover clamps safely
+ok 359 - negative/excess trim values clamp to actual duration, invalid/inverted intervals fail, cover clamps safely
+  ---
+  duration_ms: 2.64625
+  ...
+# Subtest: mute is applied to encoded output requirements and absent audio never creates an audio track
+ok 360 - mute is applied to encoded output requirements and absent audio never creates an audio track
+  ---
+  duration_ms: 1.431917
+  ...
+# Subtest: overlays split around the video in sorted scene order and retain every visible layer style
+ok 361 - overlays split around the video in sorted scene order and retain every visible layer style
+  ---
+  duration_ms: 2.618292
+  ...
+# Subtest: crop, pan, zoom, rotation, blur and custom aspect stay in canonical coordinates
+ok 362 - crop, pan, zoom, rotation, blur and custom aspect stay in canonical coordinates
+  ---
+  duration_ms: 0.524334
+  ...
+# Subtest: unsupported HDR/FPS and invalid encoder sizes fail explicitly without metadata-only success
+ok 363 - unsupported HDR/FPS and invalid encoder sizes fail explicitly without metadata-only success
+  ---
+  duration_ms: 0.781417
+  ...
+# Subtest: MP4 validation checks actual duration, dimensions, orientation, video and audio codecs and channel presence
+ok 364 - MP4 validation checks actual duration, dimensions, orientation, video and audio codecs and channel presence
+  ---
+  duration_ms: 1.131541
+  ...
+# Subtest: corrupt/empty/non-MP4 native output cannot be reported as success
+ok 365 - corrupt/empty/non-MP4 native output cannot be reported as success
+  ---
+  duration_ms: 0.25475
+  ...
+# Subtest: multiple videos encode sequentially, use distinct trim state, persist global indices, clean temporary files and preserve originals
+ok 366 - multiple videos encode sequentially, use distinct trim state, persist global indices, clean temporary files and preserve originals
+  ---
+  duration_ms: 2.631292
+  ...
+# Subtest: source failure preserves successful siblings and cleans all staged video/overlay/cover files
+ok 367 - source failure preserves successful siblings and cleans all staged video/overlay/cover files
+  ---
+  duration_ms: 2.354875
+  ...
+# Subtest: codec failure preserves successful siblings and cleans all staged video/overlay/cover files
+ok 368 - codec failure preserves successful siblings and cleans all staged video/overlay/cover files
+  ---
+  duration_ms: 1.231875
+  ...
+# Subtest: timeout failure preserves successful siblings and cleans all staged video/overlay/cover files
+ok 369 - timeout failure preserves successful siblings and cleans all staged video/overlay/cover files
+  ---
+  duration_ms: 1.079958
+  ...
+# Subtest: persist failure preserves successful siblings and cleans all staged video/overlay/cover files
+ok 370 - persist failure preserves successful siblings and cleans all staged video/overlay/cover files
+  ---
+  duration_ms: 2.188583
+  ...
+# Subtest: cancel during native encoding prevents persistence and stops subsequent videos
+ok 371 - cancel during native encoding prevents persistence and stops subsequent videos
+  ---
+  duration_ms: 0.426041
+  ...
+# Subtest: mixed manager preserves photo/video order and results while isolating a video failure
+ok 372 - mixed manager preserves photo/video order and results while isolating a video failure
+  ---
+  duration_ms: 0.376875
+  ...
+# Subtest: video draft commit validates both owned files and rolls back new files if storage fails
+ok 373 - video draft commit validates both owned files and rolls back new files if storage fails
+  ---
+  duration_ms: 0.736125
+  ...
+# Subtest: video derived artifacts attach without undo entry and are invalidated by edits/undo/redo
+ok 374 - video derived artifacts attach without undo entry and are invalidated by edits/undo/redo
+  ---
+  duration_ms: 0.28525
+  ...
+# Subtest: insufficient disk space fails before overlay capture or native encoding
+ok 375 - insufficient disk space fails before overlay capture or native encoding
+  ---
+  duration_ms: 0.303917
+  ...
+1..375
+# tests 375
+# suites 0
+# pass 369
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7206.448458

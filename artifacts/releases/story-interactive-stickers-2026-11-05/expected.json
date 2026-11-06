@@ -1,0 +1,48 @@
+{
+  "app/Services/StoryInteractions.php": {
+    "new": false,
+    "allowed": [
+      "06d315e48fb1ed12cea3834b3bb05fc94046a6f52118a9113460e8545b868230",
+      "aa4ead976f2c0239eb4dba314a2bf67fe6c559899beebb49c9a8375fbe34c85b",
+      "ab0a4021d8548a1d13406ef28d82492d6658e3a4ab93a955f9057597b02b5106"
+    ]
+  },
+  "app/Http/Controllers/Api/StoryPublishingController.php": {
+    "new": false,
+    "allowed": [
+      "2599e5f73f1b274922e6ecca17a30aa32068daa393caafd906b7de2662ce60ae",
+      "c37b4cf4e711805e4b038f61129c3e4871c414795d6a83a458022e7e0d20b624",
+      "f39dbbca9de2ea26f40e240237f680e6e892613b9741743a2cab60308c91cc5a"
+    ]
+  },
+  "app/Services/StoryWidgets.php": {
+    "new": true,
+    "allowed": [
+      "18d34d9696d65c91e3d05e6eae04552b774dc954893e4957bfc9cf2ce5d3b6f1"
+    ]
+  },
+  "app/Models/StoryWidgetResponse.php": {
+    "new": true,
+    "allowed": [
+      "c60a6dcb39e84fc23aa29dc162e5ad8b15f4f499d730da6442c5b1ab15880c4e"
+    ]
+  },
+  "app/Http/Controllers/Api/StoryWidgetController.php": {
+    "new": true,
+    "allowed": [
+      "d00a0465c3e780b6bca98f6075dbd40c84f14fd67861634c82dfbd24a6feccfd"
+    ]
+  },
+  "database/migrations/2026_11_05_230000_create_story_widget_responses.php": {
+    "new": true,
+    "allowed": [
+      "ecc5e642f3974155dbb37135712a4056dbeb3121b4ab501970a4f086b19f2f9b"
+    ]
+  },
+  "routes/story_widgets.php": {
+    "new": true,
+    "allowed": [
+      "343007cb0424e1a7f55230aa9749d04527572242edb2752a9457714242051652"
+    ]
+  }
+}

@@ -1,0 +1,382 @@
+--- a/modules/stories/StoryCreateScreen.jsx
++++ b/modules/stories/StoryCreateScreen.jsx
+@@ -1,5 +1,6 @@
+ import StoryGallery from './components/StoryGallery';
+ import StoryCameraScreen from './camera/StoryCameraScreen';
++import useStoryCameraThumbnail from './camera/useStoryCameraThumbnail';
+ import StoryEditorScreen from './editor/StoryEditorScreen';
+ import { prepareEditorComposition } from './editor/prepareComposition';
+ import useStoryExport from './export/useStoryExport';
+@@ -11,8 +12,8 @@
+ import StoryExportScene from './components/StoryExportScene';
+ import { Image } from 'expo-image';
+ import { collectDraftSequence, mergeCurrentDocument, moveStoryDocument, publishStorySequence, MAX_STORY_SEQUENCE } from './core/sequence';
+-import { useEffect, useReducer, useRef, useState } from 'react';
+-import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
++import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
++import { ActivityIndicator, Animated, BackHandler, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+ import { Alert } from "../../app/src/lib/feedback/store";
+ import { Ionicons } from '@expo/vector-icons';
+ import { StatusBar } from 'expo-status-bar';
+@@ -32,9 +33,20 @@
+   } = useLocalSearchParams();
+   const [state, dispatch] = useReducer(storyEditorReducer, null, () => createEditorState(createStoryDocument()));
+   const doc = state.document;
+-  const [phase, setPhase] = useState('gallery');
++  const [phase, setPhase] = useState(draft_id ? 'gallery' : 'camera');
++  const [galleryOpened, setGalleryOpened] = useState(!!draft_id);
++  const [galleryMotion] = useState(() => new Animated.Value(1));
++  const exiting = useRef(false);
++  useEffect(() => {
++    if (phase !== 'gallery') return;
++    galleryMotion.stopAnimation();
++    galleryMotion.setValue(0.7);
++    const animation = Animated.timing(galleryMotion, { toValue: 1, duration: 160, useNativeDriver: true });
++    animation.start();
++    return () => animation.stop();
++  }, [phase, galleryMotion]);
+   const galleryBack = useRef(null);
+-  const [cameraGalleryThumbnail, setCameraGalleryThumbnail] = useState(null);
++  const cameraGalleryThumbnail = useStoryCameraThumbnail(phase === 'camera');
+   const [documents, setDocuments] = useState([]);
+   const [sequenceId, setSequenceId] = useState(newStoryId);
+   const [exportJob, setExportJob] = useState(null);
+@@ -92,6 +104,7 @@
+     };
+   }, [draft_id]);
+   const selectAssets = assets => {
++    if (phase === 'gallery') setGalleryOpened(true);
+     const additions = assets.filter(asset => asset?.uri).slice(0, MAX_STORY_SEQUENCE - sequence.length).map(createStoryDocument);
+     if (!additions.length) return;
+     histories.current[doc.id] = state;
+@@ -111,6 +124,7 @@
+       return;
+     }
+     setDocuments(sequence);
++    setGalleryOpened(true);
+     setPhase('gallery');
+   };
+   const openDrafts = async () => {
+@@ -185,14 +199,18 @@
+     } catch (error) { fail(error); }
+     finally { locked.current = false;setBusy(false); }
+   };
+-  const close = () => {
+-    if (busy) return;
+-    if (phase === 'camera' || phase === 'gallery' && sequence.length) {
+-      setPhase(sequence.length ? 'editor' : 'gallery');
++  const close = useCallback(() => {
++    if (busy || exiting.current) return;
++    if ((phase === 'camera' || phase === 'gallery') && sequence.length) {
++      setPhase('editor');
+       return;
+     }
+-    if (sequence.length) setSheet('exit');else if (router.canGoBack()) router.back();else router.replace('/');
+-  };
++    if (sequence.length) setSheet('exit');
++    else {
++      exiting.current = true;
++      if (router.canGoBack()) router.back(); else router.replace('/');
++    }
++  }, [busy, phase, sequence.length, setSheet]);
+   useEffect(() => {
+     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+       if (busy) return true;
+@@ -201,7 +219,7 @@
+         return true;
+       }
+       if (phase === 'camera') {
+-        setPhase(sequence.length ? 'editor' : 'gallery');
++        close();
+         return true;
+       }
+       if (phase === 'editor') return false;
+@@ -213,7 +231,7 @@
+       return false;
+     });
+     return () => subscription.remove();
+-  }, [busy, sheet, phase, sequence.length]);
++  }, [busy, sheet, phase, sequence.length, close]);
+   const publish = async () => {
+     if (locked.current || !sequence.length) return;
+     locked.current = true;
+@@ -323,9 +341,9 @@
+       headerShown: false
+     }} />
+     <StatusBar style={phase === 'gallery' ? 'dark' : 'light'} />
+-    <View style={phase === 'gallery' ? s.root : { display: 'none' }} pointerEvents={phase === 'gallery' ? 'auto' : 'none'} accessibilityElementsHidden={phase !== 'gallery'} importantForAccessibility={phase === 'gallery' ? 'auto' : 'no-hide-descendants'}>
+-      <StoryGallery active={phase === 'gallery'} backActionRef={galleryBack} onSelect={selectAssets} onCamera={asset => { setCameraGalleryThumbnail(asset); setPhase('camera'); }} onClose={close} onDrafts={openDrafts} remaining={MAX_STORY_SEQUENCE - sequence.length} />
+-    </View>
++    {(galleryOpened || phase === 'gallery') && <Animated.View style={[phase === 'gallery' ? s.root : { display: 'none' }, { opacity: galleryMotion }]} pointerEvents={phase === 'gallery' ? 'auto' : 'none'} accessibilityElementsHidden={phase !== 'gallery'} importantForAccessibility={phase === 'gallery' ? 'auto' : 'no-hide-descendants'}>
++      <StoryGallery active={phase === 'gallery'} backActionRef={galleryBack} onSelect={selectAssets} onCamera={() => { setGalleryOpened(true); setPhase('camera'); }} onClose={close} onDrafts={openDrafts} remaining={MAX_STORY_SEQUENCE - sequence.length} />
++    </Animated.View>}
+     {phase === 'gallery' ? null : phase === 'camera' ? <StoryCameraScreen galleryThumbnail={cameraGalleryThumbnail} onCapture={selectAsset} onClose={close} onGallery={gallery} /> : <StoryEditorScreen key={doc.id} state={state} dispatch={dispatch} sequence={sequence} onOpenDocument={openDocument} onAddMedia={gallery} onClose={close} onSaveDraft={saveDraft} busy={busy} blocked={Boolean(sheet)} onNext={completeEditor} onShare={audience => { if (audience) setAudience(audience); setSheet('share'); }} />}
+ 
+     <PhotoExportHost renderer={storyExporter.photoRenderer} />
+--- a/modules/stories/camera/StoryCameraScreen.jsx
++++ b/modules/stories/camera/StoryCameraScreen.jsx
+@@ -69,11 +69,13 @@
+     <Animated.View pointerEvents="none" style={[s.captureFlash, { opacity: captureFeedback }]} />
+     {!reviewing && <LinearGradient pointerEvents="none" colors={['#0009', '#0000']} style={[s.topShade, { height: insets.top + 110 }]} />}
+     <View style={[s.header, { paddingTop: insets.top + 4, paddingHorizontal: sideInset }]}>
+-      {reviewing ? <Text style={s.title}>Önizleme</Text> : <>
++      <Control label="Kamerayı kapat" icon="close" onPress={() => leave('close')} />
++      {reviewing ? <Text style={s.title}>Önizleme</Text> : <View style={s.headerControls}>
+         <Control label="Kamera seçenekleri" icon="options-outline" expanded={optionsOpen} disabled={!active || (!idle && !recording)} onPress={() => setOptionsOpen(value => !value)} />
++        <Control label="Ön ve arka kamerayı değiştir" icon="camera-reverse-outline" disabled={!idle} onPress={session.flip} />
+         <Control label={state.facing === 'front' ? 'Ön kamerada flaş kullanılamıyor' : `Flaş: ${flashLabel}`} icon={state.flash === 'off' ? 'flash-off-outline' : 'flash-outline'} badge={state.flash === 'auto' ? 'A' : undefined} disabled={state.facing === 'front' || (!idle && !recording)} selected={state.flash !== 'off'} onPress={session.toggleFlash} />
+-      </>}
+-      <Control label="Kamerayı kapat" icon="close" onPress={() => leave('close')} />
++      </View>}
++
+     </View>
+     {!reviewing && <>
+       {!permission?.granted ? <ScrollView style={[s.permissionArea, { top: insets.top + 60, bottom: bottomSpace }]} contentContainerStyle={s.message}>
+@@ -89,9 +91,6 @@
+           {state.status === 'countdown' && <View pointerEvents="none" style={s.loading}><Text style={s.countdown}>{state.countdown}</Text></View>}
+           {(recording || stopping) && <View pointerEvents="none" style={[s.recordingPill, { top: insets.top + 60 }]}><View style={s.recordDot} /><Text style={s.recordTime}>{cameraClock(state.elapsedMs)} / {cameraClock(STORY_VIDEO_LIMIT_SECONDS * 1000)}</Text></View>}
+         </>}
+-        <View style={[s.lensControl, { right: sideInset, bottom: bottomSpace + shutterSize + (compact ? 70 : 94) }]}>
+-          <Control label="Ön ve arka kamerayı değiştir" icon="camera-reverse-outline" disabled={!idle} onPress={session.flip} />
+-        </View>
+         <LinearGradient pointerEvents="box-none" colors={['#0000', '#0005', '#000A']} style={[s.bottom, { paddingBottom: bottomSpace, paddingHorizontal: sideInset, paddingTop: compact ? 16 : 28 }]}>
+           {!!state.error && state.status !== 'error' && <View style={s.errorRow}><Text accessibilityRole="alert" style={s.error}>{state.error}</Text>{state.permissionIssue === 'microphone' && <Pressable accessibilityRole="button" onPress={openSettings} style={s.link}><Text style={s.label}>Ayarlar</Text></Pressable>}</View>}
+           <View style={s.shutterRow}>
+@@ -104,7 +103,7 @@
+             <View style={s.sideSlot}><Control label="Hızlı kamera araçları" icon="options-outline" expanded={optionsOpen} disabled={!active || (!idle && !recording)} onPress={() => setOptionsOpen(value => !value)} /></View>
+           </View>
+           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.modeScroll} contentContainerStyle={s.modeRow}>{[['picture', 'Normal', 'Fotoğraf'], ['video', 'Video', 'Video']].map(([mode, label, accessible]) => <Pressable key={mode} accessibilityRole="button" accessibilityLabel={`${accessible} modu`} accessibilityState={{ selected: state.mode === mode, disabled: !idle }} disabled={!idle} onPress={() => session.setMode(mode)} style={s.mode}><Text style={[s.modeLabel, state.mode === mode && s.modeSelected]}>{label}</Text><View style={[s.modeDot, state.mode !== mode && s.hiddenDot]} /></Pressable>)}</ScrollView>
+-          {!compact && <Text style={s.hint}>{recording ? 'Durdurmak için bırak veya dokun.' : state.status === 'countdown' ? `${state.photoDelay} saniyelik zamanlayıcı` : state.mode === 'picture' ? 'Dokun: fotoğraf · Basılı tut: video' : 'Dokunarak başlat ve durdur'}</Text>}
++
+         </LinearGradient>
+       </>}
+       {optionsOpen && permission?.granted && <View style={[s.optionsLayer, { top: insets.top + (recording || stopping ? 102 : 52), bottom: bottomSpace + shutterSize + 52, left: sideInset, right: sideInset }]}>
+@@ -116,9 +115,10 @@
+ }
+ const s = StyleSheet.create({
+   root: { flex: 1, backgroundColor: '#101010' },
+-  cameraReveal: { ...StyleSheet.absoluteFill, backgroundColor: '#101010' },
++  cameraReveal: { ...StyleSheet.absoluteFill, backgroundColor: '#FFFFFF10' },
+   topShade: { position: 'absolute', top: 0, left: 0, right: 0 },
+   header: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  headerControls: { flexDirection: 'row', gap: 2 },
+   control: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#0004', alignItems: 'center', justifyContent: 'center' },
+   selected: { backgroundColor: '#FFFFFF30' },
+   badge: { position: 'absolute', right: 3, top: 2, fontSize: 9, fontWeight: '700', color: '#fff' },
+@@ -147,14 +147,12 @@
+   shutterDisabled: { opacity: 0.5 },
+   shutterFill: { backgroundColor: '#fff' },
+   stopFill: { width: 28, height: 28, borderRadius: 6, backgroundColor: '#F04E46' },
+-  lensControl: { position: 'absolute' },
+   optionsLayer: { position: 'absolute' },
+-  tools: { backgroundColor: '#161616DB', borderRadius: 10, alignSelf: 'flex-start' },
++  tools: { backgroundColor: '#161616DB', borderRadius: 10, alignSelf: 'flex-end' },
+   toolsContent: { paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
+   toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+   toolLabel: { color: '#fff', fontSize: 12 },
+   zoomControls: { flexDirection: 'row', gap: 2 },
+-  hint: { color: '#FFFFFFB3', fontSize: 10, lineHeight: 16, textAlign: 'center', marginTop: 4 },
+   errorRow: { alignItems: 'center', marginBottom: 8 },
+   error: { color: '#FFD7CA', fontSize: 12, lineHeight: 18, textAlign: 'center' },
+   permissionArea: { position: 'absolute', left: 24, right: 24 },
+--- a/modules/stories/camera/useStoryCamera.js
++++ b/modules/stories/camera/useStoryCamera.js
+@@ -7,6 +7,7 @@
+ 
+ export default function useStoryCamera({ onCapture, onClose, onGallery }) {
+   const camera = useRef(null), callbacks = useRef({ onCapture, onClose, onGallery });
++  const leaving = useRef(false);
+   const mounted = useRef(false), permissionGeneration = useRef(0);
+   const focused = useIsFocused();
+   const [foreground, setForeground] = useState(AppState.currentState === 'active');
+@@ -69,6 +70,8 @@
+     void Promise.resolve().then(() => { if (!mounted.current) session.dispose(); });
+   }, [session]);
+   const leave = useCallback(destination => {
++    if (leaving.current) return;
++    leaving.current = true;
+     session.setActive(false);
+     if (destination === 'gallery') callbacks.current.onGallery(); else callbacks.current.onClose();
+   }, [session]);
+--- a/tests/story-camera-render.test.cjs
++++ b/tests/story-camera-render.test.cjs
+@@ -177,3 +177,21 @@
+     r.tap();await r.settle();assert.equal(r.calls.photos.length,1);
+   }finally{r.unmount();await r.settle();}
+ });
++
++test('starting camera has close on the left, flash and lens on the right, and no opaque startup mask',async()=>{
++ const r=await boot();try{
++  const close=r.buttons.indexOf(r.button('Kamerayı kapat'));
++  const flash=r.buttons.indexOf(r.button('Flaş: kapalı'));
++  const flip=r.buttons.indexOf(r.button('Ön ve arka kamerayı değiştir'));
++  assert.ok(close<flip&&flip<flash);
++  const styles=r.styleSheets.find(s=>s.cameraReveal);
++  assert.equal(styles.cameraReveal.backgroundColor,'#FFFFFF10');
++ }finally{r.unmount();await r.settle();}
++});
++test('rapid gallery and close taps deliver only one navigation callback and release the camera',async()=>{
++ const r=await boot();try{
++  const gallery=r.button('Duyona Story galerisini aç').onPress,close=r.button('Kamerayı kapat').onPress;
++  gallery();gallery();close();await r.settle();
++  assert.equal(r.calls.gallery,1);assert.equal(r.calls.closed,0);assert.equal(r.cameraViews.length,0);
++ }finally{r.unmount();await r.settle();}
++});
+--- /dev/null
++++ b/modules/stories/camera/useStoryCameraThumbnail.js
+@@ -0,0 +1,34 @@
++import { useEffect, useState } from 'react';
++import { AppState } from 'react-native';
++import { storyMediaLibrary } from '../media-picker/useStoryMediaLibrary';
++import { canReadLibrary, RECENT_ALBUM } from '../media-picker/library';
++
++// Read through the existing repository only when already authorized. Opening
++// the camera must never trigger the gallery's initial permission request.
++export default function useStoryCameraThumbnail(active) {
++  const [thumbnail, setThumbnail] = useState(null);
++  useEffect(() => {
++    if (!active) return;
++    let live = true, revision = 0;
++    const refresh = async () => {
++      const request = ++revision;
++      try {
++        const permission = await storyMediaLibrary.permission(false);
++        if (!live || request !== revision) return;
++        if (!canReadLibrary(permission)) { setThumbnail(null); return; }
++        storyMediaLibrary.clearCovers();
++        const cover = await storyMediaLibrary.cover(RECENT_ALBUM);
++        if (live && request === revision) setThumbnail(cover);
++      } catch {
++        if (live && request === revision) setThumbnail(null);
++      }
++    };
++    void refresh();
++    const subscription = AppState.addEventListener('change', state => {
++      if (state === 'active') void refresh();
++      else { revision++; setThumbnail(null); }
++    });
++    return () => { live = false; revision++; subscription.remove(); };
++  }, [active]);
++  return thumbnail;
++}
+--- /dev/null
++++ b/tests/story-create-navigation.test.cjs
+@@ -0,0 +1,118 @@
++const test=require('node:test');
++const assert=require('node:assert/strict');
++const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
++const babel=require('@babel/core'),React=require('react');
++
++// Execute the actual host and document model. Native views, children and network
++// boundaries are replaced, so no camera, upload or navigation happens on a device.
++function createHost({draft=false,canGoBack=true,photosAllowed=true}={}){
++ const slots=[],effects=[],cache=new Map(),backs=new Set(),animations=[];
++ let index=0,dirty=false,alive=true,tree;
++ const calls={back:0,replace:[],alerts:[],photoPermissions:[],covers:[]};
++ const foregroundEvents=new Set();
++ const same=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
++ const hooks={...React,
++  useState(initial){const i=index++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return[slots[i],value=>{const next=typeof value==='function'?value(slots[i]):value;if(!Object.is(next,slots[i])){slots[i]=next;dirty=true;}}];},
++  useRef(initial){return hooks.useState(()=>({current:initial}))[0];},
++  useReducer(reducer,initial,init){const[state,set]=hooks.useState(()=>init?init(initial):initial);return[state,action=>set(previous=>reducer(previous,action))];},
++  useMemo(fn,deps){const i=index++;if(!slots[i]||!same(slots[i].deps,deps))slots[i]={deps,value:fn()};return slots[i].value;},
++  useCallback(fn,deps){return hooks.useMemo(()=>fn,deps);},
++  useEffect(fn,deps){const i=index++;if(!slots[i]||!same(slots[i].deps,deps)){const old=slots[i],slot={deps};slots[i]=slot;effects.push(()=>{old?.cleanup?.();slot.cleanup=fn();});}},
++ };
++ const mock=type=>({__esModule:true,default:props=>React.createElement(type,props)});
++ const native={View:'View',Text:'Text',Pressable:'Pressable',ScrollView:'ScrollView',ActivityIndicator:'ActivityIndicator',
++  StyleSheet:{create:s=>s,absoluteFill:{position:'absolute',top:0,left:0,right:0,bottom:0}},
++  useWindowDimensions:()=>({width:390,height:844}),
++  AppState:{addEventListener:(_,fn)=>{foregroundEvents.add(fn);return{remove:()=>foregroundEvents.delete(fn)};}},
++  BackHandler:{addEventListener:(_,fn)=>{backs.add(fn);return{remove:()=>backs.delete(fn)};}},
++  Animated:{View:'AnimatedView',Value:class{constructor(value){this.value=value;}stopAnimation(){}setValue(value){this.value=value;}},timing(value,options){animations.push(options);return{start(){value.value=options.toValue;},stop(){options.stopped=true;}};}},
++ };
++ function load(file){
++  if(cache.has(file))return cache.get(file);
++  const mod={exports:{}};
++  const code=babel.transformSync(fs.readFileSync(file,'utf8'),{filename:file,babelrc:false,configFile:false,plugins:[['@babel/plugin-transform-react-jsx',{runtime:'automatic'}],'@babel/plugin-transform-modules-commonjs']}).code;
++  const req=name=>{
++   if(name==='react')return hooks;
++   if(name==='react/jsx-runtime')return require(name);
++   if(name==='react-native')return native;
++   if(name==='expo-router')return{router:{canGoBack:()=>canGoBack,back:()=>calls.back++,replace:url=>calls.replace.push(url)},Stack:{Screen:'StackScreen'},useLocalSearchParams:()=>({draft_id:draft?'saved':undefined})};
++   if(name==='expo-status-bar')return{StatusBar:'StatusBar'};
++   if(name==='expo-image')return{Image:'Image'};
++   if(name==='@expo/vector-icons')return{Ionicons:'Icon'};
++   if(name==='react-native-safe-area-context')return{useSafeAreaInsets:()=>({top:48,bottom:34,left:0,right:0})};
++   if(name==='react-native-gesture-handler')return{GestureHandlerRootView:'GestureRoot'};
++   if(name==='expo-file-system/legacy')return{};
++   if(name.endsWith('/feedback/store'))return{Alert:{alert:(...args)=>calls.alerts.push(args)}};
++   if(name.endsWith('/apiClient'))return{__esModule:true,default:{}};
++   if(name.endsWith('/queryClient'))return{queryClient:{}};
++   if(name.endsWith('/MenuBottomSheet'))return mock('Sheet');
++   if(name.endsWith('/media-picker/useStoryMediaLibrary'))return{storyMediaLibrary:{permission:async request=>{calls.photoPermissions.push(request);return{granted:photosAllowed,accessPrivileges:photosAllowed?'all':'none'};},clearCovers(){},cover:async album=>{calls.covers.push(album.id);return{id:'recent',uri:'ph://recent'};}}};
++   if(name==='./components/StoryGallery')return mock('Gallery');
++   if(name==='./camera/StoryCameraScreen')return mock('Camera');
++   if(name==='./editor/StoryEditorScreen')return mock('Editor');
++   if(name==='./export/useStoryExport')return{__esModule:true,default:()=>({running:false,photoRenderer:{},videoOverlayRenderer:{}})};
++   if(name.startsWith('./export/')||name==='./components/StoryExportScene')return mock('Export');
++   if(name==='./storage/drafts')return{storyDraftRepository:{list:async()=>draft?[{...model.createStoryDocument({uri:'file:///draft.jpg',type:'image',width:1080,height:1920}),id:'saved'}]:[]}};
++   if(name.startsWith('.')){let target=path.resolve(path.dirname(file),name);if(!path.extname(target))target=['.js','.jsx'].map(ext=>target+ext).find(fs.existsSync);return load(target);}
++   throw Error('Unexpected boundary '+name);
++  };
++  vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,mod,mod.exports);cache.set(file,mod.exports);return mod.exports;
++ }
++ const model=load(path.resolve('modules/stories/core/document.js'));
++ const Screen=load(path.resolve('modules/stories/StoryCreateScreen.jsx')).default;
++ function expand(element){if(!element||typeof element!=='object')return element;if(Array.isArray(element))return element.map(expand);if(typeof element.type==='function')return expand(element.type(element.props));return{type:element.type,props:element.props,children:expand(element.props?.children)};}
++ function render(){if(!alive)return;index=0;dirty=false;tree=expand(Screen());effects.splice(0).forEach(fn=>fn());}
++ function find(type,node=tree){if(!node)return[];if(Array.isArray(node))return node.flatMap(child=>find(type,child));if(typeof node!=='object')return[];return[...(node.type===type?[node]:[]),...(node.children?find(type,node.children):[])];}
++ async function settle(){for(let i=0;i<8;i++){await new Promise(done=>setImmediate(done));if(dirty)render();}}
++ render();
++ return{foreground:value=>foregroundEvents.forEach(fn=>fn(value)),setPhotosAllowed:value=>{photosAllowed=value;},calls,animations,find,render,settle,back(){return[...backs].reverse().some(fn=>fn());},unmount(){alive=false;slots.forEach(slot=>slot?.cleanup?.());}};
++}
++
++test('fresh Story creation opens the existing camera; gallery shortcut fades in the retained gallery',async()=>{
++ const r=createHost();try{
++  await r.settle();assert.equal(r.find('Camera').length,1);assert.equal(r.find('Editor').length,0);assert.equal(r.find('Gallery').length,0);
++  assert.deepEqual(r.calls.photoPermissions,[false]);
++  assert.equal(r.find('Camera')[0].props.galleryThumbnail.id,'recent');
++  r.find('Camera')[0].props.onGallery();await r.settle();
++  assert.equal(r.find('Camera').length,0);assert.equal(r.find('Gallery')[0].props.active,true);
++  assert.ok(r.animations.some(a=>a.duration===160&&a.useNativeDriver));
++  r.find('Gallery')[0].props.onCamera();await r.settle();assert.equal(r.find('Camera').length,1);
++ }finally{r.unmount();}
++});
++test('camera close and hardware back exit once; root entry uses a safe fallback route',async()=>{
++ for(const canGoBack of [true,false]){
++  const r=createHost({canGoBack});try{
++   await r.settle();const close=r.find('Camera')[0].props.onClose;close();close();r.back();
++   assert.equal(r.calls.back,canGoBack?1:0);assert.deepEqual(r.calls.replace,canGoBack?[]:['/']);
++  }finally{r.unmount();}
++ }
++});
++test('existing capture and gallery callbacks still enter the editor and preserve a draft on return',async()=>{
++ const r=createHost();try{
++  await r.settle();r.find('Camera')[0].props.onCapture({uri:'file:///capture.jpg',type:'image',width:1080,height:1920});await r.settle();
++  assert.equal(r.find('Editor').length,1);
++  r.find('Editor')[0].props.onAddMedia();await r.settle();
++  assert.equal(r.find('Gallery')[0].props.active,true);
++  r.find('Gallery')[0].props.onCamera();await r.settle();r.find('Camera')[0].props.onClose();await r.settle();
++  assert.equal(r.find('Editor')[0].props.state.document.media.uri,'file:///capture.jpg');assert.equal(r.calls.back,0);
++ }finally{r.unmount();}
++});
++test('opening an existing draft bypasses fresh camera startup',async()=>{
++ const r=createHost({draft:true});try{await r.settle();assert.equal(r.find('Camera').length,0);assert.equal(r.find('Editor')[0].props.state.document.id,'saved');}finally{r.unmount();}
++});
++
++test('camera entry does not request photo access or query a cover when gallery access is denied',async()=>{
++ const r=createHost({photosAllowed:false});try{
++  await r.settle();assert.equal(r.find('Camera').length,1);assert.equal(r.find('Gallery').length,0);
++  assert.equal(r.find('Camera')[0].props.galleryThumbnail,null);assert.deepEqual(r.calls.photoPermissions,[false]);assert.deepEqual(r.calls.covers,[]);
++ }finally{r.unmount();}
++});
++
++test('thumbnail refresh after foreground clears media when access has been revoked',async()=>{
++ const r=createHost();try{
++  await r.settle();assert.equal(r.find('Camera')[0].props.galleryThumbnail.id,'recent');
++  r.foreground('background');await r.settle();assert.equal(r.find('Camera')[0].props.galleryThumbnail,null);
++  r.setPhotosAllowed(false);r.foreground('active');await r.settle();
++  assert.equal(r.find('Camera')[0].props.galleryThumbnail,null);assert.deepEqual(r.calls.photoPermissions,[false,false]);assert.equal(r.calls.covers.length,1);
++ }finally{r.unmount();}
++});

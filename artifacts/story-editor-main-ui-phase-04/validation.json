@@ -1,0 +1,83 @@
+{
+  "phase": "Duyona Stories Phase 04 — Professional Editor Main UI",
+  "date": "2026-11-02",
+  "scope": "Main editor presentation, compact tools, contextual drawers, safe-area layout and existing action integration. No new editor engine, text/sticker/drawing engine, photo/video export implementation or publishing behavior.",
+  "files": {
+    "created": [
+      "modules/stories/editor/StoryEditorDrawer.jsx",
+      "modules/stories/editor/editorLayout.js",
+      "tests/story-editor-main-ui.test.mjs"
+    ],
+    "modified": [
+      "modules/stories/editor/StoryEditorScreen.jsx",
+      "tests/story-editor-render.test.cjs",
+      "tests/helpers/story-editor-render.cjs"
+    ]
+  },
+  "layout": {
+    "surface": "Full-screen #080808 surface; safe-area-aware header/footer. Square scene corners, no media card.",
+    "scene": "Default 9:16 canonical 1080x1920. Existing document canvas ratios remain supported without changing document data. Source fit/crop and blur stay in shared StoryScene.",
+    "header": "44pt close/undo/redo/export/more icon targets; existing history actions and disabled states.",
+    "rightRail": "44pt icon-only targets in a separate gutter, outside the media scene; scrollable on short screens. Only existing text/sticker/drawing/media and video controls shown.",
+    "footer": "Existing local draft save on the left; #B55239 Next on the right. Top export save and Next invoke existing onNext composition/export boundary. These do not claim to save into the phone Photos library.",
+    "drawers": "One contextual drawer at a time, max 264pt and bounded by available content height; Reanimated entry 160ms, exit 120ms, system reduced-motion preference. Opening a drawer does not resize/reposition the scene. Timeline and caption are hidden until requested.",
+    "multipleMedia": "Existing order/history retained; selected thumbnail highlighted and scrolled into view. Single-media screen has no thumbnail tray; gallery remains reachable through More.",
+    "layers": "No public layer list or technical IDs. Selection uses compact on-scene item actions; direct transform/text interactions continue through existing components.",
+    "keyboard": "Parent KeyboardAvoidingView uses a measured inner surface; disabled when the existing text-composer modal handles its own keyboard geometry."
+  },
+  "integration": {
+    "galleryCamera": "Existing onAddMedia/onOpenDocument/onClose callbacks retained; no media-picker/camera rewrite.",
+    "export": "Photo/video engines, document/history model and draft/export manager code unchanged by this UI task. New layout only changes presentation ratio. Existing photo/video export tests included in regression run.",
+    "video": "Existing StoryEditorVideo player, mute, seek, trim, thumbnails, cover capture and background pause retained; timeline moved into the video drawer.",
+    "text": "Uses the current existing composer scene contract; detailed text composer implementation not developed in this task."
+  },
+  "validation": {
+    "automated": {
+      "command": "node --test tests/story-*.test.*",
+      "tests": 218,
+      "passed": 218,
+      "failed": 0,
+      "newMainUITests": 11,
+      "scope": "7 layout tests and 4 new actual JSX interaction tests, plus adjusted existing UI regressions. Native rendering, animations, image/video APIs and gestures are mocked at the native boundary.",
+      "cases": [
+        "320x568, 390x844, 430x932, 360x800, 844x390 and keyboard-sized content",
+        "safe-area bounds, default 9:16, existing custom aspect, no overlap with tools",
+        "one and ten items, thumbnail selection/order/history and active item scrolling",
+        "undo/redo, direct transforms, drawing and sticker existing actions",
+        "ready/blocked export/save actions and actual composition boundary",
+        "one animated drawer, reduced-motion configuration and stable scene geometry",
+        "existing video play/pause/mute, hidden timeline, trim and cover handling",
+        "photo/video export regressions"
+      ]
+    },
+    "lint": {
+      "scope": [
+        "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/StoryEditorDrawer.jsx",
+        "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/StoryEditorScreen.jsx",
+        "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/modules/stories/editor/editorLayout.js",
+        "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/helpers/story-editor-render.cjs",
+        "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/story-editor-main-ui.test.mjs",
+        "/Users/abdurrahmanislamoglu/Downloads/duyona-mobil/tests/story-editor-render.test.cjs"
+      ],
+      "errors": 0,
+      "warnings": 0
+    },
+    "metro": {
+      "entry": "modules/stories/StoryCreateScreen.bundle",
+      "ios": 200,
+      "android": 200
+    },
+    "nativeApplicationBuild": "Not run; this task changes JS UI only. Metro bundling is not a native build.",
+    "physicalDevice": {
+      "ios": "Not executed",
+      "android": "Not executed"
+    },
+    "simulator": "Not executed"
+  },
+  "instagramReferenceGaps": [
+    "No exact Instagram reference screenshot was supplied; pixel-perfect parity was not verified.",
+    "The right tools deliberately use a separate 44pt gutter to satisfy the requirement not to obscure scene content; this reduces scene width compared with controls overlaid directly on full-width media.",
+    "Actual native typography, icon antialiasing, keyboard transitions, touch feel and animation frame rate need iOS/Android device visual QA.",
+    "Media switches retain the existing immediate transition; no new media crossfade, haptic system, audience/publishing UI, music/poll/question tools or detailed creative-tool redesign was added."
+  ]
+}

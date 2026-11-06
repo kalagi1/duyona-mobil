@@ -1,0 +1,13 @@
+{
+  "physical": true,
+  "storyId": 114,
+  "programmaticComponentCallbacks": true,
+  "physicalFingerGestures": false,
+  "deleteConfirmed": false,
+  "captureMethod": "captureRef of actual native Modal surface (captureScreen omits Modal window)",
+  "checks": [
+    "actual own options sheet renders",
+    "delete opens confirmation",
+    "cancel/close returns without DELETE"
+  ]
+}

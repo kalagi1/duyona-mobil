@@ -1,0 +1,33 @@
+{
+  "physical": true,
+  "ownerId": 16,
+  "liveStoryIds": [
+    109,
+    110,
+    111,
+    112,
+    113
+  ],
+  "liveTypes": [
+    "image",
+    "image",
+    "image",
+    "image",
+    "image"
+  ],
+  "screenshots": [
+    {
+      "name": "viewer-first.png",
+      "bytes": 5274412
+    },
+    {
+      "name": "viewer-later.png",
+      "bytes": 3614548
+    }
+  ],
+  "usesLiveBackend": true,
+  "sentMessages": false,
+  "sentLikes": false,
+  "publishedMedia": false,
+  "physicalGesturesTested": false
+}

@@ -1,0 +1,77 @@
+DUYONA STORIES – UI REFINEMENT 01
+Tarih: 2 Kasım 2026
+
+Değiştirilen dosyalar
+- modules/stories/components/StoryGallery.jsx
+- modules/stories/media-picker/StoryMediaPreview.jsx
+- tests/story-media-picker-render.test.cjs
+
+İnceleme ve kapsam
+StoryGallery mevcut sanallaştırılmış üç sütunlu FlatList'i, kamera hücresini,
+albüm listesini, seçim reducer'ını ve StoryMediaPreview modalını kullanıyordu.
+Tekli seçimde önizleme -> Seç -> galeri -> Devam et adımları vardı.
+useStoryMediaLibrary.js, library.js ve selection.js incelendi ve değiştirilmedi.
+StoryCreateScreen'in mevcut onSelect, onCamera, onClose ve onDrafts bağlantıları korundu.
+Kamera, editör ve export kodlarında bu çalışma kapsamında değişiklik yapılmadı.
+
+Yeni davranış ve tasarım
+- Üç sütun, 4:5 hücreler, 2 px boşluk; grid hücrelerinde yuvarlatma yok.
+- Thumbnail'lar cover ile doldurulur; video ikonu ve süre overlay'i korunur.
+- Fotoğraf üzerindeki marka renkli kaplama ve çerçeve kaldırıldı.
+- Seçim numaraları küçük, nötr renkli ve seçim sırasına göre güncellenir.
+- Tekli dokunma doğrudan tam ekran önizleme açar. Düzenle, mevcut onSelect
+  üzerinden editöre geçer; galeriye dönüp ikinci onay gerekmez.
+- Önizleme kapanırken grid kaldırılmadığından galeri konumu korunur.
+  4:5 satır yüksekliği, getItemLayout ve izin/metadata yenileme konum
+  hesaplamalarına da uygulandı.
+- Çoklu seç kontrolü açıkça etiketlendi. Dokunma seçer/kaldırır;
+  basılı tutma seçim sırasını değiştirmeden önizler.
+- Yalnızca çoklu modda seçilen medyalar 40x50 thumbnail şeridinde görünür.
+  Şerit yüksekliği sınırlandı; İleri butonu 44 px dokunma yüksekliğini korur.
+- Albüm dropdown'u 360 px genişlik ve 320 px yükseklikle sınırlandı;
+  küçük ekranlarda kullanılabilir yüksekliğe göre daha da küçülür.
+  Albüm adı, kapak ve medya sayısı korunur.
+- Uygulamanın mevcut açık/koyu tema tercihi kullanılır. Marka rengi #B55239.
+- Safe-area üst, alt ve yan kenarlarda hesaba katılır.
+- Hazırlama sırasında çift gönderim ve önizlemenin kapanması engellenir.
+  İzin doğrulama ve hata halinde tekrar deneme akışı korunur.
+
+Otomatik doğrulama
+node --test tests/story-*.test.*
+Sonuç: 160 geçti, 0 başarısız, 0 atlandı.
+Galeri, izin yaşam döngüsü, pagination, kamera, editör ve export testleri dahil.
+Tekli fotoğraf/video, çoklu fotoğraf/video, karışık seçim, seçim sırası ve
+silme sonrası numaralama, albüm değiştirme, önizlemeden dönüşte scroll
+sıfırlanmaması, metadata yenilemede konum, sınırlı/iptal edilen izin,
+küçük/büyük ekran boyutları ve koyu tema kapsandı.
+Grid ve tekli seçim testleri yeni istenen davranışa göre güncellendi;
+diğer mevcut test dosyaları korundu.
+Native sınırlar testlerde mock'tur; bunlar fiziksel cihaz doğrulaması değildir.
+
+npx eslint modules/stories/components/StoryGallery.jsx \
+  modules/stories/media-picker/StoryMediaPreview.jsx \
+  tests/story-media-picker-render.test.cjs
+Sonuç: 0 hata, 0 uyarı.
+
+Gerçek cihazda yapılması gerekenler
+- iOS ve Android'de küçük/büyük ekran, home indicator, Android hareket ve
+  üç tuşlu navigasyon, çentik ve yatay kullanımda yerleşim/görsel kontrol.
+- Fotoğraf ve video için dokun -> önizle -> Düzenle; önizlemeden kapatıp
+  aynı kaydırma konumuna dönme; Android donanım geri tuşu.
+- Çoklu fotoğraf/video/karışık seçim, kaldırma ve yeniden ekleme sırası;
+  albümler arası seçimin korunması ve gerçek editöre sıralı aktarılması.
+- iOS sınırlı galeri iznini değiştirme; Android fotoğraf/video kısmi izni;
+  uygulama ayarlarındayken izin iptali ve geri dönüş.
+- iCloud veya diğer sağlayıcılardan indirme, indirme hatası ve yeniden deneme.
+- Gerçek video ses/oynatma kontrolleri ve uygulama arka plana geçtiğinde durma.
+- Büyük kütüphanede thumbnail gecikmesi, hızlı scroll, FPS ve bellek tüketimi.
+- Kamera açma ve galeriye geri dönüş; mevcut editörün medya ekleme akışı.
+
+Kanıtlar: tests.tap, lint.log ve platform bundle logları aynı klasördedir.
+
+Bundling sonuçları
+ios: BAŞARILI. iOS Bundled 21920ms node_modules/expo-router/entry.js (2926 modules)
+Komut: CI=1 npx expo export --platform ios --output-dir /tmp/duyona-gallery-ios --max-workers 2
+android: BAŞARILI. Android Bundled 23347ms node_modules/expo-router/entry.js (3019 modules)
+Komut: CI=1 npx expo export --platform android --output-dir /tmp/duyona-gallery-android --max-workers 2
+Bunlar Metro/Hermes production bundle export kontrolleridir; IPA/APK üretimi veya fiziksel cihaz testi yapılmadı.

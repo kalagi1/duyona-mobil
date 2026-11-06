@@ -1,0 +1,417 @@
+--- a/modules/stories/camera/StoryCameraScreen.jsx
++++ b/modules/stories/camera/StoryCameraScreen.jsx
+@@ -1,6 +1,7 @@
+-import { useEffect } from 'react';
+-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
++import { useEffect, useState } from 'react';
++import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+ import { CameraView } from 'expo-camera';
++import { Image } from 'expo-image';
+ import { Ionicons } from '@expo/vector-icons';
+ import { LinearGradient } from 'expo-linear-gradient';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+@@ -8,12 +9,20 @@
+ import StoryCameraReview from './StoryCameraReview';
+ import { cameraClock, STORY_HOLD_DELAY_MS, STORY_VIDEO_LIMIT_SECONDS, STORY_VIDEO_BITRATE } from './cameraSession';
+ 
+-function Control({ label, icon, onPress, disabled, selected }) {
+-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress} style={[s.control, disabled && s.disabled, selected && s.selected]}><Ionicons name={icon} size={23} color="#fff" /></Pressable>;
++function Control({ label, icon, onPress, disabled, selected, expanded, badge }) {
++  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected: !!selected, ...(expanded == null ? {} : { expanded }) }} disabled={disabled} onPress={onPress} style={[s.control, disabled && s.disabled, selected && s.selected]}>
++    <Ionicons name={icon} size={21} color="#fff" />
++    {!!badge && <Text style={s.badge}>{badge}</Text>}
++  </Pressable>;
+ }
+-export default function StoryCameraScreen({ onCapture, onClose, onGallery, onBusyChange }) {
++export default function StoryCameraScreen({ onCapture, onClose, onGallery, onBusyChange, galleryThumbnail }) {
+   const insets = useSafeAreaInsets();
++  const { width, height } = useWindowDimensions();
+   const { state, session, camera, permission, microphone, permissionError, refreshPermission, openSettings, leave, active } = useStoryCamera({ onCapture, onClose, onGallery });
++  const [optionsOpen, setOptionsOpen] = useState(false);
++  const [reveal] = useState(() => new Animated.Value(1));
++  const [captureFeedback] = useState(() => new Animated.Value(0));
++  const [shutterScale] = useState(() => new Animated.Value(1));
+   const reviewing = !!state.captured;
+   const recording = state.status === 'recording';
+   const stopping = state.status === 'stopping';
+@@ -22,87 +31,137 @@
+   const waiting = ['starting', 'preparing', 'stopping', 'capturing'].includes(state.status);
+   const showCamera = active && !reviewing && state.status !== 'error' && state.status !== 'suspended';
+   const busy = ['preparing', 'recording', 'stopping', 'capturing', 'countdown', 'transferring'].includes(state.status);
++  const sideInset = Math.max(12, insets.left, insets.right);
++  const usableHeight = height - insets.top - insets.bottom;
++  const compact = usableHeight < 600;
++  const shutterSize = Math.max(68, Math.min(86, (width - insets.left - insets.right) * 0.21, usableHeight * 0.16));
++  const bottomSpace = Math.max(insets.bottom, 12);
+   useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
++  useEffect(() => {
++    reveal.stopAnimation();
++    if (!state.ready) { reveal.setValue(1); return; }
++    const animation = Animated.timing(reveal, { toValue: 0, duration: 180, useNativeDriver: true });
++    animation.start();
++    return () => animation.stop();
++  }, [state.generation, state.ready, reveal]);
++  useEffect(() => {
++    if (state.captured?.type !== 'image') return;
++    captureFeedback.setValue(0.24);
++    const animation = Animated.timing(captureFeedback, { toValue: 0, duration: 160, useNativeDriver: true });
++    animation.start();
++    return () => animation.stop();
++  }, [state.captured?.uri, state.captured?.type, captureFeedback]);
++  useEffect(() => () => shutterScale.stopAnimation(), [shutterScale]);
++  const animateShutter = value => {
++    shutterScale.stopAnimation();
++    Animated.timing(shutterScale, { toValue: value, duration: 90, useNativeDriver: true }).start();
++  };
+   const flashLabel = state.flash === 'off' ? 'kapalı' : state.flash === 'auto' ? 'otomatik' : 'açık';
+   const timerLabel = state.photoDelay ? `${state.photoDelay} saniye` : 'kapalı';
++  const tools = <View style={s.toolsContent}>
++    <View style={s.toolRow}><Text style={s.toolLabel}>Zamanlayıcı</Text><Control label={`Zamanlayıcı: ${timerLabel}`} icon="timer-outline" badge={state.photoDelay ? `${state.photoDelay}s` : undefined} selected={state.photoDelay > 0} disabled={!idle || state.mode !== 'picture'} onPress={session.toggleTimer} /></View>
++    <View style={s.toolRow}><Text style={s.toolLabel}>Zoom · %{Math.round(state.zoom * 100)}</Text><View style={s.zoomControls}><Control label="Uzaklaştır" icon="remove" disabled={(!idle && !recording) || state.zoom === 0} onPress={() => session.zoom(-0.1)} /><Control label="Yakınlaştır" icon="add" disabled={(!idle && !recording) || state.zoom >= 1} onPress={() => session.zoom(0.1)} /></View></View>
++  </View>;
+   return <View style={s.root}>
+     {showCamera && <CameraView key={state.generation} ref={camera} style={StyleSheet.absoluteFill} active={active} mode={state.nativeMode} facing={state.facing} flash={state.nativeMode === 'picture' ? state.flash : 'off'} enableTorch={state.nativeMode === 'video' && state.facing === 'back' && state.flash === 'on'} mute={!microphone?.granted} mirror={state.facing === 'front'} zoom={state.zoom} videoQuality="1080p" videoBitrate={STORY_VIDEO_BITRATE} animateShutter onCameraReady={() => session.ready(state.generation)} onMountError={error => session.mountError(error, state.generation)} />}
++    {showCamera && <Animated.View pointerEvents="none" style={[s.cameraReveal, { opacity: reveal }]} />}
+     {reviewing && <StoryCameraReview key={state.captured.uri} asset={state.captured} session={session} insets={insets} active={active} transferring={state.status === 'transferring'} error={state.error} />}
+-    {!reviewing && <LinearGradient pointerEvents="none" colors={['#0009', '#0000']} style={s.topShade} />}
+-    <View style={[s.header, { paddingTop: insets.top + 4 }]}>
++    <Animated.View pointerEvents="none" style={[s.captureFlash, { opacity: captureFeedback }]} />
++    {!reviewing && <LinearGradient pointerEvents="none" colors={['#0009', '#0000']} style={[s.topShade, { height: insets.top + 110 }]} />}
++    <View style={[s.header, { paddingTop: insets.top + 4, paddingHorizontal: sideInset }]}>
++      {reviewing ? <Text style={s.title}>Önizleme</Text> : <>
++        <Control label="Kamera seçenekleri" icon="options-outline" expanded={optionsOpen} disabled={!active || (!idle && !recording)} onPress={() => setOptionsOpen(value => !value)} />
++        <Control label={state.facing === 'front' ? 'Ön kamerada flaş kullanılamıyor' : `Flaş: ${flashLabel}`} icon={state.flash === 'off' ? 'flash-off-outline' : 'flash-outline'} badge={state.flash === 'auto' ? 'A' : undefined} disabled={state.facing === 'front' || (!idle && !recording)} selected={state.flash !== 'off'} onPress={session.toggleFlash} />
++      </>}
+       <Control label="Kamerayı kapat" icon="close" onPress={() => leave('close')} />
+-      {reviewing ? <Text style={s.title}>Önizleme</Text> : <View style={s.headerControls}>
+-        <Control label={state.facing === 'front' ? 'Ön kamerada flaş kullanılamıyor' : `Flaş: ${flashLabel}`} icon={state.flash === 'off' ? 'flash-off-outline' : 'flash-outline'} disabled={state.facing === 'front' || (!idle && !recording)} selected={state.flash !== 'off'} onPress={session.toggleFlash} />
+-        <Control label={`Zamanlayıcı: ${timerLabel}`} icon="timer-outline" selected={state.photoDelay > 0} disabled={!idle || state.mode !== 'picture'} onPress={session.toggleTimer} />
+-        <Control label="Ön ve arka kamerayı değiştir" icon="camera-reverse-outline" disabled={!idle} onPress={session.flip} />
+-      </View>}
+     </View>
+     {!reviewing && <>
+-      {!permission?.granted ? <View style={s.message}>
++      {!permission?.granted ? <ScrollView style={[s.permissionArea, { top: insets.top + 60, bottom: bottomSpace }]} contentContainerStyle={s.message}>
+         {permission === null && !permissionError ? <ActivityIndicator color="#fff" /> : <>
+-          <Ionicons name="camera-outline" size={34} color="#E8AA95" /><Text style={s.messageTitle}>Bir anını yakala</Text>
++          <Ionicons name="camera-outline" size={34} color="#fff" /><Text style={s.messageTitle}>Bir anını yakala</Text>
+           <Text style={s.messageCopy}>{permissionError || 'Fotoğraf ve video çekebilmek için kamera erişimine izin ver.'}</Text>
+           <Pressable accessibilityRole="button" onPress={() => permission?.canAskAgain === false ? openSettings() : refreshPermission(true)} style={s.permissionButton}><Text style={s.label}>{permission?.canAskAgain === false ? 'Ayarları aç' : 'Kamerayı aç'}</Text></Pressable>
+           <Pressable accessibilityRole="button" onPress={() => leave('gallery')} style={s.link}><Text style={s.label}>Galeriden seç</Text></Pressable>
+         </>}
+-      </View> : state.status === 'error' ? <View style={s.message}><Text accessibilityRole="alert" style={s.messageCopy}>{state.error}</Text><Pressable accessibilityRole="button" onPress={session.retry} style={s.permissionButton}><Text style={s.label}>Tekrar dene</Text></Pressable></View> : <>
+-        {waiting && !recording && <View pointerEvents="none" style={s.loading}><ActivityIndicator color="#fff" /><Text style={s.waiting}>{state.status === 'preparing' ? 'Video hazırlanıyor…' : stopping ? 'Kayıt tamamlanıyor…' : state.status === 'capturing' ? 'Fotoğraf çekiliyor…' : 'Kamera açılıyor…'}</Text></View>}
+-        {state.status === 'capturing' && <View pointerEvents="none" style={s.captureFlash} />}
+-        {state.status === 'countdown' && <View pointerEvents="none" style={s.loading}><Text style={s.countdown}>{state.countdown}</Text></View>}
+-        {(recording || stopping) && <View pointerEvents="none" style={[s.recordingPill, { top: insets.top + 66 }]}><View style={s.recordDot} /><Text style={s.recordTime}>{cameraClock(state.elapsedMs)} / {cameraClock(STORY_VIDEO_LIMIT_SECONDS * 1000)}</Text></View>}
++      </ScrollView> : <>
++        {state.status === 'error' ? <View pointerEvents="box-none" style={s.loading}><Text accessibilityRole="alert" style={s.messageCopy}>{state.error}</Text><Pressable accessibilityRole="button" onPress={session.retry} style={s.permissionButton}><Text style={s.label}>Tekrar dene</Text></Pressable></View> : <>
++          {waiting && !recording && <View pointerEvents="none" style={s.loading}><ActivityIndicator color="#fff" /><Text style={s.waiting}>{state.status === 'preparing' ? 'Video hazırlanıyor…' : stopping ? 'Kayıt tamamlanıyor…' : state.status === 'capturing' ? 'Fotoğraf çekiliyor…' : 'Kamera açılıyor…'}</Text></View>}
++          {state.status === 'countdown' && <View pointerEvents="none" style={s.loading}><Text style={s.countdown}>{state.countdown}</Text></View>}
++          {(recording || stopping) && <View pointerEvents="none" style={[s.recordingPill, { top: insets.top + 60 }]}><View style={s.recordDot} /><Text style={s.recordTime}>{cameraClock(state.elapsedMs)} / {cameraClock(STORY_VIDEO_LIMIT_SECONDS * 1000)}</Text></View>}
++        </>}
++        <View style={[s.lensControl, { right: sideInset, bottom: bottomSpace + shutterSize + (compact ? 70 : 94) }]}>
++          <Control label="Ön ve arka kamerayı değiştir" icon="camera-reverse-outline" disabled={!idle} onPress={session.flip} />
++        </View>
++        <LinearGradient pointerEvents="box-none" colors={['#0000', '#0005', '#000A']} style={[s.bottom, { paddingBottom: bottomSpace, paddingHorizontal: sideInset, paddingTop: compact ? 16 : 28 }]}>
++          {!!state.error && state.status !== 'error' && <View style={s.errorRow}><Text accessibilityRole="alert" style={s.error}>{state.error}</Text>{state.permissionIssue === 'microphone' && <Pressable accessibilityRole="button" onPress={openSettings} style={s.link}><Text style={s.label}>Ayarlar</Text></Pressable>}</View>}
++          <View style={s.shutterRow}>
++            <View style={s.sideSlot}><Pressable accessibilityRole="button" accessibilityLabel="Duyona Story galerisini aç" disabled={busy} onPress={() => leave('gallery')} style={[s.gallery, busy && s.disabled]}>
++              {galleryThumbnail?.uri ? <Image source={{ uri: galleryThumbnail.thumbnailUri || galleryThumbnail.uri }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={galleryThumbnail.id} /> : <Ionicons name="images-outline" size={23} color="#fff" />}
++            </Pressable></View>
++            <Animated.View style={{ transform: [{ scale: shutterScale }] }}><Pressable accessibilityRole="button" accessibilityLabel={recording ? 'Video kaydını durdur' : state.mode === 'video' ? 'Video kaydet' : 'Fotoğraf çek; video için basılı tut'} accessibilityHint="Dokunarak fotoğraf çek, basılı tutarak video kaydet. Video modunda dokunarak başlatıp durdurabilirsin." accessibilityState={{ disabled: !shutterEnabled }} disabled={!shutterEnabled} delayLongPress={STORY_HOLD_DELAY_MS} onPressIn={() => { session.pressIn(); setOptionsOpen(false); animateShutter(0.94); }} onLongPress={session.longPress} onPressOut={() => { session.pressOut(); animateShutter(1); }} onPress={session.press} style={[s.shutter, { width: shutterSize, height: shutterSize, borderRadius: shutterSize / 2 }, (recording || stopping) && s.shutterRecording, !shutterEnabled && s.shutterDisabled]}>
++              <View style={[s.shutterFill, { width: shutterSize - 14, height: shutterSize - 14, borderRadius: shutterSize / 2 }, (recording || stopping) && s.stopFill]} />
++            </Pressable></Animated.View>
++            <View style={s.sideSlot}><Control label="Hızlı kamera araçları" icon="options-outline" expanded={optionsOpen} disabled={!active || (!idle && !recording)} onPress={() => setOptionsOpen(value => !value)} /></View>
++          </View>
++          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.modeScroll} contentContainerStyle={s.modeRow}>{[['picture', 'Normal', 'Fotoğraf'], ['video', 'Video', 'Video']].map(([mode, label, accessible]) => <Pressable key={mode} accessibilityRole="button" accessibilityLabel={`${accessible} modu`} accessibilityState={{ selected: state.mode === mode, disabled: !idle }} disabled={!idle} onPress={() => session.setMode(mode)} style={s.mode}><Text style={[s.modeLabel, state.mode === mode && s.modeSelected]}>{label}</Text><View style={[s.modeDot, state.mode !== mode && s.hiddenDot]} /></Pressable>)}</ScrollView>
++          {!compact && <Text style={s.hint}>{recording ? 'Durdurmak için bırak veya dokun.' : state.status === 'countdown' ? `${state.photoDelay} saniyelik zamanlayıcı` : state.mode === 'picture' ? 'Dokun: fotoğraf · Basılı tut: video' : 'Dokunarak başlat ve durdur'}</Text>}
++        </LinearGradient>
+       </>}
+-      <LinearGradient colors={['#0000', '#0008', '#000C']} style={[s.bottom, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+-        {!!state.error && state.status !== 'error' && <View style={s.errorRow}><Text accessibilityRole="alert" style={s.error}>{state.error}</Text>{state.permissionIssue === 'microphone' && <Pressable accessibilityRole="button" onPress={openSettings} style={s.link}><Text style={s.label}>Ayarlar</Text></Pressable>}</View>}
+-        <View style={s.modeRow}>{[['picture', 'Fotoğraf'], ['video', 'Video']].map(([mode, label]) => <Pressable key={mode} accessibilityRole="button" accessibilityLabel={`${label} modu`} accessibilityState={{ selected: state.mode === mode }} disabled={!idle} onPress={() => session.setMode(mode)} style={s.mode}><Text style={[s.modeLabel, state.mode === mode && s.modeSelected]}>{label}</Text>{state.mode === mode && <View style={s.modeDot} />}</Pressable>)}</View>
+-        <View style={s.shutterRow}>
+-          <Control label="Duyona Story galerisini aç" icon="images-outline" disabled={busy} onPress={() => leave('gallery')} />
+-          <Pressable accessibilityRole="button" accessibilityLabel={recording ? 'Video kaydını durdur' : state.mode === 'video' ? 'Video kaydet' : 'Fotoğraf çek; video için basılı tut'} accessibilityHint="Dokunarak fotoğraf çek, basılı tutarak video kaydet. Video modunda dokunarak başlatıp durdurabilirsin." accessibilityState={{ disabled: !shutterEnabled }} disabled={!shutterEnabled} delayLongPress={STORY_HOLD_DELAY_MS} onPressIn={session.pressIn} onLongPress={session.longPress} onPressOut={session.pressOut} onPress={session.press} style={[s.shutter, (recording || stopping) && s.shutterRecording, !shutterEnabled && s.shutterDisabled]}>
+-            <View style={[s.shutterFill, state.mode === 'video' && s.videoFill, (recording || stopping) && s.stopFill]} />
+-          </Pressable>
+-          <View style={s.zoomControls}><Control label="Yakınlaştır" icon="add" disabled={!idle && !recording} onPress={() => session.zoom(0.1)} /><Control label="Uzaklaştır" icon="remove" disabled={(!idle && !recording) || state.zoom === 0} onPress={() => session.zoom(-0.1)} /></View>
+-        </View>
+-        <Text style={s.hint}>{recording ? 'Durdurmak için bırak veya dokun.' : state.status === 'countdown' ? `${state.photoDelay} saniyelik zamanlayıcı` : state.mode === 'picture' ? 'Dokun: fotoğraf · Basılı tut: video' : 'Dokunarak başlat ve durdur · Basılı tutarak kaydet'}</Text>
+-      </LinearGradient>
++      {optionsOpen && permission?.granted && <View style={[s.optionsLayer, { top: insets.top + (recording || stopping ? 102 : 52), bottom: bottomSpace + shutterSize + 52, left: sideInset, right: sideInset }]}>
++        <Pressable accessibilityRole="button" accessibilityLabel="Kamera seçeneklerini kapat" onPress={() => setOptionsOpen(false)} style={StyleSheet.absoluteFill} />
++        <View style={[s.tools, { maxWidth: Math.min(280, width - sideInset * 2) }]}>{tools}</View>
++      </View>}
+     </>}
+   </View>;
+ }
+ const s = StyleSheet.create({
+-  root: { flex: 1, backgroundColor: '#141110' },
+-  topShade: { position: 'absolute', top: 0, left: 0, right: 0, height: '24%' },
+-  header: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+-  headerControls: { flexDirection: 'row', gap: 6 },
++  root: { flex: 1, backgroundColor: '#101010' },
++  cameraReveal: { ...StyleSheet.absoluteFill, backgroundColor: '#101010' },
++  topShade: { position: 'absolute', top: 0, left: 0, right: 0 },
++  header: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+   control: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#0004', alignItems: 'center', justifyContent: 'center' },
+-  selected: { backgroundColor: '#B55239B3' },
++  selected: { backgroundColor: '#FFFFFF30' },
++  badge: { position: 'absolute', right: 3, top: 2, fontSize: 9, fontWeight: '700', color: '#fff' },
+   disabled: { opacity: 0.35 },
+-  title: { color: '#fff', fontSize: 14, fontWeight: '600', marginRight: 12 },
+-  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 12 },
+-  waiting: { color: '#fff', fontSize: 13 },
+-  captureFlash: { ...StyleSheet.absoluteFill, backgroundColor: '#FFFFFF88' },
+-  countdown: { color: '#fff', fontSize: 76, fontWeight: '600' },
+-  recordingPill: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: '#0009' },
+-  recordDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E56C54' },
+-  recordTime: { color: '#fff', fontSize: 13, fontVariant: ['tabular-nums'], fontWeight: '600' },
+-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingTop: 28, paddingHorizontal: 24 },
+-  modeRow: { flexDirection: 'row', justifyContent: 'center', gap: 26, marginBottom: 16 },
+-  mode: { minHeight: 36, justifyContent: 'center', alignItems: 'center', gap: 5 },
+-  modeLabel: { color: '#FFFFFFB3', fontSize: 13, fontWeight: '600' },
++  title: { color: '#fff', fontSize: 14, fontWeight: '600', marginLeft: 12 },
++  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
++  waiting: { color: '#fff', fontSize: 12 },
++  captureFlash: { ...StyleSheet.absoluteFill, backgroundColor: '#fff' },
++  countdown: { color: '#fff', fontSize: 72, fontWeight: '600' },
++  recordingPill: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: '#0008' },
++  recordDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#F04E46' },
++  recordTime: { color: '#fff', fontSize: 12, fontVariant: ['tabular-nums'], fontWeight: '600' },
++  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
++  modeScroll: { flexGrow: 0, marginTop: 6 },
++  modeRow: { flexGrow: 1, flexDirection: 'row', justifyContent: 'center', gap: 24 },
++  mode: { minHeight: 44, minWidth: 64, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center', gap: 5 },
++  modeLabel: { color: '#FFFFFFAA', fontSize: 12, fontWeight: '600' },
+   modeSelected: { color: '#fff' },
+   modeDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#B55239' },
+-  shutterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 88 },
+-  shutter: { width: 82, height: 82, borderRadius: 41, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+-  shutterRecording: { borderColor: '#B55239' },
++  hiddenDot: { opacity: 0 },
++  shutterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  sideSlot: { width: 56, alignItems: 'center' },
++  gallery: { width: 44, height: 44, borderRadius: 7, borderWidth: 1, borderColor: '#FFFFFFB3', backgroundColor: '#0004', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
++  shutter: { borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
++  shutterRecording: { borderColor: '#F04E46' },
+   shutterDisabled: { opacity: 0.5 },
+-  shutterFill: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#fff' },
+-  videoFill: { backgroundColor: '#B55239' },
+-  stopFill: { width: 30, height: 30, borderRadius: 7, backgroundColor: '#B55239' },
+-  zoomControls: { flexDirection: 'column', gap: 2 },
+-  hint: { color: '#FFFFFFC2', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 12 },
+-  errorRow: { alignItems: 'center', marginBottom: 12 },
++  shutterFill: { backgroundColor: '#fff' },
++  stopFill: { width: 28, height: 28, borderRadius: 6, backgroundColor: '#F04E46' },
++  lensControl: { position: 'absolute' },
++  optionsLayer: { position: 'absolute' },
++  tools: { backgroundColor: '#161616DB', borderRadius: 10, alignSelf: 'flex-start' },
++  toolsContent: { paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
++  toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
++  toolLabel: { color: '#fff', fontSize: 12 },
++  zoomControls: { flexDirection: 'row', gap: 2 },
++  hint: { color: '#FFFFFFB3', fontSize: 10, lineHeight: 16, textAlign: 'center', marginTop: 4 },
++  errorRow: { alignItems: 'center', marginBottom: 8 },
+   error: { color: '#FFD7CA', fontSize: 12, lineHeight: 18, textAlign: 'center' },
+-  message: { position: 'absolute', top: '22%', left: 30, right: 30, alignItems: 'center', gap: 16 },
++  permissionArea: { position: 'absolute', left: 24, right: 24 },
++  message: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24, gap: 16 },
+   messageTitle: { color: '#fff', fontSize: 23, fontWeight: '600' },
+   messageCopy: { color: '#E8D9D2', fontSize: 14, lineHeight: 22, textAlign: 'center' },
+   permissionButton: { minHeight: 44, backgroundColor: '#B55239', paddingHorizontal: 22, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+-  link: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
++  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+   label: { color: '#fff', fontSize: 14, fontWeight: '600' },
+ });
+--- a/modules/stories/components/StoryGallery.jsx
++++ b/modules/stories/components/StoryGallery.jsx
+@@ -193,7 +193,8 @@
+     void selectAlbum(next);
+   }, [selectAlbum]);
+ 
+-  const renderMedia = useCallback(({ item }) => <MediaTile asset={item} size={tile} order={orders.get(item.id)} multi={selection.multi} disabled={interactionBlocked} onToggle={toggle} onPreview={openPreview} onCamera={onCamera} styles={s} />, [s, tile, orders, selection.multi, interactionBlocked, toggle, openPreview, onCamera]);
++  const openCamera = useCallback(() => onCamera(library.assets[0] || null), [onCamera, library.assets]);
++  const renderMedia = useCallback(({ item }) => <MediaTile asset={item} size={tile} order={orders.get(item.id)} multi={selection.multi} disabled={interactionBlocked} onToggle={toggle} onPreview={openPreview} onCamera={openCamera} styles={s} />, [s, tile, orders, selection.multi, interactionBlocked, toggle, openPreview, openCamera]);
+   const gridLayout = useCallback((_, index) => ({ length: rowHeight, offset: rowHeight * index, index }), [rowHeight]);
+   const onScroll = useCallback(event => {
+     if (!active) return;
+@@ -229,7 +230,7 @@
+           <Text style={s.permissionCopy}>{library.error || 'Fotoğraf ve videolarını görmek için galeri erişimine izin ver. Yalnızca izin verdiğin içerikler gösterilir.'}</Text>
+           {library.loading ? <ActivityIndicator color={BRAND} /> : <>
+             <Pressable accessibilityRole="button" onPress={() => library.permission?.canAskAgain === false ? Linking.openSettings().catch(() => Alert.alert('Ayarlar açılamadı', 'Cihaz ayarlarından Duyona fotoğraf izinlerini düzenleyebilirsin.')) : library.refresh(true)} style={s.permissionAction}><Text style={s.continueText}>{library.permission?.canAskAgain === false ? 'Ayarları aç' : 'Erişime izin ver'}</Text></Pressable>
+-            <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı aç" onPress={onCamera} style={s.permissionCamera}><Text style={s.draftsText}>Kamerayı kullan</Text></Pressable>
++            <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı aç" onPress={openCamera} style={s.permissionCamera}><Text style={s.draftsText}>Kamerayı kullan</Text></Pressable>
+           </>}
+         </View>}
+       {albumsOpen && granted && <Animated.View style={[s.albumOverlay, { opacity: albumMotion }]}>
+--- a/modules/stories/StoryCreateScreen.jsx
++++ b/modules/stories/StoryCreateScreen.jsx
+@@ -34,6 +34,7 @@
+   const doc = state.document;
+   const [phase, setPhase] = useState('gallery');
+   const galleryBack = useRef(null);
++  const [cameraGalleryThumbnail, setCameraGalleryThumbnail] = useState(null);
+   const [documents, setDocuments] = useState([]);
+   const [sequenceId, setSequenceId] = useState(newStoryId);
+   const [exportJob, setExportJob] = useState(null);
+@@ -323,9 +324,9 @@
+     }} />
+     <StatusBar style={phase === 'gallery' ? 'dark' : 'light'} />
+     <View style={phase === 'gallery' ? s.root : { display: 'none' }} pointerEvents={phase === 'gallery' ? 'auto' : 'none'} accessibilityElementsHidden={phase !== 'gallery'} importantForAccessibility={phase === 'gallery' ? 'auto' : 'no-hide-descendants'}>
+-      <StoryGallery active={phase === 'gallery'} backActionRef={galleryBack} onSelect={selectAssets} onCamera={() => setPhase('camera')} onClose={close} onDrafts={openDrafts} remaining={MAX_STORY_SEQUENCE - sequence.length} />
++      <StoryGallery active={phase === 'gallery'} backActionRef={galleryBack} onSelect={selectAssets} onCamera={asset => { setCameraGalleryThumbnail(asset); setPhase('camera'); }} onClose={close} onDrafts={openDrafts} remaining={MAX_STORY_SEQUENCE - sequence.length} />
+     </View>
+-    {phase === 'gallery' ? null : phase === 'camera' ? <StoryCameraScreen onCapture={selectAsset} onClose={close} onGallery={gallery} /> : <StoryEditorScreen key={doc.id} state={state} dispatch={dispatch} sequence={sequence} onOpenDocument={openDocument} onAddMedia={gallery} onClose={close} onSaveDraft={saveDraft} busy={busy} blocked={Boolean(sheet)} onNext={completeEditor} />}
++    {phase === 'gallery' ? null : phase === 'camera' ? <StoryCameraScreen galleryThumbnail={cameraGalleryThumbnail} onCapture={selectAsset} onClose={close} onGallery={gallery} /> : <StoryEditorScreen key={doc.id} state={state} dispatch={dispatch} sequence={sequence} onOpenDocument={openDocument} onAddMedia={gallery} onClose={close} onSaveDraft={saveDraft} busy={busy} blocked={Boolean(sheet)} onNext={completeEditor} />}
+ 
+     <PhotoExportHost renderer={storyExporter.photoRenderer} />
+     <VideoOverlayHost renderer={storyExporter.videoOverlayRenderer} />
+--- a/tests/helpers/story-camera-render.cjs
++++ b/tests/helpers/story-camera-render.cjs
+@@ -1,7 +1,8 @@
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const babel=require('@babel/core'),React=require('react');
+-function createCameraRenderer({permission={granted:true,canAskAgain:true},microphone={granted:true,canAskAgain:true},width=390,height=844}={}) {
++function createCameraRenderer({permission={granted:true,canAskAgain:true},microphone={granted:true,canAskAgain:true},width=390,height=844,insets={top:48,bottom:34,left:0,right:0},galleryThumbnail}={}) {
+   const slots=[],effects=[],cache=new Map(),buttons=[],views=[],cameraViews=[],events=new Set(),backEvents=new Set(),styleSheets=[];
++  const animations=[];
+   const calls={photos:[],videos:[],stops:0,deleted:[],delivered:[],gallery:0,closed:0,settings:0,cameraRequests:0,micRequests:0};
+   let index=0,dirty=false,alive=true,focused=true,cameraAccess=permission,micAccess=microphone,latest,recordResolve;
+   const same=(a,b)=>a&&b&&a.length===b.length&&a.every((x,i)=>Object.is(x,b[i]));
+@@ -17,9 +18,10 @@
+   const cameraView=props=>{cameraViews.push(props);if(props.ref)props.ref.current=cameraHandle;return React.createElement('CameraView',props);};
+   const player={status:'readyToPlay',duration:1.25,videoTrack:{size:{width:720,height:1280}},play(){},pause(){},addListener(){return{remove(){}};}};
+   const native={
+-    View:'View',Text:'Text',Pressable:'Pressable',ActivityIndicator:'ActivityIndicator',
++    ScrollView:'ScrollView',View:'View',Text:'Text',Pressable:'Pressable',ActivityIndicator:'ActivityIndicator',
+     // Match RN 0.86: absoluteFillObject is no longer exported.
+     StyleSheet:{create:s=>{styleSheets.push(s);return s;},absoluteFill:{position:'absolute',top:0,left:0,right:0,bottom:0}},
++    Animated:{View:'AnimatedView',Value:class{constructor(value){this.value=value;}setValue(value){this.value=value;}stopAnimation(){this.stopped=true;}},timing(value,options){animations.push(options);return{start(){value.value=options.toValue;},stop(){options.stopped=true;}};}},
+     useWindowDimensions:()=>({width,height}),
+     AppState:{currentState:'active',addEventListener:(_,callback)=>{events.add(callback);return{remove:()=>events.delete(callback)};}},
+     BackHandler:{addEventListener:(_,callback)=>{backEvents.add(callback);return{remove:()=>backEvents.delete(callback)};}},
+@@ -39,7 +41,7 @@
+       if(name==='expo-video')return{VideoView:'VideoView',useVideoPlayer:()=>player};
+       if(name==='expo-linear-gradient')return{LinearGradient:'LinearGradient'};
+       if(name==='@expo/vector-icons')return{Ionicons:'Icon'};
+-      if(name==='react-native-safe-area-context')return{useSafeAreaInsets:()=>({top:48,bottom:34})};
++      if(name==='react-native-safe-area-context')return{useSafeAreaInsets:()=>insets};
+       if(name.startsWith('.')){
+         let resolved=path.resolve(path.dirname(file),name);
+         resolved=['.js','.jsx'].map(ext=>resolved+ext).find(fs.existsSync)||resolved;
+@@ -52,7 +54,7 @@
+     vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,mod,mod.exports);cache.set(file,mod.exports);return mod.exports;
+   }
+   const Screen=load(path.resolve('modules/stories/camera/StoryCameraScreen.jsx')).default;
+-  const props={onCapture:asset=>calls.delivered.push(asset),onClose:()=>calls.closed++,onGallery:()=>calls.gallery++};
++  const props={galleryThumbnail,onCapture:asset=>calls.delivered.push(asset),onClose:()=>calls.closed++,onGallery:()=>calls.gallery++};
+   function expand(element){
+     if(!element||typeof element!=='object')return;
+     if(Array.isArray(element)){element.forEach(expand);return;}
+@@ -64,7 +66,7 @@
+   async function settle(){for(let i=0;i<12;i++){await new Promise(resolve=>setImmediate(resolve));if(dirty)render();}}
+   const button=label=>{const b=buttons.find(b=>b.accessibilityLabel===label);if(!b)throw Error('Button missing: '+label);return b;};
+   render();
+-  return {calls,buttons,cameraViews,views,styleSheets,settle,render,button,get state(){return latest.state;},get session(){return latest.session;},
++  return {animations,calls,buttons,cameraViews,views,styleSheets,settle,render,button,get state(){return latest.state;},get session(){return latest.session;},
+     ready(){cameraViews.at(-1)?.onCameraReady();},
+     tap(){const b=buttons.find(b=>b.delayLongPress);b.onPressIn();b.onPressOut();b.onPress();},
+     setCameraAccess:value=>{cameraAccess=value;},setMicAccess:value=>{micAccess=value;},
+--- a/tests/story-camera-render.test.cjs
++++ b/tests/story-camera-render.test.cjs
+@@ -88,3 +88,92 @@
+     }finally{r.unmount();await r.settle();}
+   }
+ });
++
++const flatten=style=>Object.assign({},...(Array.isArray(style)?style.flat(Infinity):[style]).filter(Boolean));
++test('camera chrome fits compact, notched, home-button and tall phones while preview stays edge to edge',async()=>{
++  const devices=[
++    {width:320,height:568,insets:{top:20,bottom:0,left:0,right:0}},
++    {width:393,height:852,insets:{top:59,bottom:34,left:0,right:0}},
++    {width:375,height:667,insets:{top:20,bottom:0,left:0,right:0}},
++    {width:320,height:640,insets:{top:24,bottom:24,left:0,right:0}},
++    {width:412,height:915,insets:{top:32,bottom:24,left:0,right:0}},
++    {width:844,height:390,insets:{top:0,bottom:21,left:44,right:44}},
++  ];
++  for(const device of devices){
++    const r=await boot(device);try{
++      assert.deepEqual(r.cameraViews[0].style,{position:'absolute',top:0,left:0,right:0,bottom:0});
++      const styles=r.styleSheets.find(s=>s.shutter&&s.topShade);
++      assert.equal(styles.root.borderRadius,undefined);
++      const header=flatten(r.views.find(v=>Array.isArray(v.props.style)&&v.props.style[0]===styles.header).props.style);
++      assert.equal(header.paddingTop,device.insets.top+4);
++      assert.ok(header.paddingHorizontal>=Math.max(device.insets.left,device.insets.right));
++      const bottom=flatten(r.views.find(v=>v.type==='LinearGradient'&&Array.isArray(v.props.style)&&v.props.style[0]===styles.bottom).props.style);
++      assert.ok(bottom.paddingBottom>=device.insets.bottom);
++      const shutter=flatten(r.buttons.find(b=>b.delayLongPress).style);
++      assert.ok(shutter.width>=68&&shutter.width<=86);assert.equal(shutter.width,shutter.height);
++      assert.equal(styles.shutterFill.backgroundColor,'#fff');
++      for(const control of ['Kamerayı kapat','Kamera seçenekleri','Hızlı kamera araçları']){
++        const target=flatten(r.button(control).style);assert.ok(target.width>=44&&target.height>=44);
++      }
++      const strip=r.views.find(v=>v.type==='ScrollView'&&v.props.horizontal);assert.ok(strip);
++      assert.equal(r.button('Fotoğraf modu').accessibilityState.selected,true);
++    }finally{r.unmount();await r.settle();}
++  }
++});
++test('quick tools retain zoom and timer; flip resets zoom and flash through the original controller',async()=>{
++  const r=await boot();try{
++    r.button('Hızlı kamera araçları').onPress();await r.settle();
++    assert.equal(r.button('Kamera seçenekleri').accessibilityState.expanded,true);
++    assert.equal(r.button('Uzaklaştır').disabled,true);
++    r.button('Yakınlaştır').onPress();await r.settle();assert.equal(r.cameraViews[0].zoom,.1);
++    r.button('Uzaklaştır').onPress();await r.settle();assert.equal(r.cameraViews[0].zoom,0);
++    r.button('Zamanlayıcı: kapalı').onPress();await r.settle();assert.equal(r.state.photoDelay,3);
++    r.button('Zamanlayıcı: 3 saniye').onPress();await r.settle();assert.equal(r.state.photoDelay,10);
++    r.button('Zamanlayıcı: 10 saniye').onPress();await r.settle();assert.equal(r.state.photoDelay,0);
++    r.button('Kamera seçeneklerini kapat').onPress();await r.settle();
++    assert.equal(r.button('Hızlı kamera araçları').accessibilityState.expanded,false);
++    r.button('Flaş: kapalı').onPress();await r.settle();assert.equal(r.cameraViews[0].flash,'on');
++    r.button('Flaş: açık').onPress();await r.settle();assert.equal(r.cameraViews[0].flash,'auto');
++    r.button('Ön ve arka kamerayı değiştir').onPress();await r.settle();r.ready();await r.settle();
++    assert.equal(r.cameraViews[0].facing,'front');assert.equal(r.cameraViews[0].zoom,0);assert.equal(r.cameraViews[0].flash,'off');
++  }finally{r.unmount();await r.settle();}
++});
++test('white video shutter starts and stops once and native torch remains live while recording',async()=>{
++  const r=await boot();try{
++    r.button('Video modu').onPress();await r.settle();r.ready();await r.settle();
++    assert.equal(r.button('Video modu').accessibilityState.selected,true);
++    r.tap();await r.settle();r.ready();await r.settle();
++    assert.equal(r.state.status,'recording');
++    assert.equal(r.calls.videos.length,1);
++    assert.equal(r.button('Fotoğraf modu').disabled,true);
++    r.button('Hızlı kamera araçları').onPress();await r.settle();
++    assert.equal(r.button('Zamanlayıcı: kapalı').disabled,true);
++    r.button('Yakınlaştır').onPress();await r.settle();assert.equal(r.cameraViews[0].zoom,.1);
++    r.button('Flaş: kapalı').onPress();await r.settle();assert.equal(r.cameraViews[0].enableTorch,true);
++    assert.ok(r.views.some(v=>v.type==='Text'&&String(v.props.children).includes(' / ')));
++    r.tap();r.tap();await r.settle();assert.equal(r.calls.stops,1);assert.equal(r.calls.photos.length,0);
++  }finally{r.unmount();await r.settle();}
++});
++test('capture animations use the native driver and rapid taps cannot create overlapping photos',async()=>{
++  const r=await boot();try{
++    assert.ok(r.animations.some(a=>a.duration===180&&a.toValue===0&&a.useNativeDriver));
++    r.tap();r.tap();await r.settle();
++    assert.equal(r.calls.photos.length,1);assert.equal(r.calls.videos.length,0);
++    assert.ok(r.animations.some(a=>a.duration===90&&a.toValue===.94&&a.useNativeDriver));
++    assert.ok(r.animations.some(a=>a.duration===160&&a.toValue===0&&a.useNativeDriver));
++  }finally{r.unmount();await r.settle();}
++});
++test('gallery button displays the provided library thumbnail without requesting library access',async()=>{
++  const r=await boot({galleryThumbnail:{id:'allowed',uri:'ph://allowed',thumbnailUri:'file:///thumb.jpg'}});try{
++    const image=r.views.find(v=>v.type==='Image');assert.equal(image.props.source.uri,'file:///thumb.jpg');assert.equal(image.props.contentFit,'cover');
++    r.button('Duyona Story galerisini aç').onPress();await r.settle();assert.equal(r.calls.gallery,1);assert.equal(r.cameraViews.length,0);
++  }finally{r.unmount();await r.settle();}
++});
++test('denied microphone keeps photo capture and a working settings route',async()=>{
++  const r=await boot({microphone:{granted:false,canAskAgain:false}});try{
++    const shutter=r.buttons.find(b=>b.delayLongPress);shutter.onPressIn();shutter.onLongPress();await r.settle();shutter.onPressOut();await r.settle();
++    assert.equal(r.calls.videos.length,0);assert.equal(r.state.permissionIssue,'microphone');
++    const settings=r.buttons.find(b=>!b.accessibilityLabel&&b.onPress);assert.ok(settings);await settings.onPress();assert.equal(r.calls.settings,1);
++    r.tap();await r.settle();assert.equal(r.calls.photos.length,1);
++  }finally{r.unmount();await r.settle();}
++});

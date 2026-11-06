@@ -1,0 +1,5 @@
+{
+  "passed": false,
+  "error": "Inspector disconnected during the long menu probe; no complete result was returned.",
+  "visualAccepted": false
+}

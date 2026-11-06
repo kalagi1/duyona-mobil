@@ -1,0 +1,9 @@
+{
+  "fixture": "100 groups × 10 items; no expiration during 10 idle minutes",
+  "baselinePeriodicCallbacksPerHook": 600,
+  "newExpiryCallbacksPerHook": 0,
+  "nextExpiryDelayMs": 82800001,
+  "baseline600FiltersCpuMs": 110.67850000000001,
+  "newInitialFilterAndSchedulingCpuMs": 0.491375000000005,
+  "limitation": "Synthetic Node CPU comparison only; excludes query refresh/network/React render. Not device FPS or a production speedup percentage."
+}

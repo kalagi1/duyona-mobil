@@ -1,0 +1,25 @@
+{
+  "storyTests": {
+    "passed": 59,
+    "failed": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "metroBundle": {
+    "ios": "passed",
+    "android": "passed"
+  },
+  "physicalDevice": {
+    "status": "not validated",
+    "reason": "No interactive device screen/control available"
+  },
+  "simulator": {
+    "status": "not validated",
+    "reason": "No installed iOS simulator build; insufficient free space to rebuild; Android SDK/ADB unavailable"
+  },
+  "thumbnailLatencyAndScrollFPS": {
+    "status": "not measured on native hardware"
+  }
+}

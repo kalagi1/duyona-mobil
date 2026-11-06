@@ -1,0 +1,6 @@
+{
+  "verified": false,
+  "deployed_by_this_task": false,
+  "date": "2026-11-05",
+  "reason": "Authenticated capability read could not run because no active iPhone development runtime was available. Production widgets_version and end-to-end voting remain unverified."
+}

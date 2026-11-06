@@ -1,0 +1,96 @@
+{
+  "nativeCamera": true,
+  "physicalGestures": false,
+  "backendMutations": false,
+  "photosLibraryWrites": false,
+  "thumbnail": "file:///var/mobile/Containers/Data/Application/5A9CFE5E-404A-4155-A26A-7BC15F9419E8/Library/Caches/story-filter-thumbnails/C51E8569-53CE-4D39-A19B-FCF7A5A26846.png",
+  "photo": {
+    "id": "mw3rhcnu-8jqojp8w",
+    "createdAt": 1793896202600,
+    "updatedAt": 1793896202600,
+    "ownerId": 16,
+    "draftState": "draft",
+    "composition": {
+      "schemaVersion": 1,
+      "id": "mw3rhcnu-8jqojp8w",
+      "revision": 0,
+      "canvas": {
+        "width": 1080,
+        "height": 1920
+      },
+      "background": {
+        "kind": "single",
+        "asset": {
+          "filter": {
+            "preset": "B&W",
+            "intensity": 1,
+            "brightness": 0,
+            "contrast": 0,
+            "saturation": 0,
+            "temperature": 0,
+            "sharpness": 0
+          },
+          "id": "photo-1793896202586",
+          "kind": "photo",
+          "uri": "file:///var/mobile/Containers/Data/Application/5A9CFE5E-404A-4155-A26A-7BC15F9419E8/Documents/duyona-stories-v1/captures/mw3rhcnu-8jqojp8w/source.jpg",
+          "width": 888,
+          "height": 1920
+        },
+        "transform": {
+          "x": 0.5,
+          "y": 0.5,
+          "scale": 1,
+          "rotation": 0
+        },
+        "muted": false
+      },
+      "layers": []
+    }
+  },
+  "video": {
+    "id": "mw3rhhh2-kdemf7ys",
+    "createdAt": 1793896208835,
+    "updatedAt": 1793896208835,
+    "ownerId": 16,
+    "draftState": "draft",
+    "composition": {
+      "schemaVersion": 1,
+      "id": "mw3rhhh2-kdemf7ys",
+      "revision": 0,
+      "canvas": {
+        "width": 1080,
+        "height": 1920
+      },
+      "background": {
+        "kind": "single",
+        "asset": {
+          "filter": {
+            "preset": "B&W",
+            "intensity": 1,
+            "brightness": 0,
+            "contrast": 0,
+            "saturation": 0,
+            "temperature": 0,
+            "sharpness": 0
+          },
+          "id": "video-1793896208702",
+          "kind": "video",
+          "uri": "file:///var/mobile/Containers/Data/Application/5A9CFE5E-404A-4155-A26A-7BC15F9419E8/Documents/duyona-stories-v1/captures/mw3rhhh2-kdemf7ys/source.mov",
+          "width": 1080,
+          "height": 1920,
+          "durationMs": 1765,
+          "hasAudio": false
+        },
+        "transform": {
+          "x": 0.5,
+          "y": 0.5,
+          "scale": 1,
+          "rotation": 0
+        },
+        "muted": false
+      },
+      "layers": []
+    }
+  },
+  "passed": true
+}

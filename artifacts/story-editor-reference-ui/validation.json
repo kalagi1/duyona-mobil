@@ -1,0 +1,26 @@
+{
+  "storyTests": {
+    "passed": 177,
+    "failed": 0
+  },
+  "editorRenderTests": {
+    "passed": 14,
+    "failed": 0
+  },
+  "lint": "clean",
+  "bundles": {
+    "ios": {
+      "status": "passed",
+      "details": [
+        "iOS Bundled 23440ms node_modules/expo-router/entry.js (2926 modules)"
+      ]
+    },
+    "android": {
+      "status": "passed",
+      "details": [
+        "Android Bundled 23976ms node_modules/expo-router/entry.js (3019 modules)"
+      ]
+    }
+  },
+  "physicalDevice": "not tested"
+}

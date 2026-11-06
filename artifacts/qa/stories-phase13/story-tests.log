@@ -1,0 +1,1054 @@
+
+> duyona-expo2@1.0.1 test:stories
+> node --test modules/stories/tests/*.test.cjs
+
+TAP version 13
+# Subtest: picker audio is copied to private session storage and searchable after cache eviction
+ok 1 - picker audio is copied to private session storage and searchable after cache eviction
+  ---
+  duration_ms: 114.368
+  ...
+# Subtest: cancel, account mismatch, invalid decode and malformed imports cannot attach audio
+ok 2 - cancel, account mismatch, invalid decode and malformed imports cannot attach audio
+  ---
+  duration_ms: 97.886709
+  ...
+# Subtest: audio ranges, finite gains, rights and real waveform shape fail closed
+ok 3 - audio ranges, finite gains, rights and real waveform shape fail closed
+  ---
+  duration_ms: 17.976583
+  ...
+# Subtest: photo and collage music become MP4; video length is preserved and selected audio is never looped
+ok 4 - photo and collage music become MP4; video length is preserved and selected audio is never looped
+  ---
+  duration_ms: 67.947208
+  ...
+# Subtest: audio and music sticker edits are atomic, undoable, removable and retain transforms across restyling
+ok 5 - audio and music sticker edits are atomic, undoable, removable and retain transforms across restyling
+  ---
+  duration_ms: 1.980042
+  ...
+# Subtest: search only returns imported real tracks by Turkish title or artist
+ok 6 - search only returns imported real tracks by Turkish title or artist
+  ---
+  duration_ms: 0.902708
+  ...
+# Subtest: editor music follows authoritative video clock, stops on trim end, pause, blur and background
+ok 7 - editor music follows authoritative video clock, stops on trim end, pause, blur and background
+  ---
+  duration_ms: 63.768459
+  ...
+# Subtest: seek completing after background/unmount cannot restart audio
+ok 8 - seek completing after background/unmount cannot restart audio
+  ---
+  duration_ms: 44.831916
+  ...
+# Subtest: unmuting restores audible original gain after the audio mixer set it to zero
+ok 9 - unmuting restores audible original gain after the audio mixer set it to zero
+  ---
+  duration_ms: 0.465834
+  ...
+# Subtest: native capabilities gate only real Boomerang/speed support; basic modes stay available
+ok 10 - native capabilities gate only real Boomerang/speed support; basic modes stay available
+  ---
+  duration_ms: 0.755708
+  ...
+# Subtest: horizontal mode swipe clamps at ends and ignores vertical, short or diagonal gestures
+ok 11 - horizontal mode swipe clamps at ends and ignores vertical, short or diagonal gestures
+  ---
+  duration_ms: 0.086667
+  ...
+# Subtest: source recording limits keep slow motion under 60 s and Boomerang small and silent by recipe
+ok 12 - source recording limits keep slow motion under 60 s and Boomerang small and silent by recipe
+  ---
+  duration_ms: 0.158833
+  ...
+# Subtest: 3/10 second timer captures once at the deadline and duplicate presses cannot arm two photos
+ok 13 - 3/10 second timer captures once at the deadline and duplicate presses cannot arm two photos
+  ---
+  duration_ms: 0.308542
+  ...
+# Subtest: background/cancel invalidates queued ticks; delayed JS callbacks never extend the deadline
+ok 14 - background/cancel invalidates queued ticks; delayed JS callbacks never extend the deadline
+  ---
+  duration_ms: 0.127833
+  ...
+# Subtest: real processing plan reuses native export, journals raw media before encoding and commits before cleanup
+ok 15 - real processing plan reuses native export, journals raw media before encoding and commits before cleanup
+  ---
+  duration_ms: 386.097958
+  ...
+# Subtest: native failure, missing support or invalid output never commits/deletes the raw recovery draft
+ok 16 - native failure, missing support or invalid output never commits/deletes the raw recovery draft
+  ---
+  duration_ms: 444.074875
+  ...
+# Subtest: opening an interrupted draft resumes only once and completed drafts bypass processing
+ok 17 - opening an interrupted draft resumes only once and completed drafts bypass processing
+  ---
+  duration_ms: 192.730333
+  ...
+# Subtest: one camera handles normal photo taps and hold/release video without a duplicate photo
+ok 18 - one camera handles normal photo taps and hold/release video without a duplicate photo
+  ---
+  duration_ms: 557.0235
+  ...
+# Subtest: hands-free release keeps recording; second tap stops and recording locks navigation/mode switching
+ok 19 - hands-free release keeps recording; second tap stops and recording locks navigation/mode switching
+  ---
+  duration_ms: 163.13075
+  ...
+# Subtest: 3/10 second timers fire once, cancel on background/back, and never take a late photo
+ok 20 - 3/10 second timers fire once, cancel on background/back, and never take a late photo
+  ---
+  duration_ms: 440.76675
+  ...
+# Subtest: Boomerang and speed recipes reach real processing; unsupported builds hide those controls
+ok 21 - Boomerang and speed recipes reach real processing; unsupported builds hide those controls
+  ---
+  duration_ms: 418.809375
+  ...
+# Subtest: background safely stops hands-free recording and suppresses editor navigation until foreground
+ok 22 - background safely stops hands-free recording and suppresses editor navigation until foreground
+  ---
+  duration_ms: 130.093667
+  ...
+# Subtest: denied camera permission offers settings and never starts a hidden recording
+ok 23 - denied camera permission offers settings and never starts a hidden recording
+  ---
+  duration_ms: 110.699833
+  ...
+# Subtest: rapid taps are single-flight and navigate only after durable save
+ok 24 - rapid taps are single-flight and navigate only after durable save
+  ---
+  duration_ms: 0.855125
+  ...
+# Subtest: failed save retains media and retries without recapture
+ok 25 - failed save retains media and retries without recapture
+  ---
+  duration_ms: 0.171208
+  ...
+# Subtest: quick release schedules a minimum clip stop and does not capture a photo
+ok 26 - quick release schedules a minimum clip stop and does not capture a photo
+  ---
+  duration_ms: 0.153041
+  ...
+# Subtest: unmount stops recording, preserves completed media and suppresses navigation
+ok 27 - unmount stops recording, preserves completed media and suppresses navigation
+  ---
+  duration_ms: 0.075958
+  ...
+# Subtest: capture errors release the lock and pinch zoom clamps native values
+ok 28 - capture errors release the lock and pinch zoom clamps native values
+  ---
+  duration_ms: 0.122875
+  ...
+# Subtest: repeated release/stop/background events stop the native recorder only once before metadata/save finishes
+ok 29 - repeated release/stop/background events stop the native recorder only once before metadata/save finishes
+  ---
+  duration_ms: 0.0675
+  ...
+# Subtest: edit, undo, redo and cancel preserve monotonic storage revisions and the entry scene
+ok 30 - edit, undo, redo and cancel preserve monotonic storage revisions and the entry scene
+  ---
+  duration_ms: 1.042167
+  ...
+# Subtest: new edits after undo discard redo; no-op gestures do not consume history; history is bounded
+ok 31 - new edits after undo discard redo; no-op gestures do not consume history; history is bounded
+  ---
+  duration_ms: 0.737083
+  ...
+# Subtest: template switches preserve every source, cell identity, transform and existing layer
+ok 32 - template switches preserve every source, cell identity, transform and existing layer
+  ---
+  duration_ms: 1.423375
+  ...
+# Subtest: mute is undoable, persisted in the scene, and cancel restores the state at editor entry
+ok 33 - mute is undoable, persisted in the scene, and cancel restores the state at editor entry
+  ---
+  duration_ms: 0.106958
+  ...
+# Subtest: combined gesture preserves the finger anchor through scaling and rotation
+ok 34 - combined gesture preserves the finger anchor through scaling and rotation
+  ---
+  duration_ms: 0.134708
+  ...
+# Subtest: rotated collage sources cover all four cell corners across every template
+ok 35 - rotated collage sources cover all four cell corners across every template
+  ---
+  duration_ms: 18.71725
+  ...
+# Subtest: cancel waits for all earlier writes and durable restoration before permitting exit
+ok 36 - cancel waits for all earlier writes and durable restoration before permitting exit
+  ---
+  duration_ms: 14.361542
+  ...
+# Subtest: failed restore blocks exit until retry succeeds
+ok 37 - failed restore blocks exit until retry succeeds
+  ---
+  duration_ms: 0.903416
+  ...
+# Subtest: autosave coalesces rapid text edits and flushes latest state on background/exit
+ok 38 - autosave coalesces rapid text edits and flushes latest state on background/exit
+  ---
+  duration_ms: 0.488791
+  ...
+# Subtest: Save only reports success after the real library operation resolves; permission retry reuses the valid export
+ok 39 - Save only reports success after the real library operation resolves; permission retry reuses the valid export
+  ---
+  duration_ms: 99.238083
+  ...
+# Subtest: snapshot failure never calls Photos and a new revision cannot reuse an old export
+ok 40 - snapshot failure never calls Photos and a new revision cannot reuse an old export
+  ---
+  duration_ms: 37.626375
+  ...
+# Subtest: background cancellation and duplicate taps cannot save a partial render
+ok 41 - background cancellation and duplicate taps cannot save a partial render
+  ---
+  duration_ms: 58.857
+  ...
+# Subtest: snapshot segmentation preserves drawing plane and exact GIF/text z-order
+ok 42 - snapshot segmentation preserves drawing plane and exact GIF/text z-order
+  ---
+  duration_ms: 1.249542
+  ...
+# Subtest: photo/collage remain one JPEG; video is native source plus transparent overlays with source duration and mute
+ok 43 - photo/collage remain one JPEG; video is native source plus transparent overlays with source duration and mute
+  ---
+  duration_ms: 76.463916
+  ...
+# Subtest: export snapshots are released, original source stays untouched and validated file metadata is version-bound
+ok 44 - export snapshots are released, original source stays untouched and validated file metadata is version-bound
+  ---
+  duration_ms: 203.945916
+  ...
+# Subtest: cancel after native completion removes only new outputs and never reports success
+ok 45 - cancel after native completion removes only new outputs and never reports success
+  ---
+  duration_ms: 150.60875
+  ...
+# Subtest: snapshot failure prevents encoding; incompatible native format and oversize output are rejected
+ok 46 - snapshot failure prevents encoding; incompatible native format and oversize output are rejected
+  ---
+  duration_ms: 152.976291
+  ...
+# Subtest: iOS view-shot bare paths are encoded as file URLs while cleanup keeps the original path
+ok 47 - iOS view-shot bare paths are encoded as file URLs while cleanup keeps the original path
+  ---
+  duration_ms: 170.355917
+  ...
+# Subtest: old native builds fail closed instead of silently dropping music or independent audio gain
+ok 48 - old native builds fail closed instead of silently dropping music or independent audio gain
+  ---
+  duration_ms: 246.689625
+  ...
+# Subtest: all six presets are bounded and intensity zero restores the original color pipeline
+ok 49 - all six presets are bounded and intensity zero restores the original color pipeline
+  ---
+  duration_ms: 1.217417
+  ...
+# Subtest: filter history preserves original media identity and overlays through undo redo
+ok 50 - filter history preserves original media identity and overlays through undo redo
+  ---
+  duration_ms: 0.630833
+  ...
+# Subtest: video export carries identical native filter parameters without altering source duration or mute
+ok 51 - video export carries identical native filter parameters without altering source duration or mute
+  ---
+  duration_ms: 0.360959
+  ...
+# Subtest: pure smoke probe passes without any native or backend dependency
+ok 52 - pure smoke probe passes without any native or backend dependency
+  ---
+  duration_ms: 96.930916
+  ...
+# Subtest: selection accepts six photos or one video, rejecting empty, duplicates, mixed media and overflow
+ok 53 - selection accepts six photos or one video, rejecting empty, duplicates, mixed media and overflow
+  ---
+  duration_ms: 0.568541
+  ...
+# Subtest: invalid dimensions and video duration never enter a composition
+ok 54 - invalid dimensions and video duration never enter a composition
+  ---
+  duration_ms: 1.319583
+  ...
+# Subtest: collage is a single composition with 2–6 bounded photo cells
+ok 55 - collage is a single composition with 2–6 bounded photo cells
+  ---
+  duration_ms: 1.267166
+  ...
+# Subtest: edits advance revision without mutating the previous composition and reject bad layers
+ok 56 - edits advance revision without mutating the previous composition and reject bad layers
+  ---
+  duration_ms: 0.396042
+  ...
+# Subtest: export requires current revision, local nonempty file, exact dimensions and correct animation format
+ok 57 - export requires current revision, local nonempty file, exact dimensions and correct animation format
+  ---
+  duration_ms: 0.433917
+  ...
+# Subtest: publication only accepts an explicit audience and a valid current export
+ok 58 - publication only accepts an explicit audience and a valid current export
+  ---
+  duration_ms: 0.287
+  ...
+# Subtest: expiry obeys server expiry and 24h cap, excludes invalid/future timestamps
+ok 59 - expiry obeys server expiry and 24h cap, excludes invalid/future timestamps
+  ---
+  duration_ms: 0.216667
+  ...
+# Subtest: SDK 57 asset URIs are used unchanged; page metadata never downloads original files
+ok 60 - SDK 57 asset URIs are used unchanged; page metadata never downloads original files
+  ---
+  duration_ms: 130.6345
+  ...
+# Subtest: selected photos become normalized local JPEGs and release native image buffers
+ok 61 - selected photos become normalized local JPEGs and release native image buffers
+  ---
+  duration_ms: 49.156958
+  ...
+# Subtest: cancelled iCloud resolution cannot proceed to normalization or publication
+ok 62 - cancelled iCloud resolution cannot proceed to normalization or publication
+  ---
+  duration_ms: 25.759625
+  ...
+# Subtest: video selection uses actual video inspection, and failed photo conversion releases native buffers
+ok 63 - video selection uses actual video inspection, and failed photo conversion releases native buffers
+  ---
+  duration_ms: 37.462917
+  ...
+# Subtest: selection preserves tap order, renumbers removal, caps six and excludes video
+ok 64 - selection preserves tap order, renumbers removal, caps six and excludes video
+  ---
+  duration_ms: 13.925834
+  ...
+# Subtest: permissions distinguish limited, denied, blocked and full library access
+ok 65 - permissions distinguish limited, denied, blocked and full library access
+  ---
+  duration_ms: 0.094875
+  ...
+# Subtest: album changes ignore late pages from the previous album
+ok 66 - album changes ignore late pages from the previous album
+  ---
+  duration_ms: 0.174333
+  ...
+# Subtest: paging serializes onEndReached, deduplicates, retries the same offset and terminates empty pages
+ok 67 - paging serializes onEndReached, deduplicates, retries the same offset and terminates empty pages
+  ---
+  duration_ms: 0.211375
+  ...
+# Subtest: revoked access and unmount suppress pending gallery responses
+ok 68 - revoked access and unmount suppress pending gallery responses
+  ---
+  duration_ms: 0.074375
+  ...
+# Subtest: every 2–6-photo template tiles exactly one canvas, without overlap, preserving selection order
+ok 69 - every 2–6-photo template tiles exactly one canvas, without overlap, preserving selection order
+  ---
+  duration_ms: 0.913583
+  ...
+# Subtest: cell zoom and placement keep the image covering its own cell
+ok 70 - cell zoom and placement keep the image covering its own cell
+  ---
+  duration_ms: 0.299917
+  ...
+# Subtest: composition writes serialize and coalesce to the newest placement
+ok 71 - composition writes serialize and coalesce to the newest placement
+  ---
+  duration_ms: 16.774584
+  ...
+# Subtest: failed collage writes retain latest revision for retry; dispose suppresses UI callbacks
+ok 72 - failed collage writes retain latest revision for retry; dispose suppresses UI callbacks
+  ---
+  duration_ms: 0.611333
+  ...
+# Subtest: queued selection actions retain order and recover cleanly after a limit error
+ok 73 - queued selection actions retain order and recover cleanly after a limit error
+  ---
+  duration_ms: 13.493125
+  ...
+# Subtest: all camera layouts cover a single 9:16 canvas without overlaps or holes
+ok 74 - all camera layouts cover a single 9:16 canvas without overlaps or holes
+  ---
+  duration_ms: 5.262042
+  ...
+# Subtest: changing cell count retains hidden photos and independent crops; deletion never shifts another photo
+ok 75 - changing cell count retains hidden photos and independent crops; deletion never shifts another photo
+  ---
+  duration_ms: 5.162875
+  ...
+# Subtest: incomplete layouts cannot export and unknown layouts never silently fall back
+ok 76 - incomplete layouts cannot export and unknown layouts never silently fall back
+  ---
+  duration_ms: 2.811666
+  ...
+# Subtest: expanding a filled layout selects the new empty tile for both gallery and camera
+ok 77 - expanding a filled layout selects the new empty tile for both gallery and camera
+  ---
+  duration_ms: 0.350958
+  ...
+# Subtest: expiry deadlines honor server clock and the 24 hour cap without periodic ticks
+ok 78 - expiry deadlines honor server clock and the 24 hour cap without periodic ticks
+  ---
+  duration_ms: 3.620208
+  ...
+# Subtest: expiry removes only expired entries and preserves unchanged group identity
+ok 79 - expiry removes only expired entries and preserves unchanged group identity
+  ---
+  duration_ms: 0.402792
+  ...
+# Subtest: center snapping uses point-sized capture/release bands and preserves scale/rotation
+ok 80 - center snapping uses point-sized capture/release bands and preserves scale/rotation
+  ---
+  duration_ms: 2.112333
+  ...
+# Subtest: trash hit testing accounts for canvas offsets and requires the visible circular target
+ok 81 - trash hit testing accounts for canvas offsets and requires the visible circular target
+  ---
+  duration_ms: 0.159792
+  ...
+# Subtest: double tap requires both time and spatial proximity
+ok 82 - double tap requires both time and spatial proximity
+  ---
+  duration_ms: 0.15025
+  ...
+# Subtest: share returns home after durable handoff, without awaiting export/upload or showing success
+ok 83 - share returns home after durable handoff, without awaiting export/upload or showing success
+  ---
+  duration_ms: 310.988417
+  ...
+# Subtest: double tap hands off only once; editor unmount never cancels the app queue
+ok 84 - double tap hands off only once; editor unmount never cancels the app queue
+  ---
+  duration_ms: 148.222417
+  ...
+# Subtest: Android cannot enqueue even when server supports uploads
+ok 85 - Android cannot enqueue even when server supports uploads
+  ---
+  duration_ms: 158.113917
+  ...
+# Subtest: local save/queue storage failure stays in editor and never navigates
+ok 86 - local save/queue storage failure stays in editor and never navigates
+  ---
+  duration_ms: 300.668
+  ...
+# Subtest: inline retry persists the scene again before handing off
+ok 87 - inline retry persists the scene again before handing off
+  ---
+  duration_ms: 147.405708
+  ...
+# Subtest: unsubscribing editor leaves upload running; success silently removes indicator and refreshes feed
+ok 88 - unsubscribing editor leaves upload running; success silently removes indicator and refreshes feed
+  ---
+  duration_ms: 7.481417
+  ...
+# Subtest: no work starts before intent is durable; queue serializes jobs and coalesces repeated taps
+ok 89 - no work starts before intent is durable; queue serializes jobs and coalesces repeated taps
+  ---
+  duration_ms: 1.036708
+  ...
+# Subtest: lost POST response retries the existing receipt without another upload or publication
+ok 90 - lost POST response retries the existing receipt without another upload or publication
+  ---
+  duration_ms: 0.68
+  ...
+# Subtest: OS background pauses and foreground resumes same key; changing account prevents old-owner writes
+ok 91 - OS background pauses and foreground resumes same key; changing account prevents old-owner writes
+  ---
+  duration_ms: 0.835542
+  ...
+# Subtest: cold recovery only resumes queued jobs for the current account; failed jobs wait for a retry
+ok 92 - cold recovery only resumes queued jobs for the current account; failed jobs wait for a retry
+  ---
+  duration_ms: 0.576958
+  ...
+# Subtest: disk failure before enqueue does not start upload or leave a pending indicator
+ok 93 - disk failure before enqueue does not start upload or leave a pending indicator
+  ---
+  duration_ms: 0.316291
+  ...
+# Subtest: draft cleanup receives only a durable confirmed publication and its exact revision
+ok 94 - draft cleanup receives only a durable confirmed publication and its exact revision
+  ---
+  duration_ms: 0.660542
+  ...
+# Subtest: concurrent starts and restarts retain one identity; accounts/audiences/revisions stay separate
+ok 95 - concurrent starts and restarts retain one identity; accounts/audiences/revisions stay separate
+  ---
+  duration_ms: 6.092791
+  ...
+# Subtest: corrupt or foreign durable job fails closed instead of creating a fresh publication
+ok 96 - corrupt or foreign durable job fails closed instead of creating a fresh publication
+  ---
+  duration_ms: 16.837792
+  ...
+# Subtest: resume adopts capture-store rebased URIs and export rebasing rejects external paths
+ok 97 - resume adopts capture-store rebased URIs and export rebasing rejects external paths
+  ---
+  duration_ms: 7.162208
+  ...
+# Subtest: cold queue recovery is account scoped and excludes completed and old editor jobs
+ok 98 - cold queue recovery is account scoped and excludes completed and old editor jobs
+  ---
+  duration_ms: 4.344792
+  ...
+# Subtest: corrupt queue dimensions fail without mutating or inventing a new request
+ok 99 - corrupt queue dimensions fail without mutating or inventing a new request
+  ---
+  duration_ms: 45.76225
+  ...
+# Subtest: publish succeeds only after rendered file upload and authoritative receipt, and repeated tap reconciles
+ok 100 - publish succeeds only after rendered file upload and authoritative receipt, and repeated tap reconciles
+  ---
+  duration_ms: 2.121166
+  ...
+# Subtest: lost publish response reconciles server receipt after restart without rendering/uploading/publishing again
+ok 101 - lost publish response reconciles server receipt after restart without rendering/uploading/publishing again
+  ---
+  duration_ms: 0.322583
+  ...
+# Subtest: lost upload response looks up same upload and does not create another file
+ok 102 - lost upload response looks up same upload and does not create another file
+  ---
+  duration_ms: 0.141958
+  ...
+# Subtest: receipt lookup network/auth/deleted errors never become absence and never start a second mutation
+ok 103 - receipt lookup network/auth/deleted errors never become absence and never start a second mutation
+  ---
+  duration_ms: 0.238125
+  ...
+# Subtest: account change, unsupported audience and server video restriction block mutation
+ok 104 - account change, unsupported audience and server video restriction block mutation
+  ---
+  duration_ms: 0.249
+  ...
+# Subtest: durable save failure prevents publish; missing acknowledged upload is never replaced
+ok 105 - durable save failure prevents publish; missing acknowledged upload is never replaced
+  ---
+  duration_ms: 0.142083
+  ...
+# Subtest: cancel after upload preserves retry identity and never starts publication
+ok 106 - cancel after upload preserves retry identity and never starts publication
+  ---
+  duration_ms: 0.233334
+  ...
+# Subtest: server limits and stale render cannot upload
+ok 107 - server limits and stale render cannot upload
+  ---
+  duration_ms: 0.156958
+  ...
+# Subtest: protocol rejects success-shaped responses with wrong owner, key, media or lifetime
+ok 108 - protocol rejects success-shaped responses with wrong owner, key, media or lifetime
+  ---
+  duration_ms: 0.293708
+  ...
+# Subtest: interactive publication requires explicit server support before rendering or upload
+ok 109 - interactive publication requires explicit server support before rendering or upload
+  ---
+  duration_ms: 0.2965
+  ...
+# Subtest: inline mentions require their own capability even when sticker publishing is available
+ok 110 - inline mentions require their own capability even when sticker publishing is available
+  ---
+  duration_ms: 202.724291
+  ...
+# Subtest: drawer offers real person/location/link/keyboard modes with no GIF or fixed emoji grid
+ok 111 - drawer offers real person/location/link/keyboard modes with no GIF or fixed emoji grid
+  ---
+  duration_ms: 284.612834
+  ...
+# Subtest: link input validates the actual destination before inserting a sticker
+ok 112 - link input validates the actual destination before inserting a sticker
+  ---
+  duration_ms: 162.864041
+  ...
+# Subtest: bottom handle accepts upward swipe or tap, ignores sideways/down gestures and honors disabled state
+ok 113 - bottom handle accepts upward swipe or tap, ignores sideways/down gestures and honors disabled state
+  ---
+  duration_ms: 147.3275
+  ...
+# Subtest: stickers size to their text, cap long labels, and retain intrinsic height for the export canvas
+ok 114 - stickers size to their text, cap long labels, and retain intrinsic height for the export canvas
+  ---
+  duration_ms: 13.575958
+  ...
+# Subtest: all native keyboard emoji sequences work without a fixed catalog
+ok 115 - all native keyboard emoji sequences work without a fixed catalog
+  ---
+  duration_ms: 9.308083
+  ...
+# Subtest: tap cycles four appearances, preserving targets, identity and transforms; every style change undoes cleanly
+ok 116 - tap cycles four appearances, preserving targets, identity and transforms; every style change undoes cleanly
+  ---
+  duration_ms: 1.3505
+  ...
+# Subtest: appearance stays baked in the media; backend receives only its supported clickable target and final geometry
+ok 117 - appearance stays baked in the media; backend receives only its supported clickable target and final geometry
+  ---
+  duration_ms: 0.352416
+  ...
+# Subtest: missing GIF credential never issues a request or fabricates results
+ok 118 - missing GIF credential never issues a request or fabricates results
+  ---
+  duration_ms: 122.892541
+  ...
+# Subtest: real GIF request uses encoded search, paging and cancellation; results require an HTTPS GIPHY GIF
+ok 119 - real GIF request uses encoded search, paging and cancellation; results require an HTTPS GIPHY GIF
+  ---
+  duration_ms: 20.272708
+  ...
+# Subtest: provider failures are errors, not empty-success states; empty user searches are legitimate
+ok 120 - provider failures are errors, not empty-success states; empty user searches are legitimate
+  ---
+  duration_ms: 15.558167
+  ...
+# Subtest: mention and location selection keep canonical IDs and coordinates for later export/publishing
+ok 121 - mention and location selection keep canonical IDs and coordinates for later export/publishing
+  ---
+  duration_ms: 32.613291
+  ...
+# Subtest: capture copies source, persists composition and recovers the latest session
+ok 122 - capture copies source, persists composition and recovers the latest session
+  ---
+  duration_ms: 615.405958
+  ...
+# Subtest: zero-byte copies never create a recoverable session
+ok 123 - zero-byte copies never create a recoverable session
+  ---
+  duration_ms: 229.49275
+  ...
+# Subtest: invalid media and traversal ids are rejected without reading outside storage
+ok 124 - invalid media and traversal ids are rejected without reading outside storage
+  ---
+  duration_ms: 190.121583
+  ...
+# Subtest: missing saved media is reported and never advertised as a recoverable capture
+ok 125 - missing saved media is reported and never advertised as a recoverable capture
+  ---
+  duration_ms: 161.870167
+  ...
+# Subtest: collage persists all sources in order and restores placement edits without touching camera sessions
+ok 126 - collage persists all sources in order and restores placement edits without touching camera sessions
+  ---
+  duration_ms: 187.582041
+  ...
+# Subtest: corrupt edit metadata falls back to the preserved original collage manifest
+ok 127 - corrupt edit metadata falls back to the preserved original collage manifest
+  ---
+  duration_ms: 125.232542
+  ...
+# Subtest: collage updates reject stale revisions and swapping stored sources
+ok 128 - collage updates reject stale revisions and swapping stored sources
+  ---
+  duration_ms: 111.492709
+  ...
+# Subtest: all overlay metadata survives disk reload; GIF references must belong to this session and exist
+ok 129 - all overlay metadata survives disk reload; GIF references must belong to this session and exist
+  ---
+  duration_ms: 84.658459
+  ...
+# Subtest: iOS container relocation recovers original media and edits without rewriting originals
+ok 130 - iOS container relocation recovers original media and edits without rewriting originals
+  ---
+  duration_ms: 56.383416
+  ...
+# Subtest: camera Layout copies sources durably, serializes edits and retains photos across template counts
+ok 131 - camera Layout copies sources durably, serializes edits and retains photos across template counts
+  ---
+  duration_ms: 70.248125
+  ...
+# Subtest: failed Layout copy leaves the last durable draft available for retry
+ok 132 - failed Layout copy leaves the last durable draft available for retry
+  ---
+  duration_ms: 47.8125
+  ...
+# Subtest: draft listing and direct open isolate owners, keep multiple sessions and hide unowned legacy captures
+ok 133 - draft listing and direct open isolate owners, keep multiple sessions and hide unowned legacy captures
+  ---
+  duration_ms: 47.123416
+  ...
+# Subtest: missing-media drafts remain deletable and deleting never changes original media or other owners
+ok 134 - missing-media drafts remain deletable and deleting never changes original media or other owners
+  ---
+  duration_ms: 46.108125
+  ...
+# Subtest: confirmed publication cleans only its revision; newer in-flight edits survive and pending jobs block deletion
+ok 135 - confirmed publication cleans only its revision; newer in-flight edits survive and pending jobs block deletion
+  ---
+  duration_ms: 43.0485
+  ...
+# Subtest: receipt recovery hides a published draft after interrupted cleanup and layout scratch files are account scoped
+ok 136 - receipt recovery hides a published draft after interrupted cleanup and layout scratch files are account scoped
+  ---
+  duration_ms: 41.945292
+  ...
+# Subtest: storage-full error retains the last durable edit and never removes source media
+ok 137 - storage-full error retains the last durable edit and never removes source media
+  ---
+  duration_ms: 41.605375
+  ...
+# Subtest: music is durable, rebases with the session, and foreign/missing audio cannot be saved
+ok 138 - music is durable, rebases with the session, and foreign/missing audio cannot be saved
+  ---
+  duration_ms: 41.884417
+  ...
+# Subtest: camera transforms journal raw source first and atomically commit a recoverable processed draft
+ok 139 - camera transforms journal raw source first and atomically commit a recoverable processed draft
+  ---
+  duration_ms: 44.0595
+  ...
+# Subtest: interrupted camera processing keeps the raw manifest and survives missing/failed processed copies
+ok 140 - interrupted camera processing keeps the raw manifest and survives missing/failed processed copies
+  ---
+  duration_ms: 41.563208
+  ...
+# Subtest: Story reply renders authenticated photo preview and opens only the referenced Story
+ok 141 - Story reply renders authenticated photo preview and opens only the referenced Story
+  ---
+  duration_ms: 322.069333
+  ...
+# Subtest: received video reply uses a cover, keeps video indication and incoming wording
+ok 142 - received video reply uses a cover, keeps video indication and incoming wording
+  ---
+  duration_ms: 191.527625
+  ...
+# Subtest: expired and wrong-owner Stories never fetch media or open a viewer
+ok 143 - expired and wrong-owner Stories never fetch media or open a viewer
+  ---
+  duration_ms: 239.353917
+  ...
+# Subtest: feed failures allow retry without exposing cached private media
+ok 144 - feed failures allow retry without exposing cached private media
+  ---
+  duration_ms: 83.372542
+  ...
+# Subtest: revoked access removes an already loaded preview on the next feed update
+ok 145 - revoked access removes an already loaded preview on the next feed update
+  ---
+  duration_ms: 111.964083
+  ...
+# Subtest: @ opens immediately, handles cursor/newlines and rejects email fragments
+ok 146 - @ opens immediately, handles cursor/newlines and rejects email fragments
+  ---
+  duration_ms: 14.084083
+  ...
+# Subtest: multiple mentions preserve real IDs, emoji UTF-16 offsets, line breaks and edits around them
+ok 147 - multiple mentions preserve real IDs, emoji UTF-16 offsets, line breaks and edits around them
+  ---
+  duration_ms: 1.138917
+  ...
+# Subtest: mention edits, undo/redo and publication keep identity and shared text layout
+ok 148 - mention edits, undo/redo and publication keep identity and shared text layout
+  ---
+  duration_ms: 1.494833
+  ...
+# Subtest: new stickers never replace earlier ones; object budget still allows edits/deletion/undo
+ok 149 - new stickers never replace earlier ones; object budget still allows edits/deletion/undo
+  ---
+  duration_ms: 20.469334
+  ...
+# Subtest: multiline text keeps native caret ownership, newline input and existing layer identity
+ok 150 - multiline text keeps native caret ownership, newline input and existing layer identity
+  ---
+  duration_ms: 431.441833
+  ...
+# Subtest: closing changed text asks before discard and keeps the draft until explicitly discarded
+ok 151 - closing changed text asks before discard and keeps the draft until explicitly discarded
+  ---
+  duration_ms: 420.863459
+  ...
+# Subtest: at-sign mode appears without forcing a controlled selection onto native TextInput
+ok 152 - at-sign mode appears without forcing a controlled selection onto native TextInput
+  ---
+  duration_ms: 171.277333
+  ...
+# Subtest: native object responder commits pinch once, selects on tap and edits only on double tap
+ok 153 - native object responder commits pinch once, selects on tap and edits only on double tap
+  ---
+  duration_ms: 506.09275
+  ...
+# Subtest: eraser mask affects earlier ink but never the stroke painted after erasing
+ok 154 - eraser mask affects earlier ink but never the stroke painted after erasing
+  ---
+  duration_ms: 171.272958
+  ...
+# Subtest: semantic tap changes design, long hold edits, and a drag never cycles the design
+ok 155 - semantic tap changes design, long hold edits, and a drag never cycles the design
+  ---
+  duration_ms: 1454.0345
+  ...
+# Subtest: background and collage ignore single-finger movement; lifting one finger stops transforms
+ok 156 - background and collage ignore single-finger movement; lifting one finger stops transforms
+  ---
+  duration_ms: 51.941708
+  ...
+# Subtest: viewer inline mention targets retain independent user IDs and pause callbacks
+ok 157 - viewer inline mention targets retain independent user IDs and pause callbacks
+  ---
+  duration_ms: 39.903292
+  ...
+# Subtest: object drag snaps its committed transform and only notifies parent on guide/trash changes
+ok 158 - object drag snaps its committed transform and only notifies parent on guide/trash changes
+  ---
+  duration_ms: 38.458166
+  ...
+# Subtest: bottom edge misses do not delete, trash hover cancels on termination, and a pinch never deletes
+ok 159 - bottom edge misses do not delete, trash hover cancels on termination, and a pinch never deletes
+  ---
+  duration_ms: 38.452791
+  ...
+# Subtest: semantic double tap opens edit without restyling; a second tap that becomes a drag never edits
+ok 160 - semantic double tap opens edit without restyling; a second tap that becomes a drag never edits
+  ---
+  duration_ms: 641.826542
+  ...
+# Subtest: music sticker renders the selected title and artist in all four appearances on the shared export scene
+ok 161 - music sticker renders the selected title and artist in all four appearances on the shared export scene
+  ---
+  duration_ms: 38.182166
+  ...
+# Subtest: text, sticker, movement, ink, eraser and deletion each undo/redo without changing source media
+ok 162 - text, sticker, movement, ink, eraser and deletion each undo/redo without changing source media
+  ---
+  duration_ms: 2.097334
+  ...
+# Subtest: editing a saved layer preserves identity/z-order; a fresh edit invalidates redo
+ok 163 - editing a saved layer preserves identity/z-order; a fresh edit invalidates redo
+  ---
+  duration_ms: 0.351667
+  ...
+# Subtest: URLs reject executable schemes and embedded credentials; structured sticker metadata is validated
+ok 164 - URLs reject executable schemes and embedded credentials; structured sticker metadata is validated
+  ---
+  duration_ms: 0.377875
+  ...
+# Subtest: GIF parser reads real frame delays and rejects static, malformed and truncated files
+ok 165 - GIF parser reads real frame delays and rejects static, malformed and truncated files
+  ---
+  duration_ms: 12.888917
+  ...
+# Subtest: native media credentials go only to the canonical authorized backend route
+ok 166 - native media credentials go only to the canonical authorized backend route
+  ---
+  duration_ms: 371.661209
+  ...
+# Subtest: Story reply sends a real DM through existing service with textual Story context
+ok 167 - Story reply sends a real DM through existing service with textual Story context
+  ---
+  duration_ms: 104.760083
+  ...
+# Subtest: revoked visibility, wrong recipient, local fallback and failed server calls never report a sent reply
+ok 168 - revoked visibility, wrong recipient, local fallback and failed server calls never report a sent reply
+  ---
+  duration_ms: 429.298875
+  ...
+# Subtest: expired Story, self reply and empty text cannot create a conversation
+ok 169 - expired Story, self reply and empty text cannot create a conversation
+  ---
+  duration_ms: 38.311208
+  ...
+# Subtest: ambiguous like toggle is sent once, without automatic retry or optimistic success
+ok 170 - ambiguous like toggle is sent once, without automatic retry or optimistic success
+  ---
+  duration_ms: 30.472167
+  ...
+# Subtest: publication preserves semantic targets, geometry and layer order; old media is never guessed from pixels
+ok 171 - publication preserves semantic targets, geometry and layer order; old media is never guessed from pixels
+  ---
+  duration_ms: 1.156
+  ...
+# Subtest: mention, location and links have exact valid destinations
+ok 172 - mention, location and links have exact valid destinations
+  ---
+  duration_ms: 0.209
+  ...
+# Subtest: malicious links, invalid profiles, out of bounds coordinates and duplicate IDs are rejected
+ok 173 - malicious links, invalid profiles, out of bounds coordinates and duplicate IDs are rejected
+  ---
+  duration_ms: 0.161792
+  ...
+# Subtest: only the same current owner can call DELETE
+ok 174 - only the same current owner can call DELETE
+  ---
+  duration_ms: 62.600292
+  ...
+# Subtest: lost delete response reconciles server absence; visible Story or auth failure stays an error
+ok 175 - lost delete response reconciles server absence; visible Story or auth failure stays an error
+  ---
+  duration_ms: 60.135083
+  ...
+# Subtest: successful delete removes exactly one Story and empty groups from the shared home/profile feed
+ok 176 - successful delete removes exactly one Story and empty groups from the shared home/profile feed
+  ---
+  duration_ms: 13.657167
+  ...
+# Subtest: report and audience settings require their real server receipts
+ok 177 - report and audience settings require their real server receipts
+  ---
+  duration_ms: 15.188833
+  ...
+# Subtest: an expired but existing Story cannot masquerade as a confirmed deletion
+ok 178 - an expired but existing Story cannot masquerade as a confirmed deletion
+  ---
+  duration_ms: 13.896084
+  ...
+# Subtest: own delete opens confirmation first; cancel never calls backend; confirm updates the common cache
+ok 179 - own delete opens confirmation first; cancel never calls backend; confirm updates the common cache
+  ---
+  duration_ms: 138.703542
+  ...
+# Subtest: other Story never exposes delete/save/settings; reporting waits for a selected reason
+ok 180 - other Story never exposes delete/save/settings; reporting waits for a selected reason
+  ---
+  duration_ms: 68.283042
+  ...
+# Subtest: settings expose only actual account routes until backend supports per-Story audiences
+ok 181 - settings expose only actual account routes until backend supports per-Story audiences
+  ---
+  duration_ms: 72.00525
+  ...
+# Subtest: double save taps start only one real Photos operation
+ok 182 - double save taps start only one real Photos operation
+  ---
+  duration_ms: 25.693209
+  ...
+# Subtest: Save downloads real authenticated media into owned export storage, decodes it, then waits for Photos receipt
+ok 183 - Save downloads real authenticated media into owned export storage, decodes it, then waits for Photos receipt
+  ---
+  duration_ms: 82.591125
+  ...
+# Subtest: another owner, changed account and unsupported platform cannot download or save
+ok 184 - another owner, changed account and unsupported platform cannot download or save
+  ---
+  duration_ms: 46.128833
+  ...
+# Subtest: failed/empty/oversize downloads and undecodable video never call Photos
+ok 185 - failed/empty/oversize downloads and undecodable video never call Photos
+  ---
+  duration_ms: 48.450208
+  ...
+# Subtest: legacy image conversion failure releases its native context and never reports a saved asset
+ok 186 - legacy image conversion failure releases its native context and never reports a saved asset
+  ---
+  duration_ms: 7.554708
+  ...
+# Subtest: Story video uses native clock, renders first frame before ready, and reports buffering/errors
+ok 187 - Story video uses native clock, renders first frame before ready, and reports buffering/errors
+  ---
+  duration_ms: 254.843
+  ...
+# Subtest: hold, background, input or loss of focus pauses the same native player via paused input
+ok 188 - hold, background, input or loss of focus pauses the same native player via paused input
+  ---
+  duration_ms: 76.01675
+  ...
+# Subtest: feed validates real response, uses server time and caps lifetime at 24h
+ok 189 - feed validates real response, uses server time and caps lifetime at 24h
+  ---
+  duration_ms: 2.445958
+  ...
+# Subtest: initial selection resumes first unseen, supports exact item and fails closed for unavailable profile
+ok 190 - initial selection resumes first unseen, supports exact item and fails closed for unavailable profile
+  ---
+  duration_ms: 0.700416
+  ...
+# Subtest: forward/back cross user boundaries, last forward closes, first backward stays
+ok 191 - forward/back cross user boundaries, last forward closes, first backward stays
+  ---
+  duration_ms: 0.108291
+  ...
+# Subtest: photo clock advances only while ready and playing, background gaps cannot skip a whole slide
+ok 192 - photo clock advances only while ready and playing, background gaps cannot skip a whole slide
+  ---
+  duration_ms: 0.062375
+  ...
+# Subtest: video progress comes from decoded timeline, never a guessed photo duration
+ok 193 - video progress comes from decoded timeline, never a guessed photo duration
+  ---
+  duration_ms: 0.065875
+  ...
+# Subtest: quick left/right taps navigate while a long hold resumes without navigation
+ok 194 - quick left/right taps navigate while a long hold resumes without navigation
+  ---
+  duration_ms: 0.206584
+  ...
+# Subtest: downward drag and quick flick close; interrupted gestures restore playback
+ok 195 - downward drag and quick flick close; interrupted gestures restore playback
+  ---
+  duration_ms: 0.182708
+  ...
+# Subtest: an expired or deleted deep-linked Story never falls back to a different Story
+ok 196 - an expired or deleted deep-linked Story never falls back to a different Story
+  ---
+  duration_ms: 0.10625
+  ...
+# Subtest: poll form creates 2-4 real options, preserves option IDs and validates empty fields
+ok 197 - poll form creates 2-4 real options, preserves option IDs and validates empty fields
+  ---
+  duration_ms: 365.625625
+  ...
+# Subtest: slider accepts full native emoji sequences and countdown applies a real date/time
+ok 198 - slider accepts full native emoji sequences and countdown applies a real date/time
+  ---
+  duration_ms: 113.918666
+  ...
+# Subtest: shared exported cards retain titles, option text, exact bounds and theme
+ok 199 - shared exported cards retain titles, option text, exact bounds and theme
+  ---
+  duration_ms: 123.513917
+  ...
+# Subtest: emoji slider sends actual drag position only on release and cancels on interruption
+ok 200 - emoji slider sends actual drag position only on release and cancels on interruption
+  ---
+  duration_ms: 22.974709
+  ...
+# Subtest: ambiguous vote freezes controls and retries the exact same answer without a second payload
+ok 201 - ambiguous vote freezes controls and retries the exact same answer without a second payload
+  ---
+  duration_ms: 128.642625
+  ...
+# Subtest: question sends through sticker API, closes after confirmation and releases viewer pause
+ok 202 - question sends through sticker API, closes after confirmation and releases viewer pause
+  ---
+  duration_ms: 26.0325
+  ...
+# Subtest: only owner UI offers result pages and never voting controls
+ok 203 - only owner UI offers result pages and never voting controls
+  ---
+  duration_ms: 54.974959
+  ...
+# Subtest: slider touch release cannot clear the independent network pause hold
+ok 204 - slider touch release cannot clear the independent network pause hold
+  ---
+  duration_ms: 22.382541
+  ...
+# Subtest: four widget kinds share canonical layers, natural bounds, theme and publication geometry
+ok 205 - four widget kinds share canonical layers, natural bounds, theme and publication geometry
+  ---
+  duration_ms: 2.602292
+  ...
+# Subtest: poll enforces 2-4 distinct nonempty choices; descriptors reject unknown fields or invalid countdown/emoji
+ok 206 - poll enforces 2-4 distinct nonempty choices; descriptors reject unknown fields or invalid countdown/emoji
+  ---
+  duration_ms: 0.339458
+  ...
+# Subtest: response parser checks identity, bounds, result privacy shape and rejects malformed answers
+ok 207 - response parser checks identity, bounds, result privacy shape and rejects malformed answers
+  ---
+  duration_ms: 0.201584
+  ...
+# Subtest: widget publication blocks before render/upload when live backend capability is absent
+ok 208 - widget publication blocks before render/upload when live backend capability is absent
+  ---
+  duration_ms: 48.442958
+  ...
+1..208
+# tests 208
+# suites 0
+# pass 208
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5149.294084

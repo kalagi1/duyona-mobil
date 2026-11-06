@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deneme odası</title>
+<style>body{font:15px/1.6 system-ui;background:#faf6f2;color:#382e29;margin:0;padding:24px}main{max-width:480px;margin:8vh auto;background:white;padding:28px;border:1px solid #eee4dc;border-radius:18px}h1{font-size:24px;margin:0}p{color:#897569}input,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;font:inherit}input{border:1px solid #dfd2c9;margin:8px 0 16px}button{background:#a34a38;color:white;border:0;cursor:pointer}.result{background:#f4f7f0;padding:16px;border-radius:12px;margin-bottom:20px;overflow-wrap:anywhere}.error{color:#a34a38}</style></head>
+<body><main><h1>Deneme odası</h1><p>Uygulamada kullanacağın hesabın kullanıcı ID’sini yaz. Oda sahibi olarak doğrudan katılabilirsin.</p>
+@if(isset($room))<div class="result"><strong>{{ $room->room_title }} hazır</strong><br>Oda: {{ $room->room_id }}<br>Sahip: {{ $room->user_id }}<br>Kapanış: {{ $room->demoExpiresAt()->timezone('Europe/Istanbul')->format('d.m.Y H:i:s') }} (Türkiye saati)<br>Uygulamada Grup Sohbetleri listesini yenile.</div>@endif
+@if($errors->any())<p class="error">{{ $errors->first() }}</p>@endif
+<form method="post" action="{{ route('demo-live-room.run') }}">@csrf<label for="owner_id">Uygulamadaki kullanıcı ID</label><input id="owner_id" name="owner_id" type="number" min="1" required value="{{ old('owner_id', $room->user_id ?? auth()->id()) }}"><button type="submit">Deneme odasını oluştur</button></form>
+<p>Oda 20 dakika açık kalır. Tekrar basmak aktif odanın süresini uzatmaz. Diğer hesapların katılım isteklerini oda sahibi onaylar.</p></main></body></html>

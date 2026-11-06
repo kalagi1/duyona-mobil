@@ -1,0 +1,27 @@
+{
+  "tests": {
+    "passed": 167,
+    "failed": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "bundles": {
+    "ios": {
+      "status": "passed",
+      "details": [
+        "iOS Bundled 24562ms node_modules/expo-router/entry.js (2926 modules)"
+      ]
+    },
+    "android": {
+      "status": "passed",
+      "details": [
+        "Android Bundled 24806ms node_modules/expo-router/entry.js (3019 modules)"
+      ]
+    }
+  },
+  "physicalDeviceAnimationPerformance": "not tested",
+  "realEditorReturnE2E": "not tested; gallery hide/reactivation lifecycle simulated"
+}

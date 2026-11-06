@@ -1,0 +1,56 @@
+{
+  "files": [
+    "modules/stories/camera/cameraSession.js",
+    "modules/stories/camera/useStoryCamera.js",
+    "modules/stories/camera/StoryCameraScreen.jsx",
+    "modules/stories/camera/StoryCameraReview.jsx",
+    "modules/stories/StoryCreateScreen.jsx",
+    "app.json",
+    "ios/Duyona/Info.plist",
+    "tests/story-camera-session.test.mjs",
+    "tests/story-camera-render.test.cjs",
+    "tests/helpers/story-camera-render.cjs",
+    "tests/story-media-picker-render.test.cjs"
+  ],
+  "packages": {
+    "expo": "57.0.21",
+    "camera": "57.0.4",
+    "addedDependencies": []
+  },
+  "automated": {
+    "testCommand": "node --test tests/story-*.test.*",
+    "tests": 85,
+    "passed": 85,
+    "failed": 0,
+    "newCameraTests": 26,
+    "scope": "Real camera controller, hook, UI and review source; native camera, permissions, playback and filesystem mocked. Duration tests use an injected clock.",
+    "lintErrors": 0,
+    "lintWarnings": 0
+  },
+  "metro": {
+    "ios": "passed",
+    "android": "passed"
+  },
+  "permissions": {
+    "expoConfig": "passed",
+    "nativeIosPlist": "passed",
+    "newNativeBuildRequiredForUpdatedPermissionText": true
+  },
+  "physicalDevice": {
+    "connectedIphoneDetected": true,
+    "verified": false,
+    "reason": "No interactive physical-device screen/control available; no real photos or video were recorded."
+  },
+  "simulator": {
+    "verified": false,
+    "reason": "No simulator build installed; insufficient disk space for native rebuild. Real camera hardware behavior requires a physical device."
+  },
+  "unverified": [
+    "Physical front and rear sensors",
+    "Hardware flash and torch",
+    "Real microphone audio",
+    "Native long-press startup/stop timing",
+    "Native 1080p recording quality, bitrate and maximum file size",
+    "Real camera resource release on iOS and Android"
+  ]
+}

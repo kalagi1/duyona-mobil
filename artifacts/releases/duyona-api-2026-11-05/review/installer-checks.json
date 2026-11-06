@@ -1,0 +1,26 @@
+[
+  {
+    "name": "invalid-root",
+    "passed": true
+  },
+  {
+    "name": "invalid-mode",
+    "passed": true
+  },
+  {
+    "name": "tampered-payload",
+    "passed": true
+  },
+  {
+    "name": "symlink-target",
+    "passed": true
+  },
+  {
+    "name": "migration-allowlist",
+    "passed": true
+  },
+  {
+    "name": "runtime-secret-exclusions",
+    "passed": true
+  }
+]

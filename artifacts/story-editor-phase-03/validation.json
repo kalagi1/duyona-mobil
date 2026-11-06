@@ -1,0 +1,100 @@
+{
+  "scope": "Phase 03 editor and camera/gallery handoff. Publication, backend and Viewer are not developed in this phase.",
+  "files": [
+    "modules/stories/StoryCreateScreen.jsx",
+    "modules/stories/core/document.js",
+    "modules/stories/core/editorModel.js",
+    "modules/stories/components/StoryExportScene.jsx",
+    "modules/stories/storage/createDraftRepository.js",
+    "modules/stories/editor/StoryDrawTool.jsx",
+    "modules/stories/editor/StoryEditorScreen.jsx",
+    "modules/stories/editor/StoryEditorVideo.jsx",
+    "modules/stories/editor/StoryScene.jsx",
+    "modules/stories/editor/StoryTextComposer.jsx",
+    "modules/stories/editor/StoryTransformFrame.jsx",
+    "modules/stories/editor/controls.jsx",
+    "modules/stories/editor/eraseDrawing.js",
+    "modules/stories/editor/prepareComposition.js",
+    "modules/stories/editor/stickers.js",
+    "tests/story-editor-model.test.mjs",
+    "tests/story-editor-render.test.cjs",
+    "tests/helpers/story-editor-render.cjs"
+  ],
+  "architecture": {
+    "documentVersion": 2,
+    "editorRevision": 3,
+    "canvas": {
+      "width": 1080,
+      "height": 1920
+    },
+    "sourcePolicy": "Original media URI and file stay unchanged; fit/crop/transform/trim/mute/cover/layers are separate metadata.",
+    "history": "Per-document undo/redo with structural sharing and a 40-entry bound.",
+    "scene": "One presentation renderer for the editable scene and the separate existing photo export adapter.",
+    "gestures": "Stable simultaneous pan/pinch/rotation configurations; one committed history step per gesture group.",
+    "video": "One active native player; trim preview loops selected range, pauses on background/focus/modal boundaries, releases native thumbnail references.",
+    "completion": "The Next action creates a serializable independent composition snapshot and sequence callback, then opens editor completion/draft review. It does not start publication.",
+    "stickers": "Emoji/date/time/location/mention/Duyona. Question/poll/music have disabled schema definitions only; no simulated backend behavior.",
+    "drafts": "Existing local draft saving also copies generated covers into owned storage."
+  },
+  "limits": {
+    "historyPerMedia": 40,
+    "layersPerMedia": 100,
+    "pointsPerStroke": 1200,
+    "drawingPointsPerMedia": 18000,
+    "photoDecode": {
+      "maxWidth": 2160,
+      "maxHeight": 3840
+    },
+    "residentVideoThumbnails": 6,
+    "thumbnailSize": {
+      "maxWidth": 140,
+      "maxHeight": 180
+    },
+    "selectedCoverSize": {
+      "maxWidth": 1080,
+      "maxHeight": 1920
+    }
+  },
+  "dependencies": {
+    "newPackages": [],
+    "used": [
+      "expo-image",
+      "expo-video",
+      "expo-image-manipulator",
+      "react-native-gesture-handler",
+      "react-native-reanimated",
+      "react-native-svg",
+      "react-native-view-shot"
+    ]
+  },
+  "automated": {
+    "command": "node --test tests/story-*.test.*",
+    "tests": 112,
+    "passed": 112,
+    "failed": 0,
+    "newEditorTests": 26,
+    "nativeBoundaries": "Camera, gestures, playback, filesystem and image capture are mocked; actual editor/reducer/UI/effect source is executed.",
+    "lintErrors": 0,
+    "lintWarnings": 0
+  },
+  "packaging": {
+    "iosMetro": "passed",
+    "androidMetro": "passed"
+  },
+  "physicalDevice": {
+    "verified": false
+  },
+  "simulator": {
+    "verified": false
+  },
+  "notVerified": [
+    "Native iOS/Android gesture feel and simultaneous recognizer behavior",
+    "Device typography, keyboard/safe-area layout and visual quality",
+    "Native video seek precision, audio and cover capture",
+    "Actual bitmap export equivalence and device memory/FPS"
+  ],
+  "outsideThisPhase": [
+    "Video transcoding/rendering into a new flattened media file",
+    "Publication transport, backend, interactive sticker services and Viewer support for the new composition schema"
+  ]
+}

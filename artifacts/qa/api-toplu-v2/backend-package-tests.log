@@ -1,0 +1,12 @@
+PHPUnit 11.5.50 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.4
+Configuration: /private/tmp/duyona-api-v2-release-tests/phpunit.xml
+
+...............................................................  63 / 135 ( 46%)
+............................................................... 126 / 135 ( 93%)
+.........                                                       135 / 135 (100%)
+
+Time: 00:04.517, Memory: 86.50 MB
+
+OK (135 tests, 2069 assertions)

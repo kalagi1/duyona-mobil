@@ -1,0 +1,22 @@
+{
+  "previewTests": {
+    "passed": 30,
+    "failed": 0
+  },
+  "storyRegression": {
+    "passed": 185,
+    "failed": 5,
+    "scopeOfFailures": "untouched camera UI tests"
+  },
+  "eslint": "passed",
+  "iosMetro": "passed",
+  "androidMetro": "passed",
+  "physicalDeviceTested": false,
+  "changedFiles": [
+    "modules/stories/components/StoryGallery.jsx",
+    "modules/stories/media-picker/StoryMediaPreview.jsx",
+    "modules/stories/media-picker/previewTransition.js",
+    "tests/story-media-picker-render.test.cjs",
+    "tests/story-preview-transition.test.mjs"
+  ]
+}

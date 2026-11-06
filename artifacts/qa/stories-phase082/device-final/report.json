@@ -1,0 +1,37 @@
+{
+  "physical": true,
+  "usesLiveStory": true,
+  "storyId": 111,
+  "ownerId": 16,
+  "programmaticComponentCallbacks": true,
+  "physicalFingerGestures": false,
+  "destructiveActions": false,
+  "interactionsSupported": false,
+  "audienceUpdateSupported": false,
+  "checks": [
+    "real photo Viewer; options sheet freezes progress",
+    "delete confirmation and cancellation; no DELETE sent; menu close returns to Viewer"
+  ],
+  "photoProgress": {
+    "pauseStart": "[\"0%\",\"0%\",\"0%\",\"0%\",\"0%\",\"0%\",\"0%\",\"0%\"]",
+    "pauseEnd": "[\"0%\",\"0%\",\"0%\",\"0%\",\"0%\",\"0%\",\"0%\",\"0%\"]"
+  },
+  "lifetimes": [
+    {
+      "id": 111,
+      "hours": 24
+    },
+    {
+      "id": 112,
+      "hours": 3
+    },
+    {
+      "id": 113,
+      "hours": 24
+    },
+    {
+      "id": 114,
+      "hours": 24
+    }
+  ]
+}

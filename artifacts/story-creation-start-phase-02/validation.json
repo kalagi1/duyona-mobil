@@ -1,0 +1,31 @@
+{
+  "storyTests": {
+    "passed": 185,
+    "failed": 0,
+    "skipped": 0
+  },
+  "navigationTests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "bundles": {
+    "ios": {
+      "status": "passed",
+      "details": [
+        "iOS Bundled 24437ms node_modules/expo-router/entry.js (2927 modules)"
+      ]
+    },
+    "android": {
+      "status": "passed",
+      "details": [
+        "Android Bundled 24903ms node_modules/expo-router/entry.js (3020 modules)"
+      ]
+    }
+  },
+  "physicalDeviceVisualTest": "not performed",
+  "instagramPixelMatch": "not verified"
+}

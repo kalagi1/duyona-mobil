@@ -1,0 +1,189 @@
+{
+  "source": "Existing layout functions and review styles before correction; selected device dimensions are test inputs, not physical device measurements.",
+  "rows": [
+    {
+      "width": 393,
+      "height": 852,
+      "insets": {
+        "top": 59,
+        "bottom": 34,
+        "left": 0,
+        "right": 0
+      },
+      "camera": {
+        "position": "absolute",
+        "width": 479.25,
+        "height": 852,
+        "left": -43.125,
+        "top": 0,
+        "aspect": 0.5625
+      },
+      "review": {
+        "left": 0,
+        "top": 0,
+        "width": 393,
+        "height": 852,
+        "aspect": 0.4612676056338028,
+        "photoMedia": {
+          "width": 393,
+          "height": 294.75,
+          "left": 0,
+          "top": 278.625
+        },
+        "fit": "contain"
+      },
+      "editor": {
+        "left": 8,
+        "top": 149.6111111111111,
+        "width": 325,
+        "height": 577.7777777777778,
+        "aspect": 0.5625,
+        "fit": "cover"
+      },
+      "editorTenItems": {
+        "left": 8,
+        "top": 121.61111111111109,
+        "width": 325,
+        "height": 577.7777777777778
+      }
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "insets": {
+        "top": 20,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      },
+      "camera": {
+        "position": "absolute",
+        "width": 320,
+        "height": 568.8888888888889,
+        "left": 0,
+        "top": -0.4444444444444571,
+        "aspect": 0.5625
+      },
+      "review": {
+        "left": 0,
+        "top": 0,
+        "width": 320,
+        "height": 568,
+        "aspect": 0.5633802816901409,
+        "photoMedia": {
+          "width": 320,
+          "height": 240,
+          "left": 0,
+          "top": 164
+        },
+        "fit": "contain"
+      },
+      "editor": {
+        "left": 13.625,
+        "top": 76,
+        "width": 240.75,
+        "height": 428,
+        "aspect": 0.5625,
+        "fit": "cover"
+      },
+      "editorTenItems": {
+        "left": 29.375,
+        "top": 76,
+        "width": 209.25,
+        "height": 372
+      }
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "insets": {
+        "top": 24,
+        "bottom": 24,
+        "left": 0,
+        "right": 0
+      },
+      "camera": {
+        "position": "absolute",
+        "width": 450,
+        "height": 800,
+        "left": -45,
+        "top": 0,
+        "aspect": 0.5625
+      },
+      "review": {
+        "left": 0,
+        "top": 0,
+        "width": 360,
+        "height": 800,
+        "aspect": 0.45,
+        "photoMedia": {
+          "width": 360,
+          "height": 270,
+          "left": 0,
+          "top": 265
+        },
+        "fit": "contain"
+      },
+      "editor": {
+        "left": 8,
+        "top": 140.44444444444446,
+        "width": 292,
+        "height": 519.1111111111111,
+        "aspect": 0.5625,
+        "fit": "cover"
+      },
+      "editorTenItems": {
+        "left": 8,
+        "top": 112.44444444444446,
+        "width": 292,
+        "height": 519.1111111111111
+      }
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "insets": {
+        "top": 59,
+        "bottom": 34,
+        "left": 0,
+        "right": 0
+      },
+      "camera": {
+        "position": "absolute",
+        "width": 524.25,
+        "height": 932,
+        "left": -47.125,
+        "top": 0,
+        "aspect": 0.5625
+      },
+      "review": {
+        "left": 0,
+        "top": 0,
+        "width": 430,
+        "height": 932,
+        "aspect": 0.4613733905579399,
+        "photoMedia": {
+          "width": 430,
+          "height": 322.5,
+          "left": 0,
+          "top": 304.75
+        },
+        "fit": "contain"
+      },
+      "editor": {
+        "left": 8,
+        "top": 156.72222222222223,
+        "width": 362,
+        "height": 643.5555555555555,
+        "aspect": 0.5625,
+        "fit": "cover"
+      },
+      "editorTenItems": {
+        "left": 8,
+        "top": 128.72222222222223,
+        "width": 362,
+        "height": 643.5555555555555
+      }
+    }
+  ]
+}

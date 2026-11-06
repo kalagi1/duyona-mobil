@@ -1,0 +1,5 @@
+import { Pressable, View } from 'react-native';
+import type { Interaction } from './interactions';
+export default function StickerTargets({ items, width, height, onHold, onOpen }: { items: Interaction[]; width: number; height: number; onHold: (held: boolean) => void; onOpen: (item: Interaction) => void }) {
+  return <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>{items.map(item => <Pressable key={item.id} accessibilityRole={item.content.kind === 'mention' ? 'button' : 'link'} accessibilityLabel={`${item.content.kind === 'mention' ? '@' : ''}${item.content.label}`} delayLongPress={250} onLongPress={() => onHold(true)} onPressIn={() => onHold(true)} onPressOut={() => onHold(false)} onPress={() => onOpen(item)} style={{ position: 'absolute', width: width*item.width, height: height*item.height, left: width*(item.transform.x-item.width/2), top: height*(item.transform.y-item.height/2), transform: [{ scale: item.transform.scale },{ rotate: `${item.transform.rotation}rad` }] }} />)}</View>;
+}
