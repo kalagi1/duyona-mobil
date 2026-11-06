@@ -115,6 +115,21 @@ class StoryWidgetsTest extends TestCase {
   }
   $this->assertDatabaseCount('story_widget_responses',2);
  }
+ public function test_owner_first_slider_reaction_on_close_friends_story_needs_no_self_membership(): void {
+  (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();
+  $s=$this->story('slider');$s->update(['audience'=>'close_friends','close_friends_only'=>true]);
+  User::find(1)->update(['is_private_account'=>true]);
+  \Illuminate\Support\Facades\DB::table('story_user_controls')->insert(['user_id'=>1,'target_id'=>1,'replies_disabled'=>true]);
+  $url=$this->url($s);
+  $this->getJson($url)->assertOk()->assertJsonPath('active',true)->assertJsonPath('mine',null)->assertJsonPath('can_respond',true)->assertJsonPath('count',0);
+  $this->putJson($url.'/answer',['answer'=>['value'=>.82]])->assertCreated()->assertJsonPath('mine.value',.82)->assertJsonPath('can_respond',false);
+  $this->putJson($url.'/answer',['answer'=>['value'=>.82]])->assertOk()->assertJsonPath('count',1);
+  $this->putJson($url.'/answer',['answer'=>['value'=>.2]])->assertConflict();
+  $this->getJson($url.'?results=1')->assertOk()->assertJsonPath('responses.0.user.id',1)->assertJsonPath('responses.0.answer.value',.82);
+  Sanctum::actingAs(User::find(2));
+  $this->getJson($url)->assertForbidden();$this->putJson($url.'/answer',['answer'=>['value'=>1]])->assertForbidden();
+  $this->assertDatabaseCount('story_widget_responses',1);
+ }
  public function test_question_reply_permissions_are_enforced_on_reads_and_writes_without_disabling_polls(): void {
   (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();
   $question=$this->story('question');$poll=$this->story();
