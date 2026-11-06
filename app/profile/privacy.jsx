@@ -165,7 +165,7 @@ export default function PrivacyScreen() {
             {OPTIONS.map((option) => (
               <TouchableOpacity
                 key={option}
-                accessibilityRole="radio"
+                hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="radio"
                 accessibilityState={{ checked: msgPermission === option }}
                 style={[styles.chip, msgPermission === option && styles.chipActive]}
                 onPress={async () => {
@@ -211,7 +211,7 @@ export default function PrivacyScreen() {
             {OPTIONS.map((option) => (
               <TouchableOpacity
                 key={option}
-                accessibilityRole="radio"
+                hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="radio"
                 accessibilityState={{ checked: commentPermission === option }}
                 style={[styles.chip, commentPermission === option && styles.chipActive]}
                 onPress={async () => {
@@ -277,12 +277,13 @@ const styles = StyleSheet.create({
   blockTitle: SETTINGS.label,
   blockSub: { ...SETTINGS.caption, marginTop: 3, marginBottom: 8 },
   chipRow: {
+    paddingVertical: 6,
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
   },
-  chip: { ...SETTINGS.chip, flexGrow: 1 },
+  chip: SETTINGS.chip,
   chipActive: SETTINGS.chipActive,
-  chipText: SETTINGS.caption,
-  chipTextActive: { color: SETTINGS.white },
+  chipText: { ...SETTINGS.caption, fontSize: 12 },
+  chipTextActive: { color: SETTINGS.text, fontWeight: "600" },
 });

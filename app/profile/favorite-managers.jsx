@@ -60,7 +60,7 @@ export default function FavoriteManagersScreen() {
       <Text style={styles.description}>Masa yöneticilerini keşfet, takip etmek istediklerini favorilerine ekle.</Text>
       <SearchInput fieldStyle={SETTINGS.searchField} value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" />
       <View style={styles.tabs}>
-        {[[false, `Tümü (${items.length})`], [true, `Favoriler (${favoritesCount})`]].map(([selected, label]) => <TouchableOpacity key={String(selected)} accessibilityRole="tab" accessibilityState={{ selected: onlyFavorites === selected }} onPress={() => setOnlyFavorites(selected)} style={[styles.tab, onlyFavorites === selected && styles.tabActive]}>
+        {[[false, `Tümü (${items.length})`], [true, `Favoriler (${favoritesCount})`]].map(([selected, label]) => <TouchableOpacity key={String(selected)} hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="tab" accessibilityState={{ selected: onlyFavorites === selected }} onPress={() => setOnlyFavorites(selected)} style={[styles.tab, onlyFavorites === selected && styles.tabActive]}>
           {selected && <Ionicons name="star" size={14} color={onlyFavorites ? COLORS.primary : COLORS.textSoft} />}
           <Text style={[styles.tabLabel, onlyFavorites === selected && styles.tabLabelActive]}>{label}</Text>
         </TouchableOpacity>)}
@@ -93,11 +93,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   controls: { ...SETTINGS.content, paddingTop: 8, paddingBottom: 10, gap: 10 },
   description: { color: COLORS.textSoft, fontSize: 13, lineHeight: 20 },
-  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 6 },
   tab: { ...SETTINGS.chip, flexDirection: "row", gap: 6 },
   tabActive: SETTINGS.chipActive,
-  tabLabel: { color: COLORS.textSoft, fontSize: 13, fontWeight: "600" },
-  tabLabelActive: { color: SETTINGS.white },
+  tabLabel: { color: COLORS.textSoft, fontSize: 12, lineHeight: 17, fontWeight: "500" },
+  tabLabelActive: { color: SETTINGS.text, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: SETTINGS.border },
   person: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22 },

@@ -120,27 +120,27 @@ export default function HelpCenterScreen() {
         <View style={styles.tabShell}>
           <TouchableOpacity
             style={[styles.tabButton, activeTab === "support" && styles.tabButtonActive]}
-            accessibilityRole="tab"
+            hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === "support" }}
             onPress={() => setActiveTab("support")}
           >
             <MaterialIcons
               name="support-agent"
-              size={16}
-              color={activeTab === "support" ? "#FFFFFF" : "#94A3B8"}
+              size={14}
+              color={activeTab === "support" ? SETTINGS.text : SETTINGS.textSoft}
             />
             <Text style={[styles.tabText, activeTab === "support" && styles.tabTextActive]}>Destek</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.tabButton, activeTab === "faq" && styles.tabButtonActive]}
-            accessibilityRole="tab"
+            hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === "faq" }}
             onPress={() => setActiveTab("faq")}
           >
             <MaterialIcons
               name="quiz"
-              size={16}
-              color={activeTab === "faq" ? "#FFFFFF" : "#94A3B8"}
+              size={14}
+              color={activeTab === "faq" ? SETTINGS.text : SETTINGS.textSoft}
             />
             <Text style={[styles.tabText, activeTab === "faq" && styles.tabTextActive]}>SSS</Text>
           </TouchableOpacity>
@@ -326,11 +326,11 @@ const styles = StyleSheet.create({
   summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
   summaryValue: { ...SETTINGS.label, fontSize: 16 },
   summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
-  tabShell: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4, flexDirection: "row", gap: 6 },
-  tabButton: { ...SETTINGS.chip, flex: 1, flexDirection: "row", gap: 8 },
+  tabShell: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6, flexDirection: "row", gap: 8 },
+  tabButton: { ...SETTINGS.chip, flexDirection: "row", gap: 6 },
   tabButtonActive: SETTINGS.chipActive,
-  tabText: SETTINGS.caption,
-  tabTextActive: { color: SETTINGS.white },
+  tabText: { ...SETTINGS.caption, fontSize: 12, fontWeight: "500" },
+  tabTextActive: { color: SETTINGS.text, fontWeight: "600" },
   sectionLabelWrap: { marginBottom: 8 },
   sectionTitle: SETTINGS.label,
   sectionText: {

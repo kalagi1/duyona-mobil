@@ -67,7 +67,7 @@ export default function TermsScreen() {
             return (
               <TouchableOpacity
                 key={tab.key}
-                accessibilityRole="tab"
+                hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
                 onPress={() => setActiveTab(tab.key)}
                 style={[styles.tabChip, isActive ? styles.tabChipActive : null]}
@@ -120,11 +120,11 @@ const styles = StyleSheet.create({
   introCard: { marginHorizontal: 16, marginTop: 12, marginBottom: 12 },
   introText: SETTINGS.body,
   tabScroll: { flexGrow: 0, marginBottom: 8 },
-  tabRow: { paddingHorizontal: 16, gap: 6 },
-  tabChip: SETTINGS.chip,
+  tabRow: { paddingHorizontal: 16, paddingVertical: 6, gap: 8 },
+  tabChip: { ...SETTINGS.chip, paddingHorizontal: 8 },
   tabChipActive: SETTINGS.chipActive,
-  tabChipText: SETTINGS.caption,
-  tabChipTextActive: { color: SETTINGS.white },
+  tabChipText: { ...SETTINGS.caption, fontSize: 12, fontWeight: "500" },
+  tabChipTextActive: { color: SETTINGS.text, fontWeight: "600" },
   cardsWrap: { paddingHorizontal: 16, gap: 0 },
   termCard: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 14 },
   termHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },

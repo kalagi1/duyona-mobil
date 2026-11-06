@@ -152,7 +152,8 @@ export default function NotificationSettingsScreen() {
                 return (
                   <TouchableOpacity
                     key={item.key}
-                    accessibilityRole="radio"
+                    hitSlop={SETTINGS.choiceHitSlop} accessibilityRole="radio"
+                    accessibilityLabel={`${item.label}. ${item.detail}`}
                     accessibilityState={{ checked: active }}
                     style={[styles.frequencyOption, active && styles.frequencyOptionActive]}
                     onPress={async () => {
@@ -162,11 +163,11 @@ export default function NotificationSettingsScreen() {
                     }}
                   >
                     <Text style={[styles.frequencyLabel, active && styles.frequencyLabelActive]}>{item.label}</Text>
-                    <Text style={[styles.frequencyDetail, active && { color: "#FFFFFFCC" }]}>{item.detail}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
+            <Text accessibilityLiveRegion="polite" style={styles.frequencyDetail}>{FREQUENCIES.find(item => item.key === state.marketingFrequency)?.detail}</Text>
           </SectionCard>
         </View>
         {__DEV__ ? (
@@ -218,11 +219,11 @@ const styles = StyleSheet.create({
   frequencyCard: { ...SETTINGS.card, marginTop: 14, gap: 8 },
   frequencyTitle: SETTINGS.label,
   frequencySub: SETTINGS.caption,
-  frequencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  frequencyOption: { ...SETTINGS.chip, flexBasis: "47%", flexGrow: 1, alignItems: "flex-start" },
+  frequencyGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 12, paddingVertical: 6 },
+  frequencyOption: SETTINGS.chip,
   frequencyOptionActive: SETTINGS.chipActive,
-  frequencyLabel: SETTINGS.label,
-  frequencyLabelActive: { color: SETTINGS.white },
+  frequencyLabel: { ...SETTINGS.caption, fontSize: 12, fontWeight: "500" },
+  frequencyLabelActive: { color: SETTINGS.text, fontWeight: "600" },
   frequencyDetail: { ...SETTINGS.caption, fontSize: 11, marginTop: 3 },
   testBtn: {
     marginTop: 14,

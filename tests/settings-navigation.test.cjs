@@ -110,3 +110,20 @@ test('native back swipes and the back button both return to the retained menu', 
   state = { ...state, index: 1, routes: [{ key: 'profile-index', name: 'index' }, { key: 'privacy-child', name: 'privacy' }] };
   backToSettings();assert.equal(state.routes[state.index].name, 'menu');
 });
+
+test('compact frequency tabs keep every limit accessible and save the selected option', async () => {
+  let state = { marketing: false, marketingFrequency: 'off', social: true };const saved = [];
+  const r = renderer(320, {
+    react: { ...React, useState: () => [state, next => { state = next; }], useEffect() {} },
+    '../src/services/pushNotifications': { DEFAULT_NOTIFICATION_SETTINGS: state, syncNotificationSettings: async next => saved.push(next) },
+  });
+  const Screen = r.load('app/profile/notification-settings.jsx').default;
+  const flat = n => Array.isArray(n) ? n.flatMap(flat) : !n || typeof n !== 'object' ? [] : [n, ...flat(n.props?.children)];
+  const render = () => flat(Screen());
+  const choice = render().find(n => n.props?.accessibilityRole === 'radio' && n.props.accessibilityLabel.startsWith('Dengeli.'));
+  assert.equal(render().filter(n => n.props?.accessibilityRole === 'radio').length, 4);
+  await choice.props.onPress();
+  assert.deepEqual(saved, [{ marketing: true, marketingFrequency: 'balanced', social: true }]);
+  assert.equal(render().find(n => n.props?.accessibilityLiveRegion === 'polite').props.children, 'Haftada en fazla 5');
+  assert.equal(render().find(n => n.props?.accessibilityLabel === choice.props.accessibilityLabel).props.accessibilityState.checked, true);
+});

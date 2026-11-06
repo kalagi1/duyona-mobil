@@ -18,7 +18,8 @@ export const SETTINGS = Object.freeze({
   label: { color: COLORS.text, fontSize: 13, lineHeight: 19, fontWeight: "600" },
   caption: { color: COLORS.textSoft, fontSize: 11, lineHeight: 17 },
   icon: { width: 28, height: 28, borderRadius: 8, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  chip: { minHeight: 44, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border, backgroundColor: COLORS.background, alignItems: "center", justifyContent: "center" },
+  chip: { minHeight: 32, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 0, backgroundColor: "transparent", alignItems: "center", justifyContent: "center" },
+  choiceHitSlop: { top: 6, bottom: 6, left: 4, right: 4 },
   searchField: { minHeight: 44, borderRadius: 10, borderWidth: 0, backgroundColor: COLORS.surface, paddingLeft: 12 },
-  chipActive: { borderColor: COLORS.text, backgroundColor: COLORS.text },
+  chipActive: { backgroundColor: COLORS.surfaceMuted },
 });
