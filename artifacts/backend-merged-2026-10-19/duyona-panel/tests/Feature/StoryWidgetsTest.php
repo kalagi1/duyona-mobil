@@ -37,7 +37,7 @@ class StoryWidgetsTest extends TestCase {
   $this->putJson($url.'/answer',['answer'=>['optionId'=>'a']])->assertCreated()->assertJsonPath('options.a',1);$this->putJson($url.'/answer',['answer'=>['optionId'=>'a']])->assertOk();$this->putJson($url.'/answer',['answer'=>['optionId'=>'b']])->assertConflict();$this->assertDatabaseCount('story_widget_responses',1);
   $this->getJson($url.'?results=1&owner_id=1')->assertForbidden();$this->putJson($this->url($s,'other').'/answer',['answer'=>['optionId'=>'b']])->assertCreated();$this->assertDatabaseCount('story_widget_responses',2);
   Sanctum::actingAs(User::find(3));$this->getJson($url)->assertJsonPath('mine',null)->assertJsonPath('count',null)->assertJsonMissingPath('responses');
-  Sanctum::actingAs(User::find(1));$this->getJson($url.'?results=1')->assertJsonPath('count',1)->assertJsonPath('responses.0.user.id',2);$this->putJson($url.'/answer',['answer'=>['optionId'=>'a']])->assertForbidden();
+  Sanctum::actingAs(User::find(1));$this->getJson($url.'?results=1')->assertJsonPath('count',1)->assertJsonPath('responses.0.user.id',2);$this->putJson($url.'/answer',['answer'=>['optionId'=>'a']])->assertCreated()->assertJsonPath('mine.optionId','a')->assertJsonPath('can_respond',false)->assertJsonPath('count',2);
  }
  public function test_questions_are_private_one_per_user_and_close_after_expiry(): void {
   $s=$this->story('question');$url=$this->url($s);Sanctum::actingAs(User::find(2));$this->putJson($url.'/answer',['answer'=>['text'=>'Merhaba']])->assertCreated();$this->putJson($url.'/answer',['answer'=>['text'=>'Merhaba']])->assertOk();$this->putJson($url.'/answer',['answer'=>['text'=>'Other']])->assertConflict();
@@ -68,6 +68,27 @@ class StoryWidgetsTest extends TestCase {
  public function test_unique_database_key_prevents_a_second_row_for_the_same_user_and_sticker(): void {
   $s=$this->story();$fields=['story_id'=>$s->id,'sticker_id'=>'widget-1','user_id'=>2,'kind'=>'poll','option_id'=>'a'];StoryWidgetResponse::create($fields);
   try{StoryWidgetResponse::create($fields);$this->fail('Duplicate stored');}catch(\Illuminate\Database\QueryException $e){$this->assertDatabaseCount('story_widget_responses',1);}
+ }
+ public function test_owner_poll_vote_is_counted_once_and_keeps_owner_results(): void {
+  $s=$this->story();$url=$this->url($s);
+  $this->getJson($url)->assertOk()->assertJsonPath('can_respond',true)->assertJsonPath('count',0);
+  $this->putJson($url.'/answer',['answer'=>['optionId'=>'missing']])->assertUnprocessable();
+  $this->putJson($url.'/answer',['answer'=>['optionId'=>'b']])->assertCreated()->assertJsonPath('mine.optionId','b')->assertJsonPath('can_respond',false)->assertJsonPath('options.b',1);
+  $this->putJson($url.'/answer',['answer'=>['optionId'=>'b']])->assertOk()->assertJsonPath('count',1);
+  $this->putJson($url.'/answer',['answer'=>['optionId'=>'a']])->assertConflict();
+  $this->getJson($url.'?results=1')->assertOk()->assertJsonPath('responses.0.user.id',1)->assertJsonPath('count',1);
+  $this->assertDatabaseCount('story_widget_responses',1);
+  $s->update(['expires_at'=>now()->subSecond()]);
+  $this->getJson($url)->assertOk()->assertJsonPath('can_respond',false);
+  $this->putJson($url.'/answer',['answer'=>['optionId'=>'b']])->assertGone();
+ }
+ public function test_owner_poll_permission_does_not_enable_other_self_responses_or_moderated_polls(): void {
+  foreach(['question'=>['text'=>'Kendi yanıtım'],'slider'=>['value'=>.5]]as$kind=>$answer){$s=$this->story($kind);$this->getJson($this->url($s))->assertJsonPath('can_respond',false);$this->putJson($this->url($s).'/answer',['answer'=>$answer])->assertForbidden();}
+  (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();
+  $poll=$this->story();$poll->forceFill(['moderated_at'=>now()])->save();
+  $this->getJson($this->url($poll))->assertJsonPath('can_respond',false);
+  $this->putJson($this->url($poll).'/answer',['answer'=>['optionId'=>'a']])->assertGone();
+  $this->assertDatabaseCount('story_widget_responses',0);
  }
  public function test_question_reply_permissions_are_enforced_on_reads_and_writes_without_disabling_polls(): void {
   (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();

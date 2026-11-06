@@ -4,7 +4,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(kind='poll',own=false){
  let cursor=0;const hooks=[],writes=[],holds=[],reads=[];let fail=true,failureStatus,resultPage,readFailure;
  const react={useRef:v=>{const i=cursor++;return hooks[i]??(hooks[i]={current:v});},useState:v=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{hooks[i]=typeof v==='function'?v(hooks[i]):v;}];},useEffect(){},useCallback:fn=>fn};
- const query={data:{story_id:7,sticker_id:'widget',kind,server_now:'2026-11-05T12:00:00Z',active:true,can_respond:!own,mine:null,count:own?0:null},dataUpdatedAt:Date.now(),isError:false,refetch:async()=>{}};
+ const query={data:{story_id:7,sticker_id:'widget',kind,server_now:'2026-11-05T12:00:00Z',active:true,can_respond:!own||kind==='poll',mine:null,count:own?0:null},dataUpdatedAt:Date.now(),isError:false,refetch:async()=>{}};
  const jsx=(type,props)=>({type,props});const rn={StyleSheet:{create:x=>x},Platform:{OS:'ios'},Keyboard:{dismiss(){}},AppState:{addEventListener:()=>({remove(){}})}};for(const n of ['ActivityIndicator','FlatList','KeyboardAvoidingView','Modal','Pressable','Text','TextInput','View'])rn[n]=n;
  const deps={'../editor/stickerStudio':require('./runtime.cjs').load('editor/stickerStudio.ts'),'../feedback/haptics':{storyHaptic(){}},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:34})},'./widgetState':require('./runtime.cjs').load('viewer/widgetState.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'@tanstack/react-query':{useQuery:()=>query,useQueryClient:()=>({setQueryData:(_,value)=>{query.data=typeof value==='function'?value(query.data):value;}})},'../editor/ObjectFrame':{__esModule:true,default:'Frame'},'../stickers/WidgetCard':{__esModule:true,default:'Card',SliderInput:'Slider'},'./widgetsApi':{answerWidget:async(story,id,answer)=>{writes.push(structuredClone(answer));if(fail){const e=Error('timeout');if(failureStatus)e.response={status:failureStatus,data:{message:'Sunucu reddetti'}};throw e;}return{...query.data,mine:answer,can_respond:false,count:1};},getWidget:async(...args)=>{reads.push(args);if(readFailure)throw readFailure;return resultPage||{...query.data,responses:[],next_cursor:null};}}};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../viewer/WidgetTarget.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
@@ -24,9 +24,14 @@ test('question sends through sticker API, closes after confirmation and releases
  const f=fixture('question');f.success();f.card().onQuestion();f.find('Soru kutusu yanıtı').onChangeText('Yanıtım');
  const button=f.render().find(n=>n.type==='Pressable'&&n.props?.children?.props?.children==='Yanıt gönder');button.props.onPress();await tick();assert.deepEqual(f.writes,[{text:'Yanıtım'}]);assert.deepEqual(f.holds.at(-1),[false,'widget']);assert.equal(f.render().find(n=>n.type==='Modal').props.visible,false);
 });
-test('only owner UI offers result pages and never voting controls',async()=>{
- const owner=fixture('poll',true);assert.equal(owner.card().onVote,undefined);owner.find('Sticker sonuçlarını gör').onPress();await tick();assert.equal(owner.reads[0][3],true);
+test('owner can vote in their poll and independently open owner-only results',async()=>{
+ const owner=fixture('poll',true);assert.equal(typeof owner.card().onVote,'function');owner.find('Sticker sonuçlarını gör').onPress();await tick();assert.equal(owner.reads[0][3],true);
+ owner.success();owner.card().onVote('b');await tick();assert.deepEqual(owner.writes,[{optionId:'b'}]);assert.equal(owner.card().selectedOptionId,'b');assert.equal(owner.card().onVote,undefined);assert.ok(owner.find('Sticker sonuçlarını gör'));
  const other=fixture();assert.ok(!other.render().some(n=>n.props?.accessibilityLabel==='Sticker sonuçlarını gör'));
+});
+test('owner poll timeouts safely retry the same vote and keep results available',async()=>{
+ const owner=fixture('poll',true);owner.card().onVote('a');await tick();assert.equal(owner.card().onVote,undefined);
+ owner.success();owner.find('Sticker yanıtını tekrar dene').onPress();await tick();assert.deepEqual(owner.writes,[{optionId:'a'},{optionId:'a'}]);assert.equal(owner.card().selectedOptionId,'a');assert.ok(owner.find('Sticker sonuçlarını gör'));
 });
 
 

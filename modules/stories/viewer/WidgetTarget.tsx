@@ -33,7 +33,7 @@ export default function WidgetTarget({ layer, storyId, ownerId, own, width, heig
   const mine = data?.mine;
 
   async function send(value: WidgetAnswer) {
-    if (lock.current || own || !active || (!pending.current && (!canRespond || !validAnswer(layer.content.kind, value)))) return;
+    if (lock.current || own && layer.content.kind !== 'poll' || !active || (!pending.current && (!canRespond || !validAnswer(layer.content.kind, value)))) return;
     lock.current = true; setBusy(true); setError(''); hold(true);
     // An uncertain attempt is immutable until the server confirms or rejects it.
     pending.current ||= value; setUncertain(true); request.current = new AbortController();
