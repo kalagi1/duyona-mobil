@@ -1,3 +1,4 @@
+/* global __dirname */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -33,7 +34,7 @@ const baseMocks = {
 test('mobile source has no retired imports, routes, endpoints or local native modules', () => {
   for (const name of ['Story', 'looklive', 'modules/stories/next', 'modules/duyona-story-video', 'app/post/hikaye.jsx', 'app/post/story-camera.jsx', 'app/profile/story-drafts.jsx']) assert.equal(fs.existsSync(path.join(root, name)), false, name);
   const retired = /(?:^|\/)(?:Story|looklive|stories|story|story-camera|story-drafts|hikaye)(?:\/|$)|duyona-story-video/;
-  for (const file of [...files('app'), ...files('mockup/src')].filter(f => /\.[jt]sx?$/.test(f) && !f.endsWith('.d.ts'))) {
+  for (const file of [...files('app'), ...files('mockup/src')].filter(f => /\.[jt]sx?$/.test(f))) {
     const ast = parser.parse(fs.readFileSync(path.join(root, file), 'utf8'), { sourceType: 'module', plugins: ['jsx', 'typescript'] });
     traverse(ast, {
       ImportDeclaration(p) { if (p.node.source.value.includes('modules/stories/')) { assert.doesNotMatch(p.node.source.value, /\/next\//); return; } assert.equal(retired.test(p.node.source.value), false, `${file}: ${p.node.source.value}`); },

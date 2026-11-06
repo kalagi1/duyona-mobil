@@ -48,6 +48,25 @@ export function AppBackButton({ onPress, disabled = false, accessibilityLabel = 
   return <AppHeaderIconButton icon="chevron-back" onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel} hitSlop={hitSlop} color={DEFAULT_ICON} size={20} />;
 }
 
+/**
+ * @param {{
+ * title?: import('react').ReactNode, subtitle?: import('react').ReactNode,
+ * variant?: string, backDisabled?: boolean, showBack?: boolean,
+ * onBackPress?: () => void, leftIcon?: string, rightIcon?: string, onRightPress?: () => void,
+ * rightContent?: import('react').ReactNode, leftContent?: import('react').ReactNode,
+ * centerContent?: import('react').ReactNode, transparent?: boolean, bordered?: boolean,
+ * elevated?: boolean, centerTitle?: boolean, backgroundColor?: string,
+ * style?: import('react-native').StyleProp<import('react-native').ViewStyle>,
+ * contentStyle?: import('react-native').StyleProp<import('react-native').ViewStyle>,
+ * titleStyle?: import('react-native').StyleProp<import('react-native').TextStyle>,
+ * subtitleStyle?: import('react-native').StyleProp<import('react-native').TextStyle>,
+ * leftSlotStyle?: import('react-native').StyleProp<import('react-native').ViewStyle>,
+ * rightSlotStyle?: import('react-native').StyleProp<import('react-native').ViewStyle>,
+ * iconButtonStyle?: import('react-native').StyleProp<import('react-native').ViewStyle>,
+ * safeTop?: boolean, leftSlotWidth?: number, rightSlotWidth?: number,
+ * rightIconColor?: string, leftIconColor?: string, rightContentPill?: boolean
+ * }} props
+ */
 export default function AppHeader({
   title,
   subtitle,
