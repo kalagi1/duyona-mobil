@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { INTRO_TEXT, TERMS } from "../src/lib/legalContent";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -33,7 +34,7 @@ export default function TermsScreen() {
   }, [activeTab, visibleTerms]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.headerShell}>
           <AppHeader
@@ -42,7 +43,7 @@ export default function TermsScreen() {
             showBack
             onBackPress={() => router.back()}
             centerTitle={false}
-            bordered
+            bordered={false}
             backgroundColor="#FFFFFF"
             iconButtonStyle={styles.headerIconButton}
             titleStyle={styles.headerTitle}
@@ -76,6 +77,8 @@ export default function TermsScreen() {
             return (
               <TouchableOpacity
                 key={tab.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
                 onPress={() => setActiveTab(tab.key)}
                 style={[styles.tabChip, isActive ? styles.tabChipActive : null]}
               >
@@ -114,115 +117,29 @@ export default function TermsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  content: {
-    paddingBottom: 40,
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 12,
-  },
-  summaryCard: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#111827",
-  },
-  summaryLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#7C8798",
-    textAlign: "center",
-  },
-  introCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 18,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#E8EEF5",
-    padding: 14,
-  },
-  introText: {
-    fontSize: 13,
-    color: "#64748B",
-    lineHeight: 21,
-  },
+  screen: SETTINGS.page,
+  content: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingBottom: 40 },
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  summaryRow: { flexDirection: "row", marginHorizontal: 20, marginTop: 20, marginBottom: 20, borderRadius: SETTINGS.radius, overflow: "hidden" },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
+  summaryValue: { ...SETTINGS.label, fontSize: 16 },
+  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  introCard: { marginHorizontal: 20, marginBottom: 24, paddingVertical: 4 },
+  introText: SETTINGS.body,
   tabScroll: {
     flexGrow: 0,
     marginBottom: 16,
   },
-  tabRow: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  tabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  tabChipActive: {
-    backgroundColor: "#000000",
-    borderColor: "#000000",
-  },
-  tabChipText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#64748B",
-  },
-  tabChipTextActive: {
-    color: "#FFFFFF",
-  },
-  cardsWrap: {
-    gap: 12,
-    paddingHorizontal: 16,
-  },
-  termCard: {
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}10`,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
+  tabRow: { paddingHorizontal: 20, gap: 8 },
+  tabChip: SETTINGS.chip,
+  tabChipActive: SETTINGS.chipActive,
+  tabChipText: SETTINGS.caption,
+  tabChipTextActive: { color: SETTINGS.white },
+  cardsWrap: { paddingHorizontal: 20, gap: 0 },
+  termCard: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 22 },
   termHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -240,14 +157,9 @@ const styles = StyleSheet.create({
   termNumberText: {
     color: PRIMARY,
     fontSize: 12,
-    fontWeight: "900",
+    fontWeight: "600",
   },
-  termTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
+  termTitle: { ...SETTINGS.label, flex: 1 },
   termBody: {
     gap: 10,
   },
@@ -263,10 +175,5 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
     marginTop: 7,
   },
-  termText: {
-    flex: 1,
-    fontSize: 13,
-    color: "#475569",
-    lineHeight: 21,
-  },
+  termText: { ...SETTINGS.body, flex: 1 },
 });

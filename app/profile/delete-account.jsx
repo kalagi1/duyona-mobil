@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { formFieldStyle } from "../src/theme/formInput";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -69,7 +70,7 @@ export default function DeleteAccountScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Hesabı Sil"
@@ -77,7 +78,7 @@ export default function DeleteAccountScreen() {
           showBack
           onBackPress={() => router.back()}
           centerTitle={false}
-          bordered
+          bordered={false}
           backgroundColor="#FFFFFF"
           iconButtonStyle={styles.headerIconButton}
           titleStyle={styles.headerTitle}
@@ -140,7 +141,7 @@ export default function DeleteAccountScreen() {
               autoCorrect={false}
               style={formFieldStyle(styles.input, false)}
             />
-            <Text style={styles.helper}>Devam etmek için "Hesabımı sil" yaz.</Text>
+            <Text style={styles.helper}>Devam etmek için {"\"Hesabımı sil\""} yaz.</Text>
           </View>
         </SectionCard>
 
@@ -158,82 +159,29 @@ export default function DeleteAccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-    gap: 14,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  summaryCard: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-  },
-  summaryValue: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: "#111827",
-    textAlign: "center",
-  },
-  summaryLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#7C8798",
-    textAlign: "center",
-  },
-  warningCard: {
-    padding: 16,
-    borderColor: "#F5D3D7",
-    backgroundColor: "#FFF8F8",
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden" },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
+  summaryValue: { ...SETTINGS.label, fontSize: 16 },
+  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  warningCard: { ...SETTINGS.card, backgroundColor: SETTINGS.errorSoft, borderColor: "transparent" },
   warningTop: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 14,
   },
-  warningIconWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
-    backgroundColor: "#FEE2E2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  warningIconWrap: { ...SETTINGS.icon, backgroundColor: "transparent" },
   warningCopy: {
     flex: 1,
   },
   warningTitle: {
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
     color: "#991B1B",
   },
   warningText: {
@@ -242,37 +190,26 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: "#7F1D1D",
   },
-  formCard: {
-    padding: 16,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 16,
-  },
+  formCard: { ...SETTINGS.card, gap: 16 },
+  sectionTitle: SETTINGS.label,
   fieldGroup: {
     gap: 8,
     marginBottom: 16,
   },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#344054",
-  },
+  fieldLabel: SETTINGS.label,
   input: {
     height: 52,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: SETTINGS.border,
     backgroundColor: "#FFFFFF",
     paddingHorizontal: 16,
-    color: "#121826",
+    color: SETTINGS.text,
     fontSize: 14,
   },
   helper: {
     marginTop: 2,
     fontSize: 12,
-    color: "#94A3B8",
+    color: SETTINGS.textSoft,
   },
 });

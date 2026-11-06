@@ -1,7 +1,8 @@
+import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Animated,
   RefreshControl,
@@ -24,7 +25,7 @@ export default function SavedPostsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [items, setItems] = useState([]);
-  const skeletonPulse = useRef(new Animated.Value(0.55)).current;
+  const [skeletonPulse] = useState(() => new Animated.Value(0.55));
 
   const skeletonAnimatedStyle = useMemo(() => ({ opacity: skeletonPulse }), [skeletonPulse]);
 
@@ -154,7 +155,7 @@ export default function SavedPostsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Kaydedilen Gönderiler"
@@ -162,7 +163,7 @@ export default function SavedPostsScreen() {
           showBack
           onBackPress={() => router.back()}
           centerTitle={false}
-          bordered
+          bordered={false}
           backgroundColor="#FFFFFF"
           iconButtonStyle={styles.headerIconButton}
           titleStyle={styles.headerTitle}
@@ -219,37 +220,17 @@ export default function SavedPostsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 0,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
   scrollContent: {
     paddingHorizontal: 0,
     paddingTop: 12,
     paddingBottom: 36,
   },
-  searchWrap: {
-    paddingHorizontal: 16,
-  },
+  searchWrap: { paddingHorizontal: 20, marginBottom: 8 },
   feedList: {
     paddingHorizontal: 0,
     paddingBottom: 8,

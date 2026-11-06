@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -9,10 +10,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-export const PRIMARY = "#A34A38";
-export const BG = "#F8FAFC";
+export const PRIMARY = SETTINGS.primary;
+export const BG = SETTINGS.background;
 
 export function SettingsPage({
   title,
@@ -25,14 +26,15 @@ export function SettingsPage({
   rightContent,
   rightContentPill,
 }) {
+  const insets = useSafeAreaInsets();
   const body = (
     <>
-      <SafeAreaView edges={["top"]} style={styles.safeTop}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.safeTop}>
         <AppHeader
           title={title}
           showBack
           onBackPress={() => router.back()}
-          bordered
+          bordered={false}
           backgroundColor={BG}
           iconButtonStyle={styles.headerIconButton}
           rightIcon={rightIcon}
@@ -44,7 +46,9 @@ export function SettingsPage({
       {scroll ? (
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scrollContent, padded && styles.paddedContent]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={[styles.scrollContent, padded && styles.paddedContent, { paddingBottom: Math.max(insets.bottom, 20) + 24 }]}
           refreshControl={refreshControl}
         >
           {children}
@@ -108,17 +112,17 @@ export function PlaceholderFeature({ title, description, icon = "auto-awesome" }
 }
 
 export const sharedStyles = StyleSheet.create({
-  title: { fontSize: 19, fontWeight: "800", color: "#0F172A" },
-  sub: { fontSize: 13, color: "#64748B", lineHeight: 20 },
-  label: { fontSize: 13, fontWeight: "700", color: "#334155", marginBottom: 8 },
+  title: SETTINGS.heading,
+  sub: SETTINGS.body,
+  label: { ...SETTINGS.label, marginBottom: 8 },
   input: {
     height: 52,
-    borderRadius: 16,
+    borderRadius: SETTINGS.radius,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: SETTINGS.border,
     backgroundColor: "#fff",
     paddingHorizontal: 16,
-    color: "#0F172A",
+    color: SETTINGS.text,
     fontSize: 15,
   },
   textarea: {
@@ -128,17 +132,17 @@ export const sharedStyles = StyleSheet.create({
   },
   button: {
     height: 54,
-    borderRadius: 18,
-    backgroundColor: PRIMARY,
+    borderRadius: SETTINGS.radius,
+    backgroundColor: SETTINGS.text,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  buttonText: { color: "#fff", fontSize: 15, fontWeight: "600" },
   secondaryButton: {
     height: 48,
-    borderRadius: 16,
+    borderRadius: SETTINGS.radius,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: SETTINGS.border,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#fff",
@@ -150,24 +154,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG },
   safeTop: { backgroundColor: BG },
   headerIconButton: {
-    borderColor: "#E2E8F0",
+    borderColor: SETTINGS.border,
     backgroundColor: "#FFFFFF",
   },
   scrollContent: { paddingBottom: 40 },
   flexBody: { flex: 1 },
-  paddedContent: { paddingHorizontal: 16, paddingTop: 16 },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    padding: 16,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.04,
-    shadowRadius: 18,
-    elevation: 2,
-  },
+  paddedContent: SETTINGS.content,
+  card: SETTINGS.card,
   searchWrap: { marginBottom: 16 },
   emptyWrap: { alignItems: "center", paddingHorizontal: 20, paddingVertical: 40 , ...EMPTY_LAYOUT },
   emptyIconWrap: {
@@ -178,6 +171,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
    ...EMPTY_LAYOUT },
-  emptyTitle: { marginTop: 14, fontSize: 17, fontWeight: "800", color: "#0F172A", textAlign: "center" , ...EMPTY_TITLE },
-  emptyText: { marginTop: 8, fontSize: 13, color: "#64748B", textAlign: "center", lineHeight: 21 , ...EMPTY_DESCRIPTION },
+  emptyTitle: { marginTop: 14, fontSize: 17, fontWeight: "600", color: SETTINGS.text, textAlign: "center" , ...EMPTY_TITLE },
+  emptyText: { marginTop: 8, fontSize: 13, color: SETTINGS.textSoft, textAlign: "center", lineHeight: 21 , ...EMPTY_DESCRIPTION },
 });

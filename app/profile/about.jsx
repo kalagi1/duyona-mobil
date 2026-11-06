@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -23,7 +24,7 @@ const WHAT_WE_BELIEVE = [
 
 export default function AboutScreen() {
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.headerShell}>
           <AppHeader
@@ -32,7 +33,7 @@ export default function AboutScreen() {
             showBack
             onBackPress={() => router.back()}
             centerTitle={false}
-            bordered
+            bordered={false}
             backgroundColor="#FFFFFF"
             iconButtonStyle={styles.headerIconButton}
             titleStyle={styles.headerTitle}
@@ -150,123 +151,39 @@ function LinkRow({ icon, color, text, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  content: {
-    paddingBottom: 40,
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  brandBlock: {
-    alignItems: "center",
-    paddingTop: 4,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  logoCard: {
-    width: 220,
-    height: 132,
-    borderRadius: 28,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    paddingHorizontal: 14,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.06,
-    shadowRadius: 24,
-    elevation: 3,
-  },
-  logoImage: {
-    width: 176,
-    height: 92,
-  },
+  screen: SETTINGS.page,
+  content: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingBottom: 40 },
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  brandBlock: { alignItems: "flex-start", paddingHorizontal: 20, paddingVertical: 24 },
+  logoCard: { width: 180, height: 88, justifyContent: "center", marginBottom: 8 },
+  logoImage: { width: 160, height: 84 },
   versionText: {
     fontSize: 13,
-    color: "#64748B",
+    color: SETTINGS.textSoft,
     fontWeight: "600",
     marginTop: 8,
     textAlign: "center",
     lineHeight: 20,
   },
-  section: {
-    paddingHorizontal: 16,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#94A3B8",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    marginBottom: 12,
-  },
-  textCard: {
-    backgroundColor: "#fff",
-    borderRadius: 22,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}12`,
-  },
-  bodyText: {
-    fontSize: 14,
-    color: "#475569",
-    lineHeight: 24,
-  },
+  section: { paddingHorizontal: 20, marginBottom: 28 },
+  sectionTitle: SETTINGS.label,
+  textCard: { paddingVertical: 12 },
+  bodyText: SETTINGS.body,
   featureList: {
     gap: 10,
   },
-  featureCard: {
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}10`,
-  },
-  featureIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  featureCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
+  featureIconWrap: SETTINGS.icon,
   checkIconWrap: {
     backgroundColor: PRIMARY,
   },
   heartIconWrap: {
     backgroundColor: "#F97316",
   },
-  featureTextStrong: {
-    fontSize: 14,
-    lineHeight: 22,
-    color: "#334155",
-    fontWeight: "700",
-  },
+  featureTextStrong: { ...SETTINGS.label, flex: 1 },
   contactList: {
     gap: 8,
   },
@@ -282,7 +199,7 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 14,
-    color: "#1E293B",
+    color: SETTINGS.text,
     fontWeight: "600",
   },
   socialRow: {
@@ -297,7 +214,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: SETTINGS.surface,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -314,11 +231,11 @@ const styles = StyleSheet.create({
   socialTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#1E293B",
+    color: SETTINGS.text,
   },
   socialHandle: {
     fontSize: 11,
-    color: "#94A3B8",
+    color: SETTINGS.textSoft,
   },
   copyright: {
     textAlign: "center",

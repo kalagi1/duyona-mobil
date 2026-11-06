@@ -1,3 +1,6 @@
+import { SETTINGS } from "../src/theme/settings";
+import { filterSettingsSections } from "../src/lib/settingsNavigation";
+import SearchInput from "../components/SearchInput";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -29,11 +32,19 @@ import {
 import { unregisterPushToken } from "../src/services/pushNotifications";
 
 const PRIMARY = "#A34A38";
-const SETTINGS_BG = "#FAF8F5";
+const SETTINGS_BG = SETTINGS.background;
 const SETTING_DETAILS = {
   "/profile/edit": "Adın, fotoğrafın ve kendinden bahsettiklerin",
   "/profile/account": "Giriş bilgilerini yönet",
   "/profile/notification-settings": "Nelerden haberdar olacağını seç",
+  "/profile/close-friends": "Paylaşmak istediğin küçük çevren",
+  "/profile/privacy": "Profil ve hikâye görünürlüğün",
+  "/profile/blocked-users": "Bağlantılarını ve sınırlarını yönet",
+  "/profile/help-center": "Sorularına yanıt ve destek bul",
+  "/profile/delete-account": "Hesabını kalıcı olarak kapat",
+  "/profile/saved-posts": "Yeniden dönmek istediğin paylaşımlar",
+  "/profile/archived-posts": "Kendine sakladığın gönderiler",
+  "/story/archive": "Geçmiş hikâyelerine göz at",
 };
 const SETTING_ICONS = { person: "person-outline", mail: "key-outline", notifications: "notifications-outline", "person-add": "people-outline", bookmark: "bookmark-outline", archive: "archive-outline", "event-seat": "ticket-outline", star: "star-outline", lock: "shield-checkmark-outline", block: "ban-outline", "person-remove": "person-remove-outline", help: "help-buoy-outline", description: "document-text-outline", info: "information-circle-outline" };
 const PENDING_TAB_KEY = "@duyona_pending_tab_redirect";
@@ -154,6 +165,7 @@ async function logout() {
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const [search, setSearch] = useState("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
@@ -298,6 +310,10 @@ export default function SettingsScreen() {
     });
   }
 
+  const visibleSections = filterSettingsSections(settingsSections.map(section => ({
+    ...section, items: section.items.map(item => ({ ...item, description: SETTING_DETAILS[item.route] || item.sub })),
+  })), search);
+
   const openItem = (item) => {
     if (item?.tabTarget) {
       AsyncStorage.setItem(PENDING_TAB_KEY, String(item.tabTarget)).catch(
@@ -324,14 +340,19 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <StatusBar style="dark" backgroundColor={SETTINGS_BG} />
       <View style={styles.headerShell}>
-        <AppHeader title="Ayarlar" showBack onBackPress={() => router.back()} backgroundColor={SETTINGS_BG} transparent />
+        <AppHeader title="Ayarlar" bordered={false} showBack onBackPress={() => router.back()} backgroundColor={SETTINGS_BG} transparent />
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 24 }]}
       >
-        <Text style={styles.intro}>Duyona deneyimini kendine göre düzenle.</Text>
+        <Text accessibilityRole="header" style={styles.pageTitle}>Kendine göre.</Text>
+        <Text style={styles.intro}>Hesabın, paylaşımların ve sana ait tercihler.</Text>
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Ayarlarda ara" containerStyle={styles.search} />
+        {!search.trim() && <>
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Profil bilgilerini düzenle"
@@ -362,7 +383,7 @@ export default function SettingsScreen() {
           accessibilityLabel={isPremiumActive ? "Aktif Premium aboneliğini görüntüle" : "Duyona Premium avantajlarını keşfet"}
           onPress={() => setShowPremiumModal(true)}
         >
-          <View style={styles.premiumDecoration} pointerEvents="none" accessible={false} />
+
           <View style={styles.premiumTop}>
             <View style={styles.premiumIconBox}><Ionicons name="diamond-outline" size={21} color="#F4D8C5" /></View>
             <Text style={styles.premiumRowLabel}>Duyona Premium</Text>
@@ -379,7 +400,9 @@ export default function SettingsScreen() {
           </View>
         </TouchableOpacity>
 
-        {settingsSections.map((section) => (
+        </>}
+
+        {visibleSections.map((section) => (
           <View key={section.title} style={styles.sectionWrap}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>
             <View style={styles.group}>
@@ -398,7 +421,7 @@ export default function SettingsScreen() {
                       item.accent && { backgroundColor: CLOSE_FRIENDS.soft },
                     ]}>
                       {SETTING_ICONS[item.icon] ? (
-                        <Ionicons name={SETTING_ICONS[item.icon]} size={20} color={item.danger ? "#B64949" : item.accent || PRIMARY} />
+                        <Ionicons name={SETTING_ICONS[item.icon]} size={20} color={item.danger ? SETTINGS.error : item.accent || SETTINGS.text} />
                       ) : item.iconSet === "mci" ? (
                         <MaterialCommunityIcons name={item.icon} size={20} color={PRIMARY} />
                       ) : item.iconSet === "ion" ? (
@@ -409,7 +432,7 @@ export default function SettingsScreen() {
                     </View>
                     <View style={styles.rowCopy}>
                       <Text style={[styles.rowLabel, item.danger && styles.rowLabelDanger]}>{item.label}</Text>
-                      {SETTING_DETAILS[item.route] || item.sub ? <Text style={styles.rowSubInline}>{SETTING_DETAILS[item.route] || item.sub}</Text> : null}
+                      {item.description ? <Text style={styles.rowSubInline}>{item.description}</Text> : null}
                     </View>
                     <Ionicons name="chevron-forward" size={16} color="#B5AAA1" />
                   </TouchableOpacity>
@@ -420,6 +443,7 @@ export default function SettingsScreen() {
           </View>
         ))}
 
+        {!!search.trim() && visibleSections.length === 0 && <View style={styles.noResults}><Ionicons name="search-outline" size={24} color={SETTINGS.textSoft}/><Text style={styles.noResultsTitle}>Bir ayar bulunamadı</Text><Text style={styles.intro}>Farklı bir kelimeyle tekrar ara.</Text></View>}
         <TouchableOpacity
           style={styles.logoutBtn}
           accessibilityRole="button"
@@ -504,44 +528,47 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: SETTINGS_BG },
-  headerShell: { backgroundColor: SETTINGS_BG },
-  content: { width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: 20, paddingTop: 8 },
-  intro: { fontSize: 13, lineHeight: 20, color: "#7E7065", marginBottom: 20, marginLeft: 2 },
-  accountCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: "#FFFFFF", borderRadius: 22, padding: 16, borderWidth: 1, borderColor: "#EEE8E1" },
-  accountAvatar: { width: 56, height: 56, borderRadius: 28, flexShrink: 0 },
-  accountAvatarFallback: { backgroundColor: "#F5EBE5" },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  content: { ...SETTINGS.content, paddingTop: 18 },
+  pageTitle: { ...SETTINGS.heading, fontSize: 32, lineHeight: 40 },
+  intro: { ...SETTINGS.body, marginTop: 6, marginBottom: 20 },
+  search: { marginBottom: 24 },
+  accountCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingBottom: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
+  accountAvatar: { width: 52, height: 52, borderRadius: 26, flexShrink: 0 },
+  accountAvatarFallback: { backgroundColor: SETTINGS.surface },
   accountCopy: { flex: 1, minWidth: 0 },
-  accountName: { fontSize: 17, fontWeight: "700", color: "#332B27", letterSpacing: -0.35 },
-  accountUsername: { fontSize: 12, color: "#827368", marginTop: 4 },
-  accountEdit: { fontSize: 11, fontWeight: "600", color: PRIMARY, marginTop: 8 },
-  accountEditIcon: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#FAF5F0", flexShrink: 0 },
-  premiumCard: { marginTop: 14, padding: 18, borderRadius: 22, backgroundColor: "#8F4032", overflow: "hidden" },
-  premiumDecoration: { position: "absolute", width: 190, height: 190, borderRadius: 95, right: -70, top: -75, borderWidth: 28, borderColor: "rgba(255,225,200,0.07)" },
+  accountName: { ...SETTINGS.label, fontSize: 17, lineHeight: 24 },
+  accountUsername: { ...SETTINGS.caption, marginTop: 2 },
+  accountEdit: { fontSize: 12, fontWeight: "500", color: PRIMARY, marginTop: 6 },
+  accountEditIcon: SETTINGS.icon,
+  premiumCard: { marginTop: 22, padding: 20, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.text, overflow: "hidden" },
   premiumTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  premiumIconBox: { width: 36, height: 36, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.10)", alignItems: "center", justifyContent: "center" },
-  premiumRowLabel: { flex: 1, fontSize: 17, fontWeight: "600", color: "#FFF6EF", letterSpacing: -0.4 },
-  premiumCardSub: { fontSize: 12, lineHeight: 19, color: "#F0CFC2", marginTop: 10, paddingRight: 14 },
-  premiumBottom: { marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,238,225,0.20)", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  premiumAction: { fontSize: 12, fontWeight: "600", color: "#FFF6EF", flexShrink: 1 },
-  premiumActiveBadge: { backgroundColor: "#F4E4CE", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
-  premiumActiveText: { fontSize: 10, fontWeight: "700", color: "#6D4E2B" },
-  sectionWrap: { marginTop: 26 },
-  sectionTitle: { fontSize: 14, fontWeight: "600", color: "#65564C", letterSpacing: -0.1, marginBottom: 10, marginLeft: 4 },
-  group: { backgroundColor: "#FFFFFF", borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: "#EEE8E1" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingHorizontal: 14, paddingVertical: 14 },
-  rowCopy: { flex: 1, minWidth: 0, gap: 4 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: "#EEE8E1", marginLeft: 62, marginRight: 14 },
-  iconBox: { width: 36, height: 36, borderRadius: 12, backgroundColor: "#F8F1EB", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  iconBoxDanger: { backgroundColor: "#FCF0ED" },
-  rowLabel: { fontSize: 14, fontWeight: "500", color: "#3C332D", lineHeight: 20 },
-  rowLabelDanger: { color: "#B64949" },
-  rowSubInline: { fontSize: 11, lineHeight: 16, color: "#827367" },
-  logoutBtn: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 18, paddingVertical: 15, borderRadius: 18, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#ECDDD6", marginTop: 26 },
-  logoutText: { flex: 1, fontSize: 14, fontWeight: "600", color: "#B64949" },
-  footer: { alignItems: "center", gap: 5, marginTop: 26 },
-  footerBrand: { fontSize: 16, fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", color: "#AE9989", letterSpacing: 0.5 },
-  footerVersion: { fontSize: 10, color: "#7F7064" },
+  premiumIconBox: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
+  premiumRowLabel: { flex: 1, fontSize: 18, fontFamily: SETTINGS.serif, color: "#FFFFFF" },
+  premiumCardSub: { fontSize: 13, lineHeight: 21, color: "#D5D7DA", marginTop: 10 },
+  premiumBottom: { marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  premiumAction: { fontSize: 12, fontWeight: "600", color: "#FFFFFF", flexShrink: 1 },
+  premiumActiveBadge: { backgroundColor: "#FFFFFF18", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 },
+  premiumActiveText: { fontSize: 11, fontWeight: "600", color: "#FFFFFF" },
+  sectionWrap: { marginTop: 28 },
+  sectionTitle: { ...SETTINGS.caption, fontWeight: "600", marginBottom: 6 },
+  group: { backgroundColor: SETTINGS.background },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 12 },
+  rowCopy: { flex: 1, minWidth: 0, gap: 3 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: SETTINGS.border, marginLeft: 48 },
+  iconBox: { ...SETTINGS.icon, backgroundColor: "transparent" },
+  iconBoxDanger: { backgroundColor: "transparent" },
+  rowLabel: { ...SETTINGS.label, fontWeight: "500" },
+  rowLabelDanger: { color: SETTINGS.error },
+  rowSubInline: SETTINGS.caption,
+  logoutBtn: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 14, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface, marginTop: 28 },
+  logoutText: { flex: 1, fontSize: 14, fontWeight: "500", color: SETTINGS.error },
+  footer: { alignItems: "center", gap: 5, marginTop: 30 },
+  footerBrand: { fontSize: 20, fontFamily: SETTINGS.serif, color: SETTINGS.textSoft },
+  footerVersion: { fontSize: 11, color: SETTINGS.textSoft },
+  noResults: { alignItems: "center", paddingVertical: 36, gap: 10 },
+  noResultsTitle: SETTINGS.label,
   logoutOverlay: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.28)",

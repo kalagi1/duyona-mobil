@@ -1,9 +1,10 @@
+import { SETTINGS } from "../src/theme/settings";
 import { formFieldStyle } from "../src/theme/formInput";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -72,7 +73,7 @@ export default function DailyQuoteScreen() {
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={["top"]} style={styles.safeTop}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.safeTop}>
         <AppHeader
           title="Günün Sözleri"
           showBack
@@ -184,12 +185,12 @@ export default function DailyQuoteScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG },
   safeTop: { backgroundColor: BG },
-  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 22, paddingTop: 16, paddingBottom: 0 },
+  content: { ...SETTINGS.content, paddingBottom: 0 },
   centerWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
   loadingText: { color: "#797772", fontSize: 14 },
   emptyWrap: { ...EMPTY_LAYOUT, alignItems: "center", paddingHorizontal: 20, paddingTop: 64 },
   iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: "#F8F5F0", alignItems: "center", justifyContent: "center", marginBottom: 20 },
-  title: { fontSize: 19, fontWeight: "600", color: "#34302C", textAlign: "center", letterSpacing: -0.3 },
+  title: { ...SETTINGS.heading, textAlign: "center" },
   desc: { fontSize: 14, color: "#797772", textAlign: "center", marginTop: 10, lineHeight: 22 },
   card: { paddingVertical: 26, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E0DA" },
   featuredCard: { backgroundColor: "#F8F5F0", padding: 24, borderRadius: 4, borderBottomWidth: 0, marginBottom: 8 },

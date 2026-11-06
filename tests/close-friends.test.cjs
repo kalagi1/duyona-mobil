@@ -13,6 +13,7 @@ function setup({ fail = false } = {}) {
   let records = [ada], cursor = 0, tree;
   const slots = [], effects = [], calls = [], profiles = [], alerts = [];
   const mocks = {
+    '../src/theme/settings': require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
     react: { ...React, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => slots[i] = typeof value === 'function' ? value(slots[i]) : value]; }, useCallback: fn => fn, useMemo: fn => fn() },
     'react-native': { StyleSheet, View: 'View', Text: 'Text', TouchableOpacity: 'Button', ScrollView: 'Scroll', ActivityIndicator: 'Spinner', RefreshControl: 'Refresh' },
     '../src/lib/safeNavigation': { useFocusEffect: fn => effects.push(fn) },

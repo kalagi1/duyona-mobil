@@ -1,7 +1,8 @@
+import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -29,7 +30,7 @@ export default function BlockedUsersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [items, setItems] = useState([]);
   const [busyId, setBusyId] = useState(null);
-  const skeletonPulse = useRef(new Animated.Value(0.55)).current;
+  const [skeletonPulse] = useState(() => new Animated.Value(0.55));
 
   const skeletonAnimatedStyle = useMemo(() => ({ opacity: skeletonPulse }), [skeletonPulse]);
 
@@ -129,7 +130,7 @@ export default function BlockedUsersScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Engellenen Kişiler"
@@ -137,7 +138,7 @@ export default function BlockedUsersScreen() {
           showBack
           onBackPress={() => router.back()}
           centerTitle={false}
-          bordered
+          bordered={false}
           backgroundColor="#FFFFFF"
           iconButtonStyle={styles.headerIconButton}
           titleStyle={styles.headerTitle}
@@ -221,102 +222,35 @@ export default function BlockedUsersScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 14,
-  },
-  summaryCard: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#111827",
-  },
-  summaryLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#7C8798",
-    textAlign: "center",
-  },
-  stack: {
-    gap: 12,
-  },
-  card: {
-    padding: 14,
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden" },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
+  summaryValue: { ...SETTINGS.label, fontSize: 16 },
+  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  stack: { gap: 0 },
+  card: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 16 },
   userRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: "#E2E8F0",
-  },
-  avatarFallback: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#F1D8CB",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: SETTINGS.surface },
+  avatarFallback: { width: 44, height: 44, borderRadius: 22, backgroundColor: SETTINGS.surface, alignItems: "center", justifyContent: "center" },
   avatarText: {
     color: PRIMARY,
-    fontWeight: "800",
+    fontWeight: "600",
     fontSize: 16,
   },
   userBody: {
     flex: 1,
   },
-  name: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  meta: {
-    marginTop: 2,
-    fontSize: 12,
-    color: "#64748B",
-  },
+  name: SETTINGS.label,
+  meta: SETTINGS.caption,
   unblockButton: {
     minWidth: 118,
   },

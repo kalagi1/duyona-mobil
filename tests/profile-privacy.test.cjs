@@ -19,6 +19,7 @@ function screen({ initial = false, response, storageFails = false, apiFails = fa
  const states = [], refs = [], writes = [], alerts = [], saved = [];
  let waiting = false;
  const Screen = load('app/profile/privacy.jsx', {
+  '../src/theme/settings': require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
   react: { ...React, useEffect() {},
    useState: value => { const i = index++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; },
    useRef: value => { const i = refIndex++; return refs[i] || (refs[i] = { current: value }); },

@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -7,7 +8,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { EmptyState, PRIMARY, SearchField, SectionCard } from "./_settingsShared";
 
-const BG = "#FFFFFF";
 const TELEFON = "05441558913";
 const EPOSTA = "info@duyona.com";
 const WEB = "https://www.duyona.com";
@@ -103,7 +103,7 @@ export default function HelpCenterScreen() {
   }, [query]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Yardım Merkezi"
@@ -111,7 +111,7 @@ export default function HelpCenterScreen() {
           showBack
           onBackPress={() => router.back()}
           centerTitle={false}
-          bordered
+          bordered={false}
           backgroundColor="#FFFFFF"
           iconButtonStyle={styles.headerIconButton}
           titleStyle={styles.headerTitle}
@@ -120,6 +120,8 @@ export default function HelpCenterScreen() {
         <View style={styles.tabShell}>
           <TouchableOpacity
             style={[styles.tabButton, activeTab === "support" && styles.tabButtonActive]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "support" }}
             onPress={() => setActiveTab("support")}
           >
             <MaterialIcons
@@ -131,6 +133,8 @@ export default function HelpCenterScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.tabButton, activeTab === "faq" && styles.tabButtonActive]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "faq" }}
             onPress={() => setActiveTab("faq")}
           >
             <MaterialIcons
@@ -165,16 +169,16 @@ export default function HelpCenterScreen() {
             <View style={styles.contactGrid}>
               {CONTACT_ACTIONS.map((item) => (
                 <TouchableOpacity key={item.key} style={styles.contactCard} activeOpacity={0.92} onPress={item.onPress}>
-                  <View style={[styles.contactIconWrap, { backgroundColor: item.soft }]}>
-                    <MaterialIcons name={item.icon} size={22} color={item.tone} />
+                  <View style={styles.contactIconWrap}>
+                    <MaterialIcons name={item.icon} size={22} color={SETTINGS.text} />
                   </View>
                   <Text style={styles.contactTitle}>{item.title}</Text>
                   <Text style={styles.contactValue} numberOfLines={1}>
                     {item.value}
                   </Text>
                   <View style={styles.contactFoot}>
-                    <Text style={[styles.contactHint, { color: item.tone }]}>{item.hint}</Text>
-                    <MaterialIcons name="north-east" size={16} color={item.tone} />
+                    <Text style={[styles.contactHint, { color: SETTINGS.primary }]}>{item.hint}</Text>
+                    <MaterialIcons name="north-east" size={16} color={SETTINGS.text} />
                   </View>
                 </TouchableOpacity>
               ))}
@@ -328,132 +332,36 @@ function MetaChip({ icon, text }) {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: BG,
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 42,
-    paddingTop: 12,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 14,
-  },
-  summaryCard: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-  },
-  summaryValue: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: "#111827",
-    textAlign: "center",
-  },
-  summaryLabel: {
-    marginTop: 4,
-    fontSize: 11,
-    lineHeight: 15,
-    color: "#7C8798",
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  tabShell: {
-    paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 10,
-    flexDirection: "row",
-    gap: 4,
-    backgroundColor: "#FFFFFF",
-  },
-  tabButton: {
-    flex: 1,
-    minHeight: 38,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    borderRadius: 14,
-    backgroundColor: "#F7F8FA",
-  },
-  tabButtonActive: {
-    backgroundColor: "#000000",
-  },
-  tabText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#94A3B8",
-  },
-  tabTextActive: {
-    color: "#FFFFFF",
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  content: { ...SETTINGS.content, paddingBottom: 36 },
+  summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden", marginBottom: 24 },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
+  summaryValue: { ...SETTINGS.label, fontSize: 16 },
+  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  tabShell: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, flexDirection: "row", gap: 8 },
+  tabButton: { ...SETTINGS.chip, flex: 1, flexDirection: "row", gap: 8 },
+  tabButtonActive: SETTINGS.chipActive,
+  tabText: SETTINGS.caption,
+  tabTextActive: { color: SETTINGS.white },
   sectionLabelWrap: {
     marginBottom: 12,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
-    letterSpacing: -0.3,
-  },
+  sectionTitle: SETTINGS.label,
   sectionText: {
     marginTop: 4,
     fontSize: 13,
     lineHeight: 20,
-    color: "#64748B",
+    color: SETTINGS.textSoft,
   },
-  contactGrid: {
-    gap: 10,
-    marginBottom: 22,
-  },
-  contactCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-  },
-  contactIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 14,
-  },
-  contactTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  contactValue: {
-    marginTop: 4,
-    fontSize: 12,
-    color: "#64748B",
-  },
+  contactGrid: { gap: 10, marginBottom: 24 },
+  contactCard: { ...SETTINGS.card, gap: 6 },
+  contactIconWrap: SETTINGS.icon,
+  contactTitle: SETTINGS.label,
+  contactValue: { ...SETTINGS.body, fontSize: 15 },
   contactFoot: {
     marginTop: 12,
     flexDirection: "row",
@@ -487,14 +395,14 @@ const styles = StyleSheet.create({
   },
   noticeTitle: {
     fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "600",
+    color: SETTINGS.text,
   },
   noticeText: {
     marginTop: 4,
     fontSize: 12,
     lineHeight: 19,
-    color: "#64748B",
+    color: SETTINGS.textSoft,
   },
   crisisRow: {
     marginTop: 12,
@@ -515,7 +423,7 @@ const styles = StyleSheet.create({
   },
   crisisBtnText: {
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "600",
     color: "#DC2626",
   },
   safetyCard: {
@@ -532,7 +440,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 16,
-    backgroundColor: "#FFF4EE",
+    backgroundColor: SETTINGS.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -541,18 +449,18 @@ const styles = StyleSheet.create({
   },
   safetyTitle: {
     fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "600",
+    color: SETTINGS.text,
     marginBottom: 4,
   },
   safetyText: {
     fontSize: 12,
     lineHeight: 19,
-    color: "#64748B",
+    color: SETTINGS.textSoft,
     marginTop: 4,
   },
   safetyStrong: {
-    fontWeight: "800",
+    fontWeight: "600",
     color: PRIMARY,
   },
   metaStrip: {
@@ -580,34 +488,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#EEF2F7",
+    borderColor: SETTINGS.border,
    ...EMPTY_LAYOUT },
   faqList: {
     gap: 8,
   },
-  faqCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    overflow: "hidden",
-  },
-  faqCardOpen: {
-    borderColor: "#F2C8B3",
-    shadowColor: PRIMARY,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    elevation: 2,
-  },
-  faqHeader: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
+  faqCard: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, paddingVertical: 4 },
+  faqCardOpen: {},
+  faqHeader: { minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 12 },
   faqQuestionWrap: {
     flex: 1,
     flexDirection: "row",
@@ -624,23 +512,13 @@ const styles = StyleSheet.create({
   faqMarkerActive: {
     backgroundColor: PRIMARY,
   },
-  faqQuestion: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
+  faqQuestion: { ...SETTINGS.label, flex: 1 },
   faqBody: {
     paddingHorizontal: 14,
     paddingBottom: 14,
     paddingTop: 2,
   },
-  faqAnswer: {
-    fontSize: 12,
-    lineHeight: 20,
-    color: "#64748B",
-  },
+  faqAnswer: { ...SETTINGS.body, paddingBottom: 14 },
   subscriptionAction: {
     marginTop: 14,
     minHeight: 46,

@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -109,7 +110,7 @@ export default function NotificationSettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Bildirim Ayarları"
@@ -151,6 +152,8 @@ export default function NotificationSettingsScreen() {
                 return (
                   <TouchableOpacity
                     key={item.key}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
                     style={[styles.frequencyOption, active && styles.frequencyOptionActive]}
                     onPress={async () => {
                       const next = { ...state, marketingFrequency: item.key, marketing: item.key !== "off" };
@@ -159,7 +162,7 @@ export default function NotificationSettingsScreen() {
                     }}
                   >
                     <Text style={[styles.frequencyLabel, active && styles.frequencyLabelActive]}>{item.label}</Text>
-                    <Text style={styles.frequencyDetail}>{item.detail}</Text>
+                    <Text style={[styles.frequencyDetail, active && { color: "#FFFFFFCC" }]}>{item.detail}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -195,50 +198,32 @@ export default function NotificationSettingsScreen() {
   );
 }
 
-function NotificationCard({ title, sub, icon, tone, bg, value, onChange }) {
+function NotificationCard({ title, sub, icon, value, onChange }) {
   return (
-    <SectionCard style={[styles.rowCard, value && styles.rowCardActive]}>
+    <SectionCard style={styles.rowCard}>
       <View style={styles.rowTop}>
-        <View style={[styles.iconWrap, { backgroundColor: bg }]}>
-          <MaterialIcons name={icon} size={22} color={tone} />
-        </View>
-
+        <View style={styles.iconWrap}><MaterialIcons name={icon} size={20} color={SETTINGS.text} /></View>
         <View style={styles.rowBody}>
-          <View style={styles.rowTitleWrap}>
-            <Text style={styles.rowTitle}>{title}</Text>
-            <Text style={styles.rowSub}>{sub}</Text>
-          </View>
-
-          <View style={styles.rowFooter}>
-            <View style={[styles.statusPill, value ? styles.statusPillOn : styles.statusPillOff]}>
-              <Text style={[styles.statusPillText, value ? styles.statusPillTextOn : styles.statusPillTextOff]}>
-                {value ? "Açık" : "Kapalı"}
-              </Text>
-            </View>
-            <Switch
-              value={value}
-              onValueChange={onChange}
-              trackColor={{ false: "#E2E8F0", true: PRIMARY }}
-              thumbColor="#FFFFFF"
-              ios_backgroundColor="#E2E8F0"
-            />
-          </View>
+          <Text style={styles.rowTitle}>{title}</Text>
+          <Text style={styles.rowSub}>{sub}</Text>
         </View>
+        <Switch accessibilityLabel={title} value={value} onValueChange={onChange}
+          trackColor={{ false: SETTINGS.border, true: PRIMARY }} thumbColor="#FFFFFF" ios_backgroundColor={SETTINGS.border} />
       </View>
     </SectionCard>
   );
 }
 
 const styles = StyleSheet.create({
-  frequencyCard: { padding: 16, gap: 10 },
-  frequencyTitle: { fontSize: 15, fontWeight: "800", color: "#172033" },
-  frequencySub: { fontSize: 12, lineHeight: 17, color: "#64748B" },
+  frequencyCard: { ...SETTINGS.card, marginTop: 22, gap: 12 },
+  frequencyTitle: { fontSize: 15, fontWeight: "600", color: SETTINGS.text },
+  frequencySub: { fontSize: 12, lineHeight: 17, color: SETTINGS.textSoft },
   frequencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  frequencyOption: { width: "48%", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 12, padding: 10 },
-  frequencyOptionActive: { borderColor: PRIMARY, backgroundColor: "#FFF7F4" },
-  frequencyLabel: { fontSize: 13, fontWeight: "800", color: "#334155" },
-  frequencyLabelActive: { color: PRIMARY },
-  frequencyDetail: { marginTop: 3, fontSize: 10, color: "#64748B" },
+  frequencyOption: { ...SETTINGS.chip, flexBasis: "47%", flexGrow: 1, alignItems: "flex-start" },
+  frequencyOptionActive: SETTINGS.chipActive,
+  frequencyLabel: SETTINGS.label,
+  frequencyLabelActive: { color: SETTINGS.white },
+  frequencyDetail: { ...SETTINGS.caption, fontSize: 11, marginTop: 3 },
   testBtn: {
     marginTop: 14,
     marginHorizontal: 16,
@@ -250,71 +235,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   testBtnText: { fontSize: 13, fontWeight: "700", color: "#A34A38" },
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-  },
-  stack: {
-    gap: 12,
-  },
-  rowCard: {
-    padding: 16,
-  },
-  rowCardActive: {
-    backgroundColor: "#FFFCFA",
-  },
-  rowTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 14,
-  },
-  iconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rowBody: {
-    flex: 1,
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  stack: { gap: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: SETTINGS.border },
+  rowCard: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
+  rowCardActive: {},
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  iconWrap: SETTINGS.icon,
+  rowBody: { flex: 1, minWidth: 0 },
   rowTitleWrap: {
     gap: 6,
   },
-  rowTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#111827",
-  },
-  rowSub: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: "#64748B",
-  },
+  rowTitle: SETTINGS.label,
+  rowSub: { ...SETTINGS.caption, marginTop: 3 },
   rowFooter: {
     marginTop: 14,
     flexDirection: "row",
@@ -331,22 +268,17 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFF0E6",
   },
   statusPillOff: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: SETTINGS.surface,
   },
   statusPillText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   statusPillTextOn: {
     color: PRIMARY,
   },
   statusPillTextOff: {
-    color: "#64748B",
+    color: SETTINGS.textSoft,
   },
-  helperText: {
-    marginTop: 12,
-    fontSize: 13,
-    lineHeight: 20,
-    color: "#64748B",
-  },
+  helperText: { ...SETTINGS.caption, marginTop: 20 },
 });

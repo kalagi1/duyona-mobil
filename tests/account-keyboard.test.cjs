@@ -20,6 +20,7 @@ function screen(platform = 'ios', bottom = 34, scrollTop = 110) {
     dismiss: () => dismissed++, addListener: (name, fn) => { listeners.set(name, fn); return { remove: () => listeners.delete(name) }; },
   } });
   const mocks = {
+    '../src/theme/settings': require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
     react: hooks, 'react-native': native, 'expo-router': { router: {} }, '@expo/vector-icons': { Ionicons: 'Icon' },
     'react-native-safe-area-context': { SafeAreaView: 'Safe', useSafeAreaInsets: () => ({ top: 47, bottom }) },
     '../components/AppHeader': { __esModule: true, default: () => null },

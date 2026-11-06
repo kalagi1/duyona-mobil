@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getStoryControls, setStoryControls } from "../../modules/stories/viewer/safety";
@@ -95,7 +96,7 @@ export default function PrivacyScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader
           title="Gizlilik Tercihleri"
@@ -103,7 +104,7 @@ export default function PrivacyScreen() {
           showBack
           onBackPress={() => router.back()}
           centerTitle={false}
-          bordered
+          bordered={false}
           backgroundColor="#FFFFFF"
           iconButtonStyle={styles.headerIconButton}
           titleStyle={styles.headerTitle}
@@ -173,6 +174,8 @@ export default function PrivacyScreen() {
             {OPTIONS.map((option) => (
               <TouchableOpacity
                 key={option}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: msgPermission === option }}
                 style={[styles.chip, msgPermission === option && styles.chipActive]}
                 onPress={async () => {
                   setMsgPermission(option);
@@ -197,6 +200,7 @@ export default function PrivacyScreen() {
               <Text style={styles.rowSub}>Mesajların okununca karşı taraf bunu görebilsin.</Text>
             </View>
             <Switch
+              accessibilityLabel="Okundu Bilgisi"
               value={readReceipt}
               onValueChange={async (nextValue) => {
                 setReadReceipt(nextValue);
@@ -216,6 +220,8 @@ export default function PrivacyScreen() {
             {OPTIONS.map((option) => (
               <TouchableOpacity
                 key={option}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: commentPermission === option }}
                 style={[styles.chip, commentPermission === option && styles.chipActive]}
                 onPress={async () => {
                   setCommentPermission(option);
@@ -240,6 +246,7 @@ export default function PrivacyScreen() {
               <Text style={styles.rowSub}>Gönderilerde ve içeriklerde etiketlenmene izin ver.</Text>
             </View>
             <Switch
+              accessibilityLabel="Etiketleme"
               value={tagging}
               onValueChange={async (nextValue) => {
                 setTagging(nextValue);
@@ -257,100 +264,41 @@ export default function PrivacyScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-    gap: 14,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  summaryCard: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#111827",
-  },
-  summaryLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#7C8798",
-    textAlign: "center",
-  },
-  rowCard: {
-    padding: 16,
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
+  headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
+  headerTitle: SETTINGS.headerTitle,
+  headerSubtitle: SETTINGS.headerSubtitle,
+  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden", backgroundColor: SETTINGS.surface },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
+  summaryValue: { ...SETTINGS.label, fontSize: 16 },
+  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  rowCard: { padding: 16 },
   rowTop: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
   },
-  iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
-    backgroundColor: `${PRIMARY}12`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  iconWrap: SETTINGS.icon,
   rowInfo: {
     flex: 1,
   },
-  rowTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  rowSub: {
-    marginTop: 4,
-    fontSize: 12,
-    color: "#64748B",
-    lineHeight: 18,
-  },
+  rowTitle: SETTINGS.label,
+  rowSub: { ...SETTINGS.caption, marginTop: 3 },
   optionSection: {
     padding: 16,
   },
   blockTitle: {
     fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "600",
+    color: SETTINGS.text,
   },
   blockSub: {
     marginTop: 4,
     fontSize: 12,
     lineHeight: 18,
-    color: "#64748B",
+    color: SETTINGS.textSoft,
     marginBottom: 12,
   },
   chipRow: {
@@ -358,24 +306,8 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
   },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  chipActive: {
-    backgroundColor: "#000000",
-    borderColor: "#000000",
-  },
-  chipText: {
-    color: "#64748B",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  chipTextActive: {
-    color: "#FFFFFF",
-  },
+  chip: { ...SETTINGS.chip, flexGrow: 1 },
+  chipActive: SETTINGS.chipActive,
+  chipText: SETTINGS.caption,
+  chipTextActive: { color: SETTINGS.white },
 });

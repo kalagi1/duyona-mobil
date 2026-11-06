@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -68,7 +69,7 @@ export default function FavoriteManagersScreen() {
       data={filtered} keyExtractor={item => String(item.id)}
       refreshing={refreshing} onRefresh={() => load(true)}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+      contentContainerStyle={[SETTINGS.content, { paddingTop: 0, paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
       ListHeaderComponent={error ? <View style={styles.empty}><Text style={styles.description}>{error}</Text><TouchableOpacity onPress={() => load(true)} style={styles.retry} accessibilityRole="button"><Text style={styles.link}>Tekrar dene</Text></TouchableOpacity></View> : null}
       ListEmptyComponent={!error ? <View style={styles.empty}>
         <Ionicons name={onlyFavorites ? "star-outline" : "people-outline"} size={28} color={COLORS.muted} />
@@ -89,13 +90,13 @@ export default function FavoriteManagersScreen() {
 }
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
-  controls: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 14 },
+  controls: { ...SETTINGS.content, paddingTop: 12, paddingBottom: 16, gap: 14 },
   description: { color: COLORS.textSoft, fontSize: 13, lineHeight: 20 },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tab: { minHeight: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: COLORS.surface, flexDirection: "row", alignItems: "center", gap: 6 },
-  tabActive: { backgroundColor: COLORS.primarySoft },
+  tab: { ...SETTINGS.chip, flexDirection: "row", gap: 6 },
+  tabActive: SETTINGS.chipActive,
   tabLabel: { color: COLORS.textSoft, fontSize: 13, fontWeight: "600" },
-  tabLabelActive: { color: COLORS.primary },
+  tabLabelActive: { color: SETTINGS.white },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
   person: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22 },

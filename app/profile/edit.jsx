@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { formContainerStyle } from "../src/theme/formInput";
 import CoverCropModal from "../components/CoverCropModal";
 import ProfileCoverFallback from "../components/ProfileCoverFallback";
@@ -695,12 +696,9 @@ function SelectField({ icon, label, value, placeholder, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: BG },
+  screen: SETTINGS.page,
   loaderScreen: { flex: 1, backgroundColor: BG, alignItems: "center", justifyContent: "center" },
-  headerShell: {
-    paddingBottom: 0,
-    backgroundColor: "#FFFFFF",
-  },
+  headerShell: SETTINGS.headerShell,
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
@@ -716,14 +714,14 @@ const styles = StyleSheet.create({
     borderColor: "#D8DDE7",
     backgroundColor: "#FFFFFF",
   },
-  headerTitle: { fontSize: 19, fontWeight: "800", color: "#121826" },
+  headerTitle: SETTINGS.headerTitle,
   headerPill: {
     paddingHorizontal: 0,
     paddingVertical: 0,
     borderWidth: 0,
     backgroundColor: "transparent",
   },
-  content: { paddingTop: 0, paddingBottom: 36, gap: 16 },
+  content: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingTop: 0, paddingBottom: 36, gap: 16 },
   cover: { width: "100%", position: "relative", overflow: "hidden", backgroundColor: "#EADFD7" },
   coverHeader: { position: "absolute", left: 0, right: 0, zIndex: 2 },
   coverScrim: { position: "absolute", top: 0, left: 0, right: 0 },
@@ -734,7 +732,7 @@ const styles = StyleSheet.create({
   editAvatar: { marginTop: -34, marginLeft: 18, width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: "#EEF1F4", backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   editAvatarImage: { width: 82, height: 82, borderRadius: 41 },
   avatarEditIcon: { position: "absolute", right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF" },
-  photoHint: { marginHorizontal: 18, marginTop: 8, fontSize: 12, color: "#7A8190" },
+  photoHint: { ...SETTINGS.caption, marginTop: 10, textAlign: "center" },
   avatarSection: { alignItems: "center", marginBottom: 2 },
   avatarHero: {
     width: "100%",
@@ -767,7 +765,7 @@ const styles = StyleSheet.create({
   },
   avatarFallbackText: {
     fontSize: 30,
-    fontWeight: "900",
+    fontWeight: "600",
     color: PRIMARY,
     letterSpacing: -0.5,
   },
@@ -778,23 +776,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: "#FFF3EC",
   },
-  changePhotoText: { color: PRIMARY, fontSize: 13, fontWeight: "800" },
+  changePhotoText: { color: PRIMARY, fontSize: 13, fontWeight: "600" },
   avatarHint: {
     marginTop: 10,
     fontSize: 12.5,
     lineHeight: 19,
-    color: "#94A3B8",
+    color: SETTINGS.textSoft,
     textAlign: "center",
   },
-  formCard: {
-    marginHorizontal: 20,
-    backgroundColor: "#fff",
-    borderRadius: 26,
-    borderWidth: 1,
-    borderColor: "#E9EDF4",
-    padding: 18,
-  },
-  sectionTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A", marginBottom: 16 },
+  formCard: { ...SETTINGS.card, marginHorizontal: 20, gap: 18 },
+  sectionTitle: SETTINGS.label,
   field: { marginBottom: 16 },
   label: { fontSize: 12, fontWeight: "700", color: "#344054", marginBottom: 8 },
   inputWrap: {
@@ -817,7 +808,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    color: "#0F172A",
+    color: SETTINGS.text,
     fontSize: 14,
     paddingVertical: 12,
   },
@@ -834,11 +825,11 @@ const styles = StyleSheet.create({
   },
   selectText: {
     flex: 1,
-    color: "#0F172A",
+    color: SETTINGS.text,
     fontSize: 14,
   },
   selectPlaceholder: {
-    color: "#94A3B8",
+    color: SETTINGS.textSoft,
   },
   inputMultiline: {
     minHeight: 96,
@@ -857,7 +848,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 8,
   },
-  saveBtnText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  saveBtnText: { color: "#fff", fontSize: 15, fontWeight: "600" },
   genderModalList: {
     gap: 10,
     paddingTop: 10,
@@ -873,12 +864,12 @@ const styles = StyleSheet.create({
   },
   genderOptionActive: {
     borderColor: PRIMARY,
-    backgroundColor: "#FFF4EE",
+    backgroundColor: SETTINGS.primarySoft,
   },
   genderOptionText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111827",
+    color: SETTINGS.text,
   },
   genderOptionTextActive: {
     color: PRIMARY,
@@ -910,16 +901,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 4,
   },
-  dateSheetTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
+  dateSheetTitle: SETTINGS.heading,
   dateSheetClose: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: SETTINGS.surface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -937,7 +924,7 @@ const styles = StyleSheet.create({
   dateConfirmText: {
     color: "#fff",
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   feedbackOverlay: {
     flex: 1,
@@ -976,17 +963,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 18,
   },
-  feedbackTitle: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 10,
-    textAlign: "center",
-  },
+  feedbackTitle: { ...SETTINGS.heading, textAlign: "center", marginBottom: 10 },
   feedbackBody: {
     fontSize: 15,
     lineHeight: 22,
-    color: "#64748B",
+    color: SETTINGS.textSoft,
     textAlign: "center",
     marginBottom: 22,
   },
@@ -1002,6 +983,6 @@ const styles = StyleSheet.create({
   feedbackButtonText: {
     color: "#fff",
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
   },
 });

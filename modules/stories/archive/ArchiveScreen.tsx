@@ -1,4 +1,5 @@
-import { STORY_UI, STORY_BRAND_COLOR } from '../config';
+import { COLORS } from '../../../app/src/theme/colors';
+import AppHeader from '../../../app/components/AppHeader';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useIsFocused, useFocusEffect } from 'expo-router';
@@ -22,7 +23,7 @@ function Button({ label, onPress, disabled = false, selected = false }: {
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
     style={[styles.button, selected && styles.selected, disabled && { opacity: .45 }]}>
-    <Text style={styles.text}>{label}</Text>
+    <Text style={[styles.text, selected && { color: COLORS.primary, fontWeight: '600' }]}>{label}</Text>
   </Pressable>;
 }
 
@@ -30,11 +31,11 @@ function Preview({ item, owner, close }: { item: ArchivedStory; owner: number; c
   const focused = useIsFocused();
   const query = useQuery({ queryKey: ['story-archive-media', owner, item.id], queryFn: () => mediaSource(item.id, 'media', 'archive'), gcTime: 0 });
   const [error, setError] = useState(false), [paused, setPaused] = useState(false);
-  return <Modal onRequestClose={close}><SafeAreaView style={styles.root}>
+  return <Modal onRequestClose={close}><SafeAreaView style={styles.previewRoot}>
     <Button label="Önizlemeyi kapat" onPress={close} />
     <View style={{ flex: 1 }}>
       {query.isPending && <ActivityIndicator color="white" />}
-      {query.isError || error ? <Text style={styles.text}>Arşiv medyası açılamadı.</Text> : query.data &&
+      {query.isError || error ? <Text style={{ color: 'white', textAlign: 'center' }}>Arşiv medyası açılamadı.</Text> : query.data &&
         (item.media_type === 'video' ? <StoryVideo source={query.data} paused={!focused || paused} muted={false}
           onReady={ignore} onProgress={ignore} onEnd={() => setPaused(true)} onError={() => setError(true)} /> :
           <Image source={query.data} cachePolicy="none" contentFit="contain" style={StyleSheet.absoluteFill} onError={() => setError(true)} />)}
@@ -46,7 +47,7 @@ export default function ArchiveScreen() {
   const feed = useStoryFeed();
   return feed.enabled ? <Archive key={feed.ownerId} owner={feed.ownerId} /> : <SafeAreaView style={styles.root}>
     <Button label="Geri" onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} />
-    <ActivityIndicator color="white" />
+    <ActivityIndicator color={COLORS.primary} />
   </SafeAreaView>;
 }
 
@@ -113,11 +114,9 @@ function Archive({ owner }: { owner: number }) {
     ]);
   }
   return <SafeAreaView style={styles.root}>
-    <View style={styles.row}>
-      <Button label="Geri" onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} />
-      <Text accessibilityRole="header" style={[styles.text, styles.title]}>Hikâye arşivi</Text>
-      <Button label={selection ? 'İptal' : 'Seç'} disabled={busy} onPress={() => setSelection(selection ? null : [])} />
-    </View>
+    <AppHeader title="Hikâye arşivi" showBack bordered={false}
+      onBackPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}
+      rightContentPill={false} rightContent={<Button label={selection ? 'İptal' : 'Seç'} disabled={busy} onPress={() => setSelection(selection ? null : [])} />} />
     <View style={styles.row}>
       <Button label="Takvim" selected={!memories} disabled={busy} onPress={() => { setMemories(false); setSelection(null); }} />
       <Button label="Geçmişte bugün" selected={memories} disabled={busy} onPress={() => { setMemories(true); setSelection(null); }} />
@@ -136,12 +135,12 @@ function Archive({ owner }: { owner: number }) {
           const date = index + 1;
           return <Pressable key={date} accessibilityRole="button" accessibilityState={{ selected: day === date }}
             disabled={busy} onPress={() => setDay(day === date ? null : date)} style={[styles.cell, day === date && styles.selected]}>
-            <Text style={[styles.text, markedDays.has(date) && { color: '#efa188', fontWeight: '700' }]}>{date}</Text>
+            <Text style={[styles.text, markedDays.has(date) && { color: COLORS.primary, fontWeight: '700' }]}>{date}</Text>
           </Pressable>;
         })}
       </View>
     </>}
-    {query.isPending && <ActivityIndicator color="white" />}
+    {query.isPending && <ActivityIndicator color={COLORS.primary} />}
     {query.isError && <Button label="Arşiv yüklenemedi. Tekrar dene" onPress={() => void query.refetch()} />}
     <FlatList data={items.filter(item => memories || day === null || new Date(item.created_at).getDate() === day)}
       keyExtractor={item => String(item.id)} contentContainerStyle={{ gap: 6, padding: 8 }}
@@ -156,17 +155,17 @@ function Archive({ owner }: { owner: number }) {
           }} />
         {!selection && <Button label="Yeniden paylaş" disabled={busy} onPress={() => reshare(item)} />}
       </View>} />
-    {busy && <ActivityIndicator color="white" />}
+    {busy && <ActivityIndicator color={COLORS.primary} />}
     {preview && <Preview item={preview} owner={owner} close={() => setPreview(null)} />}
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 8, backgroundColor: STORY_UI.background },
-  title: { fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
-  button: { minHeight:44,justifyContent:'center',backgroundColor: STORY_UI.control, padding: 9, borderWidth:1,borderColor:'transparent',borderRadius: 22, marginVertical: 3 },
-  selected: { borderColor: STORY_BRAND_COLOR, backgroundColor: STORY_UI.control },
-  text: { color: 'white', textAlign: 'center' },
-  calendar: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 10 },
-  cell: { width: '14.28%', minHeight:44,paddingVertical: 8, borderWidth:1,borderColor:'transparent',borderRadius: 22 },
+  root: { flex: 1, backgroundColor: COLORS.background },
+  previewRoot: { flex: 1, backgroundColor: '#000000', padding: 8 },
+  row: { width: '100%', maxWidth: 660, alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
+  button: { minHeight: 44, flexShrink: 1, justifyContent: 'center', backgroundColor: COLORS.surface, paddingHorizontal: 12, paddingVertical: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent', borderRadius: 12, marginVertical: 3 },
+  selected: { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft },
+  text: { color: COLORS.text, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  calendar: { width: '100%', maxWidth: 660, alignSelf: 'center', paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', marginVertical: 14 },
+  cell: { width: '14.28%', minHeight: 44, paddingVertical: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent', borderRadius: 12 },
 });

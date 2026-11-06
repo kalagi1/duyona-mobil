@@ -90,6 +90,7 @@ test('premium screens render active membership without selling another plan', ()
   const React=require('react'); const RN=require('react-native-web'); const {renderToStaticMarkup}=require('react-dom/server');
   const interactions=[];
   const Screen=load('app/components/PremiumSubscriptionScreen.jsx',{
+    '../src/theme/settings':require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
     'react-native':{...RN,TouchableOpacity:props=>{interactions.push(props);return React.createElement(RN.TouchableOpacity,props);}},
     '@expo/vector-icons':{Ionicons:()=>null}, 'expo-router':{router:{push(){}}},
     'react-native-safe-area-context':{SafeAreaView:RN.View},

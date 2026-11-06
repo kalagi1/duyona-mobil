@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -9,9 +10,9 @@ import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
 
 const PRIMARY = "#A34A38";
-const BORDER = "#E8E1DB";
-const TEXT = "#352C28";
-const TEXT_MUTED = "#80736B";
+const BORDER = SETTINGS.border;
+const TEXT = SETTINGS.text;
+const TEXT_MUTED = SETTINGS.textSoft;
 
 const formatWhen = (value) => {
   const d = new Date(value);
@@ -105,7 +106,7 @@ export default function MyReservationsScreen() {
           contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
           data={items}
           keyExtractor={(item) => String(item.room_id)}
-          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={[SETTINGS.content, { paddingBottom: insets.bottom + 24 }]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -155,10 +156,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#FFFFFF" },
   center: { alignItems: "center", justifyContent: "center", paddingVertical: 64, paddingHorizontal: 24, gap: 12 },
   emptyText: { fontSize: 14, color: TEXT_MUTED, textAlign: "center" , ...EMPTY_DESCRIPTION },
-  card: { padding: 18, borderRadius: 20, borderWidth: 1, borderColor: BORDER, backgroundColor: "#FFFCFA", marginBottom: 12 },
+  card: { ...SETTINGS.card, marginBottom: 12 },
   title: { fontSize: 17, lineHeight: 24, fontWeight: "600", color: TEXT },
   meta: { fontSize: 12, color: TEXT_MUTED, marginTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: "#F5EAE2" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: SETTINGS.surface },
   when: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "500", color: TEXT },
   cancelBtn: { minHeight: 44, marginTop: 12, alignItems: "center", justifyContent: "center", paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: "#FFFFFF" },
   cancelText: { fontSize: 13, fontWeight: "700", color: "#EF4444" },

@@ -1,6 +1,6 @@
+import { SETTINGS } from "../src/theme/settings";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { COLORS } from "../src/theme/colors";
-import { FEED } from "../src/theme/feed";
 import AvatarWithFallback from "../components/AvatarWithFallback";
 import { resolveMediaUrl } from "../src/lib/mediaUrl";
 import SearchInput from "../components/SearchInput";
@@ -179,8 +179,8 @@ export default function CloseFriendsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
-  content: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 16 },
-  infoCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border, backgroundColor: COLORS.surface, marginBottom: 16 },
+  content: { ...SETTINGS.content, paddingTop: 20 },
+  infoCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface, marginBottom: 20 },
   infoIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center" },
   infoCopy: { flex: 1, minWidth: 0 },
   infoTitle: { color: COLORS.text, fontSize: 14, lineHeight: 21, fontWeight: "600", letterSpacing: -0.3 },

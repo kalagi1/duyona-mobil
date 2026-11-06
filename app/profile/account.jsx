@@ -1,3 +1,4 @@
+import { SETTINGS } from "../src/theme/settings";
 import { forceLogout } from "../src/services/sessionGuard";
 import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
 import TurkishUppercaseText from "../components/TurkishUppercaseText";
@@ -112,7 +113,7 @@ export default function AccountScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
         <AppHeader title="E-posta ve Şifre" showBack onBackPress={() => router.back()} />
       </View>
@@ -307,15 +308,8 @@ const styles = StyleSheet.create({
   keyboardActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 8 },
   keyboardClose: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   keyboardCloseText: { color: PRIMARY, fontSize: 15, fontWeight: "600" },
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 10,
-    paddingBottom: 0,
-  },
+  screen: SETTINGS.page,
+  headerShell: SETTINGS.headerShell,
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
@@ -331,115 +325,65 @@ const styles = StyleSheet.create({
     borderColor: "#D8DDE7",
     backgroundColor: "#FFFFFF",
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#121826",
-  },
+  headerTitle: SETTINGS.headerTitle,
   headerPill: {
     paddingHorizontal: 0,
     paddingVertical: 0,
     borderWidth: 0,
     backgroundColor: "transparent",
   },
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 40,
-    gap: 16,
-  },
+  content: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
   heroBlock: {
     gap: 6,
     marginBottom: 4,
   },
-  heroTitle: {
-    fontSize: 21,
-    lineHeight: 28,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  heroText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: "#6B7280",
-  },
-  section: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-    borderRadius: 24,
-    padding: 16,
-    gap: 14,
-  },
+  heroTitle: SETTINGS.heading,
+  heroText: SETTINGS.body,
+  section: { ...SETTINGS.card, gap: 16 },
   sectionHead: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
   },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: "#FFF4EE",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  iconWrap: SETTINGS.icon,
   sectionCopy: {
     flex: 1,
     gap: 2,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  sectionText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#6B7280",
-  },
-  currentBox: {
-    borderRadius: 18,
-    backgroundColor: "#F8FAFC",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 3,
-  },
+  sectionTitle: SETTINGS.label,
+  sectionText: SETTINGS.caption,
+  currentBox: { borderRadius: 10, backgroundColor: SETTINGS.surface, padding: 14, gap: 4 },
   currentLabel: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "600",
     letterSpacing: 0.6,
     textTransform: "uppercase",
-    color: "#98A2B3",
+    color: SETTINGS.textSoft,
   },
   currentValue: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#121826",
+    color: SETTINGS.text,
   },
   fieldGroup: {
     gap: 8,
   },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#334155",
-  },
+  fieldLabel: SETTINGS.label,
   input: {
     height: 52,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: SETTINGS.border,
     backgroundColor: "#FFFFFF",
     paddingHorizontal: 16,
-    color: "#121826",
+    color: SETTINGS.text,
     fontSize: 14,
   },
   passwordWrap: {
     height: 52,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: SETTINGS.border,
     backgroundColor: "#FFFFFF",
     paddingLeft: 16,
     paddingRight: 10,
@@ -448,7 +392,7 @@ const styles = StyleSheet.create({
   },
   passwordInput: {
     flex: 1,
-    color: "#121826",
+    color: SETTINGS.text,
     fontSize: 14,
   },
   eyeBtn: {
@@ -468,11 +412,11 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   helper: {
     fontSize: 12,
     lineHeight: 18,
-    color: "#98A2B3",
+    color: SETTINGS.textSoft,
   },
 });
