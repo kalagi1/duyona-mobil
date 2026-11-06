@@ -2,7 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const {load}=require('./runtime.cjs');
 const modes=load('camera/modes.ts'),capture=load('camera/captureController.ts');
-function fixture({supported=true,cameraGranted=true,micGranted=true}={}){
+function fixture({supported=true,cameraGranted=true,micGranted=true,width=390,height=844}={}){
+ let layoutDraft=load('collage/draft.ts').emptyLayout();
  let cursor=0,dirty=false,now=0,nextTimer=1,tree,lastRef,recordResolve,photos=0,stops=0,micRequests=0,settings=0;
  const hooks=[],effects=[],timers=new Map(),listeners=new Set(),backs=new Set(),navigations=[],recordings=[],saved=[],processed=[];
  const equal=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
@@ -20,8 +21,8 @@ function fixture({supported=true,cameraGranted=true,micGranted=true}={}){
  const camera={takePictureAsync:async()=>{photos++;return{uri:'file:///photo.jpg',width:1080,height:1920};},recordAsync:options=>{recordings.push({...options,at:now});return new Promise(resolve=>{recordResolve=resolve;});},stopRecording:()=>{stops++;recordResolve?.({uri:'file:///video.mov'});recordResolve=null;}};
  const native={cameraEffectsVersion:supported?1:undefined,cameraCapabilitiesAsync:async()=>({version:1,boomerang:true,speeds:[.5,1,2],fps:30})};
  const deps={
-  'expo-file-system/legacy': { deleteAsync: async () => {} },
-  'expo-file-system/legacy': {},
+
+
   'expo-file-system/legacy': { deleteAsync: async () => {} },
   react,'react/jsx-runtime':{jsx,jsxs:jsx},
   '../filters/FilterSwipe':{default:'FilterSwipe'},'../filters/NativePreview':{default:'NativePreview',filtersAvailable:()=>false},'../filters/FilterControls':{default:'FilterControls'},'../filters/model':load('filters/model.ts'),
@@ -29,12 +30,12 @@ function fixture({supported=true,cameraGranted=true,micGranted=true}={}){
   'expo-camera':{CameraView:'CameraView',useCameraPermissions:()=>[permission,async()=>permission,async()=>permission],useMicrophonePermissions:()=>[mic,async()=>{micRequests++;return mic;},async()=>mic]},
   'expo-router':{router:{replace:value=>navigations.push(value),push:value=>navigations.push(value),canGoBack:()=>true,back:()=>navigations.push('back')},useFocusEffect:fn=>react.useEffect(fn,[fn])},
   'expo-status-bar':{StatusBar:'StatusBar'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:30,bottom:30})},
-  'react-native':{findNodeHandle:()=>1,ActivityIndicator:'ActivityIndicator',Alert:{alert(){}},findNodeHandle:()=>null,AppState,BackHandler:{addEventListener:(_,fn)=>{backs.add(fn);return{remove:()=>backs.delete(fn)};}},Linking:{openSettings:async()=>{settings++;}},PanResponder:{create:handlers=>({panHandlers:handlers})},Platform:{OS:'ios'},Pressable:'Pressable',ScrollView:'ScrollView',StyleSheet:{create:value=>value,absoluteFill:{}},Text:'Text',View:'View',useWindowDimensions:()=>({width:390,height:844})},
+  'react-native':{ActivityIndicator:'ActivityIndicator',Alert:{alert(){}},findNodeHandle:()=>null,AppState,BackHandler:{addEventListener:(_,fn)=>{backs.add(fn);return{remove:()=>backs.delete(fn)};}},Linking:{openSettings:async()=>{settings++;}},PanResponder:{create:handlers=>({panHandlers:handlers})},Platform:{OS:'ios'},Pressable:'Pressable',ScrollView:'ScrollView',StyleSheet:{create:value=>value,absoluteFill:{}},Text:'Text',View:'View',useWindowDimensions:()=>({width,height})},
   'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle'},'../export/native':{exportNative:()=>native},'./processing':{processCameraCapture:async(asset,recipe,owner,recovery,onRecovery)=>{processed.push({asset,recipe,owner,recovery});onRecovery('recovery');return'processed-session';}},
   './modes':{...modes,createCameraCountdown:deps=>modes.createCameraCountdown({...deps,now:()=>now,schedule,clear:id=>timers.delete(id)})},'../config':load('config.ts'),
   '../storage/captures':{persistCreateDraft:async owner=>{saved.push({owner});return 'create-session';},inspectVideo:async()=>({kind:'video',uri:'file:///durable-video.mov',width:1080,height:1920,durationMs:1000,hasAudio:micGranted}),persistCapture:async(asset,owner)=>{saved.push({asset,owner});return'session';},persistCollage:async()=> 'collage'},
   './captureController':{createCaptureController:deps=>capture.createCaptureController({...deps,now:()=>now,schedule,cancel:id=>timers.delete(id)})},'./zoom':load('camera/zoom.ts'),
-  '../collage/draft':load('collage/draft.ts'),'../storage/layoutDraft':{readLayoutDraft:async()=>{throw Error('unused');},updateLayoutDraft:async()=>{throw Error('unused');}},'./LayoutOverlay':{default:'LayoutOverlay',LayoutChoices:'LayoutChoices'},
+  '../collage/draft':load('collage/draft.ts'),'../storage/layoutDraft':{readLayoutDraft:async()=>layoutDraft,updateLayoutDraft:async update=>(layoutDraft=update(layoutDraft))},'./LayoutOverlay':{__esModule:true,default:'LayoutOverlay',LayoutChoices:'LayoutChoices'},
  };
  const module={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../camera/CameraScreen.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const FakeDate=class extends Date{static now(){return now;}};
@@ -91,4 +92,31 @@ test('Create Mode opens an owned editor draft without camera permission', async 
  assert.equal(f.saved[0].owner,12);assert.equal(f.photos,0);
  assert.equal(f.navigations[0].pathname,'/story/editor');
  assert.equal(f.navigations[0].params.sessionId,'create-session');f.dispose();
+});
+
+test('grid templates fill the normal camera area and keep live cells aligned on different screens', async () => {
+ for (const [width,height] of [[390,844],[360,640],[430,932]]) {
+  const f=fixture({width,height});await f.flush();
+  const normalBottom=f.find('Fotoğraf çek; video için basılı tut');
+  const parentOf=node=>f.render().find(n=>[n.props?.children].flat().some(child=>child?.type===node.type&&child?.props?.accessibilityLabel===node.props.accessibilityLabel));
+  const bottom=parentOf(normalBottom).props.style[1].bottom;
+  f.tap('Layout modu');await f.flush();
+  for (const template of load('collage/draft.ts').cameraTemplates()) {
+   const choices=f.render().find(n=>n.type==='LayoutChoices');
+   choices.props.onChoose(template.id);await f.flush();
+   const overlay=f.render().find(n=>n.type==='LayoutOverlay');
+   assert.equal(overlay.props.width,width);assert.equal(overlay.props.height,height);
+   assert.deepEqual(JSON.parse(JSON.stringify(parentOf(overlay).props.style)),{});
+   const frame=template.frames[overlay.props.cameraCell];
+   const preview=f.render().find(n=>n.type==='CameraView').props.style;
+   assert.equal(preview.left,frame.x*width);assert.equal(preview.top,frame.y*height);
+   assert.equal(preview.width,frame.width*width);assert.equal(preview.height,frame.height*height);
+   const choicesParent=parentOf(f.render().find(n=>n.type==='LayoutChoices'));
+   assert.ok(choicesParent.props.style.bottom>=30);
+   assert.ok(bottom-choicesParent.props.style.bottom>=44);
+   assert.equal(parentOf(f.find('Seçili karoya fotoğraf çek')).props.style[1].bottom,bottom);
+  }
+  f.tap('Layout modu');await f.flush();
+  assert.ok(!f.render().some(n=>n.type==='LayoutOverlay'));f.dispose();
+ }
 });

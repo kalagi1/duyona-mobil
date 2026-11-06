@@ -54,7 +54,8 @@
           }
         },
         "ITSAppUsesNonExemptEncryption": false,
-        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
+        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true,
+        "NSSpeechRecognitionUsageDescription": "Seçtiğin videodaki konuşmayı yalnızca cihazında altyazıya dönüştürmek için izin gerekir. Sesin konuşma tanıma servisine gönderilmez."
       },
       "bundleIdentifier": "com.duyonaPsyApp",
       "bitcode": false,

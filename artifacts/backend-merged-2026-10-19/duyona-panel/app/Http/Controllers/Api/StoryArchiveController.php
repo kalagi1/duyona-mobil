@@ -47,10 +47,13 @@ class StoryArchiveController extends Controller
             $query->where('created_at', '>=', $start->copy()->setTimezone(config('app.timezone')))
                 ->where('created_at', '<', $start->copy()->addMonth()->setTimezone(config('app.timezone')));
         }
+        $days = (clone $query)->pluck('created_at')->map(fn ($createdAt) =>
+            Carbon::parse($createdAt)->setTimezone($data['timezone'])->day)->unique()->values();
         $rows = $query->select(['id', 'created_at', 'media_type', 'cover_storage_path'])
             ->orderByDesc('id')->cursorPaginate(60);
 
         return response()->json([
+            'days' => $days,
             'items' => collect($rows->items())->map(fn (Story $story) => [
                 'id' => $story->id,
                 'created_at' => $story->created_at->toISOString(),

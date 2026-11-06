@@ -18,6 +18,46 @@ use Illuminate\Support\Facades\Storage;
 
 class AdminReportController extends Controller
 {
+    public function storyReports(Request $request) {
+        $this->ensureAdmin($request);
+        return response()->json(\App\Models\StoryReport::query()->orderByDesc('id')->paginate(30));
+    }
+    public function storyReportMedia(Request $request, \App\Models\StoryReport $storyReport, StoryPublishingController $publishing)
+    {
+        $this->ensureAdmin($request);
+        abort_if(in_array($storyReport->status, ['accepted', 'rejected'], true), 404);
+        return $publishing->mediaResponse(\App\Models\Story::findOrFail($storyReport->story_id), 'media');
+    }
+
+    public function resolveStoryReport(Request $request, \App\Models\StoryReport $storyReport) {
+        $this->ensureAdmin($request);
+        $data=$request->validate(['action'=>'required|in:review,reject,remove','note'=>'required|string|max:1000']);
+        return \Illuminate\Support\Facades\DB::transaction(function()use($request,$storyReport,$data){
+            $report=\App\Models\StoryReport::whereKey($storyReport->id)->lockForUpdate()->firstOrFail();
+            if(in_array($report->status,['accepted','rejected']))abort(409,'Bu şikâyet sonuçlandırıldı.');
+            $history=json_decode($report->action_history?:'[]',true);
+            $history[]=['action'=>$data['action'],'note'=>$data['note'],'actor_id'=>$request->user()->id,'at'=>now()->toISOString()];
+            if ($data['action'] === 'remove') {
+                $story = \App\Models\Story::findOrFail($report->story_id);
+                User::withTrashed()->whereKey($story->user_id)->lockForUpdate()->firstOrFail();
+                $matches = \App\Models\Story::where('user_id', $story->user_id)->where(function ($query) use ($story) {
+                    $query->whereKey($story->id);
+                    if ($story->media_storage_path) {
+                        $query->orWhere(fn ($copy) => $copy->where('media_disk', $story->media_disk)
+                            ->where('media_storage_path', $story->media_storage_path));
+                    }
+                    $rawPath = $story->getRawOriginal('media_path');
+                    if (is_string($rawPath) && preg_match('#^/?(?:storage/)?stories/#', $rawPath)) {
+                        $query->orWhere('media_path', $rawPath);
+                    }
+                });
+                $matches->update(['moderated_at' => now()]);
+            }
+            $report->forceFill(['status'=>match($data['action']){'review'=>'reviewing','reject'=>'rejected','remove'=>'accepted'},'resolved_by'=>$request->user()->id,'resolved_at'=>$data['action']==='review'?null:now(),'action_history'=>json_encode($history)])->save();
+            return response()->json(['id'=>$report->id,'status'=>$report->status]);
+        },3);
+    }
+
     public function userReports(Request $request)
     {
         $this->ensureAdmin($request);

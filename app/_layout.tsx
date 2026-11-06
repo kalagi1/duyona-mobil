@@ -16,6 +16,10 @@ import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import { registerGlobals } from "@livekit/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import NotificationSync from "./components/NotificationSync";
+import { isStoryNotification, storyNotificationRoute } from "./src/lib/storyNotification";
+import { refreshNotifications, resolveStoryNotification } from "./src/services/notificationSync";
+import StoryPublicationProvider from "../modules/stories/publish/PublicationProvider";
 import GlobalCreateButton from "./components/GlobalCreateButton";
 import FeedbackHost from "./components/FeedbackHost";
 import LiveRoomExperience from "./components/LiveRoomExperience";
@@ -400,6 +404,13 @@ function RootLayoutContent() {
     });
 
     const openNotificationRoute = async (response) => {
+      const payload = response?.notification?.request?.content?.data || response?.request?.content?.data || {};
+      if (isStoryNotification(payload)) {
+        const safe = await resolveStoryNotification(payload);
+        if (safe) router.push(storyNotificationRoute(safe));
+        else router.push('/notifications');
+        return;
+      }
       const actionHandled = await handleNotificationResponseAction(response);
       if (actionHandled) return;
       const route = getRouteFromNotification(response);
@@ -423,6 +434,8 @@ function RootLayoutContent() {
 
     const receivedSub = Notifications.addNotificationReceivedListener(
       (notification) => {
+        void refreshNotifications();
+        if (isStoryNotification(notification?.request?.content?.data)) return;
         shouldPresentInAppNotification(notification)
           .then((shouldShow) => {
             if (!shouldShow) return;
@@ -722,6 +735,8 @@ function RootLayoutContent() {
         backgroundColor={topBarBg}
         translucent={false}
       />
+      <NotificationSync />
+      <StoryPublicationProvider ready={fontsLoaded || !!fontError}>
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: topBarBg }}>
         <Stack
           screenOptions={{
@@ -942,6 +957,7 @@ function RootLayoutContent() {
         <FeedbackHost />
         <GlobalRoomSessionLayer />
       </GestureHandlerRootView>
+      </StoryPublicationProvider>
     </>
   );
 }

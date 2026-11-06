@@ -1,3 +1,4 @@
+import { isStoryNotification, storyNotificationRoute } from "../lib/storyNotification";
 import { getPostNotificationRoute } from "../lib/postNotification";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
@@ -53,6 +54,7 @@ const notificationCategory = data => {
 export const shouldPresentInAppNotification = async notification => {
   const settings = await readNotificationSettings();
   const data = notification?.request?.content?.data || {};
+  if (isStoryNotification(data)) return false; // Story updates use the existing inbox, without another popup.
   const isMessage = notificationLooksLikeMessage(data);
   const category = notificationCategory(data);
   return Boolean(settings.push && (!isMessage || settings.messages) && (!category || settings[category] !== false));
@@ -224,6 +226,7 @@ export async function fetchNotificationSettings() {
 }
 export const getRouteFromNotification = notificationResponse => {
   const data = notificationResponse?.notification?.request?.content?.data || notificationResponse?.request?.content?.data || {};
+  if (isStoryNotification(data)) return storyNotificationRoute(data);
   const roomId = String(data?.room_id || data?.roomId || data?.target_room_id || "");
   const roomType = String(data?.type || data?.notification_type || "").toLowerCase();
   if (roomType === "heart_message") {

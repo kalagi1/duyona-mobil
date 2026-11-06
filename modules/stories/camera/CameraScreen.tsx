@@ -1,4 +1,3 @@
-import { persistCreateDraft } from '../storage/captures';
 import * as FileSystem from 'expo-file-system/legacy';
 import FilterSwipe from '../filters/FilterSwipe';
 import NativePreview, { filtersAvailable } from '../filters/NativePreview';
@@ -18,7 +17,7 @@ import { exportNative, type CameraPhotoEffect, type PhotoCameraCapabilities } fr
 import { processCameraCapture } from './processing';
 import { cameraModes, captureLimit, createCameraCountdown, MODE_LABELS, parseCameraCapabilities, swipeMode, type CaptureMode, type CaptureSpeed, type CameraRecipe, type CameraCapabilities } from './modes';
 import { STORY_BRAND_COLOR } from '../config';
-import { inspectVideo, persistCapture, persistCollage } from '../storage/captures';
+import { inspectVideo, persistCapture, persistCollage, persistCreateDraft } from '../storage/captures';
 import { createCaptureController, type CaptureSnapshot } from './captureController';
 import { pinchZoom } from './zoom';
 import type { CameraSettings } from './contracts';
@@ -67,8 +66,6 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   const [cameraCell, setCameraCell] = useState<number | null>(null);
   const layoutRef = useRef<LayoutDraft | null>(null);
   useLayoutEffect(()=>{ layoutRef.current=layout; },[layout]);
-  const canvasTop=Math.max(insets.top,18)+52;
-  const canvasWidth=Math.min(width,Math.max(160,height-canvasTop-Math.max(insets.bottom+22,36)-148)*9/16),canvasHeight=canvasWidth*16/9;
   const [permission, requestPermission, refreshPermission] = useCameraPermissions();
   const [microphone, requestMicrophone, refreshMicrophone] = useMicrophonePermissions();
   const [focused, setFocused] = useState(false);
@@ -206,7 +203,6 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   const pinch = useRef({ distance: 0, zoom: 0 });
   const zoomValue = useRef(0), pinched = useRef(false);
   // Registered gesture callbacks read the current mode/lock, never a stale render.
-  // eslint-disable-next-line react-hooks/refs
   const [zoomResponder] = useState(() => PanResponder.create({
     onStartShouldSetPanResponder: e => e.nativeEvent.touches.length === 2,
     onMoveShouldSetPanResponder: (e, g) => e.nativeEvent.touches.length === 2 || !ui.current.busy && !ui.current.filtersOpen && Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
@@ -293,6 +289,13 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
     }
   }
   const previewFrame=layout&&cameraCell!==null?layoutTemplate(layout).frames[cameraCell]:null;
+  const previewStyle = layout ? {
+    position: 'absolute' as const,
+    left: (previewFrame?.x ?? 0) * width,
+    top: (previewFrame?.y ?? 0) * height,
+    width: (previewFrame?.width ?? 1) * width,
+    height: (previewFrame?.height ?? 1) * height,
+  } : StyleSheet.absoluteFill;
   function focusAt(x: number, y: number) {
     const tag = findNodeHandle(camera.current);
     if (tag !== null && photoControls?.focus && !busy && !filtersOpen) {
@@ -314,13 +317,13 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   const message = capture.error || cameraError;
   return <View style={styles.root}>
     <StatusBar hidden />
-    {(active || capture.status === 'recording') && permission?.granted && <CameraView key={`${facing}-${mountKey}`} ref={camera} style={layout ? {position:'absolute',left:(width-canvasWidth)/2+(previewFrame?.x||0)*canvasWidth,top:canvasTop+(previewFrame?.y||0)*canvasHeight,width:(previewFrame?.width||1)*canvasWidth,height:(previewFrame?.height||1)*canvasHeight} : StyleSheet.absoluteFill} facing={facing} mode={mode} autofocus="on" mute={!microphone?.granted || captureMode === 'boomerang'} mirror={facing === 'front'} flash={flash} enableTorch={facing === 'back' && flash === 'on' && capture.status === 'recording'} zoom={zoom} videoQuality="1080p" videoBitrate={8_000_000} onCameraReady={() => { modeWait.current?.resolve(); setReady(true); setCameraError(null); }} onMountError={() => { modeWait.current?.reject(new Error('Kamera başlatılamadı.')); setReady(false); setCameraError('Kamera başlatılamadı. Yeniden dene.'); }} />}
+    {(active || capture.status === 'recording') && permission?.granted && <CameraView key={`${facing}-${mountKey}`} ref={camera} style={previewStyle} facing={facing} mode={mode} autofocus="on" mute={!microphone?.granted || captureMode === 'boomerang'} mirror={facing === 'front'} flash={flash} enableTorch={facing === 'back' && flash === 'on' && capture.status === 'recording'} zoom={zoom} videoQuality="1080p" videoBitrate={8_000_000} onCameraReady={() => { modeWait.current?.resolve(); setReady(true); setCameraError(null); }} onMountError={() => { modeWait.current?.reject(new Error('Kamera başlatılamadı.')); setReady(false); setCameraError('Kamera başlatılamadı. Yeniden dene.'); }} />}
     {!layout && <View style={StyleSheet.absoluteFill} {...zoomResponder.panHandlers}>
       {photoControls?.focus && <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={event => focusAt(event.nativeEvent.locationX, event.nativeEvent.locationY)} />}
     </View>}
-    {active && ready && filtersAvailable() && (filtersOpen || !originalFilter(filter)) && <NativePreview key={`filter-${facing}-${mountKey}`} pointerEvents="none" camera filterJSON={JSON.stringify(filterParameters(filter))} style={layout?{position:'absolute',left:(width-canvasWidth)/2+(previewFrame?.x||0)*canvasWidth,top:canvasTop+(previewFrame?.y||0)*canvasHeight,width:(previewFrame?.width||1)*canvasWidth,height:(previewFrame?.height||1)*canvasHeight}:StyleSheet.absoluteFill} onState={event=>{if(event.nativeEvent.thumbnailUri)setFilterThumbnail(event.nativeEvent.thumbnailUri);if(event.nativeEvent.error){setFilter({...ORIGINAL});setCameraError('Canlı filtre başlatılamadı. Orijinal görüntüye dönüldü.');}}}/>}
-    {layout&&<View style={{position:'absolute',left:(width-canvasWidth)/2,top:canvasTop}}><LayoutOverlay draft={layout} width={canvasWidth} height={canvasHeight} cameraCell={cameraCell} disabled={busy} onCell={cellOptions} onTransform={commitCell} onBusy={setLayoutGesture}/></View>}
-    {layout&&<View style={{position:'absolute',top:canvasTop+canvasHeight+8,alignSelf:'center'}}><LayoutChoices draft={layout} disabled={busy} onChoose={id=>void changeLayout(d=>chooseLayout(d,id))}/></View>}
+    {active && ready && filtersAvailable() && (filtersOpen || !originalFilter(filter)) && <NativePreview key={`filter-${facing}-${mountKey}`} pointerEvents="none" camera filterJSON={JSON.stringify(filterParameters(filter))} style={previewStyle} onState={event=>{if(event.nativeEvent.thumbnailUri)setFilterThumbnail(event.nativeEvent.thumbnailUri);if(event.nativeEvent.error){setFilter({...ORIGINAL});setCameraError('Canlı filtre başlatılamadı. Orijinal görüntüye dönüldü.');}}}/>}
+    {layout&&<View style={StyleSheet.absoluteFill}><LayoutOverlay draft={layout} width={width} height={height} cameraCell={cameraCell} disabled={busy} onCell={cellOptions} onTransform={commitCell} onBusy={setLayoutGesture}/></View>}
+    {layout&&<View style={{position:'absolute',bottom:Math.max(insets.bottom+6,12),left:0,right:0}}><LayoutChoices draft={layout} disabled={busy} onChoose={id=>void changeLayout(d=>chooseLayout(d,id))}/></View>}
     {(!permission || active && permission.granted && !ready && !cameraError) && <View pointerEvents="none" style={styles.permission}><ActivityIndicator color="white" accessibilityLabel="Kamera hazırlanıyor" /></View>}
     {permission && !permission.granted && <View style={styles.permission}>
       <Ionicons name="camera-outline" color="white" size={36} />
@@ -361,7 +364,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
     </View>}
     {filtersOpen && !busy && <FilterSwipe value={filter} onChange={setFilter} style={{position:'absolute',left:0,right:0,top:insets.top+100,bottom:insets.bottom+425}}/>}
     {filtersOpen && !busy && <View style={{position:'absolute',left:8,right:8,bottom:insets.bottom+125,zIndex:20}}><FilterControls uri={filterThumbnail} value={filter} onChange={setFilter} onClose={()=>setFiltersOpen(false)}/></View>}
-    <View style={[styles.bottom, { bottom: layout ? Math.max(insets.bottom + 22, 36) : Math.max(insets.bottom + 58, 72) }]}>
+    <View style={[styles.bottom, { bottom: Math.max(insets.bottom + 58, 72) }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Galeriyi aç" onPress={() => void pickMedia()} disabled={busy} style={styles.icon}><Ionicons name="images-outline" size={28} color="white" /></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={countdown !== null ? 'Geri sayımı iptal et' : capture.status === 'recording' ? 'Kaydı durdur' : layout ? 'Seçili karoya fotoğraf çek' : captureMode === 'normal' ? 'Fotoğraf çek; video için basılı tut' : `${MODE_LABELS[captureMode]} çekimini başlat`} disabled={!permission?.granted || !!layout && cameraCell === null || busy && capture.status !== 'recording' && countdown === null && !startingUI && !preparing} onPressIn={() => { held.current = true; longPress.current = false; }} onLongPress={() => { if (captureMode === 'normal') void beginVideo('normal'); }} delayLongPress={280} onPressOut={() => { held.current = false; if (longPress.current && captureMode === 'normal') controller.current?.stop(); }} onPress={shutterPress} style={[styles.shutter, capture.status === 'recording' && styles.shutterRecording, (!ready || preparing) && { opacity: .45 }]}>
         {capture.status === 'recording' && <Svg pointerEvents="none" width={100} height={100} style={{ position:'absolute',left:-11,top:-11,transform:[{rotate:'-90deg'}] }}><Circle cx={50} cy={50} r={47} fill="none" stroke="#ffffff44" strokeWidth={3}/><Circle cx={50} cy={50} r={47} fill="none" stroke={STORY_BRAND_COLOR} strokeWidth={3} strokeDasharray={`${2*Math.PI*47}`} strokeDashoffset={2*Math.PI*47*(1-Math.min(1,elapsed/recordingLimit))}/></Svg>}

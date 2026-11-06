@@ -571,6 +571,7 @@ export const sendMessage = async ({
   targetName,
   targetAvatar,
   attachment = null, // { uri, name, mimeType }
+  storyId, clientMessageId,
   replyToId = null,
 }) => {
   const trimmed = String(text || "").trim();
@@ -593,6 +594,7 @@ export const sendMessage = async ({
 
   const normalizedTargetUserId = String(targetUserId || "");
   const payload = {
+    ...(storyId ? { story_id: Number(storyId), client_message_id: clientMessageId } : {}),
     message: trimmed,
     reply_to_id: replyToId ? Number(replyToId) || undefined : undefined,
     recipient_id: normalizedTargetUserId || undefined,

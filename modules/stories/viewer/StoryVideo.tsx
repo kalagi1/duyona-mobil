@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/immutability -- Expo VideoPlayer properties use native setters. */
 import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { useVideoPlayer, VideoView, type VideoPlayer, type VideoSource } from 'expo-video';
@@ -29,7 +30,6 @@ export function StoryPlayback({ player, paused, onReady, onProgress, onTime, onE
   }, [player]);
   useEffect(() => {
     try {
-      // eslint-disable-next-line react-hooks/immutability
       player.muted = muted;
       if (paused) player.pause(); else player.play();
     } catch { /* Native player can be released during navigation. */ }

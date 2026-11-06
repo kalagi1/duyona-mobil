@@ -52,6 +52,10 @@ Schedule::command('tasks:send-reminders weekly')
     ->dailyAt('12:15')
     ->withoutOverlapping();
 
+
+\Illuminate\Support\Facades\Schedule::command('stories:prune-uploads')->daily();
+
+Schedule::command('notifications:deliver-stories')->everyMinute()->withoutOverlapping();
 // Ruh hali hatirlatmasi
 Schedule::command('tasks:send-reminders mood')
     ->dailyAt('21:00')

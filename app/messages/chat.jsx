@@ -1,3 +1,5 @@
+import StoryReplyCard from "../../modules/stories/viewer/StoryReplyCard";
+import { parseStoryReply, storyReplyBody } from "../src/lib/storyReply";
 import { formContainerStyle } from "../src/theme/formInput";
 import AvatarWithFallback from "../components/AvatarWithFallback";
 import { messageSenderAvatar } from "../src/lib/messageAvatar";
@@ -114,6 +116,8 @@ const getInitials = (name) => {
 export default function MessageChatScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
+  const notificationMessageId = String(params?.messageId || "");
+  const notificationJump = useRef({ key: "", loading: false, done: false });
   const initialConversationId = String(params?.conversationId || "");
   const initialMyUserId = String(params?.myUserId || "");
   const targetUserId = String(params?.targetUserId || "");
@@ -256,14 +260,32 @@ export default function MessageChatScreen() {
 
   const loadMessages = useCallback(async () => {
     if (!conversationId) return;
+    const jumpKey = notificationMessageId ? `${conversationId}:${notificationMessageId}` : "";
+    if (notificationJump.current.key !== jumpKey) notificationJump.current = { key: jumpKey, loading: false, done: false };
+    const jump = notificationJump.current;
+    if (jump.loading) return;
+    if (jumpKey && !jump.done) jump.loading = true;
     try {
       const muteRevision = muteRevisionRef.current;
       const page = await fetchMessagesPage({ conversationId, myUserId });
+      let cursor = page.nextBeforeId, hasMore = page.hasMore;
+      const context = [];
+      if (jump.loading) {
+        while (hasMore && cursor && Number(cursor) > Number(notificationMessageId)) {
+          const older = await fetchMessagesPage({ conversationId, myUserId, beforeId: cursor });
+          if (notificationJump.current !== jump) return;
+          context.unshift(...older.items);
+          if (Number(older.nextBeforeId) >= Number(cursor)) break;
+          cursor = older.nextBeforeId;
+          hasMore = older.hasMore;
+        }
+        jump.done = true;
+      }
       if (!muteSavingRef.current && muteRevision === muteRevisionRef.current) setIsMuted(page.isMuted);
       // Kullanici eski sayfalari yukledikten sonra imleci en yeni sayfaya geri sarma.
       if (!olderLoadedRef.current) {
-        setHasMore(page.hasMore);
-        setNextBeforeId(page.nextBeforeId);
+        setHasMore(hasMore);
+        setNextBeforeId(cursor);
       }
       setIsGroup(page.isGroup);
       if (page.isGroup && page.groupName) setTargetName(page.groupName);
@@ -274,7 +296,7 @@ export default function MessageChatScreen() {
         setMyPrevReadAt(page.myLastReadAt);
       }
       setMessages((prev) => {
-        const server = page.items;
+        const server = [...context, ...page.items];
         const serverIds = new Set(server.map((m) => String(m.id)));
         const numericIds = server.map((m) => Number(m.id)).filter((n) => Number.isFinite(n));
         const minServerId = numericIds.length ? Math.min(...numericIds) : null;
@@ -296,9 +318,10 @@ export default function MessageChatScreen() {
       }
       // ag hatasi: eldeki mesajlar korunur
     } finally {
+      jump.loading = false;
       setIsInitialLoading(false);
     }
-  }, [conversationId, myUserId]);
+  }, [conversationId, myUserId, notificationMessageId]);
 
   const loadOlderMessages = useCallback(async () => {
     if (!conversationId || !nextBeforeId || loadingOlder) return;
@@ -915,7 +938,7 @@ export default function MessageChatScreen() {
   }, [targetUserId, isGroup]);
 
   const copyMessage = async (message) => {
-    const text = String(message?.text || "");
+    const text = String(storyReplyBody(message?.text) || "");
     setLongPressMessageId(null);
     if (!text) return;
     try {
@@ -1009,6 +1032,7 @@ export default function MessageChatScreen() {
             style={styles.messagesScroll}
             contentContainerStyle={styles.messagesContent}
             onContentSizeChange={() => {
+              if (notificationMessageId && !notificationJump.current.scrolled && messagesById.has(notificationMessageId)) return;
               if (skipAutoScrollRef.current) {
                 skipAutoScrollRef.current = false;
                 return;
@@ -1052,6 +1076,7 @@ export default function MessageChatScreen() {
                   const quoted = replyPreview(message, messagesById.get(String(message.replyToId)), { isGroup, targetName, myUserId });
                   const previous = index > 0 ? sortedMessages[index - 1] : null;
                   const mine = Boolean(message?.mine || String(message?.senderId || "") === myUserId);
+                  const storyReply = !isGroup && !message?.isDeleted ? parseStoryReply(message?.text) : null;
                   const sameSenderAsPrevious =
                     previous &&
                     Boolean(previous?.mine || String(previous?.senderId || "") === myUserId) === mine;
@@ -1076,7 +1101,13 @@ export default function MessageChatScreen() {
                   const sending = message?.status === "sending";
 
                   return (
-                    <View key={String(message?.id || index)}>
+                    <View key={String(message?.id || index)} onLayout={String(message.id) === notificationMessageId ? event => {
+                      const jump = notificationJump.current;
+                      if (jump.scrolled) return;
+                      const y = event.nativeEvent.layout.y;
+                      jump.scrolled = true;
+                      requestAnimationFrame(() => scrollRef.current?.scrollTo?.({ y: Math.max(0, y - 16), animated: false }));
+                    } : undefined}>
                       {showDay ? (
                         <View style={styles.dayChipWrap}>
                           <Text style={styles.dayChip}>{formatDayLabel(message?.createdAt)}</Text>
@@ -1126,6 +1157,7 @@ export default function MessageChatScreen() {
                           </View>
                         ) : (
                           <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther, hasImage && styles.bubbleImage]}>
+                            {storyReply ? <StoryReplyCard storyId={storyReply.storyId} storyOwnerId={Number(mine ? targetUserId : myUserId)} viewerId={Number(myUserId)} mine={mine} /> : null}
                             {quoted ? (
                               <View style={[styles.replyPreview, mine ? styles.replyPreviewMine : styles.replyPreviewOther]}>
                                 <View style={styles.replyPreviewCopy}>
@@ -1154,7 +1186,7 @@ export default function MessageChatScreen() {
                                 ]}
                               >
                                 {renderLinkedText(
-                                  message.text,
+                                  storyReply?.text ?? message.text,
                                   mine ? styles.linkTextMine : styles.linkText,
                                 )}
                               </Text>

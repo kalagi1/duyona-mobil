@@ -4,25 +4,45 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\UserNotification;
-use App\Models\UserFollow;
 use App\Models\NotificationDispatch;
+use App\Models\UserFollow;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
     public function index(Request $request)
     {
-        $notifications = UserNotification::where('user_id', $request->user()->id)
-            ->orderByDesc('created_at')
-            ->limit(50)
-            ->get()
-            ->reject(fn (UserNotification $notification) =>
-                $this->isServiceNotification($notification) ||
-                $this->isStaleFollowRequest($notification, (int) $request->user()->id)
-            )
-            ->values();
+        // Sayfalama: ?limit=20 (1-50) ve ?before_id=<son gorulen id> ile eski bildirimler.
+        $limit = max(1, min(50, (int) $request->input('limit', 50)));
 
+        $query = UserNotification::where('user_id', $request->user()->id);
+        if ($request->filled('before_id')) {
+            $query->where('id', '<', (int) $request->input('before_id'));
+        }
+
+        $notifications=[];$cursor=null;
+        // Scan past rows hidden by privacy without breaking cursor pagination.
+        do {
+            $rows=(clone $query)->when($cursor,fn($q)=>$q->where('id','<',$cursor))->orderByDesc('id')->limit(100)->get();
+            foreach($rows as $notification){
+                $cursor=$notification->id;
+                if($this->isServiceNotification($notification)||$this->isStaleFollowRequest($notification,(int)$request->user()->id))continue;
+                $safe=app(\App\Services\StoryNotifications::class)->project($notification,(int)$request->user()->id);
+                if($safe)$notifications[]=$safe;
+                if(count($notifications)>=$limit)break;
+            }
+        }while(count($notifications)<$limit&&$rows->count()===100);
         return response()->json($notifications);
+    }
+    public function show(Request $request, UserNotification $notification){
+        abort_unless((int)$notification->user_id===(int)$request->user()->id,404);
+        $safe=app(\App\Services\StoryNotifications::class)->project($notification,(int)$request->user()->id);
+        return response()->json($safe?:['id'=>$notification->id,'is_read'=>$notification->is_read,'title'=>'Bildirim','body'=>'Bu içerik artık görüntülenemiyor.','data'=>['type'=>'story_unavailable','recipient_id'=>(int)$request->user()->id]]);
+    }
+    public function unreadCount(Request $request){
+        $count=0;
+        UserNotification::where('user_id',$request->user()->id)->where('is_read',false)->orderBy('id')->chunkById(200,function($rows)use(&$count,$request){foreach($rows as$n)if(!$this->isServiceNotification($n)&&!$this->isStaleFollowRequest($n,(int)$request->user()->id)&&app(\App\Services\StoryNotifications::class)->project($n,(int)$request->user()->id))$count++;});
+        return response()->json(['unread_count'=>$count,'owner_id'=>(int)$request->user()->id]);
     }
 
     public function markRead(Request $request, UserNotification $notification)
@@ -33,13 +53,15 @@ class NotificationController extends Controller
 
         $notification->update(['is_read' => true]);
 
-        return response()->json($notification);
+        try{app(\App\Services\NotificationRealtime::class)->changed((int)$request->user()->id);}catch(\Throwable){}
+        return response()->json(['id'=>$notification->id,'is_read'=>true]);
     }
 
     public function markAllRead(Request $request)
     {
         UserNotification::where('user_id', $request->user()->id)->update(['is_read' => true]);
 
+        try{app(\App\Services\NotificationRealtime::class)->changed((int)$request->user()->id);}catch(\Throwable){}
         return response()->json(['status' => 'ok']);
     }
 
@@ -56,6 +78,7 @@ class NotificationController extends Controller
     private function isServiceNotification(UserNotification $notification): bool
     {
         $type = strtolower((string) data_get($notification->data, 'type', ''));
+        if(in_array($type,\App\Services\StoryNotifications::TYPES,true))return false;
         $text = strtolower(trim(
             (string) $notification->title . ' ' . (string) $notification->body
         ));

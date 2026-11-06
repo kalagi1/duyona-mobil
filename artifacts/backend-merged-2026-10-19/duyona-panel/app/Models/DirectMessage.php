@@ -11,6 +11,7 @@ class DirectMessage extends Model
     use HasFactory;
 
     protected $fillable = [
+        'story_id', 'client_message_id', 'request_hash',
         'conversation_id',
         'user_id',
         'message',
@@ -18,6 +19,12 @@ class DirectMessage extends Model
         'attachment_type',
         'attachment_name',
         'attachment_size',
+        'reply_to_id',
+        'deleted_at',
+    ];
+
+    protected $casts = [
+        'deleted_at' => 'datetime',
     ];
 
     protected $appends = [
@@ -29,6 +36,11 @@ class DirectMessage extends Model
         return $this->belongsTo(DirectConversation::class, 'conversation_id');
     }
 
+    public function replyTo()
+    {
+        return $this->belongsTo(DirectMessage::class, 'reply_to_id');
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -36,7 +48,7 @@ class DirectMessage extends Model
 
     public function getAttachmentUrlAttribute(): ?string
     {
-        if (!$this->attachment_path) {
+        if (!$this->attachment_path || $this->deleted_at) {
             return null;
         }
 

@@ -14,11 +14,13 @@ class DirectConversationParticipant extends Model
         'user_id',
         'last_read_at',
         'hidden_at',
+        'is_muted',
     ];
 
     protected $casts = [
         'last_read_at' => 'datetime',
         'hidden_at' => 'datetime',
+        'is_muted' => 'boolean',
     ];
 
     public function conversation()

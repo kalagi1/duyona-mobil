@@ -1,3 +1,6 @@
+import { useLocalSearchParams } from "expo-router";
+import { isStoryNotification, storyNotificationRoute } from "../src/lib/storyNotification";
+import { markNotificationRead, notificationSnapshot, refreshNotifications as syncNotifications, resolveStoryNotification, subscribeNotifications } from "../src/services/notificationSync";
 import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
 import ProfilePostTabs from "../components/ProfilePostTabs";
 import MenuBottomSheet from "../components/MenuBottomSheet";
@@ -66,6 +69,7 @@ function getNotificationTitleText(item) {
 }
 function getTabByNotification(item) {
   const type = String(item?.data?.type || "").toLowerCase();
+  if (isStoryNotification(item?.data)) return "social";
   const text = `${item?.title || ""} ${getNotificationBodyText(item)}`.toLowerCase();
   if (ROOM_TYPES.has(type) || type.includes("room") || text.includes("oda") || text.includes("sohbet")) {
     return "rooms";
@@ -80,6 +84,7 @@ function normalizeNotifications(items) {
   return [...rawItems].filter(item => {
     const type = String(item?.data?.type || "").toLowerCase();
     const text = `${getNotificationTitleText(item)} ${getNotificationBodyText(item)}`.toLocaleLowerCase("tr-TR");
+    if (isStoryNotification(item?.data)) return true;
     return !(HIDDEN_SERVICE_NOTIFICATION_TYPES.has(type) || type.includes("appointment") || type.includes("session") || type.includes("therapy") || type.includes("task") || text.includes("terapi") || text.includes("seans") || text.includes("randevu") || text.includes("psikolog"));
   }).sort((a, b) => {
     const aTime = new Date(a?.created_at || 0).getTime();
@@ -235,6 +240,14 @@ export default function NotificationsScreen({
     navigation = null;
   }
   const [notifications, setNotifications] = useState([]);
+  const notificationParams = useLocalSearchParams();
+  useEffect(() => subscribeNotifications(() => { const value=notificationSnapshot(); setNotifications(normalizeNotifications(value.items)); }), []);
+  useEffect(() => { void syncNotifications(); }, []);
+  useEffect(() => {
+    if (!notificationParams.notificationId) return;
+    const snapshot=notificationSnapshot();
+    void resolveStoryNotification({type:'story_notification',notification_id:notificationParams.notificationId,recipient_id:snapshot.ownerId}).then(data=>{if(data)router.replace(storyNotificationRoute(data));}).catch(()=>{});
+  }, [notificationParams.notificationId]);
   const [dismissedNotificationIds, setDismissedNotificationIds] = useState([]);
   const [activeTab, setActiveTab] = useState("all");
   const [educationModalVisible, setEducationModalVisible] = useState(false);
@@ -259,7 +272,7 @@ export default function NotificationsScreen({
     setNotifications(normalized);
     queryClient.setQueryData(queryKeys.notifications(NOTIFICATION_FETCH_LIMIT), normalized);
     try {
-      await AsyncStorage.multiSet([[NOTIFICATIONS_CACHE_KEY, JSON.stringify(normalized)], [NOTIFICATIONS_UNREAD_KEY, normalized.some(item => !item?.is_read) ? "1" : "0"]]);
+      await AsyncStorage.multiSet([[NOTIFICATIONS_CACHE_KEY, JSON.stringify(normalized.filter(item => !isStoryNotification(item?.data)))], [NOTIFICATIONS_UNREAD_KEY, normalized.some(item => !item?.is_read) ? "1" : "0"]]);
     } catch {
       // Storage sync is best-effort only.
     }
@@ -271,7 +284,7 @@ export default function NotificationsScreen({
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length) {
-        setNotifications(normalizeNotifications(filterDismissedNotifications(parsed)));
+        setNotifications(normalizeNotifications(filterDismissedNotifications(parsed.filter(item => !isStoryNotification(item?.data)))));
       }
     } catch {
       // sessiz
@@ -337,6 +350,7 @@ export default function NotificationsScreen({
   const markAllRead = useCallback(async (items = notifications) => {
     try {
       await apiClient.post("/notifications/read-all");
+      await syncNotifications();
       const nextNotifications = (Array.isArray(items) ? items : []).map(n => ({
         ...n,
         is_read: true
@@ -412,9 +426,9 @@ export default function NotificationsScreen({
         ...n,
         is_read: true
       } : n);
-      await persistNotifications(nextNotifications);
       try {
-        await apiClient.post(`/notifications/${item.id}/read`);
+        await markNotificationRead(item.id);
+        await persistNotifications(nextNotifications);
       } catch {
         // sessiz
       }
@@ -423,6 +437,11 @@ export default function NotificationsScreen({
       apiClient.post("/notifications/track-open", {
         campaign_id: item.data.campaign_id
       }).catch(() => {});
+    }
+    if (isStoryNotification(item?.data)) {
+      try { const safe=await resolveStoryNotification({...item.data,notification_id:item.id}); if(safe)router.push(storyNotificationRoute(safe)); }
+      catch { showToast('Bildirim açılamadı. Bağlantını kontrol edip tekrar dene.'); }
+      return;
     }
     const postRoute = getPostNotificationRoute(item?.data);
     if (postRoute) {

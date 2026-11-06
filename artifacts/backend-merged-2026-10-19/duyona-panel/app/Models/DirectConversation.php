@@ -12,10 +12,15 @@ class DirectConversation extends Model
     protected $fillable = [
         'created_by_user_id',
         'is_request',
+        'is_group',
+        'name',
+        'description',
+        'avatar_path',
     ];
 
     protected $casts = [
         'is_request' => 'boolean',
+        'is_group' => 'boolean',
     ];
 
     public function participants()

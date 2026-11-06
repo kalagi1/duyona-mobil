@@ -8,8 +8,13 @@ class StoryInteractions {
   if ($value===null) return null;
   $data=Validator::make(['interactions'=>$value],[
    'interactions'=>'required|array:version,items','interactions.version'=>'required|integer|in:1','interactions.items'=>'present|array|max:32',
-   'interactions.items.*'=>'required|array:id,kind,width,height,transform,content,text,fontId,fontSize,alignment,color,background,mentions',
+   'interactions.items.*'=>'required|array:id,kind,width,height,transform,content,text,fontId,fontSize,alignment,color,background,mentions,animation',
    'interactions.items.*.id'=>['required','string','max:100','distinct','regex:/^[a-z0-9-]+$/i'],
+   'interactions.items.*.animation'=>'sometimes|required|array:enter,exit,startMs,endMs',
+   'interactions.items.*.animation.enter'=>'required_with:interactions.items.*.animation|in:none,fade,slide',
+   'interactions.items.*.animation.exit'=>'required_with:interactions.items.*.animation|in:none,fade,slide',
+   'interactions.items.*.animation.startMs'=>'required_with:interactions.items.*.animation|numeric|min:0|lt:60000',
+   'interactions.items.*.animation.endMs'=>'required_with:interactions.items.*.animation|numeric|max:60000|gt:interactions.items.*.animation.startMs',
    'interactions.items.*.kind'=>'required|in:sticker,text',
    'interactions.items.*.width'=>'required|numeric|gt:0|lte:1','interactions.items.*.height'=>'sometimes|numeric|gt:0|lte:1',
    'interactions.items.*.transform'=>'required|array:x,y,scale,rotation',
@@ -18,10 +23,15 @@ class StoryInteractions {
   ])->validate()['interactions'];
   $data['version']=1;
   foreach($data['items']as$i=>$item){
+   if (isset($item['animation'])) {
+    $item['animation']['startMs'] = (float) $item['animation']['startMs'];
+    $item['animation']['endMs'] = (float) $item['animation']['endMs'];
+    $data['items'][$i]['animation'] = $item['animation'];
+   }
    if($item['kind']==='text'){ $data['items'][$i]=$this->text($item); continue; }
    if(in_array($item['content']['kind']??null,StoryWidgets::KINDS,true)){
     Validator::make($item,['height'=>'required|numeric|gt:0|lte:1','content'=>'required|array'])->validate();
-    abort_unless(count(array_diff(array_keys($item),['id','kind','width','height','transform','content']))===0,422);
+    abort_unless(count(array_diff(array_keys($item),['id','kind','width','height','transform','content','animation']))===0,422);
     abort_unless(strtolower($item['id'])===$item['id'],422,'Sticker kimliği geçersiz.');
     foreach(['width','height']as$field)$data['items'][$i][$field]=(float)$item[$field];
     foreach(['x','y','scale','rotation']as$field)$data['items'][$i]['transform'][$field]=(float)$item['transform'][$field];
@@ -31,7 +41,7 @@ class StoryInteractions {
     'height'=>'required|numeric|gt:0|lte:1','content'=>'required|array:kind,label,userId,placeId,latitude,longitude,url,sourceStoryId',
     'content.kind'=>'required|in:mention,location,link,chain','content.label'=>'required|string|max:160',
    ])->validate();
-   abort_unless(count(array_diff(array_keys($item),['id','kind','width','height','transform','content']))===0,422,'Sticker verisi geçersiz.');
+   abort_unless(count(array_diff(array_keys($item),['id','kind','width','height','transform','content','animation']))===0,422,'Sticker verisi geçersiz.');
    foreach(['width','height']as$field)$data['items'][$i][$field]=(float)$item[$field];
    foreach(['x','y','scale','rotation']as$field)$data['items'][$i]['transform'][$field]=(float)$item['transform'][$field];
    $c=$item['content'];$key="interactions.items.$i.content";
@@ -52,7 +62,7 @@ class StoryInteractions {
   return $data;
  }
  private function text(array $item): array {
-  abort_unless(count(array_diff(array_keys($item),['id','kind','width','transform','text','fontId','fontSize','alignment','color','background','mentions']))===0,422,'Metin verisi geçersiz.');
+  abort_unless(count(array_diff(array_keys($item),['id','kind','width','transform','text','fontId','fontSize','alignment','color','background','mentions','animation']))===0,422,'Metin verisi geçersiz.');
   Validator::make($item,[
    'text'=>'required|string|max:800','fontId'=>'required|in:system,classic,modern,serif,typewriter,handwritten',
    'fontSize'=>'required|numeric|between:0.025,0.13','alignment'=>'required|in:left,center,right',

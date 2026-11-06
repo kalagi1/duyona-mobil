@@ -1,4 +1,3 @@
-import type { ReshareSource } from '../core/composition';
 import { useProfileQuery } from '../../../app/src/hooks/useAppQueries';
 import { DraftsLink } from '../drafts/DraftsScreen';
 import { Ionicons } from '@expo/vector-icons';
