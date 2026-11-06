@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { forceLogout } from "../src/services/sessionGuard";
 import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
@@ -115,7 +116,7 @@ export default function AccountScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.headerShell}>
-        <AppHeader title="E-posta ve Şifre" showBack onBackPress={() => router.back()} />
+        <AppHeader title="E-posta ve Şifre" showBack onBackPress={backToSettings} />
       </View>
 
       <ScrollView ref={scrollRef} style={styles.scroll} showsVerticalScrollIndicator={false}

@@ -1,6 +1,6 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { INTRO_TEXT, TERMS } from "../src/lib/legalContent";
-import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -41,7 +41,7 @@ export default function TermsScreen() {
             title="Kullanım Koşulları"
             subtitle="Temel kullanım çerçevesi"
             showBack
-            onBackPress={() => router.back()}
+            onBackPress={backToSettings}
             centerTitle={false}
             bordered={false}
             backgroundColor="#FFFFFF"

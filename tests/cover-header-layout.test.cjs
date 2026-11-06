@@ -32,7 +32,7 @@ function fixture({top=47,width=390,hasCover=true,canGoBack=true,camera=false,per
  const shared={
   react:{...React,useState:init=>{const i=index++;if(!(i in values))values[i]=typeof init==='function'?init():init;return[values[i],next=>{const value=typeof next==='function'?next(values[i]):next;if(!Object.is(value,values[i])){values[i]=value;dirty=true;}}];},useRef:init=>{const i=refIndex++;return refs[i]||(refs[i]={current:init});},useEffect(){},useCallback:fn=>fn},
   'react-native':native,'react-native-safe-area-context':{SafeAreaView:'Safe',useSafeAreaInsets:()=>({top,bottom:34,left:0,right:0})},
-  'expo-router':{router:{canGoBack:()=>canGoBack,back:()=>routes.push('back'),replace:path=>routes.push(path)}},
+  'expo-router':{router:{canGoBack:()=>canGoBack,back:()=>routes.push('back'),replace:path=>routes.push(path),dismissTo:path=>routes.push(path)}},
   '../src/lib/safeNavigation':{useFocusEffect:fn=>{focus=fn;}},
   '../components/AppHeader':{__esModule:true,default:'Header'},
   '../components/ProfileCoverFallback':{__esModule:true,default:'Fallback'},
@@ -42,6 +42,7 @@ function fixture({top=47,width=390,hasCover=true,canGoBack=true,camera=false,per
   'expo-camera':{CameraView:'Camera',useCameraPermissions:()=>[permission,()=>{}]},
   'expo-blur':{BlurView:'Blur'},'@expo/vector-icons':{Ionicons:'Icon',MaterialIcons:'Icon'},
  };
+ shared['../src/lib/settingsNavigation']=load('app/src/lib/settingsNavigation.js',{'expo-router':shared['expo-router']});
  const Screen=load(camera?'app/post/book-cover-camera.jsx':'app/profile/edit.jsx',shared).default;
  function render(){let attempts=0;do{dirty=false;index=0;refIndex=0;root=Screen();assert.ok(attempts++<10);}while(dirty);return root;}
  function renderHeader(props){
@@ -66,13 +67,13 @@ test('profile editor cover reaches the top while compact controls remain below e
   assert.equal(RN.StyleSheet.flatten(header.props.titleStyle).alignSelf,'flex-start');
   const cover=findAll(root,n=>n.type==='View'&&RN.StyleSheet.flatten(n.props.style)?.height===138+top)[0];
   assert.ok(cover);assert.equal(findAll(cover,n=>n.type===(hasCover?'Image':'Fallback')).length,1);
-  header.props.onBackPress();assert.deepEqual(f.routes,['back']);
+  header.props.onBackPress();assert.deepEqual(f.routes,['/profile/menu']);
  }
 });
-test('editor status bar stays readable over cover and form, restores on exit, and deep links have a back fallback',()=>{
+test('editor status bar stays readable over cover and form, restores on exit, and deep links return to the settings menu',()=>{
  const f=fixture({canGoBack:false});let leave=f.focus();
  assert.equal(f.status.at(-1).barStyle,'light-content');
- findAll(f.root(),n=>n.type==='Header')[0].props.onBackPress();assert.deepEqual(f.routes,['/home']);
+ findAll(f.root(),n=>n.type==='Header')[0].props.onBackPress();assert.deepEqual(f.routes,['/profile/menu']);
  findAll(f.root(),n=>n.type==='Scroll')[0].props.onScroll({nativeEvent:{contentOffset:{y:200}}});
  f.render();leave();leave=f.focus();
  assert.equal(f.status.at(-1).barStyle,'dark-content');

@@ -1,7 +1,7 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -31,7 +31,7 @@ export default function AboutScreen() {
             title="Hakkımızda"
             subtitle="Duyona’yı tanı"
             showBack
-            onBackPress={() => router.back()}
+            onBackPress={backToSettings}
             centerTitle={false}
             bordered={false}
             backgroundColor="#FFFFFF"

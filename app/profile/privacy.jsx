@@ -1,9 +1,9 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getStoryControls, setStoryControls } from "../../modules/stories/viewer/safety";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
@@ -102,7 +102,7 @@ export default function PrivacyScreen() {
           title="Gizlilik Tercihleri"
           subtitle="Hesabın üzerindeki kontrol"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={backToSettings}
           centerTitle={false}
           bordered={false}
           backgroundColor="#FFFFFF"

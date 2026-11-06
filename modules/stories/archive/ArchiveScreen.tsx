@@ -1,8 +1,9 @@
+import { backToSettings } from '../../../app/src/lib/settingsNavigation';
 import { COLORS } from '../../../app/src/theme/colors';
 import AppHeader from '../../../app/components/AppHeader';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { router, useIsFocused, useFocusEffect } from 'expo-router';
+import { useIsFocused, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -46,7 +47,7 @@ function Preview({ item, owner, close }: { item: ArchivedStory; owner: number; c
 export default function ArchiveScreen() {
   const feed = useStoryFeed();
   return feed.enabled ? <Archive key={feed.ownerId} owner={feed.ownerId} /> : <SafeAreaView style={styles.root}>
-    <Button label="Geri" onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} />
+    <Button label="Geri" onPress={backToSettings} />
     <ActivityIndicator color={COLORS.primary} />
   </SafeAreaView>;
 }
@@ -115,7 +116,7 @@ function Archive({ owner }: { owner: number }) {
   }
   return <SafeAreaView style={styles.root}>
     <AppHeader title="Hikâye arşivi" showBack bordered={false}
-      onBackPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}
+      onBackPress={backToSettings}
       rightContentPill={false} rightContent={<Button label={selection ? 'İptal' : 'Seç'} disabled={busy} onPress={() => setSelection(selection ? null : [])} />} />
     <View style={styles.row}>
       <Button label="Takvim" selected={!memories} disabled={busy} onPress={() => { setMemories(false); setSelection(null); }} />

@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
@@ -87,7 +88,7 @@ export default function MyReservationsScreen() {
         title="Rezervasyonlarım"
         subtitle="Yer ayırttığın odalar"
         showBack
-        onBackPress={() => router.back()}
+        onBackPress={backToSettings}
         centerTitle={false}
         backgroundColor="#FFFFFF"
       />

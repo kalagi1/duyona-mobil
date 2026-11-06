@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { formContainerStyle } from "../src/theme/formInput";
 import CoverCropModal from "../components/CoverCropModal";
@@ -5,7 +6,6 @@ import ProfileCoverFallback from "../components/ProfileCoverFallback";
 import { showProfilePhotoOptions } from "../src/lib/profilePhotoOptions";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -458,7 +458,7 @@ export default function EditProfileScreen() {
                 transparent
                 bordered={false}
                 elevated={false}
-                onBackPress={() => router.canGoBack() ? router.back() : router.replace("/home")}
+                onBackPress={backToSettings}
                 titleStyle={styles.editTitle}
                 style={[styles.coverHeader, { top: insets.top }]}
               />
@@ -652,7 +652,7 @@ export default function EditProfileScreen() {
       ) : null}
 
       <AppAlert visible={showSuccessModal} title="Kaydedildi" message="Profil bilgileri güncellendi."
-        onClose={() => { setShowSuccessModal(false); router.back(); }} />
+        onClose={() => { setShowSuccessModal(false); backToSettings(); }} />
 
       <AppAlert
         visible={errorAlert.visible}

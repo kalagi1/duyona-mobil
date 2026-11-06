@@ -21,6 +21,7 @@ function screen(platform = 'ios', bottom = 34, scrollTop = 110) {
   } });
   const mocks = {
     '../src/theme/settings': require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
+    '../src/lib/settingsNavigation': require('./helpers/feed-render.cjs').createRenderer().load('app/src/lib/settingsNavigation.js'),
     react: hooks, 'react-native': native, 'expo-router': { router: {} }, '@expo/vector-icons': { Ionicons: 'Icon' },
     'react-native-safe-area-context': { SafeAreaView: 'Safe', useSafeAreaInsets: () => ({ top: 47, bottom }) },
     '../components/AppHeader': { __esModule: true, default: () => null },

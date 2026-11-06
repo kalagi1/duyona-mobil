@@ -1,3 +1,4 @@
+import { handleSettingsHardwareBack } from "./src/lib/settingsNavigation";
 import { createDeviceNetworkMonitor } from "./src/lib/deviceNetwork";
 import { Ionicons } from "@expo/vector-icons";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
@@ -113,6 +114,7 @@ function RootLayoutContent() {
     if (Platform.OS !== "android") return undefined;
 
     const onBackPress = () => {
+      if (handleSettingsHardwareBack(pathname)) return true;
       if (pathname !== "/" || router.canGoBack()) return false;
 
       const now = Date.now();

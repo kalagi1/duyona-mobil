@@ -1,6 +1,6 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
@@ -116,7 +116,7 @@ export default function NotificationSettingsScreen() {
           title="Bildirim Ayarları"
           subtitle="Kontrol sende kalsın"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={backToSettings}
           centerTitle={false}
           bordered
           backgroundColor="#FFFFFF"

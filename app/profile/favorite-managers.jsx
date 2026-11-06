@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -54,7 +55,7 @@ export default function FavoriteManagersScreen() {
     finally { busy.current = false; setBusyId(null); }
   };
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-    <AppHeader title="Favori Masa Yöneticileri" showBack onBackPress={() => router.back()} />
+    <AppHeader title="Favori Masa Yöneticileri" showBack onBackPress={backToSettings} />
     <View style={styles.controls}>
       <Text style={styles.description}>Masa yöneticilerini keşfet, takip etmek istediklerini favorilerine ekle.</Text>
       <SearchInput value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" />

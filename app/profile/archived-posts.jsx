@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
@@ -210,7 +211,7 @@ export default function ArchivedPostsScreen() {
           title="Arşiv"
           subtitle="Arşive aldığın gönderiler"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={backToSettings}
           centerTitle={false}
           bordered={false}
           backgroundColor="#FFFFFF"

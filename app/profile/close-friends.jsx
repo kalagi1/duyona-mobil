@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { COLORS } from "../src/theme/colors";
@@ -91,7 +92,7 @@ export default function CloseFriendsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <StatusBar style="dark" backgroundColor={COLORS.background} translucent={false} />
-      <AppHeader title="Yakın Arkadaşlar" variant="standard" showBack onBackPress={() => router.back()} />
+      <AppHeader title="Yakın Arkadaşlar" variant="standard" showBack onBackPress={backToSettings} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

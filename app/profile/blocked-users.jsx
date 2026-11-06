@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
@@ -136,7 +137,7 @@ export default function BlockedUsersScreen() {
           title="Engellenen Kişiler"
           subtitle="Erişimini kapattıkların"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={backToSettings}
           centerTitle={false}
           bordered={false}
           backgroundColor="#FFFFFF"

@@ -1,3 +1,4 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { formFieldStyle } from "../src/theme/formInput";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -76,7 +77,7 @@ export default function DeleteAccountScreen() {
           title="Hesabı Sil"
           subtitle="Kalıcı işlem"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={backToSettings}
           centerTitle={false}
           bordered={false}
           backgroundColor="#FFFFFF"

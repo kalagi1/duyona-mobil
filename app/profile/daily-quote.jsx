@@ -1,8 +1,8 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { formFieldStyle } from "../src/theme/formInput";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
@@ -77,7 +77,7 @@ export default function DailyQuoteScreen() {
         <AppHeader
           title="Günün Sözleri"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={backToSettings}
           backgroundColor={BG}
           rightContent={
             <AppHeader.IconButton accessibilityLabel="Yeni günün sözü ekle" icon="add" onPress={() => setComposerVisible(true)} chromeless />

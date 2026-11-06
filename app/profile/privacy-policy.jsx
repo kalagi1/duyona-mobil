@@ -1,7 +1,7 @@
+import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { SECTIONS } from "../src/lib/legalContent";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -27,7 +27,7 @@ export default function PrivacyPolicyScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <AppHeader title="Gizlilik Politikası" showBack onBackPress={() => router.back()} backgroundColor={BG} />
+        <AppHeader title="Gizlilik Politikası" showBack onBackPress={backToSettings} backgroundColor={BG} />
 
         <View style={styles.heroCard}>
           <View style={styles.heroIconWrap}>

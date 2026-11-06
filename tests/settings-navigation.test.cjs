@@ -63,3 +63,30 @@ test('compact notification rows retain the real save callback and accessible swi
   assert.equal(saved.length, 1);assert.equal(saved[0].marketing, false);assert.equal(saved[0].marketingFrequency, 'off');
   assert.equal(saved[0].social, true);assert.equal(defaults.marketing, true);
 });
+
+test('settings page back buttons dismiss to the menu even without ordinary back history', () => {
+  for (const page of ['account', 'notification-settings', 'privacy', 'help-center', 'terms', 'about', 'delete-account', 'privacy-policy']) {
+    const headers = [], targets = [];
+    const r = renderer(390, {
+      'expo-router': { router: { dismissTo: route => targets.push(route) } },
+      '../components/AppHeader': { __esModule: true, default: props => { headers.push(props); return null; } },
+    });
+    const Screen = r.load(`app/profile/${page}.jsx`).default;
+    renderToStaticMarkup(React.createElement(Screen));
+    assert.ok(headers[0]?.showBack, page);
+    headers[0].onBackPress();
+    assert.deepEqual(targets, ['/profile/menu'], page);
+  }
+});
+
+test('Android back is handled only on settings children, including Story archive and reservations', () => {
+  const targets = [], r = renderer(390, { 'expo-router': { router: { dismissTo: route => targets.push(route) } } });
+  const { handleSettingsHardwareBack: back } = r.load('app/src/lib/settingsNavigation.js');
+  for (const route of ['/profile/account', '/profile/edit', '/profile/notification-settings', '/profile/close-friends', '/profile/saved-posts', '/profile/archived-posts', '/profile/privacy', '/profile/blocked-users', '/profile/delete-account', '/profile/help-center', '/profile/terms', '/profile/about', '/profile/privacy-policy', '/profile/favorite-managers', '/profile/daily-quote', '/story/archive', '/rooms/my-reservations/']) {
+    assert.equal(back(route), true, route);
+    assert.equal(targets.at(-1), '/profile/menu');
+  }
+  const count = targets.length;
+  for (const route of ['/', '/profile/menu', '/profile', '/profile/following', '/post/detail', '/rooms/42', undefined]) assert.equal(back(route), false, String(route));
+  assert.equal(targets.length, count);
+});

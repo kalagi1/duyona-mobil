@@ -14,6 +14,7 @@ function setup({ fail = false } = {}) {
   const slots = [], effects = [], calls = [], profiles = [], alerts = [];
   const mocks = {
     '../src/theme/settings': require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
+    '../src/lib/settingsNavigation': require('./helpers/feed-render.cjs').createRenderer().load('app/src/lib/settingsNavigation.js'),
     react: { ...React, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => slots[i] = typeof value === 'function' ? value(slots[i]) : value]; }, useCallback: fn => fn, useMemo: fn => fn() },
     'react-native': { StyleSheet, View: 'View', Text: 'Text', TouchableOpacity: 'Button', ScrollView: 'Scroll', ActivityIndicator: 'Spinner', RefreshControl: 'Refresh' },
     '../src/lib/safeNavigation': { useFocusEffect: fn => effects.push(fn) },
