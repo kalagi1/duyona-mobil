@@ -30,8 +30,7 @@ class StoryChainController extends Controller
 
     public static function canJoin(Story $root, int $viewer): bool
     {
-        return (int) $root->user_id !== $viewer &&
-            !Story::where('chain_root_id', $root->id)->where('user_id', $viewer)->exists();
+        return !Story::where('chain_root_id', $root->id)->where('user_id', $viewer)->exists();
     }
 
     public function show(Request $request, Story $story)
@@ -50,7 +49,7 @@ class StoryChainController extends Controller
             'prompt' => self::sticker($root->interactions)['label'],
             'join_label' => self::sticker($root->interactions)['label'],
             'can_join' => $canJoin,
-            'join_status' => (int) $root->user_id === $viewer ? 'owner' : ($canJoin ? 'available' : 'joined'),
+            'join_status' => $canJoin ? 'available' : 'joined',
             'next_cursor' => $rows->count() > 30 ? $rows[29]->id : null,
             'participants' => $rows->take(30)->map(fn (Story $row) => [
                 'story_id' => $row->id, 'user_id' => $row->user_id,

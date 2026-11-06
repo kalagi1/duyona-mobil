@@ -82,13 +82,28 @@ class StoryWidgetsTest extends TestCase {
   $this->getJson($url)->assertOk()->assertJsonPath('can_respond',false);
   $this->putJson($url.'/answer',['answer'=>['optionId'=>'b']])->assertGone();
  }
- public function test_owner_poll_permission_does_not_enable_other_self_responses_or_moderated_polls(): void {
-  foreach(['question'=>['text'=>'Kendi yanıtım'],'slider'=>['value'=>.5]]as$kind=>$answer){$s=$this->story($kind);$this->getJson($this->url($s))->assertJsonPath('can_respond',false);$this->putJson($this->url($s).'/answer',['answer'=>$answer])->assertForbidden();}
+ public function test_moderated_polls_do_not_accept_owner_votes(): void {
   (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();
   $poll=$this->story();$poll->forceFill(['moderated_at'=>now()])->save();
   $this->getJson($this->url($poll))->assertJsonPath('can_respond',false);
   $this->putJson($this->url($poll).'/answer',['answer'=>['optionId'=>'a']])->assertGone();
   $this->assertDatabaseCount('story_widget_responses',0);
+ }
+ public function test_owner_can_answer_questions_and_sliders_once_even_when_replies_to_others_are_disabled(): void {
+  (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();
+  \Illuminate\Support\Facades\DB::table('story_user_controls')->insert(['user_id'=>1,'target_id'=>1,'replies_disabled'=>true]);
+  foreach(['question'=>['text'=>'Kendi yanıtım'],'slider'=>['value'=>.5]]as$kind=>$answer){
+   $s=$this->story($kind);$url=$this->url($s);
+   $this->getJson($url)->assertOk()->assertJsonPath('can_respond',true);
+   $this->putJson($url.'/answer',['answer'=>$answer])->assertCreated()->assertJsonPath('mine',$answer)->assertJsonPath('can_respond',false)->assertJsonPath('count',1);
+   $this->putJson($url.'/answer',['answer'=>$answer])->assertOk()->assertJsonPath('count',1);
+   $this->putJson($url.'/answer',['answer'=>$kind==='question'?['text'=>'Başka yanıt']:['value'=>.8]])->assertConflict();
+   $this->getJson($url.'?results=1')->assertOk()->assertJsonPath('responses.0.user.id',1);
+   $s->update(['expires_at'=>now()->subSecond()]);
+   $this->getJson($url)->assertJsonPath('can_respond',false);
+   $this->putJson($url.'/answer',['answer'=>$answer])->assertGone();
+  }
+  $this->assertDatabaseCount('story_widget_responses',2);
  }
  public function test_question_reply_permissions_are_enforced_on_reads_and_writes_without_disabling_polls(): void {
   (require database_path('migrations/2026_11_05_300000_add_story_safety_controls.php'))->up();

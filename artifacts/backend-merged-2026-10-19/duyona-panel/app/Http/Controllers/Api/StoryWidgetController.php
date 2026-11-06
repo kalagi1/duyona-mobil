@@ -28,8 +28,7 @@ class StoryWidgetController extends Controller {
    abort_unless($this->active($story),410,'Hikâyenin süresi doldu.');
    $own=$this->authorizeRead($r,$story);
    $c=$this->widget($story,$sticker);$kind=$c['kind'];abort_if($kind==='countdown',422,'Geri sayım yanıt kabul etmez.');
-   abort_if($own&&$kind!=='poll',403,'Bu sticker kendi yanıtını kabul etmiyor.');
-   if($kind==='question')abort_unless(app(StoryAccess::class)->canReply((int)$r->user()->id,$story),403,'Bu hikâyede soru yanıtları kapalı.');
+   if($kind==='question'&&!$own)abort_unless(app(StoryAccess::class)->canReply((int)$r->user()->id,$story),403,'Bu hikâyede soru yanıtları kapalı.');
    $rules=match($kind){'poll'=>['answer'=>'required|array:optionId','answer.optionId'=>'required|string'], 'question'=>['answer'=>'required|array:text','answer.text'=>'required|string|max:500'], 'slider'=>['answer'=>'required|array:value','answer.value'=>'required|numeric|between:0,1']};
    $answer=Validator::make($r->all(),$rules)->validate()['answer'];$fields=[];
    if($kind==='poll'){abort_unless(in_array($answer['optionId'],array_column($c['options'],'id'),true),422);$fields=['option_id'=>$answer['optionId']];}
@@ -46,7 +45,7 @@ class StoryWidgetController extends Controller {
  private function state(Request $r,Story $story,string $sticker,array $c,bool $own): array {
   $query=StoryWidgetResponse::where('story_id',$story->id)->where('sticker_id',$sticker);
   $mine=(clone $query)->where('user_id',$r->user()->id)->first();$reveal=$own||$mine!==null;
-  $out=['story_id'=>$story->id,'sticker_id'=>$sticker,'kind'=>$c['kind'],'server_now'=>now()->toISOString(),'active'=>$this->active($story),'can_respond'=>(!$own||$c['kind']==='poll')&&$this->active($story)&&$c['kind']!=='countdown'&&!$mine,'mine'=>$mine?->answer(),'count'=>$reveal?(clone $query)->count():null];
+  $out=['story_id'=>$story->id,'sticker_id'=>$sticker,'kind'=>$c['kind'],'server_now'=>now()->toISOString(),'active'=>$this->active($story),'can_respond'=>$this->active($story)&&$c['kind']!=='countdown'&&!$mine,'mine'=>$mine?->answer(),'count'=>$reveal?(clone $query)->count():null];
   if($c['kind']==='question'&&!$own&&!app(StoryAccess::class)->canReply((int)$r->user()->id,$story))$out['can_respond']=false;
   if($reveal&&$c['kind']==='poll')$out['options']=(object)(clone $query)->selectRaw('option_id, COUNT(*) as votes')->groupBy('option_id')->pluck('votes','option_id')->map(fn($n)=>(int)$n)->all();
   if($reveal&&$c['kind']==='slider')$out['average']=(clone $query)->avg('slider_value');

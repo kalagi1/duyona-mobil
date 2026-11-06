@@ -193,7 +193,7 @@ class StoryPublishingTest extends TestCase {
   $root = $this->postJson('/api/stories/publish', [
    ...$this->body($this->image()['id']), 'interactions'=>$interactions,
   ])->assertCreated()->json('story_id');
-  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join', false)->assertJsonPath('join_status','owner')->assertJsonPath('join_label','Bugünün fotoğrafı');
+  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join', true)->assertJsonPath('join_status','available')->assertJsonPath('join_label','Bugünün fotoğrafı');
 
   Sanctum::actingAs(User::find(2));
   $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join', true);
@@ -223,6 +223,21 @@ class StoryPublishingTest extends TestCase {
   $this->getJson("/api/stories/$joined/chain")->assertNotFound();
  }
 
+ public function test_chain_owner_can_join_their_own_topic_once_and_retry_without_duplicate_stories(): void {
+  (require database_path('migrations/2026_11_06_000027_add_story_chains.php'))->up();
+  $items=$this->interactions();$items['items'][0]['content']=['kind'=>'chain','label'=>'Bana ilham veren bir an'];
+  $root=$this->postJson('/api/stories/publish',[...$this->body($this->image()['id']),'interactions'=>$items])->assertCreated()->json('story_id');
+  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join',true)->assertJsonPath('join_status','available');
+  $items['items'][0]['content']['sourceStoryId']=$root;
+  $body=[...$this->body($this->image('owner-chain-upload')['id'],key:'owner-chain-join',sequence:'owner-chain-sequence'),'interactions'=>$items];
+  $joined=$this->postJson('/api/stories/publish',$body)->assertCreated()->json('story_id');
+  $this->assertSame($root,Story::findOrFail($joined)->chain_root_id);
+  $this->postJson('/api/stories/publish',$body)->assertOk()->assertJsonPath('story_id',$joined);
+  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonPath('can_join',false)->assertJsonPath('join_status','joined')->assertJsonCount(2,'participants');
+  $second=[...$this->body($this->image('owner-chain-second-upload')['id'],key:'owner-chain-second',sequence:'owner-chain-second-sequence'),'interactions'=>$items];
+  $this->postJson('/api/stories/publish',$second)->assertConflict();
+  $this->assertDatabaseCount('stories',2);
+ }
  public function test_story_reshare_rechecks_permission_and_viewer_access(): void {
   (require database_path('migrations/2026_11_06_000031_add_story_resharing.php'))->up();
   $original = Story::create(['user_id' => 2, 'media_type' => 'image', 'media_path' => 'source', 'expires_at' => now()->addDay(), 'close_friends_only' => true]);
