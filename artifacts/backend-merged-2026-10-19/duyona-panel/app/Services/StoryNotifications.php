@@ -107,6 +107,7 @@ class StoryNotifications {
   }catch(\Throwable $e){NotificationDispatch::whereKey($id)->update(['status'=>'pending','available_at'=>now()->addSeconds(10),'leased_until'=>null]);throw $e;}
  }
  public function readConversation(int $conversation,int $user): void {
+  if(!Schema::hasTable('user_notifications'))return;
   UserNotification::where('user_id',$user)->where('data->type','story_reply')->where('data->conversation_id',$conversation)->update(['is_read'=>true]);
   try{app(NotificationRealtime::class)->changed($user);}catch(\Throwable){}
  }

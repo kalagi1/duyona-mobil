@@ -7,7 +7,6 @@ use App\Http\Controllers\Api\MarketplacePayoutController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\PublicAccountActionController;
 use App\Http\Controllers\Api\PaytrPaymentController;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 // Storage fallback: public/storage symlink oluşturulamayan ortamlarda
@@ -62,27 +61,6 @@ Route::get('/admin/{any?}', function () {
 Route::get('/psikolog/{any?}', function () {
     return view('app');
 })->where('any', '.*');
-
-
-Route::get('/run-migrations', function () {
-    try {
-        Artisan::call('migrate', ['--force' => true]);
-
-        $output = trim(Artisan::output());
-
-        return response()->make(
-            '<h1>Migration basarili</h1><pre>' . e($output ?: 'Migration tamamlandi.') . '</pre>',
-            200,
-            ['Content-Type' => 'text/html; charset=UTF-8']
-        );
-    } catch (\Throwable $exception) {
-        return response()->make(
-            '<h1>Migration basarisiz</h1><pre>' . e($exception->getMessage()) . '</pre>',
-            500,
-            ['Content-Type' => 'text/html; charset=UTF-8']
-        );
-    }
-});
 
 
 require __DIR__.'/push-panel.php';
