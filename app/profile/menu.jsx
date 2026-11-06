@@ -323,7 +323,7 @@ export default function SettingsScreen() {
       return;
     }
     if (!item?.route) return;
-    router.push(item.route);
+    router.replace(item.route);
   };
 
   const handleLogout = async () => {
@@ -356,7 +356,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Profil bilgilerini düzenle"
-          onPress={() => router.push("/profile/edit")}
+          onPress={() => router.replace("/profile/edit")}
           activeOpacity={0.75}
           style={styles.accountCard}
         >
@@ -512,7 +512,7 @@ export default function SettingsScreen() {
           onSelectPlan={setSelectedPlan}
           onClose={() => setShowPremiumModal(false)}
           onManage={openSubscriptionManagement}
-          onOpenPrivacy={() => { setShowPremiumModal(false); router.push("/profile/privacy-policy"); }}
+          onOpenPrivacy={() => { setShowPremiumModal(false); router.replace("/profile/privacy-policy"); }}
           onSubscribe={() => {
             setShowPremiumModal(false);
             router.push({ pathname: "/appointment/payment", params: { type: "premium", plan: selectedPlan } });

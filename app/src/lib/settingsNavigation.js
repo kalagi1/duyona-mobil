@@ -10,8 +10,8 @@ export function filterSettingsSections(sections, query) {
 }
 
 export function backToSettings() {
-  // Pop to the existing menu; Expo replaces the route if it is absent from history.
-  router.dismissTo("/profile/menu");
+  // Settings pages share one history entry; never pop through the profile redirect.
+  router.replace("/profile/menu");
 }
 
 const SETTINGS_PAGES = new Set([
