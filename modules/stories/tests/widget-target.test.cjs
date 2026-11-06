@@ -88,3 +88,19 @@ test('response rows use the responding user photo, including null-user fallbacks
  assert.equal(flat(list.renderItem({item:row})).find(n=>n.type==='Avatar').props.user.profile_image,user.profile_image);
  assert.equal(flat(list.renderItem({item:{...row,user:null}})).find(n=>n.type==='Avatar').props.user,null);
 });
+
+test('slider retains attempted position through timeout and confirmed position after retry',async()=>{
+ const f=fixture('slider');f.props.layer.transform.scale=1.8;f.props.layer.transform.rotation=35;
+ const slider=f.card().slider.props;assert.equal(slider.scale,1.8);assert.equal(slider.rotation,35);
+ slider.onValue(.82);assert.equal(f.card().sliderValue,.82);await tick();assert.equal(f.card().sliderValue,.82);
+ f.success();f.find('Sticker yanıtını tekrar dene').onPress();await tick();assert.equal(f.card().sliderValue,.82);assert.deepEqual(f.writes,[{value:.82},{value:.82}]);
+});
+test('slider discards a rejected attempt and shows the actual server value on conflict',async()=>{
+ const rejected=fixture('slider');rejected.failWith(422);rejected.card().slider.props.onValue(.8);await tick();assert.equal(rejected.card().sliderValue,undefined);assert.ok(rejected.card().slider);
+ const conflict=fixture('slider');conflict.failWith(409);conflict.result({...conflict.query.data,mine:{value:.3},can_respond:false});conflict.card().slider.props.onValue(.8);await tick();assert.equal(conflict.card().sliderValue,.3);
+});
+
+test('server-disabled owner slider explains unavailability without bypassing permissions',()=>{
+ const f=fixture('slider',true);f.query.data.can_respond=false;assert.equal(f.card().slider,undefined);
+ assert.ok(f.render().some(n=>n.props?.children==='Bu çıkartma şu anda tepki kabul etmiyor.'));assert.equal(f.writes.length,0);
+});

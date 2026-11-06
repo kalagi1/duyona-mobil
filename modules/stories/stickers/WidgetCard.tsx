@@ -3,12 +3,25 @@ import { PanResponder, Pressable, Text, View } from 'react-native';
 import type { WidgetContent, WidgetTone } from '../editor/model';
 import { countdown } from './widgets';
 import { storyHaptic } from '../feedback/haptics';
-export function SliderInput({ emoji, value = 0, tone = 'paper', onValue, onHold, disabled }: { emoji: string; value?: number; tone?: WidgetTone; onValue: (value: number) => void; onHold: (held: boolean) => void; disabled: boolean }) {
+export function ReactionMeter({ emoji, value, tone = 'paper' }: { emoji: string; value: number; tone?: WidgetTone }) {
+  const shown = Math.max(0, Math.min(1, value));
+  return <View pointerEvents="none" style={{ height: 44, justifyContent: 'center', marginHorizontal: 14 }}>
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: tone === 'paper' ? '#B5523915' : '#FFFFFF25' }}>
+      <View style={{ height: 8, width: `${shown * 100}%`, borderRadius: 4, backgroundColor: tone === 'paper' ? '#B55239' : '#FFFFFFBB' }} />
+    </View>
+    <Text allowFontScaling={false} style={{ position: 'absolute', left: `${shown * 100}%`, marginLeft: -14, width: 28, textAlign: 'center', fontSize: 26, lineHeight: 36 }}>{emoji}</Text>
+  </View>;
+}
+export function SliderInput({ emoji, value = 0, tone = 'paper', scale = 1, rotation = 0, onValue, onHold, disabled }: { emoji: string; value?: number; tone?: WidgetTone; scale?: number; rotation?: number; onValue: (value: number) => void; onHold: (held: boolean) => void; disabled: boolean }) {
   const [preview, setPreview] = useState<number | null>(null);
-  const input = useRef({ onValue, onHold, disabled, value }), track = useRef(1), current = useRef(value), step = useRef(-1);
-  useLayoutEffect(() => { input.current = { onValue, onHold, disabled, value }; }, [onValue, onHold, disabled, value]);
-  useEffect(() => { if (disabled) input.current.onHold(false); }, [disabled]);
-  useEffect(() => () => input.current.onHold(false), []);
+  const input = useRef({ onValue, onHold, disabled, value, scale, rotation }), track = useRef(0), current = useRef(value), step = useRef(-1);
+  const gesture = useRef<{ start: number; moved: boolean; scale: number; radians: number } | null>(null);
+  useLayoutEffect(() => {
+    input.current = { onValue, onHold, disabled, value, scale, rotation };
+    if (disabled) { gesture.current = null; onHold(false); }
+    if (preview === null) current.current = value;
+  }, [onValue, onHold, disabled, value, scale, rotation, preview]);
+  useEffect(() => () => { gesture.current = null; input.current.onHold(false); }, []);
   // Native handlers are registered once and read current props on touch only.
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => {
@@ -17,32 +30,45 @@ export function SliderInput({ emoji, value = 0, tone = 'paper', onValue, onHold,
       const nextStep = Math.round(current.current * 10);
       if (nextStep !== step.current) { step.current = nextStep; storyHaptic(); }
     };
+    const move = ({ dx, dy }: { dx: number; dy: number }) => {
+      const active = gesture.current;
+      if (!active || input.current.disabled) return;
+      // PanResponder deltas are screen coordinates; the sticker may be scaled/rotated.
+      const delta = (dx * Math.cos(active.radians) + dy * Math.sin(active.radians)) / active.scale;
+      if (Math.abs(delta) >= 4) active.moved = true;
+      update(active.start + delta);
+    };
+    const cancel = () => { gesture.current = null; current.current = input.current.value; setPreview(null); input.current.onHold(false); };
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => !input.current.disabled,
+      onStartShouldSetPanResponder: () => !input.current.disabled && track.current > 0,
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: e => { if (!input.current.disabled) { input.current.onHold(true); step.current = -1; update(e.nativeEvent.locationX); } },
-      onPanResponderMove: e => { if (!input.current.disabled) update(e.nativeEvent.locationX); },
-      onPanResponderRelease: () => {
-        if (!input.current.disabled) input.current.onValue(Math.round(current.current * 100) / 100);
+      onPanResponderGrant: e => {
+        if (input.current.disabled || track.current <= 0) return;
+        gesture.current = { start: e.nativeEvent.locationX - 14, moved: false, scale: Math.max(.01, input.current.scale), radians: input.current.rotation };
+        input.current.onHold(true); step.current = -1; update(gesture.current.start);
+      },
+      onPanResponderMove: (_e, state) => move(state),
+      onPanResponderRelease: (_e, state) => {
+        move(state);
+        const active = gesture.current; gesture.current = null;
+        if (active?.moved && !input.current.disabled) input.current.onValue(Math.round(current.current * 100) / 100);
         setPreview(null); input.current.onHold(false);
       },
-      onPanResponderTerminate: () => { current.current = input.current.value; setPreview(null); input.current.onHold(false); },
+      onPanResponderTerminate: cancel,
     });
   });
   const shown = disabled ? value : preview ?? value;
-  return <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="Emoji tepkisi" accessibilityHint="Tepkiyi ayarla, ardından Tepkiyi gönder eylemini seç." accessibilityState={{ disabled }} accessibilityValue={{ min: 0, max: 100, now: Math.round(shown * 100) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Tepkiyi gönder' }]} onAccessibilityAction={e => {
+  return <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="Emoji tepkisi" accessibilityHint="Kaydırıp bırakarak tepki gönder. Ekran okuyucuyla tepkiyi ayarla, ardından Tepkiyi gönder eylemini seç." accessibilityState={{ disabled }} accessibilityValue={{ min: 0, max: 100, now: Math.round(shown * 100) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Tepkiyi gönder' }]} onAccessibilityAction={e => {
     if (disabled) return;
     if (e.nativeEvent.actionName === 'activate') { onValue(Math.round(current.current * 100) / 100); onHold(false); return; }
     if (!['increment', 'decrement'].includes(e.nativeEvent.actionName)) return;
     const next = Math.max(0, Math.min(1, shown + (e.nativeEvent.actionName === 'increment' ? .1 : -.1)));
     current.current = next; setPreview(next); onHold(true); storyHaptic();
-  }} onLayout={e => { track.current = Math.max(1, e.nativeEvent.layout.width); }} style={{ height: 44, justifyContent: 'center', paddingHorizontal: 0 }}>
-    <View pointerEvents="none" style={{ height: 8, borderRadius: 4, backgroundColor: tone === 'paper' ? '#B5523915' : '#FFFFFF25' }} />
-    <View pointerEvents="none" style={{ position: 'absolute', height: 8, width: `${shown * 100}%`, borderRadius: 4, backgroundColor: tone === 'paper' ? '#B55239' : '#FFFFFFBB' }} />
-    <Text pointerEvents="none" allowFontScaling={false} style={{ position: 'absolute', left: `${shown * 88}%`, fontSize: 28 }}>{emoji}</Text>
+  }} onLayout={e => { track.current = Math.max(0, e.nativeEvent.layout.width - 28); }} style={{ height: 44, justifyContent: 'center' }}>
+    <ReactionMeter emoji={emoji} value={shown} tone={tone} />
   </View>;
 }
-export default function WidgetCard({content,width,height,now,counts,total,average,selectedOptionId,questionAnswered,onVote,onQuestion,slider,footer,onHold}:{content:WidgetContent;width:number;height:number;now?:number;counts?:Record<string,number>;total?:number|null;average?:number|null;selectedOptionId?:string;questionAnswered?:boolean;onHold?:(held:boolean)=>void;onVote?:(id:string)=>void;onQuestion?:()=>void;slider?:React.ReactNode;footer?:React.ReactNode}){
+export default function WidgetCard({content,width,height,now,counts,total,average,sliderValue,selectedOptionId,questionAnswered,onVote,onQuestion,slider,footer,onHold}:{content:WidgetContent;width:number;height:number;now?:number;counts?:Record<string,number>;total?:number|null;average?:number|null;sliderValue?:number;selectedOptionId?:string;questionAnswered?:boolean;onHold?:(held:boolean)=>void;onVote?:(id:string)=>void;onQuestion?:()=>void;slider?:React.ReactNode;footer?:React.ReactNode}){
  const [snapshotNow]=useState(()=>Date.now());
  const dark=content.tone!=='paper',bg=content.tone==='brand'?'#B55239':dark?'#171717':'#FFFFFF',fg=dark?'#FFFFFF':'#171717';
  const size=width/.74,accent=dark?'#FFFFFF':'#B55239',soft=dark?'#FFFFFF14':'#B552390C';
@@ -60,7 +86,7 @@ export default function WidgetCard({content,width,height,now,counts,total,averag
    </Pressable>;
   })}
   {content.kind==='question'&&<Pressable accessibilityRole="button" accessibilityLabel={questionAnswered?'Soru kutusu yanıtını gör':'Soru kutusuna yanıt yaz'} accessibilityState={{disabled:!onQuestion}} disabled={!onQuestion} onPressIn={()=>onHold?.(true)} onPressOut={()=>onHold?.(false)} onPress={()=>{storyHaptic();onQuestion?.();}} style={{minHeight:size*.075,padding:5,borderRadius:size*.025,backgroundColor:soft,justifyContent:'center'}}>{label(questionAnswered?'Yanıtını gör ↗':'Yanıtını yaz…')}</Pressable>}
-  {content.kind==='slider'&&(slider||<View style={{paddingVertical:size*.016,gap:size*.025}}><Text allowFontScaling={false} style={{fontSize:size*.08,textAlign:'center'}}>{content.emoji}</Text><View style={{height:size*.018,borderRadius:20,backgroundColor:soft}}><View style={{height:'100%',width:`${(average??.5)*100}%`,borderRadius:20,backgroundColor:dark?'#FFFFFF99':'#B55239'}}/></View>{average!=null&&label(`Ortalama ${Math.round(average*100)}%`)}</View>)}
+  {content.kind==='slider'&&(slider||<View><ReactionMeter emoji={content.emoji} value={sliderValue??average??.5} tone={content.tone}/>{average!=null&&label(`Ortalama ${Math.round(average*100)}%`)}</View>)}
   {content.kind==='countdown'&&<><View style={{flexDirection:'row',gap:size*.012}}>{remaining.map((value,i)=><View key={i} style={{flex:1,paddingVertical:size*.013,borderRadius:size*.024,backgroundColor:soft,alignItems:'center',gap:2}}><Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={{color:fg,fontSize:size*.051,fontWeight:'700',fontVariant:['tabular-nums']}}>{value.padStart(2,'0')}</Text><Text allowFontScaling={false} style={{color:fg,opacity:.6,fontSize:size*.018,fontWeight:'600'}}>{['GÜN','SAAT','DK','SN'][i]}</Text></View>)}</View>{label(new Date(content.endsAt).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))}</>}
   {footer}
  </View>;

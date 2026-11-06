@@ -20,6 +20,7 @@ export default function WidgetTarget({ layer, storyId, ownerId, own, width, heig
   const modalHold = useCallback((held: boolean) => onHold(held, layer.id + '-modal'), [onHold, layer.id]);
   const key = ['stories-v1', 'widget', ownerId, storyId, layer.id], client = useQueryClient(), insets = useSafeAreaInsets();
   const query = useQuery({ queryKey: key, queryFn: ({ signal }) => getWidget(storyId, layer.id, signal), enabled: active, retry: false, staleTime: 0, gcTime: 0 });
+  const [attempted, setAttempted] = useState<WidgetAnswer | null>(null);
   const [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState('');
   const [modal, setModal] = useState<'question' | 'results' | null>(null), [text, setText] = useState('');
   const [results, setResults] = useState<WidgetState | null>(null), [resultLoading, setResultLoading] = useState(false), [resultError, setResultError] = useState('');
@@ -38,10 +39,10 @@ export default function WidgetTarget({ layer, storyId, ownerId, own, width, heig
     if (lock.current || !active || (!pending.current && (!canRespond || !validAnswer(layer.content.kind, value)))) return;
     lock.current = true; setBusy(true); setError(''); hold(true);
     // An uncertain attempt is immutable until the server confirms or rejects it.
-    pending.current ||= value; setUncertain(true); request.current = new AbortController();
+    pending.current ||= value; setAttempted(pending.current); setUncertain(true); request.current = new AbortController();
     function confirmed(next: WidgetState) {
       if (!alive.current) return;
-      client.setQueryData(key, next); pending.current = null; setUncertain(false);
+      client.setQueryData(key, next); pending.current = null; setAttempted(null); setUncertain(false);
       Keyboard.dismiss(); setModal(null); modalHold(false); storyHaptic('success');
     }
     try { confirmed(await answerWidget(storyId, layer.id, pending.current, request.current.signal)); }
@@ -52,7 +53,7 @@ export default function WidgetTarget({ layer, storyId, ownerId, own, width, heig
         catch { /* Keep the original payload until its outcome can be verified. */ }
       }
       if ([401, 403, 404, 410, 422].includes(e?.response?.status)) {
-        pending.current = null; setUncertain(false);
+        pending.current = null; setAttempted(null); setUncertain(false);
         if ([401, 403, 404, 410].includes(e.response.status)) client.setQueryData(key, (old: WidgetState | undefined) => old ? { ...old, can_respond: false, active: [404, 410].includes(e.response.status) ? false : old.active } : old);
       }
       setError(e?.response?.data?.message || 'Gönderim doğrulanamadı. Aynı yanıtla tekrar dene.'); storyHaptic('error');
@@ -79,12 +80,13 @@ export default function WidgetTarget({ layer, storyId, ownerId, own, width, heig
   const savedValue = mine && 'value' in mine ? mine.value : undefined;
   const footerColor = layer.content.tone === 'paper' ? '#66534C' : '#FFFFFFCC';
   const footer = <View>
+    {own && layer.content.kind === 'slider' && data && !data.can_respond && !mine && !busy && !uncertain && <Text style={[s.cardNotice, { color: footerColor }]}>Bu çıkartma şu anda tepki kabul etmiyor.</Text>}
     {busy ? <ActivityIndicator color={footerColor} size="small" /> : error ? <Pressable accessibilityRole="button" accessibilityLabel="Sticker yanıtını tekrar dene" onPress={retry}><Text numberOfLines={2} style={[s.cardNotice, { color: footerColor }]}>{error} · Tekrar dene</Text></Pressable> : query.isError ? <Pressable accessibilityRole="button" accessibilityLabel="Sticker durumunu yeniden yükle" onPress={() => void query.refetch()}><Text style={[s.cardNotice, { color: footerColor }]}>Yüklenemedi · Tekrar dene</Text></Pressable> : !data ? <ActivityIndicator color={footerColor} size="small" /> : own && layer.content.kind !== 'countdown' ? <Pressable accessibilityRole="button" accessibilityLabel="Sticker sonuçlarını gör" onPress={() => { storyHaptic(); void loadResults(); }} style={s.resultsLink}><Text style={[s.cardNotice, { color: footerColor, fontWeight: '700' }]}>Yanıtlar · {data.count ?? 0} ↗</Text></Pressable> : <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[s.cardNotice, { color: footerColor }]}>{mine ? savedValue !== undefined ? `Tepkin: %${Math.round(savedValue * 100)}` : 'Yanıtın kaydedildi ✓' : !data.active ? 'Hikâye artık yanıt kabul etmiyor.' : layer.content.kind === 'countdown' ? new Date(layer.content.endsAt).getTime() <= now + offset ? 'Geri sayım tamamlandı' : '' : !data.can_respond ? 'Bu hikâyede yanıtlar kapalı.' : layer.content.kind === 'question' ? 'Yanıtını ve profilini yalnızca hikâye sahibi görür.' : layer.content.kind === 'poll' ? 'Seçmek için dokun' : 'Kaydır ve bırak'}</Text>}
   </View>;
-  const slider = layer.content.kind === 'slider' && canRespond ? <SliderInput emoji={layer.content.emoji} tone={layer.content.tone} disabled={!canRespond} onHold={touchHold} onValue={value => void send({ value })} /> : undefined;
+  const slider = layer.content.kind === 'slider' && canRespond ? <SliderInput emoji={layer.content.emoji} tone={layer.content.tone} scale={layer.transform.scale} rotation={layer.transform.rotation} disabled={!canRespond} onHold={touchHold} onValue={value => void send({ value })} /> : undefined;
   const questionAction = active && layer.content.kind === 'question' ? canRespond || savedText !== undefined ? openQuestion : own ? () => void loadResults() : undefined : undefined;
   return <>
-    <ObjectFrame transform={layer.transform} objectWidth={layer.width * width} width={width} height={height}><WidgetCard onHold={touchHold} content={layer.content} width={layer.width * width} height={layer.height * height} now={now + offset} counts={data?.options} total={data?.count} average={data?.average} selectedOptionId={selectedOptionId} questionAnswered={savedText !== undefined} onVote={canRespond ? id => void send({ optionId: id }) : undefined} onQuestion={questionAction} slider={slider} footer={footer} /></ObjectFrame>
+    <ObjectFrame transform={layer.transform} objectWidth={layer.width * width} width={width} height={height}><WidgetCard onHold={touchHold} content={layer.content} width={layer.width * width} height={layer.height * height} now={now + offset} counts={data?.options} total={data?.count} average={data?.average} sliderValue={savedValue ?? (attempted && 'value' in attempted ? attempted.value : undefined)} selectedOptionId={selectedOptionId} questionAnswered={savedText !== undefined} onVote={canRespond ? id => void send({ optionId: id }) : undefined} onQuestion={questionAction} slider={slider} footer={footer} /></ObjectFrame>
     <Modal visible={active && modal !== null} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.backdrop}>
         <Pressable accessibilityRole="button" accessibilityLabel="Sticker panelini kapat" onPress={close} style={{ flex: 1 }} />
