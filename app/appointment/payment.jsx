@@ -579,12 +579,9 @@ export default function AppointmentPaymentScreen() {
       try {
         const result = await purchaseRevenueCatPackageForPlan(premiumPlan, currentUser.id);
         if (mounted.current) setIosCustomerInfo(result?.customerInfo || null);
-        if (!hasActiveRevenueCatEntitlement(result?.customerInfo)) {
-          throw new Error("Satın alma sonucu henüz aktif abonelik göstermiyor. Lütfen geri yüklemeyi dene.");
-        }
         const synced = await syncPremiumWithServer(currentUser.id);
         setCurrentUser(previous => ({ ...previous, ...synced }));
-        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
+        if (!synced.is_premium) throw new Error("Bu Duyona hesabıyla eşleşen aktif abonelik sunucuda doğrulanamadı. Apple aboneliğin aktifse aynı Apple hesabını kullandığını kontrol et ve destek ile iletişime geç.");
         setAlert({
           visible: true,
           title: "Abonelik Aktif",
@@ -746,15 +743,9 @@ export default function AppointmentPaymentScreen() {
       if (isIosPremiumFlow) {
         const restoredCustomerInfo = await restoreRevenueCatPurchases(currentUser.id);
         setIosCustomerInfo(restoredCustomerInfo || null);
-        if (!hasActiveRevenueCatEntitlement(restoredCustomerInfo)) {
-          throw new Error(
-            "Geri yüklenecek aktif bir premium abonelik bulunamadı.",
-          );
-        }
-
         const synced = await syncPremiumWithServer(currentUser.id);
         setCurrentUser(previous => ({ ...previous, ...synced }));
-        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
+        if (!synced.is_premium) throw new Error("Bu Duyona hesabıyla eşleşen aktif abonelik sunucuda doğrulanamadı. Apple aboneliğin aktifse aynı Apple hesabını kullandığını kontrol et ve destek ile iletişime geç.");
         setAlert({
           visible: true,
           title: "Abonelik Geri Yüklendi",

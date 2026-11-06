@@ -539,3 +539,5 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::get('/admin/system/info', [AdminSystemController::class, 'info']);
     Route::post('/admin/system/test-mail', [AdminSystemController::class, 'testMail']);
 });
+
+require __DIR__.'/premium-revenuecat.php';

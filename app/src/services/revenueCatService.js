@@ -42,7 +42,9 @@ export const hasActiveRevenueCatEntitlement = (customerInfo) =>
   Boolean(
     customerInfo?.entitlements?.active &&
       Object.keys(customerInfo.entitlements.active).length > 0
-  );
+  ) || Boolean(customerInfo?.activeSubscriptions?.some(productId =>
+    [getApplePremiumProductIdForPlan("monthly"), getApplePremiumProductIdForPlan("yearly")].filter(Boolean).includes(productId)
+  ));
 
 const persistRevenueCatPremiumState = async (isActive) => {
   try {
@@ -140,6 +142,11 @@ export const initializeRevenueCat = async (appUserId) => configurePurchases(appU
 export const syncRevenueCatUser = async (appUserId) => {
   if (!isRevenueCatSupported()) return false;
   await configurePurchases(appUserId);
+  // Refresh verified access on launch/foreground even when no SDK update fires.
+  if (appUserId) {
+    const info = await Purchases.getCustomerInfo();
+    if (hasActiveRevenueCatEntitlement(info)) await syncPremiumWithServer(appUserId);
+  }
   return true;
 };
 

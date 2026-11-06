@@ -186,3 +186,16 @@ test('paywall disables missing plans, retry states and unverified-store repurcha
  renderToStaticMarkup(React.createElement(Screen,props));assert.equal(actions.find(x=>x.onPress===props.onSubscribe).disabled,true);
  actions=[];const html=renderToStaticMarkup(React.createElement(Screen,{...props,storeActive:true}));assert.ok(html.includes('Mağaza aboneliğin bulundu'));assert.ok(!html.includes('Aboneliğin aktif'));assert.ok(!actions.some(x=>x.onPress===props.onSubscribe));
 });
+
+test('foreground identity sync retries verified membership even without an SDK update event', async () => {
+ const r=setup();let verified=0;r.api.post=async()=>{verified++;return {data:{is_premium:true,premium_until:'2099-01-01'}};};
+ await r.service.syncRevenueCatUser('42');assert.equal(verified,1);assert.equal(JSON.parse(r.storage.get('user')).is_premium,true);
+});
+test('known active Apple subscriptions offer restore even before an entitlement is attached',()=>{
+ const r=setup();assert.equal(r.service.hasActiveRevenueCatEntitlement({activeSubscriptions:['premium.monthly'],entitlements:{active:{}}}),true);
+ assert.equal(r.service.hasActiveRevenueCatEntitlement({activeSubscriptions:['unrelated.product'],entitlements:{active:{}}}),false);
+});
+test('foreground without an Apple purchase does not revoke another platform membership',async()=>{
+ const r=setup();r.setInfo({entitlements:{active:{}},activeSubscriptions:[]});let verified=0;r.api.post=async()=>{verified++;return{data:{is_premium:false}};};
+ r.storage.set('user',JSON.stringify({id:42,is_premium:true}));await r.service.syncRevenueCatUser('42');assert.equal(verified,0);assert.equal(JSON.parse(r.storage.get('user')).is_premium,true);
+});

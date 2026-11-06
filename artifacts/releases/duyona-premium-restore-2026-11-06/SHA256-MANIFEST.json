@@ -1,0 +1,8 @@
+{
+  "README.txt": "b520ba4ed00f6f8e3d69e423599dc509abc2f44e6abd972f63dc0449ffae6ddd",
+  "apply.sh": "948fc8cb4060a09250f988d60ea5ec1b9422fb30fb78b222b054db5df03d8e13",
+  "backend/app/Http/Controllers/Api/RevenueCatController.php": "7e46b86699f98087cfd715acd1c50c3b9520b36c9b18d95122bea90ee19ff95b",
+  "backend/config/revenuecat.php": "5a1e8b1c3eb25954f1786114df0ab88751f025a2cf10d079edac6343e9d3868d",
+  "backend/routes/premium-revenuecat.php": "0715118d15e16af11d30855de674a07d31914776a7d6a1833eb3645005b6e8ee",
+  "install.php": "aa8790317aea9f23ac28420b1ad436a4b09c07af6f7f29fcb0cac98a87d6be22"
+}

@@ -20,19 +20,9 @@ use Throwable;
  */
 class RevenueCatController extends Controller
 {
-    private const ACTIVATING_EVENTS = [
-        'INITIAL_PURCHASE',
-        'RENEWAL',
-        'PRODUCT_CHANGE',
-        'UNCANCELLATION',
-        'NON_RENEWING_PURCHASE',
-        'SUBSCRIPTION_EXTENDED',
-        'TEMPORARY_ENTITLEMENT_GRANT',
-    ];
-
     public function webhook(Request $request)
     {
-        $secret = (string) config('services.revenuecat.webhook_secret');
+        $secret = (string) (config('revenuecat.webhook_secret') ?: config('services.revenuecat.webhook_secret'));
         if ($secret === '') {
             // Gizli anahtar tanimli degilse kimlik dogrulamasiz istek kabul edilmez.
             return response()->json(['message' => 'Webhook yapilandirilmamis.'], 503);
@@ -57,28 +47,20 @@ class RevenueCatController extends Controller
             return response()->json(['status' => 'ignored']);
         }
 
-        $expiresAt = $this->expiresAtFromMs($event['expiration_at_ms'] ?? null);
-
-        if (in_array($type, self::ACTIVATING_EVENTS, true)) {
-            $this->apply($user, true, $expiresAt, "webhook:{$type}");
-        } elseif ($type === 'EXPIRATION') {
-            // Sure doldu: yeni bir donem alinmadiysa premium kapanir.
-            if (!$expiresAt || $expiresAt->isPast()) {
-                $this->apply($user, false, null, 'webhook:EXPIRATION');
-            }
-        } else {
-            // CANCELLATION / BILLING_ISSUE vb.: donem sonuna kadar erisim surer, degisiklik yok.
-            Log::info('RevenueCat webhook islenmedi (erisim donem sonuna kadar surer)', ['type' => $type, 'user_id' => $user->id]);
-        }
-
-        return response()->json(['status' => 'ok']);
+        // Re-read current provider state: delayed/replayed events must not grant
+        // unrelated products or overwrite a newer renewal with an old expiration.
+        return $this->syncUser($user);
     }
 
     /** Giris yapmis kullanicinin abonelik durumunu RevenueCat'ten dogrulayip esitler. */
     public function sync(Request $request)
     {
-        $user = $request->user();
-        $key = (string) config('services.revenuecat.secret_key');
+        return $this->syncUser($request->user());
+    }
+
+    private function syncUser(User $user)
+    {
+        $key = (string) (config('revenuecat.secret_key') ?: config('services.revenuecat.secret_key'));
 
         if ($key === '') {
             return response()->json([
@@ -98,11 +80,15 @@ class RevenueCatController extends Controller
                 return response()->json(['message' => 'RevenueCat yanit vermedi.'], 502);
             }
 
+            if (!is_array(data_get($response->json(), 'subscriber'))) {
+                return response()->json(['message' => 'Abonelik doğrulama yanıtı geçersiz.'], 502);
+            }
             $entitlements = (array) data_get($response->json(), 'subscriber.entitlements', []);
             $active = false;
             $latest = null;
 
             foreach ($entitlements as $entitlement) {
+                if (!is_array($entitlement) || !array_key_exists('expires_date', $entitlement)) continue;
                 $expires = $entitlement['expires_date'] ?? null;
                 if ($expires === null) {
                     // omur boyu hak
@@ -116,6 +102,22 @@ class RevenueCatController extends Controller
                     if (!$latest || $expiresAt->greaterThan($latest)) {
                         $latest = $expiresAt;
                     }
+                }
+            }
+
+            // Products may have been purchased before an entitlement was attached.
+            // Only accept configured Premium SKUs from the authenticated user's
+            // server-to-server RevenueCat record. Never accept client receipt flags.
+            $products = (array) config('revenuecat.premium_product_ids', []);
+            foreach ((array) data_get($response->json(), 'subscriber.subscriptions', []) as $productId => $subscription) {
+                if (!in_array($productId, $products, true) || !is_array($subscription)
+                    || !empty($subscription['refunded_at']) || empty($subscription['expires_date'])) {
+                    continue;
+                }
+                $expiresAt = CarbonImmutable::parse($subscription['expires_date']);
+                if ($expiresAt->isFuture()) {
+                    if (!$active || ($latest && $expiresAt->greaterThan($latest))) $latest = $expiresAt;
+                    $active = true;
                 }
             }
 
@@ -148,15 +150,6 @@ class RevenueCatController extends Controller
         }
 
         return null;
-    }
-
-    private function expiresAtFromMs($ms): ?CarbonImmutable
-    {
-        if (!is_numeric($ms) || (int) $ms <= 0) {
-            return null;
-        }
-
-        return CarbonImmutable::createFromTimestampMs((int) $ms);
     }
 
     private function apply(User $user, bool $active, ?CarbonImmutable $expiresAt, string $source): void

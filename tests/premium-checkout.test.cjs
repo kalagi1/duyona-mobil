@@ -57,3 +57,13 @@ test('a negative server restore response removes stale active membership from th
  const r=checkout({active:true,sdkActive:true,verificationReturnsFalse:true});await r.settle();assert.equal(r.paywall().active,true);
  await r.paywall().onRestore();await r.settle();assert.equal(r.paywall().active,false);assert.equal(r.paywall().busy,false);
 });
+
+test('Apple restore verifies the server even when the entitlement mapping is empty',async()=>{
+ const r=checkout({sdkActive:false});await r.settle();await r.paywall().onRestore();await r.settle();
+ assert.ok(r.calls.some(x=>x[0]==='ios-restore'));assert.ok(r.calls.some(x=>x[0]==='ios-verify'));assert.equal(r.paywall().active,true);
+ assert.ok(!r.calls.some(x=>x[0]==='ios-purchase'));
+});
+test('an empty Apple entitlement never grants Premium if server verification fails',async()=>{
+ const r=checkout({sdkActive:false,verificationFails:true});await r.settle();await r.paywall().onRestore();await r.settle();
+ assert.ok(r.calls.some(x=>x[0]==='ios-verify'));assert.equal(r.paywall().active,false);assert.equal(r.paywall().busy,false);
+});
