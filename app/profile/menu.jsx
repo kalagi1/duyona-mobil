@@ -11,14 +11,12 @@ import AvatarWithFallback from "../components/AvatarWithFallback";
 import { resolveMediaUrl } from "../src/lib/mediaUrl";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "../src/lib/safeNavigation";
-import { Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Alert } from "../src/lib/feedback/store";
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Modal from "../components/AppModal";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import PremiumSubscriptionScreen from "../components/PremiumSubscriptionScreen";
 import { isPremiumActive as hasPremiumProfile } from "../components/PremiumBadge";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
@@ -168,8 +166,6 @@ export default function SettingsScreen() {
   const [search, setSearch] = useState("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
-  const [showPremiumModal, setShowPremiumModal] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState("yearly");
   const { data: profile, refetch: refetchProfile } = useProfileQuery();
   const [iosStorePremium, setIosStorePremium] = useState(false);
 
@@ -196,7 +192,7 @@ export default function SettingsScreen() {
     }, [refetchProfile]),
   );
   const role = profile?.role || "user";
-  const isPremiumActive = hasPremiumProfile(profile) || (Platform.OS === "ios" && iosStorePremium);
+  const isPremiumActive = hasPremiumProfile(profile);
 
   const premiumUntilLabel = (() => {
     if (!profile?.premium_until) return "";
@@ -208,19 +204,6 @@ export default function SettingsScreen() {
       return "";
     }
   })();
-
-  const openSubscriptionManagement = async () => {
-    const url =
-      Platform.OS === "android"
-        ? "https://play.google.com/store/account/subscriptions"
-        : "https://apps.apple.com/account/subscriptions";
-
-    try {
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert("Açılamadı", "Abonelik yönetim ekranı şu anda açılamadı.");
-    }
-  };
 
   const settingsSections = SETTINGS_SECTIONS.map((section) => ({
     ...section,
@@ -378,14 +361,14 @@ export default function SettingsScreen() {
           activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel={isPremiumActive ? "Aktif Premium aboneliğini görüntüle" : "Duyona Premium avantajlarını keşfet"}
-          onPress={() => setShowPremiumModal(true)}
+          onPress={() => router.push({ pathname: "/appointment/payment", params: { type: "premium", ...(iosStorePremium && !isPremiumActive ? { restore: "1" } : {}) } })}
         >
 
           <View style={styles.premiumIconBox}><Ionicons name="diamond-outline" size={18} color={PRIMARY} /></View>
           <View style={styles.premiumCopy}>
             <Text style={styles.premiumRowLabel}>Duyona Premium{isPremiumActive ? " · Aktif" : ""}</Text>
             <Text style={styles.premiumCardSub}>
-              {isPremiumActive ? premiumUntilLabel ? `${premiumUntilLabel} tarihine kadar` : "Aboneliğini yönet" : "Avantajları keşfet"}
+              {isPremiumActive ? premiumUntilLabel ? `${premiumUntilLabel} tarihine kadar` : "Aboneliğini yönet" : iosStorePremium ? "Mağazadaki üyeliğini doğrula" : "Avantajları keşfet"}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={SETTINGS.textSoft} />
@@ -493,26 +476,7 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      <Modal visible={showPremiumModal} animationType="slide" onRequestClose={() => setShowPremiumModal(false)}>
-        <PremiumSubscriptionScreen
-          preview
-          active={isPremiumActive}
-          premiumUntil={profile?.premium_until}
-          selectedPlan={selectedPlan}
-          onSelectPlan={setSelectedPlan}
-          onClose={() => setShowPremiumModal(false)}
-          onManage={openSubscriptionManagement}
-          onOpenPrivacy={() => { setShowPremiumModal(false); router.push("/profile/privacy-policy"); }}
-          onSubscribe={() => {
-            setShowPremiumModal(false);
-            router.push({ pathname: "/appointment/payment", params: { type: "premium", plan: selectedPlan } });
-          }}
-          onRestore={() => {
-            setShowPremiumModal(false);
-            router.push({ pathname: "/appointment/payment", params: { type: "premium", plan: selectedPlan, restore: "1" } });
-          }}
-        />
-      </Modal>
+
     </SafeAreaView>
   );
 }

@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ErrorCode, useIAP, getActiveSubscriptions as fetchActiveStoreSubscriptions } from "expo-iap";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Image,
   Linking,
   Platform,
@@ -25,6 +26,7 @@ import { refreshPremiumProfile } from "../src/services/premiumProfileService";
 import AppButton from "../components/AppButton";
 import AppHeader from "../components/AppHeader";
 import AppAlert from "../components/AppAlert";
+import { Alert as FeedbackAlert } from "../src/lib/feedback/store";
 import { API_CONFIG } from "../src/config/api";
 import { parseDisplayPrice, trackPurchase } from "../src/lib/adTracking";
 import apiClient from "../src/lib/apiClient";
@@ -40,6 +42,7 @@ import {
   findPremiumSubscriptionProduct,
   findRestorablePremiumSubscription,
   getDefaultSubscriptionOffer,
+  getPremiumSubscriptionDisplay,
   getGooglePlayPackageName,
   getPremiumProductIds,
   startPremiumPayment,
@@ -96,7 +99,7 @@ export default function AppointmentPaymentScreen() {
   const [saving, setSaving] = useState(false);
   const [currentRole, setCurrentRole] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
-  const [liveAppointmentAmount, setLiveAppointmentAmount] = useState(
+  const [liveAppointmentAmount] = useState(
     Number(params?.price || 0) || 850,
   );
   const [alert, setAlert] = useState({
@@ -107,6 +110,11 @@ export default function AppointmentPaymentScreen() {
   });
   const [iosOfferings, setIosOfferings] = useState(null);
   const [iosCustomerInfo, setIosCustomerInfo] = useState(null);
+  const premiumOperation = useRef(false), premiumConfirming = useRef(false), catalogLock = useRef(false), mounted = useRef(true);
+  const [catalogLoading, setCatalogLoading] = useState(paymentType === "premium");
+  const [catalogError, setCatalogError] = useState("");
+  const [profileReady, setProfileReady] = useState(false);
+  const [unverifiedPurchase, setUnverifiedPurchase] = useState(false), [purchasePending, setPurchasePending] = useState(false);
   const pendingPremiumPurchaseRef = useRef(null);
   const pendingDonationPurchaseRef = useRef(null);
 
@@ -204,7 +212,14 @@ export default function AppointmentPaymentScreen() {
         return;
       }
 
-      if (!isAndroidPremiumFlow || !pendingPremiumPurchaseRef.current) return;
+      if (!isAndroidPremiumFlow || !pendingPremiumPurchaseRef.current || premiumConfirming.current) return;
+      if (purchase?.productId !== pendingPremiumPurchaseRef.current.productId) return;
+      if (purchase.purchaseState === "pending") {
+        setPurchasePending(true); pendingPremiumPurchaseRef.current = null; premiumOperation.current = false; setSaving(false);
+        return;
+      }
+      setPurchasePending(false); setUnverifiedPurchase(true);
+      premiumConfirming.current = true;
 
       setSaving(true);
 
@@ -219,7 +234,10 @@ export default function AppointmentPaymentScreen() {
         });
 
         await finishTransaction({ purchase, isConsumable: false });
-        setCurrentUser(await refreshPremiumProfile());
+        const refreshed = await refreshPremiumProfile(undefined, pendingPurchase.userId);
+        setCurrentUser(refreshed);
+        if (!isPremiumActive(refreshed)) throw new Error("Abonelik hesabına henüz işlenemedi. Satın alımları geri yükleyerek tekrar dene.");
+        setUnverifiedPurchase(false);
         trackPurchase({
           value: parseDisplayPrice(pendingPurchase?.displayPrice),
           currency: pendingPurchase?.currency,
@@ -249,10 +267,12 @@ export default function AppointmentPaymentScreen() {
           redirectTo: null,
         });
       } finally {
-        setSaving(false);
+        premiumOperation.current = false; premiumConfirming.current = false; setSaving(false);
       }
     },
     onPurchaseError: (error) => {
+      if (isPremium && !pendingPremiumPurchaseRef.current && !premiumOperation.current) return;
+      premiumOperation.current = false; premiumConfirming.current = false;
       pendingPremiumPurchaseRef.current = null;
       pendingDonationPurchaseRef.current = null;
       setSaving(false);
@@ -352,7 +372,8 @@ export default function AppointmentPaymentScreen() {
   );
   const hasRevenueCatPremium = hasActiveRevenueCatEntitlement(iosCustomerInfo);
   const hasActiveIosPremium = isPremiumActive(currentUser) || hasRevenueCatPremium;
-  const hasActivePremiumAccess = isPremiumActive(currentUser) || (isIosPremiumFlow ? hasRevenueCatPremium : hasActiveStorePremium);
+  const hasActivePremiumAccess = profileReady && isPremiumActive(currentUser);
+  const storeActive = unverifiedPurchase || purchasePending || (isIosPremiumFlow ? hasRevenueCatPremium : hasActiveStorePremium);
   const storeProviderLabel =
     Platform.OS === "android" ? "Google Play" : "App Store";
   const integrationTitle = isRoomDonationStoreFlow
@@ -377,6 +398,7 @@ export default function AppointmentPaymentScreen() {
     : "";
 
   useEffect(() => {
+    if (isPremium) return;
     (async () => {
       try {
         const raw = await AsyncStorage.getItem("user");
@@ -401,87 +423,56 @@ export default function AppointmentPaymentScreen() {
         setCurrentRole("user");
       }
     })();
-  }, []);
+  }, [isPremium]);
 
   useEffect(() => {
-    if (!(isAndroidPremiumFlow || isRoomDonationStoreFlow) || !storeConnected)
-      return;
+    if (!isRoomDonationStoreFlow || !storeConnected) return;
+    void fetchStoreProducts({ skus: donationProductIds, type: "in-app" }).catch(() => {});
+  }, [isRoomDonationStoreFlow, storeConnected, fetchStoreProducts, donationProductIds]);
 
-    (async () => {
-      try {
-        if (isRoomDonationStoreFlow) {
-          await fetchStoreProducts({
-            skus: donationProductIds,
-            type: "in-app",
-          });
-          return;
-        }
-
-        await fetchStoreProducts({
-          skus: premiumProductIds,
-          type: "subs",
-        });
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const loadPremiumDetails = useCallback(async () => {
+    if (!isPremium || catalogLock.current) return;
+    catalogLock.current = true;
+    try {
+      const stored = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      const token = await AsyncStorage.getItem("access_token") || await AsyncStorage.getItem("token");
+      if (!stored?.id || !token) throw new Error("Aboneliğini yönetmek için giriş yap.");
+      if (mounted.current) { setCatalogLoading(true); setCatalogError(""); }
+      const profile = await refreshPremiumProfile(undefined, stored.id);
+      if (!mounted.current) return;
+      setCurrentUser(profile); setCurrentRole(profile.role || "user"); setProfileReady(true);
+      if (isIosPremiumFlow) {
+        const [offerings, info] = await Promise.all([getRevenueCatOfferings(), getRevenueCatCustomerInfo({ refresh: true })]);
+        if (!offerings) throw new Error("App Store abonelik bilgileri şu anda alınamıyor.");
+        if (mounted.current) { setIosOfferings(offerings); setIosCustomerInfo(info); }
+      } else if (isAndroidPremiumFlow) {
+        const connected = storeConnected || await reconnect();
+        if (!connected) throw new Error("Google Play bağlantısı kurulamadı. Tekrar dene.");
+        await fetchStoreProducts({ skus: premiumProductIds, type: "subs" });
         await getActiveSubscriptions(premiumProductIds);
-      } catch (error) {
-        console.log(
-          "Premium IAP catalog load failed:",
-          error?.message || error,
-        );
-      }
-    })();
-  }, [
-    donationProductIds,
-    fetchStoreProducts,
-    getActiveSubscriptions,
-    isAndroidPremiumFlow,
-    isRoomDonationStoreFlow,
-    premiumProductIds,
-    storeConnected,
-  ]);
-
+      } else throw new Error("Abonelik işlemleri iPhone veya Android uygulamasında kullanılabilir.");
+    } catch (error) {
+      if (mounted.current) setCatalogError(error?.response?.data?.message || error?.message || "Abonelik bilgileri yüklenemedi. Tekrar dene.");
+    } finally {
+      catalogLock.current = false;
+      if (mounted.current) { setCatalogLoading(false); setCurrentRole(previous => previous || "user"); }
+    }
+  }, [isPremium, isIosPremiumFlow, isAndroidPremiumFlow, storeConnected, reconnect, fetchStoreProducts, premiumProductIds, getActiveSubscriptions]);
   useEffect(() => {
-    if (!isIosPremiumFlow) return;
-
-    let mounted = true;
-
-    (async () => {
-      try {
-        const [offerings, customerInfo] = await Promise.all([
-          getRevenueCatOfferings(),
-          getRevenueCatCustomerInfo({ refresh: true }),
-        ]);
-
-        if (!mounted) return;
-        setIosOfferings(offerings || null);
-        setIosCustomerInfo(customerInfo || null);
-      } catch (error) {
-        if (!mounted) return;
-        setAlert({
-          visible: true,
-          title: "App Store Bağlantısı Kurulamadı",
-          message:
-            error?.message ||
-            "RevenueCat/App Store abonelik bilgileri alınamadı.",
-          redirectTo: null,
-        });
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
-  }, [isIosPremiumFlow]);
-
+    void (async () => { await loadPremiumDetails(); })();
+  }, [loadPremiumDetails]);
   useEffect(() => {
-    if (!isPsychologist || isPremium || isRoomDonation) return;
-    setAlert({
-      visible: true,
-      title: "Erişim Yok",
-      message: "Psikolog hesabıyla randevu alamazsınız.",
-    });
-  }, [isPremium, isPsychologist, isRoomDonation]);
+    if (!isPremium || !saving) return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => back.remove();
+  }, [isPremium, saving]);
 
   const handlePrimaryAction = async () => {
+    if (isPremium && (premiumOperation.current || saving)) return;
+    if (isPremium && storeActive && !hasActivePremiumAccess) return handleRestorePurchases();
+    if (isPremium && (!profileReady || !currentUser?.id)) { setCatalogError("Önce abonelik bilgilerini tekrar yükle."); return; }
+    if (isPremium && hasReleaseConfigRisk) { setCatalogError("Abonelik hizmetine şu anda ulaşılamıyor."); return; }
     if (isPsychologist && !isPremium && !isRoomDonation) {
       setAlert({
         visible: true,
@@ -573,7 +564,7 @@ export default function AppointmentPaymentScreen() {
     }
 
     if (isIosPremiumFlow) {
-      if (hasActiveIosPremium) {
+      if (hasActivePremiumAccess) {
         setAlert({
           visible: true,
           title: "Abonelik Aktif",
@@ -584,16 +575,16 @@ export default function AppointmentPaymentScreen() {
         return;
       }
 
-      setSaving(true);
+      premiumOperation.current = true; setSaving(true);
       try {
-        const result = await purchaseRevenueCatPackageForPlan(premiumPlan);
-        setIosCustomerInfo(result?.customerInfo || null);
+        const result = await purchaseRevenueCatPackageForPlan(premiumPlan, currentUser.id);
+        if (mounted.current) setIosCustomerInfo(result?.customerInfo || null);
         if (!hasActiveRevenueCatEntitlement(result?.customerInfo)) {
           throw new Error("Satın alma sonucu henüz aktif abonelik göstermiyor. Lütfen geri yüklemeyi dene.");
         }
-        const synced = await syncPremiumWithServer();
-        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
+        const synced = await syncPremiumWithServer(currentUser.id);
         setCurrentUser(previous => ({ ...previous, ...synced }));
+        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
         setAlert({
           visible: true,
           title: "Abonelik Aktif",
@@ -612,7 +603,7 @@ export default function AppointmentPaymentScreen() {
           redirectTo: null,
         });
       } finally {
-        setSaving(false);
+        premiumOperation.current = false; setSaving(false);
       }
       return;
     }
@@ -643,7 +634,7 @@ export default function AppointmentPaymentScreen() {
       return;
     }
 
-    setSaving(true);
+    premiumOperation.current = true; setSaving(true);
 
     try {
       let connected = storeConnected;
@@ -676,7 +667,7 @@ export default function AppointmentPaymentScreen() {
           storeSubscriptions,
           premiumPlan,
           productId,
-        ) || selectedSubscription;
+        );
       const offer = getDefaultSubscriptionOffer(subscription);
 
       if (!subscription || !productId) {
@@ -701,6 +692,7 @@ export default function AppointmentPaymentScreen() {
 
       pendingPremiumPurchaseRef.current = {
         paymentId: startPayload.payment_id,
+        userId: currentUser.id,
         plan: premiumPlan,
         productId,
         packageName,
@@ -730,7 +722,7 @@ export default function AppointmentPaymentScreen() {
       });
     } catch (error) {
       pendingPremiumPurchaseRef.current = null;
-      setSaving(false);
+      premiumOperation.current = false; setSaving(false);
       setAlert({
         visible: true,
         title: "Google Play Bağlantısı Kurulamadı",
@@ -744,15 +736,15 @@ export default function AppointmentPaymentScreen() {
   };
 
   const handleRestorePurchases = async () => {
-    if (!(isAndroidPremiumFlow || isIosPremiumFlow) || saving) {
+    if (!(isAndroidPremiumFlow || isIosPremiumFlow) || saving || premiumOperation.current || !profileReady) {
       return;
     }
 
-    setSaving(true);
+    premiumOperation.current = true; setSaving(true);
 
     try {
       if (isIosPremiumFlow) {
-        const restoredCustomerInfo = await restoreRevenueCatPurchases();
+        const restoredCustomerInfo = await restoreRevenueCatPurchases(currentUser.id);
         setIosCustomerInfo(restoredCustomerInfo || null);
         if (!hasActiveRevenueCatEntitlement(restoredCustomerInfo)) {
           throw new Error(
@@ -760,9 +752,9 @@ export default function AppointmentPaymentScreen() {
           );
         }
 
-        const synced = await syncPremiumWithServer();
-        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
+        const synced = await syncPremiumWithServer(currentUser.id);
         setCurrentUser(previous => ({ ...previous, ...synced }));
+        if (!synced.is_premium) throw new Error("Mağaza aboneliğin aktif, ancak hesabınla eşitleme tamamlanamadı. Lütfen yeniden geri yüklemeyi dene.");
         setAlert({
           visible: true,
           title: "Abonelik Geri Yüklendi",
@@ -818,7 +810,10 @@ export default function AppointmentPaymentScreen() {
         productId: restoredPurchase.productId,
       });
 
-      setCurrentUser(await refreshPremiumProfile());
+      const restoredProfile = await refreshPremiumProfile(undefined, currentUser.id);
+      setCurrentUser(restoredProfile);
+      if (!isPremiumActive(restoredProfile)) throw new Error("Abonelik hesabına henüz işlenemedi. Tekrar dene.");
+      setUnverifiedPurchase(false); setPurchasePending(false);
       setAlert({
         visible: true,
         title: "Abonelik Geri Yüklendi",
@@ -838,36 +833,66 @@ export default function AppointmentPaymentScreen() {
         redirectTo: null,
       });
     } finally {
-      setSaving(false);
+      premiumOperation.current = false; setSaving(false);
     }
   };
 
   useEffect(() => {
-    if (!shouldAutoRestore || !isPremium || saving || currentRole === null || autoRestoreStartedRef.current) return;
+    if (!shouldAutoRestore || !isPremium || saving || !profileReady || catalogLoading || autoRestoreStartedRef.current) return;
     autoRestoreStartedRef.current = true;
 
     handleRestorePurchases();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldAutoRestore, isPremium, currentRole]);
+  }, [shouldAutoRestore, isPremium, profileReady, catalogLoading]);
+
+  const openStoreManagement = async url => {
+    try { await Linking.openURL(url); }
+    catch { setAlert({ visible: true, title: "Açılamadı", message: "Abonelik yönetimi şu anda açılamadı.", redirectTo: null }); }
+  };
+  const managePremium = () => {
+    const apple = "https://apps.apple.com/account/subscriptions";
+    const google = "https://play.google.com/store/account/subscriptions";
+    const management = iosCustomerInfo?.managementURL;
+    if (typeof management === "string" && /^https:\/\/(apps\.apple\.com|play\.google\.com)\//.test(management)) return openStoreManagement(management);
+    if (storeActive) return openStoreManagement(Platform.OS === "android" ? google : apple);
+    FeedbackAlert.alert("Aboneliğini yönet", "Aboneliği satın aldığın mağazayı seç.", [
+      { text: "App Store", onPress: () => void openStoreManagement(apple) },
+      { text: "Google Play", onPress: () => void openStoreManagement(google) },
+      { text: "Vazgeç", style: "cancel" },
+    ]);
+  };
 
   if (isPremium) {
     const priceFor = (plan) => {
       if (isIosPremiumFlow) return findRevenueCatPackageForPlan(iosOfferings, plan)?.product?.priceString;
       const product = findPremiumSubscriptionProduct(storeSubscriptions, plan);
-      return getDefaultSubscriptionOffer(product)?.displayPrice || product?.displayPrice;
+      return getPremiumSubscriptionDisplay(product).price;
     };
+    const catalogMessage = catalogError || (hasReleaseConfigRisk ? "Abonelik hizmetine şu anda ulaşılamıyor." : "") || (!catalogLoading && !hasActivePremiumAccess && !storeActive && !priceFor("monthly") && !priceFor("yearly") ? "Abonelik planları şu anda mağazada bulunamadı. Tekrar yüklemeyi dene." : "");
     return <>
+      <Stack.Screen options={{ gestureEnabled: !saving, fullScreenGestureEnabled: false }} />
       <PremiumSubscriptionScreen
         selectedPlan={premiumPlan}
-        onSelectPlan={setPremiumPlan}
+        onSelectPlan={plan => { if (!premiumOperation.current) setPremiumPlan(plan); }}
         prices={{ monthly: priceFor("monthly"), yearly: priceFor("yearly") }}
+        offerNotes={isAndroidPremiumFlow ? {
+          monthly: getPremiumSubscriptionDisplay(findPremiumSubscriptionProduct(storeSubscriptions, "monthly")).note,
+          yearly: getPremiumSubscriptionDisplay(findPremiumSubscriptionProduct(storeSubscriptions, "yearly")).note,
+        } : {}}
         active={hasActivePremiumAccess}
         premiumUntil={currentUser?.premium_until}
-        busy={saving || currentRole === null}
+        busy={saving}
+        catalogLoading={catalogLoading}
+        catalogError={catalogMessage}
+        onRetry={() => { setCatalogLoading(true); void loadPremiumDetails(); }}
+        canPurchase={profileReady && !hasReleaseConfigRisk}
+        canRestore={profileReady}
+        storeActive={storeActive}
+        purchasePending={purchasePending}
         onClose={() => router.back()}
         onSubscribe={handlePrimaryAction}
         onRestore={handleRestorePurchases}
-        onManage={() => Linking.openURL(Platform.OS === "android" ? "https://play.google.com/store/account/subscriptions" : "https://apps.apple.com/account/subscriptions").catch(() => setAlert({ visible: true, title: "Açılamadı", message: "Abonelik yönetimi şu anda açılamadı." }))}
+        onManage={managePremium}
       />
       <AppAlert
         visible={alert.visible}
@@ -892,7 +917,8 @@ export default function AppointmentPaymentScreen() {
               });
               return;
             }
-            router.replace(redirectTo);
+            if (redirectTo === "/profile/menu") router.dismissTo(redirectTo);
+            else router.replace(redirectTo);
             return;
           }
           if (shouldRedirect) {

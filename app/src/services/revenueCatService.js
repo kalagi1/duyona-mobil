@@ -201,9 +201,7 @@ export const findRevenueCatPackageForPlan = (offerings, plan = "yearly") => {
       return productId === expectedProductId;
     });
 
-    if (matchedPackage) {
-      return matchedPackage;
-    }
+    return matchedPackage || null;
   }
 
   const normalizedPlan = normalizeString(plan).toLowerCase();
@@ -257,12 +255,20 @@ export const isRevenueCatPurchaseCancelled = (error) => {
   );
 };
 
-export const purchaseRevenueCatPackageForPlan = async (plan = "yearly") => {
+const signedInPurchaseUser = async expectedUserId => {
+  const stored = JSON.parse(await AsyncStorage.getItem("user") || "null");
+  const userId = normalizeString(stored?.id);
+  if (!userId || (expectedUserId && userId !== String(expectedUserId))) throw new Error("Abonelik hesabı değişti. Lütfen tekrar giriş yap.");
+  return userId;
+};
+
+export const purchaseRevenueCatPackageForPlan = async (plan = "yearly", expectedUserId) => {
   if (!isRevenueCatSupported()) {
-    throw new Error("RevenueCat yalnızca iPhone tarafında yapılandırıldı.");
+    throw new Error("App Store abonelik hizmetine şu anda bağlanılamıyor.");
   }
 
-  await configurePurchases();
+  const userId = await signedInPurchaseUser(expectedUserId);
+  await configurePurchases(userId);
   const offerings = await getRevenueCatOfferings();
   const pkg = findRevenueCatPackageForPlan(offerings, plan);
 
@@ -270,7 +276,10 @@ export const purchaseRevenueCatPackageForPlan = async (plan = "yearly") => {
     throw new Error("App Store abonelik paketi bulunamadı.");
   }
 
+  await signedInPurchaseUser(userId);
+  if (configuredUserId !== userId) throw new Error("Abonelik hesabı değişti. Tekrar dene.");
   const result = await Purchases.purchasePackage(pkg);
+  await signedInPurchaseUser(userId);
   await syncPremiumStateFromCustomerInfo(result?.customerInfo);
 
   return {
@@ -279,25 +288,31 @@ export const purchaseRevenueCatPackageForPlan = async (plan = "yearly") => {
   };
 };
 
-export const restoreRevenueCatPurchases = async () => {
+export const restoreRevenueCatPurchases = async (expectedUserId) => {
   if (!isRevenueCatSupported()) {
-    throw new Error("RevenueCat yalnızca iPhone tarafında yapılandırıldı.");
+    throw new Error("App Store abonelik hizmetine şu anda bağlanılamıyor.");
   }
 
-  await configurePurchases();
+  const userId = await signedInPurchaseUser(expectedUserId);
+  await configurePurchases(userId);
   const customerInfo = await Purchases.restorePurchases();
+  await signedInPurchaseUser(userId);
   await syncPremiumStateFromCustomerInfo(customerInfo);
   return customerInfo;
 };
 
 // iOS aboneligi sunucuya yansit: sunucu RevenueCat'ten dogrular ve users.is_premium'u gunceller
 // (web panelde Abone gorunmesi ve sunucu tarafli premium ozellikler icin gerekli).
-export const syncPremiumWithServer = async () => {
-  await configurePurchases();
+export const syncPremiumWithServer = async (expectedUserId) => {
+  const stored = JSON.parse(await AsyncStorage.getItem("user") || "null");
+  const userId = normalizeString(stored?.id);
+  if (!userId || (expectedUserId && userId !== String(expectedUserId))) throw new Error("Abonelik hesabı değişti. Lütfen tekrar giriş yap.");
+  await configurePurchases(userId);
   const { data } = await apiClient.post("/premium/revenuecat/sync");
   if (!data || typeof data.is_premium !== "boolean") {
-    throw new Error("Abonelik doğrulama yanıtı alınamadı. Lütfen yeniden geri yüklemeyi dene.");
+    throw new Error("Abonelik doğrulanamadı. Satın alımları geri yükleyerek tekrar dene.");
   }
-  await refreshPremiumProfile(data);
+  if (configuredUserId !== userId) throw new Error("Abonelik hesabı değişti. Lütfen tekrar dene.");
+  await refreshPremiumProfile(data, userId);
   return data;
 };

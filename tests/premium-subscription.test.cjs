@@ -140,3 +140,49 @@ test('store callbacks never grant an unverified badge or overwrite another signe
   await assert.rejects(r.profileModule.refreshPremiumProfile({ is_premium: true }, '42'), /hesabı değişti/);
   assert.equal(JSON.parse(r.storage.get('user')).id, 91);
 });
+
+test('Android product selection never guesses another plan or an unrelated SKU',()=>{
+ const s=load('app/src/services/premiumIapService.js',{'expo-constants':{expoConfig:{extra:{}}},'../lib/apiClient':{}});
+ const [monthly,yearly]=s.getPremiumProductIds();
+ assert.equal(s.findPremiumSubscriptionProduct([{id:yearly}],'monthly'),null);
+ assert.equal(s.findPremiumSubscriptionProduct([{id:'other-'+monthly}],'monthly'),null);
+ assert.equal(s.findPremiumSubscriptionProduct([{id:'donation'}],'yearly'),null);
+ assert.equal(s.findPremiumSubscriptionProduct(null,'monthly'),null);
+ const explicit={id:'server-configured'};assert.equal(s.findPremiumSubscriptionProduct([explicit],'monthly','server-configured'),explicit);
+});
+test('configured Apple product IDs cannot silently fall back to a different monthly package',()=>{
+ const r=setup();assert.equal(r.service.findRevenueCatPackageForPlan({current:{availablePackages:[{packageType:'MONTHLY',product:{identifier:'other.monthly'}}]}},'monthly'),null);
+});
+test('server verification cannot update a different account after an in-flight account switch',async()=>{
+ const r=setup();let release;
+ r.api.post=()=>new Promise(resolve=>{release=resolve;});
+ const sync=r.service.syncPremiumWithServer(42);await new Promise(resolve=>setImmediate(resolve));assert.equal(typeof release,'function');
+ r.storage.set('user',JSON.stringify({id:91,is_premium:false}));release({data:{is_premium:true,premium_until:'2099-01-01'}});
+ await assert.rejects(sync,/hesabı değişti/);assert.equal(JSON.parse(r.storage.get('user')).id,91);assert.equal(JSON.parse(r.storage.get('user')).is_premium,false);
+});
+test('Android recurring store price is shown instead of advertising a zero-price trial as renewal price',()=>{
+ const s=load('app/src/services/premiumIapService.js',{'expo-constants':{expoConfig:{extra:{}}},'../lib/apiClient':{}});
+ const trial={offerTokenAndroid:'trial',displayPrice:'₺0,00',pricingPhasesAndroid:{pricingPhaseList:[{recurrenceMode:2,formattedPrice:'₺0,00'},{recurrenceMode:1,formattedPrice:'₺123,00'}]}};
+ const view=s.getPremiumSubscriptionDisplay({subscriptionOffers:[trial]});assert.equal(view.price,'₺123,00');assert.ok(view.note);
+ const regular={offerTokenAndroid:'base',displayPrice:'₺123,00',pricingPhasesAndroid:{pricingPhaseList:[{recurrenceMode:1,formattedPrice:'₺123,00'}]}};
+ assert.equal(s.getDefaultSubscriptionOffer({subscriptionOffers:[trial,regular]}),regular);
+ assert.equal(s.getPremiumSubscriptionDisplay({subscriptionOffers:[]}).price,undefined);
+});
+
+test('Google verification must explicitly confirm a paid transaction',async()=>{
+ const s=load('app/src/services/premiumIapService.js',{'expo-constants':{expoConfig:{extra:{}}},'../lib/apiClient':{post:async()=>({data:{status:'pending'}})}});
+ await assert.rejects(s.confirmGooglePremiumPurchase({paymentId:1,plan:'monthly',purchase:{purchaseToken:'token'}}),/henüz doğrulanmadı/);
+});
+
+test('paywall disables missing plans, retry states and unverified-store repurchases',()=>{
+ const React=require('react'),RN=require('react-native-web'),{renderToStaticMarkup}=require('react-dom/server');
+ let actions=[];
+ const Screen=load('app/components/PremiumSubscriptionScreen.jsx',{
+  '../src/theme/settings':require('./helpers/feed-render.cjs').createRenderer().load('app/src/theme/settings.js'),
+  'react-native':{...RN,Platform:{OS:'ios'},TouchableOpacity:p=>{actions.push(p);return React.createElement(RN.TouchableOpacity,p);}},
+  '@expo/vector-icons':{Ionicons:()=>null},'expo-router':{router:{push(){}}},'react-native-safe-area-context':{SafeAreaView:RN.View},'./AppHeader':{__esModule:true,default:()=>null},
+ }).default;
+ const props={prices:{yearly:'₺987,00'},selectedPlan:'monthly',onSelectPlan(){},onSubscribe(){},onRestore(){}};
+ renderToStaticMarkup(React.createElement(Screen,props));assert.equal(actions.find(x=>x.onPress===props.onSubscribe).disabled,true);
+ actions=[];const html=renderToStaticMarkup(React.createElement(Screen,{...props,storeActive:true}));assert.ok(html.includes('Mağaza aboneliğin bulundu'));assert.ok(!html.includes('Aboneliğin aktif'));assert.ok(!actions.some(x=>x.onPress===props.onSubscribe));
+});

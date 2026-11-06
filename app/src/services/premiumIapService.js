@@ -24,13 +24,6 @@ const PLAN_PRODUCT_IDS = {
   yearly: YEARLY_PRODUCT_ID,
 };
 
-const normalizeProductKey = (value) =>
-  String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .replace(/[^a-z0-9._-]/g, "");
-
 export const getPremiumProductIds = () => Object.values(PLAN_PRODUCT_IDS);
 
 export const findRestorablePremiumSubscription = (subscriptions = []) => {
@@ -51,45 +44,10 @@ export const findPremiumSubscriptionProduct = (
   plan = "yearly",
   preferredProductId
 ) => {
-  const expectedId = preferredProductId || getPremiumPlanProductId(plan);
-  const expectedKey = normalizeProductKey(expectedId);
-  const knownProductIds = getPremiumProductIds();
-  const knownKeys = knownProductIds.map(normalizeProductKey);
-
-  const matchesExpected = (item) => {
-    const itemId = item?.id || item?.productId;
-    const itemKey = normalizeProductKey(itemId);
-    if (!itemKey) return false;
-    return (
-      itemKey === expectedKey ||
-      itemKey.endsWith(`.${expectedKey}`) ||
-      expectedKey.endsWith(`.${itemKey}`) ||
-      itemKey.includes(expectedKey) ||
-      expectedKey.includes(itemKey)
-    );
-  };
-
-  const matchesKnown = (item) => {
-    const itemId = item?.id || item?.productId;
-    const itemKey = normalizeProductKey(itemId);
-    if (!itemKey) return false;
-    return knownKeys.some(
-      (knownKey) =>
-        itemKey === knownKey ||
-        itemKey.endsWith(`.${knownKey}`) ||
-        knownKey.endsWith(`.${itemKey}`) ||
-        itemKey.includes(knownKey) ||
-        knownKey.includes(itemKey)
-    );
-  };
-
-  return (
-    subscriptions.find((item) => item?.id === expectedId || item?.productId === expectedId) ||
-    subscriptions.find(matchesExpected) ||
-    subscriptions.find((item) => item?.id === getPremiumPlanProductId(plan)) ||
-    subscriptions.find(matchesKnown) ||
-    (subscriptions.length === 1 ? subscriptions[0] : null)
-  );
+  const expectedId = String(preferredProductId || getPremiumPlanProductId(plan)).trim();
+  return (Array.isArray(subscriptions) ? subscriptions : []).find(item =>
+    item?.id === expectedId || item?.productId === expectedId
+  ) || null;
 };
 
 export const getDefaultSubscriptionOffer = (subscription) => {
@@ -98,9 +56,21 @@ export const getDefaultSubscriptionOffer = (subscription) => {
     : [];
 
   return (
+    offers.find(offer => offer?.offerTokenAndroid && offer.pricingPhasesAndroid?.pricingPhaseList?.length === 1 && offer.pricingPhasesAndroid.pricingPhaseList[0].recurrenceMode === 1) ||
     offers.find((offer) => Boolean(offer?.offerTokenAndroid)) ||
     null
   );
+};
+
+export const getPremiumSubscriptionDisplay = subscription => {
+  const offer = getDefaultSubscriptionOffer(subscription);
+  if (!offer?.offerTokenAndroid) return { price: undefined, note: undefined };
+  const phases = offer.pricingPhasesAndroid?.pricingPhaseList || [];
+  const recurring = phases.find(phase => phase.recurrenceMode === 1);
+  return {
+    price: recurring?.formattedPrice || offer.displayPrice || subscription?.displayPrice,
+    note: phases.length > 1 ? "Başlangıç teklifinin koşulları mağaza onayında gösterilir." : undefined,
+  };
 };
 
 export const startPremiumPayment = async (plan) => {
@@ -120,11 +90,12 @@ export const confirmGooglePremiumPurchase = async ({
     plan,
     package_name: packageName || getGooglePlayPackageName(),
     product_id: productId || purchase?.productId,
-    purchase_token: purchase?.purchaseToken,
+    purchase_token: purchase?.purchaseToken || purchase?.purchaseTokenAndroid,
     order_id: purchase?.transactionId,
     purchase_state: purchase?.purchaseState,
     purchase_payload: purchase,
   });
 
-  return response?.data || null;
+  if (response?.data?.status !== "paid") throw new Error("Abonelik henüz doğrulanmadı. Satın alımları geri yükleyerek tekrar dene.");
+  return response.data;
 };

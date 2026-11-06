@@ -1,114 +1,104 @@
-import { SETTINGS } from "../src/theme/settings";
+import { SETTINGS as S } from "../src/theme/settings";
 import AppHeader from "./AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const PRIMARY = "#A34A38";
-const INK = "#3A1F1A";
 const FEATURES = [
   { icon: "eye-off-outline", title: "Kendini özgürce ifade et", text: "Rumuzunla anonim paylaşımlar yap." },
-  { icon: "diamond-outline", title: "Profiline özel bir dokunuş", text: "Yeni premium rozetinle toplulukta fark edil." },
-  { icon: "people-outline", title: "Sohbete kendi tarzınla katıl", text: "Grup odalarında rumuzunu kullan." },
+  { icon: "diamond-outline", title: "Profiline özel bir dokunuş", text: "Premium rozetiyle toplulukta yerini al." },
+  ...(Platform.OS === "android" ? [{ icon: "people-outline", title: "Sohbete kendi tarzınla katıl", text: "Grup odalarında rumuzunu kullan." }] : []),
 ];
+const PLANS = [{ key: "monthly", title: "Aylık", period: "ay" }, { key: "yearly", title: "Yıllık", period: "yıl" }];
 
-export default function PremiumSubscriptionScreen({ selectedPlan = "yearly", onSelectPlan, prices = {}, active = false, premiumUntil, busy = false, onClose, onSubscribe, onRestore, onManage, onOpenPrivacy = () => router.push("/profile/privacy-policy"), preview = false }) {
-  const provider = Platform.OS === "android" ? "Google Play" : "App Store";
-  const expiration = premiumUntil ? new Date(premiumUntil) : null;
-  const dateLabel = expiration && Number.isFinite(expiration.getTime())
-    ? expiration.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) : null;
-  return (
-    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <AppHeader title="Duyona Premium" showBack onBackPress={onClose} backDisabled={busy} rightContent={<><View style={styles.back} /></>} />
-      <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.emblem}><Ionicons name="diamond" size={32} color="#A34A38" /></View>
-          <View style={styles.badge}><Ionicons name="diamond" size={12} color={PRIMARY} /><Text style={styles.badgeText}>PREMIUM</Text></View>
-          <Text style={styles.title}>{active ? "İyi ki buradasın." : "Kendine özel bir alan."}</Text>
-          <Text style={styles.subtitle}>{active ? "Premium ayrıcalıkların kullanıma hazır." : "Duyona deneyimine sana özel ayrıcalıklar kat."}</Text>
-          {active && <View style={styles.activePill}><Ionicons name="checkmark-circle" size={17} color="#427051" /><Text style={styles.activeText}>Aboneliğin aktif</Text></View>}
-        </View>
+export default function PremiumSubscriptionScreen({
+  selectedPlan = "yearly", onSelectPlan, prices = {}, offerNotes = {}, active = false, storeActive = false, purchasePending = false,
+  premiumUntil, busy = false, busyLabel = "İşlemin tamamlanıyor…", catalogLoading = false, catalogError = "",
+  canPurchase = true, canRestore = true, onRetry, onClose, onSubscribe, onRestore, onManage,
+  onOpenPrivacy = () => router.push("/profile/privacy-policy"),
+}) {
+  const supported = Platform.OS === "ios" || Platform.OS === "android";
+  const provider = Platform.OS === "android" ? "Google Play" : Platform.OS === "ios" ? "App Store" : "Mağaza";
+  const expiry = premiumUntil ? new Date(String(premiumUntil).replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T")) : null;
+  const date = expiry && Number.isFinite(expiry.getTime()) ? expiry.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) : null;
+  const pending = storeActive && !active;
+  const hasPrice = plan => typeof prices[plan] === "string" && Boolean(prices[plan].trim());
+  const action = active ? onManage : pending ? onRestore : onSubscribe;
+  const disabled = busy || !action || (pending ? !canRestore : !active && (!supported || !canPurchase || catalogLoading || !hasPrice(selectedPlan)));
+  const actionLabel = active ? "Aboneliğimi yönet" : pending ? purchasePending ? "Durumu kontrol et" : "Aboneliğimi doğrula" : `${provider} ile devam et`;
+  const openTerms = () => Platform.OS === "ios"
+    ? Linking.openURL("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/").catch(() => router.push("/profile/terms"))
+    : router.push("/profile/terms");
 
-        <View style={styles.features}>
-          {FEATURES.map((feature, index) => <View key={feature.title} style={[styles.feature, index > 0 && styles.featureBorder]}>
-            <View style={styles.featureIcon}><Ionicons name={feature.icon} size={21} color={PRIMARY} /></View>
-            <View style={styles.featureCopy}><Text style={styles.featureTitle}>{feature.title}</Text><Text style={styles.featureText}>{feature.text}</Text></View>
-          </View>)}
-        </View>
+  return <SafeAreaView style={s.screen} edges={["top", "left", "right", "bottom"]}>
+    <AppHeader title="Duyona Premium" showBack onBackPress={onClose} backDisabled={busy} />
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
+      <View style={s.hero}>
+        <View style={s.eyebrow}><Ionicons name="diamond-outline" size={16} color={S.primary} /><Text style={s.eyebrowText}>DUYONA PREMIUM</Text></View>
+        <Text accessibilityRole="header" style={s.title}>{active ? "Ayrıcalıkların burada." : "Kendine biraz daha alan aç."}</Text>
+        <Text style={s.body}>{active ? "Üyeliğini ve sana özel özellikleri tek yerden yönet." : "Paylaşımına ve topluluktaki varlığına küçük bir dokunuş."}</Text>
+      </View>
 
-        {active ? (
-          <View style={styles.membership}>
-            <Text style={styles.sectionTitle}>Premium üyeliğin</Text>
-            <Text style={styles.disclosure}>{dateLabel ? `Mevcut erişim süren: ${dateLabel}. ` : "Aktif aboneliğin hesabına tanımlı. "}Aboneliğini mağaza hesabından yönetebilirsin.</Text>
-          </View>
-        ) : (
-          <View style={styles.plans}>
-            <Text style={styles.sectionTitle}>Sana uygun planı seç</Text>
-            {[{ key: "monthly", title: "Aylık", period: "ay" }, { key: "yearly", title: "Yıllık", period: "yıl" }].map(plan => {
-              const selected = selectedPlan === plan.key;
-              return <TouchableOpacity key={plan.key} accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={`${plan.title} abonelik${prices[plan.key] ? `, ${prices[plan.key]}` : ""}`} disabled={busy} onPress={() => onSelectPlan(plan.key)} style={[styles.plan, selected && styles.selectedPlan]} activeOpacity={0.85}>
-                <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? PRIMARY : "#B5AAA6"} />
-                <View style={styles.planCopy}><Text style={styles.planTitle}>{plan.title}</Text><Text style={styles.planHint}>{plan.key === "monthly" ? "Her ay yenilenir" : "Her yıl yenilenir"}</Text></View>
-                <View style={styles.priceCopy}><Text style={styles.price}>{prices[plan.key] || "Fiyatı mağazada gör"}</Text>{prices[plan.key] && <Text style={styles.planHint}>/ {plan.period}</Text>}</View>
-              </TouchableOpacity>;
-            })}
-          </View>
-        )}
+      {(active || pending) && <View style={[s.membership, pending && s.pending]}>
+        <View style={s.status}><Ionicons name={active ? "checkmark-circle-outline" : "sync-outline"} size={19} color={active ? S.success : S.primary} /><Text style={s.label}>{active ? "Aboneliğin aktif" : purchasePending ? "Mağazada onay bekleniyor" : "Mağaza aboneliğin bulundu"}</Text></View>
+        <Text style={s.body}>{active ? date ? `Erişim bitişi: ${date}` : "Üyeliğin hesabında aktif görünüyor." : purchasePending ? "Mağaza onayı tamamlandığında satın alımları geri yükleyerek erişimini doğrulayabilirsin." : "Premium erişimini hesabına tanımlamak için aboneliğini doğrula."}</Text>
+        {active && <Text style={s.caption}>Yenileme ve iptal işlemlerini mağaza hesabından yönetebilirsin.</Text>}
+      </View>}
 
-        <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={active ? onManage : onSubscribe} style={[styles.primaryButton, busy && styles.disabled]} activeOpacity={0.85}>
-          {busy ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name={active ? "settings-outline" : "diamond-outline"} size={19} color="#FFFFFF" /><Text style={styles.primaryText}>{active ? "Aboneliğimi yönet" : preview ? "Devam et" : `${provider} ile abone ol`}</Text></>}
-        </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={onRestore} style={styles.restore}><Text style={styles.restoreText}>Satın alımları geri yükle</Text></TouchableOpacity>
+      <View>{FEATURES.map(feature => <View key={feature.title} style={s.feature}>
+        <View style={s.featureIcon}><Ionicons name={feature.icon} size={18} color={S.text} /></View>
+        <View style={s.copy}><Text style={s.label}>{feature.title}</Text><Text style={s.caption}>{feature.text}</Text></View>
+      </View>)}</View>
 
-        {!active && <Text style={styles.disclosure}>Seçtiğin plan {selectedPlan === "monthly" ? "1 ay" : "1 yıl"} premium erişim sağlar. Ücret {provider} onay ekranında gösterilir. Abonelik iptal edilmediği sürece otomatik yenilenir; mağaza hesabından yönetebilir veya iptal edebilirsin.</Text>}
-        <View style={styles.legal}>
-          <TouchableOpacity onPress={() => Linking.openURL("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/").catch(() => router.push("/profile/terms"))}><Text style={styles.legalText}>Kullanım koşulları</Text></TouchableOpacity>
-          <Text style={styles.legalText}>·</Text>
-          <TouchableOpacity onPress={onOpenPrivacy}><Text style={styles.legalText}>Gizlilik politikası</Text></TouchableOpacity>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+      {!active && !pending && <View style={s.plans}>
+        <Text accessibilityRole="header" style={s.label}>Sana uygun planı seç</Text>
+        {PLANS.map(plan => {
+          const selected = plan.key === selectedPlan;
+          const unavailable = !hasPrice(plan.key);
+          return <TouchableOpacity key={plan.key} accessibilityRole="radio"
+            accessibilityLabel={`${plan.title} abonelik${hasPrice(plan.key) ? `, ${prices[plan.key]} / ${plan.period}` : ", henüz kullanılamıyor"}`}
+            accessibilityState={{ checked: selected, disabled: busy || catalogLoading || unavailable }}
+            disabled={busy || catalogLoading || unavailable || !onSelectPlan} onPress={() => onSelectPlan?.(plan.key)}
+            style={[s.plan, selected && s.selectedPlan, unavailable && !catalogLoading && s.unavailable]} activeOpacity={.75}>
+            <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={19} color={selected ? S.primary : S.textSoft} />
+            <View style={s.copy}><Text style={s.label}>{plan.title}</Text><Text style={s.caption}>{unavailable ? catalogLoading ? "Fiyat yükleniyor…" : "Fiyat alınamadı" : plan.key === "monthly" ? "Her ay yenilenir" : "Her yıl yenilenir"}</Text>{!!offerNotes[plan.key] && <Text style={s.caption}>{offerNotes[plan.key]}</Text>}</View>
+            <View style={s.priceCopy}>{catalogLoading ? <ActivityIndicator color={S.primary} size="small" /> : <Text style={s.price}>{hasPrice(plan.key) ? prices[plan.key] : "—"}</Text>}{hasPrice(plan.key) && <Text style={s.caption}>/ {plan.period}</Text>}</View>
+          </TouchableOpacity>;
+        })}
+      </View>}
+
+      {!!(catalogError || !supported) && <View accessibilityLiveRegion="polite" style={s.error}>
+        <Text style={s.body}>{catalogError || "Abonelik işlemleri iPhone veya Android uygulamasında kullanılabilir."}</Text>
+        {!!onRetry && supported && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Abonelik bilgilerini tekrar yükle" disabled={busy || catalogLoading} onPress={onRetry} style={s.retry}><Text style={s.link}>Tekrar dene</Text></TouchableOpacity>}
+      </View>}
+      {catalogLoading && !busy && <Text accessibilityLiveRegion="polite" style={s.caption}>Mağaza bilgileri yükleniyor…</Text>}
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={actionLabel} accessibilityState={{ disabled, busy }} disabled={disabled} onPress={action} style={[s.primary, disabled && s.disabled]} activeOpacity={.8}>
+        {busy ? <ActivityIndicator color={S.white} size="small" /> : <Ionicons name={active ? "settings-outline" : pending ? "sync-outline" : "lock-closed-outline"} size={17} color={S.white} />}
+        <Text style={s.primaryText}>{busy ? busyLabel : actionLabel}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Satın alımları geri yükle" disabled={busy || !canRestore || !supported || !onRestore} onPress={onRestore} style={[s.restore, (busy || !canRestore || !supported || !onRestore) && s.disabled]}><Text style={s.link}>Satın alımları geri yükle</Text></TouchableOpacity>
+      {!active && !pending && <Text style={s.caption}>Ücret seçtiğin plan için mağazada gösterilen tutardır. Abonelik iptal edilmediği sürece otomatik yenilenir. Onay ve iptal işlemlerini {provider} hesabından yönetebilirsin.</Text>}
+      <View style={s.legal}>
+        <TouchableOpacity accessibilityRole="link" disabled={busy} onPress={openTerms} style={s.legalLink}><Text style={s.caption}>Kullanım koşulları</Text></TouchableOpacity>
+        <Text style={s.caption}>·</Text>
+        <TouchableOpacity accessibilityRole="link" disabled={busy} onPress={onOpenPrivacy} style={s.legalLink}><Text style={s.caption}>Gizlilik politikası</Text></TouchableOpacity>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
-  screen: SETTINGS.page,
-  header: { height: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
-  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 15, fontWeight: "700", color: INK },
-  content: { ...SETTINGS.content, paddingBottom: 24, gap: 16 },
-  hero: { alignItems: "center", paddingVertical: 6 },
-  emblem: { width: 40, height: 40, borderRadius: 12, backgroundColor: SETTINGS.surface, alignItems: "center", justifyContent: "center", marginBottom: 10 },
-  badge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: SETTINGS.surface },
-  badgeText: { color: PRIMARY, fontSize: 10, fontWeight: "600", letterSpacing: 1.5 },
-  title: { ...SETTINGS.heading, textAlign: "center", marginTop: 10 },
-  subtitle: { ...SETTINGS.body, textAlign: "center", marginTop: 6, maxWidth: 320 },
-  activePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "#EAF3E9", borderRadius: 20, marginTop: 16 },
-  activeText: { color: "#427051", fontSize: 12, fontWeight: "700" },
-  features: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: SETTINGS.border },
-  feature: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 },
-  featureBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: SETTINGS.border },
-  featureIcon: SETTINGS.icon,
-  featureCopy: { flex: 1 },
-  featureTitle: SETTINGS.label,
-  featureText: { ...SETTINGS.caption, marginTop: 3 },
-  plans: { gap: 10 },
-  sectionTitle: { color: INK, fontSize: 15, fontWeight: "700", marginBottom: 4 },
-  plan: { ...SETTINGS.card, minHeight: 60, flexDirection: "row", alignItems: "center", gap: 10 },
-  selectedPlan: { borderColor: SETTINGS.primary, backgroundColor: SETTINGS.primarySoft },
-  planCopy: { flex: 1 },
-  planTitle: { color: INK, fontSize: 15, fontWeight: "700" },
-  planHint: { color: "#756B68", fontSize: 11, marginTop: 4 },
-  priceCopy: { alignItems: "flex-end", maxWidth: "48%" },
-  price: { color: PRIMARY, fontSize: 14, fontWeight: "600", textAlign: "right" },
-  membership: { gap: 6, padding: 12, backgroundColor: SETTINGS.surface, borderRadius: SETTINGS.radius },
-  primaryButton: { minHeight: 54, padding: 14, borderRadius: 18, backgroundColor: PRIMARY, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  primaryText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
-  disabled: { opacity: 0.6 },
-  restore: { minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: -16 },
-  restoreText: { fontSize: 12, fontWeight: "700", color: PRIMARY },
-  disclosure: { color: "#756B68", fontSize: 11, lineHeight: 18 },
-  legal: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12 },
-  legalText: { fontSize: 11, color: "#756B68", paddingVertical: 8 },
+const s = StyleSheet.create({
+  screen: S.page, content: { ...S.content, paddingTop: 16, paddingBottom: 24, gap: 16 },
+  hero: { gap: 8, paddingBottom: 4 }, eyebrow: { flexDirection: "row", alignItems: "center", gap: 6 }, eyebrowText: { fontSize: 10, fontWeight: "600", letterSpacing: 1.2, color: S.primary },
+  title: { fontSize: 21, lineHeight: 28, fontWeight: "600", letterSpacing: -.4, color: S.text },
+  body: S.body, caption: S.caption, label: S.label, copy: { flex: 1, minWidth: 0, gap: 3 },
+  feature: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: S.border },
+  featureIcon: S.icon, plans: { gap: 8 }, plan: { ...S.card, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 64 }, selectedPlan: { backgroundColor: S.primarySoft, borderColor: S.primary }, unavailable: { opacity: .55 },
+  priceCopy: { alignItems: "flex-end", maxWidth: "42%", gap: 2 }, price: { fontSize: 15, lineHeight: 21, fontWeight: "600", color: S.text, textAlign: "right" },
+  membership: { backgroundColor: S.surface, borderRadius: S.radius, padding: 14, gap: 7 }, pending: { backgroundColor: S.primarySoft }, status: { flexDirection: "row", alignItems: "center", gap: 7 },
+  primary: { minHeight: 48, padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: S.primary, borderRadius: 12 }, primaryText: { color: S.white, fontSize: 13, lineHeight: 19, fontWeight: "600", flexShrink: 1, textAlign: "center" }, disabled: { opacity: .45 },
+  restore: { minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: -12 }, link: { color: S.primary, fontSize: 12, fontWeight: "600" },
+  error: { padding: 12, borderRadius: S.radius, backgroundColor: S.surface, gap: 6 }, retry: { minHeight: 44, justifyContent: "center", alignItems: "flex-start" },
+  legal: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 8 }, legalLink: { minHeight: 44, justifyContent: "center" },
 });
