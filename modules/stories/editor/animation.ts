@@ -15,3 +15,11 @@ export function animationFrame(animation: LayerAnimation, time: number, duration
     offsetY: .04 * ((animation.enter === 'slide' ? enter : 0) - (animation.exit === 'slide' ? exit : 0)),
   };
 }
+
+export function validAnimation(value: unknown): value is LayerAnimation {
+  if (!value || typeof value !== 'object') return false;
+  const animation = value as LayerAnimation;
+  return EFFECTS.includes(animation.enter) && EFFECTS.includes(animation.exit) &&
+    Number.isFinite(animation.startMs) && animation.startMs >= 0 && animation.startMs < 60000 &&
+    (animation.endMs === undefined || Number.isFinite(animation.endMs) && animation.endMs > animation.startMs && animation.endMs <= 60000);
+}

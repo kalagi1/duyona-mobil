@@ -44,4 +44,22 @@ class StorySafetyTest extends StoryPublishingTest {
   $this->getJson("/api/stories/{$copy->id}/media")->assertForbidden();
  }
 
+ public function test_safety_interactive_animation_metadata_is_validated_and_retained():void {
+  $payload=['version'=>1,'items'=>[[
+   'id'=>'animated-mention','kind'=>'sticker','width'=>.4,'height'=>.1,
+   'transform'=>['x'=>.5,'y'=>.5,'scale'=>1,'rotation'=>0],
+   'content'=>['kind'=>'mention','userId'=>'2','label'=>'user2'],
+   'animation'=>['enter'=>'slide','exit'=>'fade','startMs'=>500,'endMs'=>2500],
+  ]]];
+  $result=app(\App\Services\StoryInteractions::class)->validate($payload);
+  $this->assertSame(500.0,$result['items'][0]['animation']['startMs']);
+  $payload['items'][0]['animation']['endMs']=300;
+  try {
+   app(\App\Services\StoryInteractions::class)->validate($payload);
+   $this->fail('Invalid animation range was accepted.');
+  } catch (\Illuminate\Validation\ValidationException $exception) {
+   $this->assertArrayHasKey('interactions.items.0.animation.endMs',$exception->errors());
+  }
+ }
+
 }

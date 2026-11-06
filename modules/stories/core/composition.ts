@@ -1,4 +1,4 @@
-import { EFFECTS } from '../editor/animation';
+import { validAnimation } from '../editor/animation';
 import { FRAME_STYLES, isPhoto } from '../collage/creative/model';
 import { validateCaptions, type Captions } from '../captions/model';
 import { validateMusic, type Music } from '../audio/model';
@@ -79,11 +79,7 @@ export function validateComposition(value: Composition): void {
     } else if (layer.kind === 'text' || layer.kind === 'sticker') {
       validateTransform(layer.transform);
       const animation = layer.animation;
-      if (animation && (!EFFECTS.includes(animation.enter) || !EFFECTS.includes(animation.exit) ||
-        !Number.isFinite(animation.startMs) || animation.startMs < 0 || animation.startMs > 60000 ||
-        animation.endMs !== undefined && (!Number.isFinite(animation.endMs) || animation.endMs <= animation.startMs || animation.endMs > 60000))) {
-        throw new Error('Geçersiz animasyon zamanlaması.');
-      }
+      if (animation && !validAnimation(animation)) throw new Error('Geçersiz animasyon zamanlaması.');
       if (!Number.isFinite(layer.width) || layer.width <= 0) throw new Error('Invalid layer width.');
       if (layer.kind === 'sticker' && (!Number.isFinite(layer.height) || layer.height <= 0)) throw new Error('Invalid sticker height.');
       if (layer.kind === 'text') {

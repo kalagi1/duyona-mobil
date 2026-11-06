@@ -1,3 +1,5 @@
+import { validAnimation } from '../editor/animation';
+import { storyDurationMs } from '../audio/model';
 import type { Composition } from '../core/composition';
 import type { Layer, StickerContent } from '../editor/model';
 import { safeLink } from '../editor/tools';
@@ -12,10 +14,12 @@ export function parseInteractions(value: any): Interaction[] {
   const ids = new Set<string>();
   return value.items.flatMap((item: any): Interaction[] => {
     const t = item?.transform, c = item?.content;
+    if (item?.animation !== undefined && !validAnimation(item.animation)) return [];
+    const animation = item.animation ? { animation: { ...item.animation } } : {};
     if (item?.kind === 'text') {
       if (typeof item.id !== 'string' || !/^[a-z0-9-]{1,100}$/i.test(item.id) || ids.has(item.id) || !t || ![t.x,t.y,t.scale,t.rotation,item.width,item.fontSize].every(Number.isFinite) || t.x < 0 || t.x > 1 || t.y < 0 || t.y > 1 || t.scale < .25 || t.scale > 5 || Math.abs(t.rotation) > Math.PI + .001 || item.width <= 0 || item.width > 1 || item.fontSize < .025 || item.fontSize > .13 || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 800 || !['system','classic','modern','serif','typewriter','handwritten'].includes(item.fontId) || !['left','center','right'].includes(item.alignment) || !/^#[0-9a-f]{3,8}$/i.test(item.color) || item.background !== null && !/^#[0-9a-f]{3,8}$/i.test(item.background) || !item.mentions?.length || !validMentions(item.text, item.mentions)) return [];
       ids.add(item.id);
-      return [{ id: item.id, kind: 'text', text: item.text, width: item.width, fontId: item.fontId, fontSize: item.fontSize, alignment: item.alignment, color: item.color, background: item.background, transform: { x: t.x, y: t.y, scale: t.scale, rotation: t.rotation }, mentions: item.mentions.map((m: any) => ({ start: m.start, end: m.end, userId: String(m.userId), username: m.username })) }];
+      return [{ ...animation, id: item.id, kind: 'text', text: item.text, width: item.width, fontId: item.fontId, fontSize: item.fontSize, alignment: item.alignment, color: item.color, background: item.background, transform: { x: t.x, y: t.y, scale: t.scale, rotation: t.rotation }, mentions: item.mentions.map((m: any) => ({ start: m.start, end: m.end, userId: String(m.userId), username: m.username })) }];
     }
     if (item?.kind !== 'sticker' || typeof item.id !== 'string' || !/^[a-z0-9-]{1,100}$/i.test(item.id) || ids.has(item.id) || !t || ![t.x,t.y,t.scale,t.rotation,item.width,item.height].every(Number.isFinite) || t.x < 0 || t.x > 1 || t.y < 0 || t.y > 1 || t.scale < .25 || t.scale > 5 || Math.abs(t.rotation) > Math.PI + .001 || item.width <= 0 || item.width > 1 || item.height <= 0 || item.height > 1 || typeof c?.label !== 'string' || !c.label.trim() || c.label.length > 160) return [];
     let content: Content;
@@ -28,7 +32,7 @@ export function parseInteractions(value: any): Interaction[] {
     else if (c.kind === 'link' && typeof c.url === 'string' && c.url.length <= 2048) { try { content = { kind: 'link', url: safeLink(c.url), label: c.label }; } catch { return []; } }
     else return [];
     ids.add(item.id);
-    return [{ id: item.id, kind: 'sticker', width: item.width, height: item.height, transform: { x: t.x, y: t.y, scale: t.scale, rotation: t.rotation }, content }];
+    return [{ ...animation, id: item.id, kind: 'sticker', width: item.width, height: item.height, transform: { x: t.x, y: t.y, scale: t.scale, rotation: t.rotation }, content }];
   });
 }
 export function hasInteractiveStickers(composition: Composition): boolean {
@@ -38,7 +42,9 @@ export function hasTextMentions(composition: Composition): boolean { return comp
 export function publicationInteractions(composition: Composition): InteractionPayload | undefined {
   const candidates = composition.layers.filter(layer => layer.kind === 'text' ? !!layer.mentions?.length : layer.kind === 'sticker' && (['mention','location','link','chain'].includes(layer.content.kind)||isWidget(layer.content)));
   if (!candidates.length) return undefined;
-  const items = parseInteractions({ version: 1, items: candidates });
+  const items = parseInteractions({ version: 1, items: candidates.map(layer => layer.kind !== 'stroke' && layer.animation
+    ? { ...layer, animation: { ...layer.animation, endMs: Math.min(layer.animation.endMs ?? storyDurationMs(composition), storyDurationMs(composition)) } }
+    : layer) });
   if (items.length !== candidates.length) throw new Error('Etkileşimli sticker verileri doğrulanamadı.');
   return { version: 1, items };
 }

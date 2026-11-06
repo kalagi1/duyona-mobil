@@ -42,6 +42,18 @@ class StoryArchiveTest extends StoryPublishingTest
         $this->getJson("/api/stories/{$mine->id}/media")->assertForbidden();
     }
 
+    public function test_calendar_marks_days_beyond_the_first_page(): void
+    {
+        $this->archived(1, '2025-03-02 12:00:00');
+        for ($index = 0; $index < 61; $index++) {
+            $this->archived(1, '2025-03-03 12:00:00');
+        }
+        $page = $this->getJson('/api/stories/archive?timezone=UTC&month=2025-03')->assertOk()
+            ->assertJsonCount(60, 'items')->json();
+        $this->assertEqualsCanonicalizing([2, 3], $page['days']);
+        $this->assertNotNull($page['next_cursor']);
+    }
+
     public function test_bulk_delete_is_atomic_and_reshare_reuses_media_and_audience(): void
     {
         $first = $this->archived(1, '2025-03-04 12:00:00');

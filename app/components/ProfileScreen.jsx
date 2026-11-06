@@ -1,3 +1,5 @@
+import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
+import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { formFieldStyle } from "../src/theme/formInput";
 import ProfileShortcuts from "./ProfileShortcuts";
@@ -1553,7 +1555,7 @@ export default function PsychologistDetailScreen({
 
           <View style={[styles.profileMainCard, styles.profileMainCardFlat]}>
             <View style={styles.profileTopRow}>
-              <TouchableOpacity style={[styles.profileAvatarShell, styles.profileAvatarShellFlat]} activeOpacity={0.9} onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)}>
+              <ProfileStoryAvatar userId={Number(profile?.id)} style={[styles.profileAvatarShell, styles.profileAvatarShellFlat]} onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)}>
                 {profileImageUrl && !avatarLoadFailed ? <Image source={{
                   uri: profileImageUrl
                 }} style={styles.profileAvatarImage} onError={() => setAvatarLoadFailed(true)} /> : <View style={[styles.profileAvatarImage, styles.profileAvatarFallback]}>
@@ -1561,7 +1563,8 @@ export default function PsychologistDetailScreen({
                       {getProfileInitials(profile?.full_name || profile?.name || "Psikolog")}
                     </Text>
                   </View>}
-              </TouchableOpacity>
+              </ProfileStoryAvatar>
+              <ProfileStoryControls userId={Number(profile?.id)} />
 
             </View>
               <View style={styles.profileIdentityBlock}>
@@ -1861,7 +1864,7 @@ export default function PsychologistDetailScreen({
     }} tintColor={MAIN_COLOR} />} showsVerticalScrollIndicator={false}>
         <View style={[styles.profileMainCard, styles.profileMainCardFlat]}>
           <View style={styles.profileTopRow}>
-            <TouchableOpacity style={[styles.profileAvatarShell, styles.profileAvatarShellFlat]} activeOpacity={0.9} onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)}>
+            <ProfileStoryAvatar userId={Number(profile?.id)} style={[styles.profileAvatarShell, styles.profileAvatarShellFlat]} onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)}>
               {profileImageUrl && !avatarLoadFailed ? <Image source={{
               uri: profileImageUrl
             }} style={styles.profileAvatarImage} onError={() => setAvatarLoadFailed(true)} /> : <View style={[styles.profileAvatarImage, styles.profileAvatarFallback]}>
@@ -1869,7 +1872,8 @@ export default function PsychologistDetailScreen({
                     {getProfileInitials(profile?.full_name || profile?.name || "Psikolog")}
                   </Text>
                 </View>}
-            </TouchableOpacity>
+            </ProfileStoryAvatar>
+              <ProfileStoryControls userId={Number(profile?.id)} />
 
             <View style={styles.profileTopInfoBlock}>
               <View style={styles.profileIdentityBlockCompact}>

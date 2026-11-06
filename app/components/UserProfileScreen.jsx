@@ -1,3 +1,5 @@
+import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
+import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import ProfileShortcuts from "./ProfileShortcuts";
 import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
@@ -603,7 +605,7 @@ export default function UserProfileScreen({
 
         <View style={styles.profileMainCard}>
           <View style={styles.profileTopRow}>
-            <TouchableOpacity style={[styles.profileAvatarShell]} activeOpacity={0.86} onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)} delayLongPress={180}>
+            <ProfileStoryAvatar userId={Number(profile?.id)} style={[styles.profileAvatarShell]} onPress={() => profileImageUrl && setPreviewPhotoUri(profileImageUrl)}>
               {profileImageUrl ? <Image source={{
                 uri: profileImageUrl
               }} style={styles.profileAvatarImage} /> : <View style={[styles.profileAvatarImage, styles.profileAvatarFallback]}>
@@ -612,7 +614,7 @@ export default function UserProfileScreen({
                   </Text>
                 </View>}
 
-            </TouchableOpacity>
+            </ProfileStoryAvatar>
 
             {isOwnProfile ? <TouchableOpacity style={styles.profileEditButton} hitSlop={8} onPress={() => router.push("/profile/edit")} activeOpacity={0.88}>
                 <Text style={styles.profileEditButtonText}>Profili Düzenle</Text>
@@ -629,6 +631,7 @@ export default function UserProfileScreen({
               <Text style={styles.profileHandle}>@{headerUsername}</Text>
             </View>
 
+            {!isOwnProfile && !isBlocked && <ProfileStoryControls userId={Number(profile?.id)} />}
             <ProfileBio text={profile?.bio || "Kendini keşfetme yolculuğunda küçük adımlar, büyük değişimler getirir."} />
           </View>
 

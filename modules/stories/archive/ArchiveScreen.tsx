@@ -11,7 +11,7 @@ import StoryVideo from '../viewer/StoryVideo';
 import { useStoryFeed } from '../viewer/useStoryFeed';
 
 type ArchivedStory = { id: number; created_at: string; media_type: 'image' | 'video'; has_cover: boolean };
-type Page = { items: ArchivedStory[]; next_cursor: string | null };
+type Page = { days: number[]; items: ArchivedStory[]; next_cursor: string | null };
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('tr-TR');
 const ignore = () => {};
@@ -72,7 +72,7 @@ function Archive({ owner }: { owner: number }) {
   const { refetch } = query;
   useFocusEffect(useCallback(() => { void refetch({ cancelRefetch: false }); }, [refetch]));
   const items = query.data?.pages.flatMap(page => page.items) ?? [];
-  const markedDays = new Set(items.map(item => new Date(item.created_at).getDate()));
+  const markedDays = new Set(query.data?.pages[0]?.days ?? []);
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const firstDay = (month.getDay() + 6) % 7;
 
@@ -134,7 +134,7 @@ function Archive({ owner }: { owner: number }) {
         {Array.from({ length: days }, (_, index) => {
           const date = index + 1;
           return <Pressable key={date} accessibilityRole="button" accessibilityState={{ selected: day === date }}
-            onPress={() => setDay(day === date ? null : date)} style={[styles.cell, day === date && styles.selected]}>
+            disabled={busy} onPress={() => setDay(day === date ? null : date)} style={[styles.cell, day === date && styles.selected]}>
             <Text style={[styles.text, markedDays.has(date) && { color: '#efa188', fontWeight: '700' }]}>{date}</Text>
           </Pressable>;
         })}

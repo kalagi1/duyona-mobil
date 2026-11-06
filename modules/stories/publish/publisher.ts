@@ -38,6 +38,7 @@ export async function publishJob(initial: Job, io: PublishIO, signal: AbortSigna
   if (job.composition.captions?.cues.length && !caps.captions) throw new Error('Altyazı paylaşımı için backend güncellemesi gerekli.');
   if (hasTextMentions(job.composition) && !caps.textMentions) throw new Error('Metin içi etiket paylaşımı için backend güncellemesi gerekli.');
   if (publicationInteractions(job.composition) && !caps.interactions) throw new Error('Sunucu etkileşimli sticker paylaşımını henüz desteklemiyor. Backend güncellemesi gerekli.');
+  if (publicationInteractions(job.composition)?.items.some(item => item.animation) && !caps.layerAnimations) throw new Error('Etkileşimli katman animasyonu için backend güncellemesi gerekli.');
   if (job.story) throw new Error('Önceki yayın artık sunucuda bulunmuyor. Aynı işlem yeniden yayınlanmadı.');
   checkAbort(signal);
   if (!job.file) {

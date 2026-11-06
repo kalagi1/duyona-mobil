@@ -78,6 +78,7 @@ const SETTINGS_SECTIONS = [
         route: "/profile/saved-posts",
       },
       { icon: "archive", label: "Arşiv", route: "/profile/archived-posts" },
+      { icon: "archive", label: "Hikâye arşivi", route: "/story/archive" },
       {
         icon: "event-seat",
         label: "Oda Rezervasyonlarım",

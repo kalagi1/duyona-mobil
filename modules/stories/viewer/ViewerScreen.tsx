@@ -241,7 +241,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     catch (error: any) { if (alive.current) { setReplyUncertain(true); setNotice(error?.response?.status ? String(error.response.data?.message || 'Yanıt gönderilemedi.') : 'Gönderim doğrulanamadı. Yeniden göndermeden önce mesajlarını kontrol et.'); } }
     finally { sendLock.current = false; if (alive.current) setSending(false); }
   }
-  const playback = { paused, muted, onReady: setReady, onProgress: (value: number) => progress.setValue(value), onTime: softCaptions ? setCaptionTime : undefined, onEnd: () => { videoEnded.current = true; progress.setValue(1); next(); }, onError: () => setError(true) };
+  const playback = { paused, muted, onReady: setReady, onProgress: (value: number) => progress.setValue(value), onTime: softCaptions || item.interactions?.some(interaction => interaction.animation) ? setCaptionTime : undefined, onEnd: () => { videoEnded.current = true; progress.setValue(1); next(); }, onError: () => setError(true) };
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
     <StatusBar hidden />
     <Animated.View {...dismissPan.panHandlers} style={{ opacity, transform: [{ translateY: translate }], width: stageWidth, height: stageHeight, marginTop: insets.top, alignSelf: 'center', backgroundColor: '#111', borderRadius: 12, overflow: 'hidden' }}>
@@ -250,7 +250,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
         <Image key={attempt} source={prepared?.source ?? source} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy={prepared ? 'memory' : 'none'} transition={120} onLoad={() => setReady(true)} onError={() => setError(true)} />)}
       {softCaptions && showCaptions && ready && !error && <CaptionOverlay captions={softCaptions} timeMs={captionTime} width={stageWidth} height={stageHeight} />}
       <View style={StyleSheet.absoluteFill} {...pan.panHandlers} accessible={false} />
-      {ready && !error && !suspended && <StickerTargets storyId={item.id} ownerId={ownerId} own={own} active={foreground&&focused&&!suspended} onWidgetHold={widgetHold} items={item.interactions || []} width={stageWidth} height={stageHeight} onHold={setHeld} onOpen={interaction => void openInteraction(interaction)} />}
+      {ready && !error && !suspended && <StickerTargets timeMs={captionTime} storyId={item.id} ownerId={ownerId} own={own} active={foreground&&focused&&!suspended} onWidgetHold={widgetHold} items={item.interactions || []} width={stageWidth} height={stageHeight} onHold={setHeld} onOpen={interaction => void openInteraction(interaction)} />}
       {!ready && !error && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="white" /></View>}
       {error && <View style={styles.center}><Text style={styles.notice}>Hikâye yüklenemedi.</Text><Pressable accessibilityRole="button" onPress={() => { void onRefresh().then(() => { if (alive.current) { setSource(null); setPrepared(undefined); progress.setValue(0); videoEnded.current = false; setReady(false); setError(false); setAttempt(n => n + 1); } }); }}><Text style={styles.action}>Tekrar dene</Text></Pressable></View>}
       <LinearGradient pointerEvents="none" colors={['#0009','transparent']} style={styles.shade} />

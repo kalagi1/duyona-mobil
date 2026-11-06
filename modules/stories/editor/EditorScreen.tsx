@@ -35,7 +35,6 @@ import { newLayerId, newText, newSticker, stickerSize, type ObjectLayer, type Te
 import { reviseComposition } from '../core/composition';
 import type { Layer } from './model';
 import { animationFrame, DEFAULT_ANIMATION, EFFECTS, type LayerAnimation } from './animation';
-import { isWidget } from '../stickers/widgets';
 import { NO_GUIDES, type CenterGuides } from './objectGesture';
 import SnapshotRenderer, { type SnapshotControl } from '../export/SnapshotRenderer';
 import ExportControl, { useStoryExport } from '../export/ExportControl';
@@ -139,9 +138,7 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
   const [filterDraft,setFilterDraft]=useState<FilterSettings|null>(null);
   const filterChanged=useRef(false);
   const selectedObject=composition.layers.find((layer):layer is ObjectLayer=>layer.kind!=='stroke'&&layer.id===selected);
-  const canAnimate = selectedObject && (selectedObject.kind === 'text'
-    ? !selectedObject.mentions?.length
-    : !['mention', 'link', 'location', 'chain'].includes(selectedObject.content.kind) && !isWidget(selectedObject.content));
+  const canAnimate = !!selectedObject;
   const timing = selectedObject?.animation ?? DEFAULT_ANIMATION;
   const setTiming = (animation?: LayerAnimation) => {
     if (!selectedObject) return;
@@ -336,8 +333,8 @@ function EditorWorkspace({ session }: { session: CaptureSession }) {
         </Pressable>
       ))}</View>
     </View>}
-    {textDraft && <TextTool error={toolError} key={textDraft.id} initial={textDraft} onDraftChange={layer => { if (layer.text.trim()) act({ type: 'put-layer', layer: layer.mentions?.length ? { ...layer, animation: undefined } : layer }); else act({ type: 'delete-layer', id: layer.id }); }} width={canvasWidth} top={toolbarTop} onCancel={cancelText} onDone={layer => { if (act({ type: 'put-layer', layer: layer.mentions?.length ? { ...layer, animation: undefined } : layer })) { setSelected(layer.id); setTextDraft(null); } }} />}
-    {stickerDraft && <StickerTool personalStickers={stickerDraft === 'new' && session.ownerId ? <PersonalStickers ownerId={session.ownerId} onUse={usePersonalSticker} /> : undefined} initial={stickerDraft === 'new' ? undefined : stickerDraft.content} onCancel={() => setStickerDraft(null)} onDone={(content, aspect) => { const fresh = newSticker(content, aspect); const layer = stickerDraft === 'new' ? fresh : { ...fresh, ...stickerSize(content,stickerDraft.appearance || 'paper',aspect), id: stickerDraft.id, transform: stickerDraft.transform, appearance: stickerDraft.appearance, animation: ['mention', 'link', 'location'].includes(content.kind) || isWidget(content) ? undefined : stickerDraft.animation }; if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setStickerDraft(null); } }} />}
+    {textDraft && <TextTool error={toolError} key={textDraft.id} initial={textDraft} onDraftChange={layer => { if (layer.text.trim()) act({ type: 'put-layer', layer }); else act({ type: 'delete-layer', id: layer.id }); }} width={canvasWidth} top={toolbarTop} onCancel={cancelText} onDone={layer => { if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setTextDraft(null); } }} />}
+    {stickerDraft && <StickerTool personalStickers={stickerDraft === 'new' && session.ownerId ? <PersonalStickers ownerId={session.ownerId} onUse={usePersonalSticker} /> : undefined} initial={stickerDraft === 'new' ? undefined : stickerDraft.content} onCancel={() => setStickerDraft(null)} onDone={(content, aspect) => { const fresh = newSticker(content, aspect); const layer = stickerDraft === 'new' ? fresh : { ...fresh, ...stickerSize(content,stickerDraft.appearance || 'paper',aspect), id: stickerDraft.id, transform: stickerDraft.transform, appearance: stickerDraft.appearance, animation: stickerDraft.animation }; if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setStickerDraft(null); } }} />}
 
     {composition.music && <AudioPreview music={composition.music} enabled={audioPlaying && !busy && !audioOpen} durationMs={storyDurationMs(composition)} clock={isVideo ? videoClock : undefined} onError={reportAudioError} />}
     {videoToolOpen && background.kind === 'single' && background.asset.kind === 'video' &&

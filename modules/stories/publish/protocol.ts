@@ -1,12 +1,12 @@
 import type { Audience } from './contracts';
 import type { PublishedStory } from '../viewer/model';
 import { STORY_LIFETIME_MS } from '../config';
-export type Capabilities = { ownerId: number; maxBytes: number; video: boolean; audiences: Audience[]; closeFriendsCount: number; publicLabel: string; widgets?: boolean; chains?: boolean; captions?: boolean; interactions?: boolean; textMentions?: boolean; audienceUpdate?: boolean; resharing?: boolean };
+export type Capabilities = { ownerId: number; maxBytes: number; video: boolean; audiences: Audience[]; closeFriendsCount: number; publicLabel: string; layerAnimations?: boolean; widgets?: boolean; chains?: boolean; captions?: boolean; interactions?: boolean; textMentions?: boolean; audienceUpdate?: boolean; resharing?: boolean };
 export function capabilities(value: any): Capabilities {
   if (value?.protocol_version !== 1 || !Number.isSafeInteger(value.owner_id) || value.owner_id <= 0 || !Number.isSafeInteger(value.max_bytes) || value.max_bytes <= 0 || !Array.isArray(value.image_mimes) || !value.image_mimes.includes('image/jpeg') || !Array.isArray(value.audiences) || typeof value.video_supported !== 'boolean') throw new Error('Sunucunun güvenli Story paylaşım protokolü doğrulanamadı.');
   const audiences = value.audiences.map((a: any) => a.value).filter((a: string): a is Audience => a === 'public' || a === 'close_friends');
   if (!audiences.includes('public')) throw new Error('Sunucu Story paylaşımını desteklemiyor.');
-  return { resharing: value.resharing_version === 1, chains: value.chains_version === 1, captions: value.captions_version === 1, widgets: value.widgets_version === 1, textMentions: value.text_mentions_version === 1, interactions: value.interactions_version === 1, audienceUpdate: value.audience_update === true, ownerId: value.owner_id, maxBytes: Math.min(value.max_bytes, 30 * 1024 * 1024), video: value.video_supported, audiences, closeFriendsCount: Number(value.close_friends_count) || 0, publicLabel: value.audiences.find((a: any) => a.value === 'public')?.label === 'Takipçiler' ? 'Takipçiler' : 'Herkes' };
+  return { layerAnimations: value.layer_animations_version === 1, resharing: value.resharing_version === 1, chains: value.chains_version === 1, captions: value.captions_version === 1, widgets: value.widgets_version === 1, textMentions: value.text_mentions_version === 1, interactions: value.interactions_version === 1, audienceUpdate: value.audience_update === true, ownerId: value.owner_id, maxBytes: Math.min(value.max_bytes, 30 * 1024 * 1024), video: value.video_supported, audiences, closeFriendsCount: Number(value.close_friends_count) || 0, publicLabel: value.audiences.find((a: any) => a.value === 'public')?.label === 'Takipçiler' ? 'Takipçiler' : 'Herkes' };
 }
 export function publishedStory(value: any, ownerId: number, apiBase: string): PublishedStory {
   const created = Date.parse(value?.created_at), expires = Date.parse(value?.expires_at);
