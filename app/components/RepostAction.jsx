@@ -2,7 +2,7 @@ import MenuBottomSheet from "./MenuBottomSheet";
 import { useFeedStyles } from "../src/theme/feedAppearance";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { toAbsoluteMedia } from "../src/services/directMessages";
 import { router } from "expo-router";
@@ -75,6 +75,13 @@ export default function RepostAction({ post, countStyle, iconSize = 24, iconColo
       }}>
         <Ionicons name="create-outline" size={23} color="#343A46" />
         <Text style={styles.menuText}>Alıntıla</Text>
+      </TouchableOpacity>}
+      {Platform.OS === "ios" && post.can_repost && post.story_resharing_available === true && <TouchableOpacity style={styles.menuItem} onPress={() => {
+        setMenuOpen(false);
+        (onNavigate || router.push)({ pathname: "/story/gallery", params: { reshareKind: "post", reshareId: String(post.id) } });
+      }}>
+        <Ionicons name="add-circle-outline" size={23} color="#343A46" />
+        <Text style={styles.menuText}>Hikâyende paylaş</Text>
       </TouchableOpacity>}
     </MenuBottomSheet>
     </>

@@ -24,6 +24,7 @@ class PostRepostService {
             'reposted_by_me' => (bool) ($post->reposted_by_me ?? false),
             'can_repost' => !$post->is_archived && !$post->is_anonymous && $post->user && !$post->user->is_private_account
                 && !in_array(Post::COMMUNITY_TAG_WEB_PSYCHOLOGIST, $post->tags ?? [], true),
+            'story_resharing_available' => app(StoryResharing::class)->available(),
             'reposted_by' => $repost?->user ? ['id'=>$repost->user->id, 'name'=>$repost->user->name, 'username'=>$repost->user->username, 'profile_image'=>$repost->user->profile_image, 'avatar_url'=>$repost->user->avatar_url] : null,
             'reposted_at' => $repost?->created_at?->toISOString(),
         ];

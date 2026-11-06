@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { getStoryControls, setStoryControls } from "../../modules/stories/viewer/safety";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -22,6 +24,23 @@ export default function PrivacyScreen() {
   const [tagging, setTagging] = useState(true);
   const [saving, setSaving] = useState(false);
   const { data: profile } = useProfileQuery();
+  const ownerId = Number(profile?.id);
+  const storyControlsKey = ["stories-v1", "controls", ownerId, ownerId];
+  const storyControls = useQuery({
+    queryKey: storyControlsKey,
+    enabled: Number.isSafeInteger(ownerId) && ownerId > 0,
+    queryFn: ({ signal }) => getStoryControls(ownerId, signal),
+    retry: false,
+  });
+  const storyReplies = useMutation({
+    mutationFn: ({ id, enabled }) => setStoryControls(id, { replies_disabled: !enabled }),
+    onSuccess: (controls, { id }) => {
+      queryClient.setQueryData(["stories-v1", "controls", id, id], controls);
+      void queryClient.invalidateQueries({ queryKey: ["stories-v1", "feed", id] });
+    },
+    onError: () => Alert.alert("Hata", "Hikâye yanıt izni kaydedilemedi."),
+  });
+
 
   useEffect(() => {
     const load = async () => {
@@ -120,6 +139,24 @@ export default function PrivacyScreen() {
             />
           </View>
         </SectionCard>
+
+        {storyControls.data && <SectionCard style={styles.rowCard}>
+          <View style={styles.rowTop}>
+            <View style={styles.iconWrap}>
+              <MaterialIcons name="chat-bubble-outline" size={20} color={PRIMARY} />
+            </View>
+            <View style={styles.rowInfo}>
+              <Text style={styles.rowTitle}>Hikâye yanıtları</Text>
+              <Text style={styles.rowSub}>Hikâyeni görebilen kişiler yanıt gönderebilsin.</Text>
+            </View>
+            <Switch
+              accessibilityLabel="Hikâye yanıtları"
+              value={!storyControls.data.replies_disabled}
+              disabled={storyReplies.isPending}
+              onValueChange={enabled => storyReplies.mutate({ id: ownerId, enabled })}
+            />
+          </View>
+        </SectionCard>}
 
         <SectionCard style={styles.optionSection}>
           <Text style={styles.blockTitle}>Mesaj İzinleri</Text>
