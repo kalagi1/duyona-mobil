@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
-import { EmptyState, PRIMARY, SearchField, SectionCard } from "./_settingsShared";
+import { EmptyState, PRIMARY, SearchField } from "./_settingsShared";
 
 const TELEFON = "05441558913";
 const EPOSTA = "info@duyona.com";
@@ -107,7 +107,7 @@ export default function HelpCenterScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Yardım Merkezi"
-          subtitle="Destek ve sık sorulanlar"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}
@@ -148,38 +148,22 @@ export default function HelpCenterScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.summaryRow}>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>24 saat</Text>
-            <Text style={styles.summaryLabel}>Yanıt süresi</Text>
-          </SectionCard>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>09-18</Text>
-            <Text style={styles.summaryLabel}>Destek saati</Text>
-          </SectionCard>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>3</Text>
-            <Text style={styles.summaryLabel}>Aktif kanal</Text>
-          </SectionCard>
-        </View>
+
 
         {activeTab === "support" ? (
           <>
             <SectionLabel title="İletişim Kanalları" text="İhtiyacına göre en hızlı kanalı seçebilirsin." />
             <View style={styles.contactGrid}>
               {CONTACT_ACTIONS.map((item) => (
-                <TouchableOpacity key={item.key} style={styles.contactCard} activeOpacity={0.92} onPress={item.onPress}>
+                <TouchableOpacity key={item.key} accessibilityRole="button" accessibilityLabel={`${item.title}: ${item.value}`} style={styles.contactCard} activeOpacity={0.92} onPress={item.onPress}>
                   <View style={styles.contactIconWrap}>
                     <MaterialIcons name={item.icon} size={22} color={SETTINGS.text} />
                   </View>
-                  <Text style={styles.contactTitle}>{item.title}</Text>
-                  <Text style={styles.contactValue} numberOfLines={1}>
-                    {item.value}
-                  </Text>
-                  <View style={styles.contactFoot}>
-                    <Text style={[styles.contactHint, { color: SETTINGS.primary }]}>{item.hint}</Text>
-                    <MaterialIcons name="north-east" size={16} color={SETTINGS.text} />
+                  <View style={styles.contactCopy}>
+                    <Text style={styles.contactTitle}>{item.title}</Text>
+                    <Text style={styles.contactValue} numberOfLines={1}>{item.value}</Text>
                   </View>
+                  <MaterialIcons name="north-east" size={16} color={SETTINGS.textSoft} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -337,19 +321,17 @@ const styles = StyleSheet.create({
   headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
   headerTitle: SETTINGS.headerTitle,
   headerSubtitle: SETTINGS.headerSubtitle,
-  content: { ...SETTINGS.content, paddingBottom: 36 },
+  content: { ...SETTINGS.content, paddingBottom: 24 },
   summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden", marginBottom: 24 },
   summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
   summaryValue: { ...SETTINGS.label, fontSize: 16 },
   summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
-  tabShell: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, flexDirection: "row", gap: 8 },
+  tabShell: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4, flexDirection: "row", gap: 6 },
   tabButton: { ...SETTINGS.chip, flex: 1, flexDirection: "row", gap: 8 },
   tabButtonActive: SETTINGS.chipActive,
   tabText: SETTINGS.caption,
   tabTextActive: { color: SETTINGS.white },
-  sectionLabelWrap: {
-    marginBottom: 12,
-  },
+  sectionLabelWrap: { marginBottom: 8 },
   sectionTitle: SETTINGS.label,
   sectionText: {
     marginTop: 4,
@@ -357,11 +339,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: SETTINGS.textSoft,
   },
-  contactGrid: { gap: 10, marginBottom: 24 },
-  contactCard: { ...SETTINGS.card, gap: 6 },
+  contactGrid: { marginBottom: 16 },
+  contactCard: { flexDirection: "row", alignItems: "center", minHeight: 60, gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
   contactIconWrap: SETTINGS.icon,
+  contactCopy: { flex: 1, minWidth: 0, gap: 2 },
   contactTitle: SETTINGS.label,
-  contactValue: { ...SETTINGS.body, fontSize: 15 },
+  contactValue: SETTINGS.caption,
   contactFoot: {
     marginTop: 12,
     flexDirection: "row",
@@ -495,7 +478,7 @@ const styles = StyleSheet.create({
   },
   faqCard: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, paddingVertical: 4 },
   faqCardOpen: {},
-  faqHeader: { minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 12 },
+  faqHeader: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingVertical: 10 },
   faqQuestionWrap: {
     flex: 1,
     flexDirection: "row",
@@ -518,7 +501,7 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     paddingTop: 2,
   },
-  faqAnswer: { ...SETTINGS.body, paddingBottom: 14 },
+  faqAnswer: { ...SETTINGS.body, paddingBottom: 10 },
   subscriptionAction: {
     marginTop: 14,
     minHeight: 46,

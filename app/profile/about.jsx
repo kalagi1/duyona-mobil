@@ -29,7 +29,7 @@ export default function AboutScreen() {
         <View style={styles.headerShell}>
           <AppHeader
             title="Hakkımızda"
-            subtitle="Duyona’yı tanı"
+
             showBack
             onBackPress={backToSettings}
             centerTitle={false}
@@ -157,25 +157,18 @@ const styles = StyleSheet.create({
   headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
   headerTitle: SETTINGS.headerTitle,
   headerSubtitle: SETTINGS.headerSubtitle,
-  brandBlock: { alignItems: "flex-start", paddingHorizontal: 20, paddingVertical: 24 },
-  logoCard: { width: 180, height: 88, justifyContent: "center", marginBottom: 8 },
-  logoImage: { width: 160, height: 84 },
-  versionText: {
-    fontSize: 13,
-    color: SETTINGS.textSoft,
-    fontWeight: "600",
-    marginTop: 8,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  section: { paddingHorizontal: 20, marginBottom: 28 },
+  brandBlock: { alignItems: "flex-start", paddingHorizontal: 16, paddingVertical: 12 },
+  logoCard: { width: 124, height: 48, justifyContent: "center", marginBottom: 6 },
+  logoImage: { width: 120, height: 48 },
+  versionText: { ...SETTINGS.caption, marginTop: 4 },
+  section: { paddingHorizontal: 16, marginBottom: 16 },
   sectionTitle: SETTINGS.label,
-  textCard: { paddingVertical: 12 },
+  textCard: { paddingVertical: 6 },
   bodyText: SETTINGS.body,
   featureList: {
     gap: 10,
   },
-  featureCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
+  featureCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
   featureIconWrap: SETTINGS.icon,
   checkIconWrap: {
     backgroundColor: PRIMARY,
@@ -187,16 +180,7 @@ const styles = StyleSheet.create({
   contactList: {
     gap: 8,
   },
-  linkRow: {
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    padding: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderColor: `${PRIMARY}10`,
-  },
+  linkRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
   linkText: {
     fontSize: 14,
     color: SETTINGS.text,
@@ -206,21 +190,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
-  socialCard: {
-    flex: 1,
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    padding: 14,
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: SETTINGS.surface,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
-  },
+  socialCard: { flex: 1, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface, padding: 10, alignItems: "center", gap: 4 },
   socialIconWrap: {
     width: 40,
     height: 40,

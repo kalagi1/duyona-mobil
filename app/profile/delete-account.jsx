@@ -75,7 +75,7 @@ export default function DeleteAccountScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Hesabı Sil"
-          subtitle="Kalıcı işlem"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}
@@ -91,16 +91,7 @@ export default function DeleteAccountScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={styles.summaryRow}>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>Kalıcı</Text>
-            <Text style={styles.summaryLabel}>İşlem tipi</Text>
-          </SectionCard>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>Geri alınmaz</Text>
-            <Text style={styles.summaryLabel}>Sonuç</Text>
-          </SectionCard>
-        </View>
+
 
         <SectionCard style={styles.warningCard}>
           <View style={styles.warningTop}>
@@ -127,7 +118,7 @@ export default function DeleteAccountScreen() {
               secureTextEntry
               placeholder="Şifreni gir"
               placeholderTextColor="#94A3B8"
-              style={formFieldStyle(styles.input, false)}
+              style={formFieldStyle(styles.input, false, { compact: true })}
             />
           </View>
 
@@ -140,7 +131,7 @@ export default function DeleteAccountScreen() {
               placeholderTextColor="#94A3B8"
               autoCapitalize="none"
               autoCorrect={false}
-              style={formFieldStyle(styles.input, false)}
+              style={formFieldStyle(styles.input, false, { compact: true })}
             />
             <Text style={styles.helper}>Devam etmek için {"\"Hesabımı sil\""} yaz.</Text>
           </View>
@@ -165,11 +156,11 @@ const styles = StyleSheet.create({
   headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
   headerTitle: SETTINGS.headerTitle,
   headerSubtitle: SETTINGS.headerSubtitle,
-  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  scrollContent: { ...SETTINGS.content, paddingBottom: 24, gap: 12 },
   summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden" },
-  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
-  summaryValue: { ...SETTINGS.label, fontSize: 16 },
-  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 8, paddingHorizontal: 10 },
+  summaryValue: SETTINGS.label,
+  summaryLabel: { ...SETTINGS.caption, marginTop: 2 },
   warningCard: { ...SETTINGS.card, backgroundColor: SETTINGS.errorSoft, borderColor: "transparent" },
   warningTop: {
     flexDirection: "row",
@@ -193,13 +184,10 @@ const styles = StyleSheet.create({
   },
   formCard: { ...SETTINGS.card, gap: 16 },
   sectionTitle: SETTINGS.label,
-  fieldGroup: {
-    gap: 8,
-    marginBottom: 16,
-  },
+  fieldGroup: { gap: 6 },
   fieldLabel: SETTINGS.label,
   input: {
-    height: 52,
+    minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: SETTINGS.border,

@@ -58,7 +58,7 @@ export default function FavoriteManagersScreen() {
     <AppHeader title="Favori Masa Yöneticileri" showBack onBackPress={backToSettings} />
     <View style={styles.controls}>
       <Text style={styles.description}>Masa yöneticilerini keşfet, takip etmek istediklerini favorilerine ekle.</Text>
-      <SearchInput value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" />
+      <SearchInput fieldStyle={SETTINGS.searchField} value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" />
       <View style={styles.tabs}>
         {[[false, `Tümü (${items.length})`], [true, `Favoriler (${favoritesCount})`]].map(([selected, label]) => <TouchableOpacity key={String(selected)} accessibilityRole="tab" accessibilityState={{ selected: onlyFavorites === selected }} onPress={() => setOnlyFavorites(selected)} style={[styles.tab, onlyFavorites === selected && styles.tabActive]}>
           {selected && <Ionicons name="star" size={14} color={onlyFavorites ? COLORS.primary : COLORS.textSoft} />}
@@ -91,14 +91,14 @@ export default function FavoriteManagersScreen() {
 }
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
-  controls: { ...SETTINGS.content, paddingTop: 12, paddingBottom: 16, gap: 14 },
+  controls: { ...SETTINGS.content, paddingTop: 8, paddingBottom: 10, gap: 10 },
   description: { color: COLORS.textSoft, fontSize: 13, lineHeight: 20 },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tab: { ...SETTINGS.chip, flexDirection: "row", gap: 6 },
   tabActive: SETTINGS.chipActive,
   tabLabel: { color: COLORS.textSoft, fontSize: 13, fontWeight: "600" },
   tabLabelActive: { color: SETTINGS.white },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: SETTINGS.border },
   person: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22 },
   copy: { flex: 1, minWidth: 0, gap: 3 },

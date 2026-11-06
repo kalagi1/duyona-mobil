@@ -113,7 +113,7 @@ export default function CloseFriendsScreen() {
           </View>}
         </View>
 
-        <SearchInput value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" containerStyle={styles.search} />
+        <SearchInput fieldStyle={SETTINGS.searchField} value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" containerStyle={styles.search} />
 
         {error ? (
           <View style={styles.emptyWrap}>
@@ -180,8 +180,8 @@ export default function CloseFriendsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
-  content: { ...SETTINGS.content, paddingTop: 20 },
-  infoCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface, marginBottom: 20 },
+  content: { ...SETTINGS.content, paddingTop: 12 },
+  infoCard: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface, marginBottom: 12 },
   infoIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: COLORS.white, alignItems: "center", justifyContent: "center" },
   infoCopy: { flex: 1, minWidth: 0 },
   infoTitle: { color: COLORS.text, fontSize: 14, lineHeight: 21, fontWeight: "600", letterSpacing: -0.3 },

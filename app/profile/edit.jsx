@@ -668,7 +668,7 @@ function Field({ icon, label, style, containerStyle, ...props }) {
   return (
     <View style={[styles.field, containerStyle]}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[formContainerStyle(styles.inputWrap), props.multiline && styles.inputWrapTextarea]}>
+      <View style={[formContainerStyle(styles.inputWrap, { compact: true }), props.multiline && styles.inputWrapTextarea]}>
         {icon ? <Ionicons name={icon} size={20} color="#98A2B3" style={styles.inputIcon} /> : null}
         <TextInput
           {...props}
@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     backgroundColor: "transparent",
   },
-  content: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingTop: 0, paddingBottom: 36, gap: 16 },
+  content: { width: "100%", maxWidth: SETTINGS.maxWidth, alignSelf: "center", paddingBottom: 24, gap: 12, paddingTop: 0 },
   cover: { width: "100%", position: "relative", overflow: "hidden", backgroundColor: "#EADFD7" },
   coverHeader: { position: "absolute", left: 0, right: 0, zIndex: 2 },
   coverScrim: { position: "absolute", top: 0, left: 0, right: 0 },
@@ -784,9 +784,9 @@ const styles = StyleSheet.create({
     color: SETTINGS.textSoft,
     textAlign: "center",
   },
-  formCard: { ...SETTINGS.card, marginHorizontal: 20, gap: 18 },
+  formCard: { ...SETTINGS.card, marginHorizontal: 16, gap: 12 },
   sectionTitle: SETTINGS.label,
-  field: { marginBottom: 16 },
+  field: { marginBottom: 10 },
   label: { fontSize: 12, fontWeight: "700", color: "#344054", marginBottom: 8 },
   inputWrap: {
     flexDirection: "row",
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#D9DEE7",
     paddingHorizontal: 12,
-    minHeight: 54,
+    minHeight: 44,
   },
   inputWrapTextarea: {
     alignItems: "flex-start",
@@ -813,7 +813,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   selectInput: {
-    minHeight: 54,
+    minHeight: 44,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: "#D9DEE7",

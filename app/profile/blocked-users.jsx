@@ -135,7 +135,7 @@ export default function BlockedUsersScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Engellenen Kişiler"
-          subtitle="Erişimini kapattıkların"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}
@@ -228,11 +228,11 @@ const styles = StyleSheet.create({
   headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
   headerTitle: SETTINGS.headerTitle,
   headerSubtitle: SETTINGS.headerSubtitle,
-  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  scrollContent: { ...SETTINGS.content, paddingBottom: 24, gap: 12 },
   summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden" },
-  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
-  summaryValue: { ...SETTINGS.label, fontSize: 16 },
-  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 8, paddingHorizontal: 10 },
+  summaryValue: SETTINGS.label,
+  summaryLabel: { ...SETTINGS.caption, marginTop: 2 },
   stack: { gap: 0 },
   card: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 16 },
   userRow: {

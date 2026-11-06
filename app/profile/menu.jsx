@@ -349,9 +349,7 @@ export default function SettingsScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 24 }]}
       >
-        <Text accessibilityRole="header" style={styles.pageTitle}>Kendine göre.</Text>
-        <Text style={styles.intro}>Hesabın, paylaşımların ve sana ait tercihler.</Text>
-        <SearchInput value={search} onChangeText={setSearch} placeholder="Ayarlarda ara" containerStyle={styles.search} />
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Ayarlarda ara" fieldStyle={SETTINGS.searchField} containerStyle={styles.search} />
         {!search.trim() && <>
         <TouchableOpacity
           accessibilityRole="button"
@@ -371,7 +369,6 @@ export default function SettingsScreen() {
             <Text style={styles.accountUsername} numberOfLines={1}>
               {profile?.username ? `@${String(profile.username).replace(/^@+/, "")}` : "Profilini kişiselleştir"}
             </Text>
-            <Text style={styles.accountEdit}>Profili düzenle</Text>
           </View>
           <View style={styles.accountEditIcon}><Ionicons name="create-outline" size={18} color={PRIMARY} /></View>
         </TouchableOpacity>
@@ -384,20 +381,14 @@ export default function SettingsScreen() {
           onPress={() => setShowPremiumModal(true)}
         >
 
-          <View style={styles.premiumTop}>
-            <View style={styles.premiumIconBox}><Ionicons name="diamond-outline" size={21} color="#F4D8C5" /></View>
-            <Text style={styles.premiumRowLabel}>Duyona Premium</Text>
-            {isPremiumActive ? <View style={styles.premiumActiveBadge}><Text style={styles.premiumActiveText}>Aktif</Text></View> : null}
+          <View style={styles.premiumIconBox}><Ionicons name="diamond-outline" size={18} color={PRIMARY} /></View>
+          <View style={styles.premiumCopy}>
+            <Text style={styles.premiumRowLabel}>Duyona Premium{isPremiumActive ? " · Aktif" : ""}</Text>
+            <Text style={styles.premiumCardSub}>
+              {isPremiumActive ? premiumUntilLabel ? `${premiumUntilLabel} tarihine kadar` : "Aboneliğini yönet" : "Avantajları keşfet"}
+            </Text>
           </View>
-          <Text style={styles.premiumCardSub}>
-            {isPremiumActive
-              ? premiumUntilLabel ? `Ayrıcalıkların ${premiumUntilLabel} tarihine kadar açık.` : "Premium ayrıcalıkların seni bekliyor."
-              : "Kendine daha fazla alan aç. Ayrıcalıklarını keşfet."}
-          </Text>
-          <View style={styles.premiumBottom}>
-            <Text style={styles.premiumAction}>{isPremiumActive ? "Aboneliğini görüntüle" : "Premium’u keşfet"}</Text>
-            <Ionicons name="arrow-forward" size={17} color="#FFF6EF" />
-          </View>
+          <Ionicons name="chevron-forward" size={15} color={SETTINGS.textSoft} />
         </TouchableOpacity>
 
         </>}
@@ -421,18 +412,17 @@ export default function SettingsScreen() {
                       item.accent && { backgroundColor: CLOSE_FRIENDS.soft },
                     ]}>
                       {SETTING_ICONS[item.icon] ? (
-                        <Ionicons name={SETTING_ICONS[item.icon]} size={20} color={item.danger ? SETTINGS.error : item.accent || SETTINGS.text} />
+                        <Ionicons name={SETTING_ICONS[item.icon]} size={18} color={item.danger ? SETTINGS.error : item.accent || SETTINGS.text} />
                       ) : item.iconSet === "mci" ? (
-                        <MaterialCommunityIcons name={item.icon} size={20} color={PRIMARY} />
+                        <MaterialCommunityIcons name={item.icon} size={18} color={PRIMARY} />
                       ) : item.iconSet === "ion" ? (
-                        <Ionicons name={item.icon} size={20} color={PRIMARY} />
+                        <Ionicons name={item.icon} size={18} color={PRIMARY} />
                       ) : (
-                        <MaterialIcons name={item.icon} size={20} color={PRIMARY} />
+                        <MaterialIcons name={item.icon} size={18} color={PRIMARY} />
                       )}
                     </View>
                     <View style={styles.rowCopy}>
                       <Text style={[styles.rowLabel, item.danger && styles.rowLabelDanger]}>{item.label}</Text>
-                      {item.description ? <Text style={styles.rowSubInline}>{item.description}</Text> : null}
                     </View>
                     <Ionicons name="chevron-forward" size={16} color="#B5AAA1" />
                   </TouchableOpacity>
@@ -530,43 +520,44 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   screen: SETTINGS.page,
   headerShell: SETTINGS.headerShell,
-  content: { ...SETTINGS.content, paddingTop: 18 },
+  content: { ...SETTINGS.content, paddingTop: 8 },
   pageTitle: { ...SETTINGS.heading, fontSize: 32, lineHeight: 40 },
   intro: { ...SETTINGS.body, marginTop: 6, marginBottom: 20 },
-  search: { marginBottom: 24 },
-  accountCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingBottom: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
-  accountAvatar: { width: 52, height: 52, borderRadius: 26, flexShrink: 0 },
+  search: { marginBottom: 12 },
+  accountCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+  accountAvatar: { width: 38, height: 38, borderRadius: 19, flexShrink: 0 },
   accountAvatarFallback: { backgroundColor: SETTINGS.surface },
   accountCopy: { flex: 1, minWidth: 0 },
-  accountName: { ...SETTINGS.label, fontSize: 17, lineHeight: 24 },
+  accountName: { ...SETTINGS.label, fontSize: 14 },
   accountUsername: { ...SETTINGS.caption, marginTop: 2 },
   accountEdit: { fontSize: 12, fontWeight: "500", color: PRIMARY, marginTop: 6 },
-  accountEditIcon: SETTINGS.icon,
-  premiumCard: { marginTop: 22, padding: 20, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.text, overflow: "hidden" },
+  accountEditIcon: { ...SETTINGS.icon, backgroundColor: "transparent" },
+  premiumCard: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, padding: 12, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface },
   premiumTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   premiumIconBox: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
-  premiumRowLabel: { flex: 1, fontSize: 18, fontFamily: SETTINGS.serif, color: "#FFFFFF" },
-  premiumCardSub: { fontSize: 13, lineHeight: 21, color: "#D5D7DA", marginTop: 10 },
+  premiumCopy: { flex: 1, minWidth: 0 },
+  premiumRowLabel: SETTINGS.label,
+  premiumCardSub: { ...SETTINGS.caption, marginTop: 2 },
   premiumBottom: { marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   premiumAction: { fontSize: 12, fontWeight: "600", color: "#FFFFFF", flexShrink: 1 },
   premiumActiveBadge: { backgroundColor: "#FFFFFF18", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 },
   premiumActiveText: { fontSize: 11, fontWeight: "600", color: "#FFFFFF" },
-  sectionWrap: { marginTop: 28 },
-  sectionTitle: { ...SETTINGS.caption, fontWeight: "600", marginBottom: 6 },
+  sectionWrap: { marginTop: 18 },
+  sectionTitle: { ...SETTINGS.caption, fontWeight: "600", marginBottom: 2 },
   group: { backgroundColor: SETTINGS.background },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingVertical: 10 },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: SETTINGS.border, marginLeft: 48 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: SETTINGS.border, marginLeft: 38 },
   iconBox: { ...SETTINGS.icon, backgroundColor: "transparent" },
   iconBoxDanger: { backgroundColor: "transparent" },
   rowLabel: { ...SETTINGS.label, fontWeight: "500" },
   rowLabelDanger: { color: SETTINGS.error },
   rowSubInline: SETTINGS.caption,
-  logoutBtn: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 14, borderRadius: SETTINGS.radius, backgroundColor: SETTINGS.surface, marginTop: 28 },
-  logoutText: { flex: 1, fontSize: 14, fontWeight: "500", color: SETTINGS.error },
-  footer: { alignItems: "center", gap: 5, marginTop: 30 },
-  footerBrand: { fontSize: 20, fontFamily: SETTINGS.serif, color: SETTINGS.textSoft },
-  footerVersion: { fontSize: 11, color: SETTINGS.textSoft },
+  logoutBtn: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, marginTop: 16 },
+  logoutText: { ...SETTINGS.label, flex: 1, color: SETTINGS.error, fontWeight: "500" },
+  footer: { alignItems: "center", gap: 2, marginTop: 16 },
+  footerBrand: { fontSize: 13, color: SETTINGS.textSoft, fontWeight: "500" },
+  footerVersion: { fontSize: 10, color: SETTINGS.textSoft },
   noResults: { alignItems: "center", paddingVertical: 36, gap: 10 },
   noResultsTitle: SETTINGS.label,
   logoutOverlay: {
@@ -592,29 +583,9 @@ const styles = StyleSheet.create({
 
     maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
-  logoutIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: "#FFF1F2",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  logoutTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#0F172A",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  logoutDesc: {
-    fontSize: 12,
-    color: "#64748B",
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 24,
-  },
+  logoutIconWrap: { ...SETTINGS.icon, backgroundColor: SETTINGS.errorSoft, marginBottom: 12 },
+  logoutTitle: { ...SETTINGS.heading, textAlign: "center", marginBottom: 6 },
+  logoutDesc: { ...SETTINGS.body, textAlign: "center", marginBottom: 16 },
   logoutConfirmBtn: {
     width: "100%",
     paddingVertical: 16,

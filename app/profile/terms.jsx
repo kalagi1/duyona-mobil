@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
-import { SectionCard } from "./_settingsShared";
 
 const PRIMARY = "#A34A38";
 
@@ -39,7 +38,7 @@ export default function TermsScreen() {
         <View style={styles.headerShell}>
           <AppHeader
             title="Kullanım Koşulları"
-            subtitle="Temel kullanım çerçevesi"
+
             showBack
             onBackPress={backToSettings}
             centerTitle={false}
@@ -51,16 +50,7 @@ export default function TermsScreen() {
           />
         </View>
 
-        <View style={styles.summaryRow}>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>{visibleTerms.length}</Text>
-            <Text style={styles.summaryLabel}>Toplam madde</Text>
-          </SectionCard>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>4</Text>
-            <Text style={styles.summaryLabel}>Ana başlık</Text>
-          </SectionCard>
-        </View>
+
 
         <View style={styles.introCard}>
           <Text style={styles.introText}>{INTRO_TEXT}</Text>
@@ -127,33 +117,18 @@ const styles = StyleSheet.create({
   summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
   summaryValue: { ...SETTINGS.label, fontSize: 16 },
   summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
-  introCard: { marginHorizontal: 20, marginBottom: 24, paddingVertical: 4 },
+  introCard: { marginHorizontal: 16, marginTop: 12, marginBottom: 12 },
   introText: SETTINGS.body,
-  tabScroll: {
-    flexGrow: 0,
-    marginBottom: 16,
-  },
-  tabRow: { paddingHorizontal: 20, gap: 8 },
+  tabScroll: { flexGrow: 0, marginBottom: 8 },
+  tabRow: { paddingHorizontal: 16, gap: 6 },
   tabChip: SETTINGS.chip,
   tabChipActive: SETTINGS.chipActive,
   tabChipText: SETTINGS.caption,
   tabChipTextActive: { color: SETTINGS.white },
-  cardsWrap: { paddingHorizontal: 20, gap: 0 },
-  termCard: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 22 },
-  termHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 12,
-  },
-  termNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: `${PRIMARY}15`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  cardsWrap: { paddingHorizontal: 16, gap: 0 },
+  termCard: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 14 },
+  termHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  termNumber: { width: 24, height: 24, borderRadius: 6, backgroundColor: SETTINGS.surface, alignItems: "center", justifyContent: "center" },
   termNumberText: {
     color: PRIMARY,
     fontSize: 12,

@@ -123,12 +123,7 @@ export default function AccountScreen() {
         automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
         contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}>
-        <View style={styles.heroBlock}>
-          <Text style={styles.heroTitle}>Hesap bilgilerini güvenle yönet</Text>
-          <Text style={styles.heroText}>
-            Giriş e-postanı güncelleyebilir, şifre alanlarını gözden geçirebilir ve hesabının güvenliğini tek yerden takip edebilirsin.
-          </Text>
-        </View>
+
 
         <View style={styles.section}>
           <View style={styles.sectionHead}>
@@ -270,7 +265,7 @@ function Field({
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
-        style={formFieldStyle(styles.input, false)}
+        style={formFieldStyle(styles.input, false, { compact: true })}
       />
     </View>
   );
@@ -280,7 +275,7 @@ function PasswordField({ label, value, onChangeText, visible, setVisible, inputR
   return (
     <View style={styles.fieldGroup}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={formContainerStyle(styles.passwordWrap)}>
+      <View style={formContainerStyle(styles.passwordWrap, { compact: true })}>
         <TextInput
           {...inputProps}
           ref={inputRef}
@@ -333,14 +328,14 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     backgroundColor: "transparent",
   },
-  content: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  content: { ...SETTINGS.content, paddingBottom: 24, gap: 12 },
   heroBlock: {
     gap: 6,
     marginBottom: 4,
   },
   heroTitle: SETTINGS.heading,
   heroText: SETTINGS.body,
-  section: { ...SETTINGS.card, gap: 16 },
+  section: { ...SETTINGS.card, gap: 12 },
   sectionHead: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -353,7 +348,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: SETTINGS.label,
   sectionText: SETTINGS.caption,
-  currentBox: { borderRadius: 10, backgroundColor: SETTINGS.surface, padding: 14, gap: 4 },
+  currentBox: { borderRadius: 8, backgroundColor: SETTINGS.surface, padding: 10, gap: 3 },
   currentLabel: {
     fontSize: 11,
     fontWeight: "600",
@@ -366,12 +361,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: SETTINGS.text,
   },
-  fieldGroup: {
-    gap: 8,
-  },
+  fieldGroup: { gap: 6 },
   fieldLabel: SETTINGS.label,
   input: {
-    height: 52,
+    minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: SETTINGS.border,
@@ -381,7 +374,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   passwordWrap: {
-    height: 52,
+    minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: SETTINGS.border,

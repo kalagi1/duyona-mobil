@@ -160,7 +160,7 @@ export default function SavedPostsScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Kaydedilen Gönderiler"
-          subtitle="Daha sonra dönmek istediklerin"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}

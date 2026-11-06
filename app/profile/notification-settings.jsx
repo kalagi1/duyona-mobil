@@ -114,7 +114,7 @@ export default function NotificationSettingsScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Bildirim Ayarları"
-          subtitle="Kontrol sende kalsın"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}
@@ -215,9 +215,9 @@ function NotificationCard({ title, sub, icon, value, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  frequencyCard: { ...SETTINGS.card, marginTop: 22, gap: 12 },
-  frequencyTitle: { fontSize: 15, fontWeight: "600", color: SETTINGS.text },
-  frequencySub: { fontSize: 12, lineHeight: 17, color: SETTINGS.textSoft },
+  frequencyCard: { ...SETTINGS.card, marginTop: 14, gap: 8 },
+  frequencyTitle: SETTINGS.label,
+  frequencySub: SETTINGS.caption,
   frequencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   frequencyOption: { ...SETTINGS.chip, flexBasis: "47%", flexGrow: 1, alignItems: "flex-start" },
   frequencyOptionActive: SETTINGS.chipActive,
@@ -240,11 +240,11 @@ const styles = StyleSheet.create({
   headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
   headerTitle: SETTINGS.headerTitle,
   headerSubtitle: SETTINGS.headerSubtitle,
-  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  scrollContent: { ...SETTINGS.content, paddingBottom: 24, gap: 12 },
   stack: { gap: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: SETTINGS.border },
-  rowCard: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
+  rowCard: { borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
   rowCardActive: {},
-  rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   iconWrap: SETTINGS.icon,
   rowBody: { flex: 1, minWidth: 0 },
   rowTitleWrap: {

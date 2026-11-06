@@ -209,7 +209,7 @@ export default function ArchivedPostsScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Arşiv"
-          subtitle="Arşive aldığın gönderiler"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}

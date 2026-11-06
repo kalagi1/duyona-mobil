@@ -100,7 +100,7 @@ export default function PrivacyScreen() {
       <View style={styles.headerShell}>
         <AppHeader
           title="Gizlilik Tercihleri"
-          subtitle="Hesabın üzerindeki kontrol"
+
           showBack
           onBackPress={backToSettings}
           centerTitle={false}
@@ -116,16 +116,7 @@ export default function PrivacyScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={styles.summaryRow}>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>{privacyLoaded ? profilePrivate ? "Gizli" : "Açık" : "Yükleniyor"}</Text>
-            <Text style={styles.summaryLabel}>Profil görünürlüğü</Text>
-          </SectionCard>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>{readReceipt ? "Açık" : "Kapalı"}</Text>
-            <Text style={styles.summaryLabel}>Okundu bilgisi</Text>
-          </SectionCard>
-        </View>
+
 
         <SectionCard style={styles.rowCard}>
           <View style={styles.rowTop}>
@@ -269,38 +260,22 @@ const styles = StyleSheet.create({
   headerIconButton: { borderWidth: 0, backgroundColor: SETTINGS.surface },
   headerTitle: SETTINGS.headerTitle,
   headerSubtitle: SETTINGS.headerSubtitle,
-  scrollContent: { ...SETTINGS.content, paddingBottom: 36, gap: 16 },
+  scrollContent: { ...SETTINGS.content, paddingBottom: 24, gap: 12 },
   summaryRow: { flexDirection: "row", borderRadius: SETTINGS.radius, overflow: "hidden", backgroundColor: SETTINGS.surface },
-  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 12, paddingHorizontal: 10, alignItems: "flex-start", justifyContent: "center" },
-  summaryValue: { ...SETTINGS.label, fontSize: 16 },
-  summaryLabel: { ...SETTINGS.caption, marginTop: 3 },
-  rowCard: { padding: 16 },
-  rowTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
+  summaryCard: { flex: 1, borderWidth: 0, borderRadius: 0, backgroundColor: SETTINGS.surface, paddingVertical: 8, paddingHorizontal: 10 },
+  summaryValue: SETTINGS.label,
+  summaryLabel: { ...SETTINGS.caption, marginTop: 2 },
+  rowCard: { padding: 12 },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   iconWrap: SETTINGS.icon,
   rowInfo: {
     flex: 1,
   },
   rowTitle: SETTINGS.label,
   rowSub: { ...SETTINGS.caption, marginTop: 3 },
-  optionSection: {
-    padding: 16,
-  },
-  blockTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: SETTINGS.text,
-  },
-  blockSub: {
-    marginTop: 4,
-    fontSize: 12,
-    lineHeight: 18,
-    color: SETTINGS.textSoft,
-    marginBottom: 12,
-  },
+  optionSection: { padding: 12 },
+  blockTitle: SETTINGS.label,
+  blockSub: { ...SETTINGS.caption, marginTop: 3, marginBottom: 8 },
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",

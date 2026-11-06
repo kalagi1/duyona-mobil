@@ -73,6 +73,7 @@ export function SearchField({ value, onChangeText, placeholder = "Ara..." }) {
       onChangeText={onChangeText}
       placeholder={placeholder}
       containerStyle={styles.searchWrap}
+      fieldStyle={SETTINGS.searchField}
     />
   );
 }

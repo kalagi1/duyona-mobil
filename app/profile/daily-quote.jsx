@@ -158,14 +158,14 @@ export default function DailyQuoteScreen() {
               placeholder="Bugünün sözünü yaz..."
               placeholderTextColor="#94A3B8"
               multiline
-              style={formFieldStyle(styles.textarea, true)}
+              style={formFieldStyle(styles.textarea, true, { compact: true })}
             />
             <TextInput
               value={author}
               onChangeText={setAuthor}
               placeholder="Kaynak / Yazar"
               placeholderTextColor="#94A3B8"
-              style={formFieldStyle(styles.input, false)}
+              style={formFieldStyle(styles.input, false, { compact: true })}
             />
             <AppButton
               title="Gönder"
@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
   iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: "#F8F5F0", alignItems: "center", justifyContent: "center", marginBottom: 20 },
   title: { ...SETTINGS.heading, textAlign: "center" },
   desc: { fontSize: 14, color: "#797772", textAlign: "center", marginTop: 10, lineHeight: 22 },
-  card: { paddingVertical: 26, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E0DA" },
-  featuredCard: { backgroundColor: "#F8F5F0", padding: 24, borderRadius: 4, borderBottomWidth: 0, marginBottom: 8 },
+  card: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SETTINGS.border },
+  featuredCard: { backgroundColor: SETTINGS.surface, padding: 16, borderRadius: SETTINGS.radius, borderBottomWidth: 0, marginBottom: 8 },
   cardTop: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 24 },
   statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 },
   statusPending: { backgroundColor: "#EFEAE2" },
