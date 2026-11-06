@@ -188,6 +188,8 @@ class StoryPublishingTest extends TestCase {
 
  public function test_chain_join_is_idempotent_and_participants_respect_story_access(): void {
   (require database_path('migrations/2026_11_06_000027_add_story_chains.php'))->up();
+  User::find(1)->update(['profile_image'=>'avatars/root.jpg']);
+  User::find(2)->update(['profile_image'=>'avatars/private-participant.jpg','avatar_url'=>'https://cdn.example.com/participant.jpg']);
   $interactions = $this->interactions();
   $interactions['items'][0]['content'] = ['kind'=>'chain', 'label'=>'Bugünün fotoğrafı'];
   $root = $this->postJson('/api/stories/publish', [
@@ -204,10 +206,10 @@ class StoryPublishingTest extends TestCase {
   $body = [...$this->body($upload, audience:'close_friends'), 'owner_id'=>2, 'interactions'=>$interactions];
   $joined = $this->postJson('/api/stories/publish', $body)->assertCreated()->json('story_id');
   $this->postJson('/api/stories/publish', $body)->assertOk()->assertJsonPath('story_id', $joined);
-  $this->getJson("/api/stories/$joined/chain")->assertOk()->assertJsonPath('can_join', false)->assertJsonCount(2, 'participants');
+  $this->getJson("/api/stories/$joined/chain")->assertOk()->assertJsonPath('can_join', false)->assertJsonCount(2, 'participants')->assertJsonPath('participants.0.profile_image','avatars/root.jpg')->assertJsonPath('participants.1.profile_image','avatars/private-participant.jpg')->assertJsonPath('participants.1.avatar_url','https://cdn.example.com/participant.jpg');
 
   Sanctum::actingAs(User::find(3));
-  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonCount(1, 'participants');
+  $this->getJson("/api/stories/$root/chain")->assertOk()->assertJsonCount(1, 'participants')->assertJsonMissing(['profile_image'=>'avatars/private-participant.jpg']);
   $this->getJson("/api/stories/$joined/chain")->assertNotFound();
   CloseFriend::create(['user_id'=>2, 'friend_id'=>3]);
   $this->getJson("/api/stories/$joined/chain")->assertOk()->assertJsonCount(2, 'participants');

@@ -1,6 +1,6 @@
 import { STORY_UI, storyFrame } from '../config';
 import { storyHaptic } from '../feedback/haptics';
-import { resolveMediaUrl } from '../../../app/src/lib/mediaUrl';
+import StoryUserAvatar from '../ui/StoryUserAvatar';
 import Ionicons from '../ui/StoryIcon';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -265,7 +265,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
         <View style={styles.bars}>{group.items.map((story, i) => <View key={story.id} style={styles.track}>{i <= index && <Animated.View style={[styles.fill, { width: '100%', transformOrigin: 'left center', transform: [{ scaleX: i < index ? 1 : progress }] }]} />}</View>)}</View>
         <View style={styles.identity}>
           <Pressable accessibilityRole="button" accessibilityLabel="Profili gör" style={styles.profileLink} onPress={() => router.push({ pathname: '/appointment/detail', params: { id: String(group.user.id) } })}>
-            <View style={styles.avatar}>{group.user.avatar_url || group.user.profile_image ? <Image source={{ uri: resolveMediaUrl(group.user.avatar_url || group.user.profile_image) || undefined }} style={StyleSheet.absoluteFill} /> : <Ionicons name="person" size={19} color="white" />}</View>
+            <StoryUserAvatar user={group.user} size={32}/>
             <Text numberOfLines={1} style={styles.profileName}>{group.user.username || group.user.name}</Text>
             {item.close_friends_only && <Ionicons name="star" color="#63bf82" size={16} />}
           </Pressable>

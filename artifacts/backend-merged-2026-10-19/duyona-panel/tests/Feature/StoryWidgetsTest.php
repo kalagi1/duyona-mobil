@@ -69,6 +69,16 @@ class StoryWidgetsTest extends TestCase {
   $s=$this->story();$fields=['story_id'=>$s->id,'sticker_id'=>'widget-1','user_id'=>2,'kind'=>'poll','option_id'=>'a'];StoryWidgetResponse::create($fields);
   try{StoryWidgetResponse::create($fields);$this->fail('Duplicate stored');}catch(\Illuminate\Database\QueryException $e){$this->assertDatabaseCount('story_widget_responses',1);}
  }
+ public function test_result_avatars_are_delivered_only_to_the_owner_and_deleted_users_have_no_profile(): void {
+  User::find(2)->update(['profile_image'=>'avatars/answer.jpg','avatar_url'=>'https://cdn.example.com/answer.jpg']);
+  $s=$this->story('question');$url=$this->url($s);Sanctum::actingAs(User::find(2));
+  $this->putJson($url.'/answer',['answer'=>['text'=>'Fotoğraflı yanıt']])->assertCreated()->assertJsonMissingPath('responses');
+  $this->getJson($url.'?results=1')->assertForbidden();
+  Sanctum::actingAs(User::find(1));
+  $this->getJson($url.'?results=1')->assertOk()->assertJsonPath('responses.0.user.profile_image','avatars/answer.jpg')->assertJsonPath('responses.0.user.avatar_url','https://cdn.example.com/answer.jpg');
+  User::find(2)->delete();
+  $this->getJson($url.'?results=1')->assertOk()->assertJsonPath('responses.0.user',null);
+ }
  public function test_owner_poll_vote_is_counted_once_and_keeps_owner_results(): void {
   $s=$this->story();$url=$this->url($s);
   $this->getJson($url)->assertOk()->assertJsonPath('can_respond',true)->assertJsonPath('count',0);

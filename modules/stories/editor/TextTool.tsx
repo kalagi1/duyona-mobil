@@ -1,6 +1,6 @@
 import { STORY_UI, STORY_BRAND_COLOR } from '../config';
 import Ionicons from '../ui/StoryIcon';
-import { Image } from 'expo-image';
+import StoryUserAvatar from '../ui/StoryUserAvatar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -79,7 +79,7 @@ export default function TextTool({ initial, width, top, onDraftChange, onDone, o
     {mention ? <View style={[s.suggestions, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={s.searchTitle}><Text style={s.caption}>Kişi etiketle</Text>{loading && <ActivityIndicator color="#B55239" size="small" />}</View>
       <FlatList keyboardShouldPersistTaps="always" data={items} keyExtractor={item => item.id} style={{ maxHeight: 156 }} renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`@${item.username} etiketle`} onPress={() => choose(item)} style={s.person}>
-        <View style={s.avatar}>{item.avatar ? <Image source={{ uri: item.avatar }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="person" size={20} color="#ccc" />}</View>
+        <StoryUserAvatar user={item} size={38}/>
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={s.personHandle}>@{item.username}</Text><Text numberOfLines={1} style={s.personName}>{item.name}</Text></View><Ionicons name="add" color="white" size={22} />
       </Pressable>} ListEmptyComponent={!loading ? <Text style={s.notice}>{error || (query ? 'Kullanıcı bulunamadı.' : 'Kullanıcı adını yazmaya başla.')}</Text> : null} />
       {!!error && <Pressable accessibilityRole="button" onPress={() => { setResult(null); setRetry(value => value + 1); }} style={s.retry}><Text style={s.label}>Yeniden dene</Text></Pressable>}

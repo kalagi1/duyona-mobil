@@ -18,7 +18,7 @@ function fixture(){
  const react={useRef:v=>{const i=cursor++;return hooks[i]??(hooks[i]={current:v});},useState:v=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],v=>{hooks[i]=typeof v==='function'?v(hooks[i]):v;}];}};
  const query={data:{pages:[page()]},isError:false,isFetching:false,isFetchingNextPage:false,isFetchNextPageError:false,hasNextPage:false,fetchNextPage:async()=>events.push('more'),refetch:async()=>events.push('retry')};
  const jsx=(type,props)=>({type,props}),rn={Platform:{OS:'ios'},StyleSheet:{create:x=>x}};for(const n of ['ActivityIndicator','FlatList','Modal','Pressable','Text','View'])rn[n]=n;
- const deps={'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'expo-router':{router:{push:value=>events.push(['push',value])}},'@tanstack/react-query':{useInfiniteQuery:()=>query},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:34})},'./chainsApi':{},'../editor/stickerStudio':load('editor/stickerStudio.ts'),'../feedback/haptics':{storyHaptic(){}},'../ui/StoryIcon':{__esModule:true,default:'Icon'}};
+ const deps={'../ui/StoryUserAvatar':{__esModule:true,default:'Avatar'},'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'expo-router':{router:{push:value=>events.push(['push',value])}},'@tanstack/react-query':{useInfiniteQuery:()=>query},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:34})},'./chainsApi':{},'../editor/stickerStudio':load('editor/stickerStudio.ts'),'../feedback/haptics':{storyHaptic(){}},'../ui/StoryIcon':{__esModule:true,default:'Icon'}};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../viewer/ChainSheet.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>{assert.ok(name in deps,name);return deps[name];},m,m.exports);
  const flat=n=>Array.isArray(n)?n.flatMap(flat):!n||typeof n!=='object'?[]:[n,...flat(n.props?.children)];
@@ -41,4 +41,11 @@ test('chain join dismisses the native modal before navigating and prevents dupli
 test('unavailable chains keep participation disabled',()=>{
  const f=fixture();f.query.data.pages[0]={...page(),can_join:false,join_status:'joined'};
  assert.equal(f.find('Galeriden hikâye ekle').disabled,true);
+});
+test('chain rows use each visible participant photo and identity',()=>{
+ const f=fixture(),person={story_id:7,user_id:1,name:'Duyona',profile_image:'avatars/participant.jpg',avatar_url:'https://cdn.example.com/person.jpg'};
+ f.query.data.pages[0].participants=[person];const list=f.render().find(n=>n.type==='FlatList').props;
+ const flat=n=>Array.isArray(n)?n.flatMap(flat):!n||typeof n!=='object'?[]:[n,...flat(n.props?.children)];
+ const avatar=flat(list.renderItem({item:person})).find(n=>n.type==='Avatar').props;
+ assert.equal(avatar.user.id,person.user_id);assert.equal(avatar.user.profile_image,person.profile_image);assert.equal(avatar.user.avatar_url,person.avatar_url);
 });

@@ -1,7 +1,8 @@
 import apiClient from '../../../app/src/lib/apiClient';
 import { giphyMediaUrl } from './gif';
 import type { StickerContent } from '../editor/model';
-export type SearchItem = { id: string; label: string; subtitle?: string; content?: StickerContent; gif?: { id: string; uri: string; width: number; height: number } };
+import { avatarFields, type StoryUserIdentity } from '../core/user';
+export type SearchItem = { id: string; label: string; subtitle?: string; user?: StoryUserIdentity; content?: StickerContent; gif?: { id: string; uri: string; width: number; height: number } };
 export const gifConfigured = () => !!process.env.EXPO_PUBLIC_GIPHY_API_KEY?.trim();
 async function json(url: string, signal: AbortSignal) {
   const response = await fetch(url, { signal });
@@ -28,9 +29,9 @@ export async function searchStickers(kind: 'gif' | 'mention' | 'location', query
     const { data } = await apiClient.get('/users/search', { params: { q: query.trim() }, signal });
     const raw = Array.isArray(data) ? data : data?.data?.data || data?.data || data?.users || data?.items || data?.results || [];
     if (!Array.isArray(raw)) throw new Error('Kullanıcılar alınamadı.');
-    const items: SearchItem[] = raw.flatMap((entry: { user?: { id?: string | number; username?: string; name?: string }; id?: string | number; username?: string; name?: string }) => {
+    const items: SearchItem[] = raw.flatMap((entry: StoryUserIdentity & { user?: StoryUserIdentity }) => {
       const u = entry.user || entry, label = u.username || u.name;
-      return u.id && label ? [{ id: String(u.id), label, subtitle: u.name, content: { kind: 'mention' as const, userId: String(u.id), label } }] : [];
+      return u.id && label ? [{ id: String(u.id), label, subtitle: u.name || undefined, user:{id:String(u.id),name:u.name||label,username:u.username,...avatarFields(u)}, content: { kind: 'mention' as const, userId: String(u.id), label } }] : [];
     });
     return { items: items.filter((v, i) => items.findIndex(item => item.id === v.id) === i), more: false };
   }

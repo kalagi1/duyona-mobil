@@ -43,7 +43,7 @@ class StoryChainController extends Controller
             Story::where(fn ($query) => $query->whereKey($root->id)->orWhere('chain_root_id', $root->id)),
             $viewer
         )->where('id', '>', $data['cursor'] ?? 0)->orderBy('id')->limit(31)
-            ->with('user:id,name,username')->get();
+            ->with('user:id,name,username,avatar_url,profile_image')->get();
 
         return response()->json([
             'prompt' => self::sticker($root->interactions)['label'],
@@ -54,6 +54,8 @@ class StoryChainController extends Controller
             'participants' => $rows->take(30)->map(fn (Story $row) => [
                 'story_id' => $row->id, 'user_id' => $row->user_id,
                 'name' => $row->user->username ?: $row->user->name,
+                'avatar_url' => $row->user->avatar_url,
+                'profile_image' => $row->user->profile_image,
             ])->values(),
         ])->header('Cache-Control', 'private, no-store');
     }

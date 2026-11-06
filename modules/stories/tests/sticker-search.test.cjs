@@ -7,7 +7,7 @@ const ts = require('typescript');
 const vm = require('node:vm');
 const { load } = require('./runtime.cjs');
 function search({ key, fetch, api }) {
-  const m = { exports: {} }, deps = { '../../../app/src/lib/apiClient': { default: api, __esModule: true }, './gif': load('stickers/gif.ts') };
+  const m = { exports: {} }, deps = { '../core/user':load('core/user.ts'), '../../../app/src/lib/apiClient': { default: api, __esModule: true }, './gif': load('stickers/gif.ts') };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../stickers/search.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(`(function(require,module,exports){${code}\n})`, { URL, URLSearchParams, fetch, process: { env: { EXPO_PUBLIC_GIPHY_API_KEY: key } } })(name => deps[name], m, m.exports);
   return m.exports;
@@ -35,4 +35,9 @@ test('mention and location selection keep canonical IDs and coordinates for late
   assert.equal(people.items.length,1); assert.equal(people.items[0].content.userId,'7');
   const places = await s.searchStickers('location','Istanbul',new AbortController().signal);
   assert.equal(places.items[0].content.placeId,'geonames:745044'); assert.equal(places.items[0].content.latitude,41.01);
+});
+test('mention picker receives user avatars without putting profile metadata into the published sticker',async()=>{
+ const s=search({api:{get:async()=>({data:[{id:7,username:'person',name:'User',profile_image:'avatars/person.jpg',avatar_url:'https://cdn.example.com/person.jpg'}]})}});
+ const item=(await s.searchStickers('mention','person',new AbortController().signal)).items[0];
+ assert.equal(item.user.profile_image,'avatars/person.jpg');assert.equal(item.user.avatar_url,'https://cdn.example.com/person.jpg');assert.equal(item.content.userId,'7');assert.equal(item.content.profile_image,undefined);
 });

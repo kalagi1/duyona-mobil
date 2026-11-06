@@ -51,9 +51,9 @@ class StoryWidgetController extends Controller {
   if($reveal&&$c['kind']==='slider')$out['average']=(clone $query)->avg('slider_value');
   if($own&&$r->boolean('results')){
    $cursor=$r->validate(['cursor'=>'sometimes|integer|min:0'])['cursor']??0;
-   $rows=(clone $query)->where('id','>',$cursor)->with('user:id,name,username')->orderBy('id')->limit(51)->get();
+   $rows=(clone $query)->where('id','>',$cursor)->with('user:id,name,username,avatar_url,profile_image')->orderBy('id')->limit(51)->get();
    $out['next_cursor']=$rows->count()>50?$rows[49]->id:null;
-   $out['responses']=$rows->take(50)->map(fn($row)=>['id'=>$row->id,'user'=>$row->user?['id'=>$row->user->id,'name'=>$row->user->name,'username'=>$row->user->username]:null,'answer'=>$row->answer(),'created_at'=>$row->created_at->toISOString()])->values();
+   $out['responses']=$rows->take(50)->map(fn($row)=>['id'=>$row->id,'user'=>$row->user?['id'=>$row->user->id,'name'=>$row->user->name,'username'=>$row->user->username,'avatar_url'=>$row->user->avatar_url,'profile_image'=>$row->user->profile_image]:null,'answer'=>$row->answer(),'created_at'=>$row->created_at->toISOString()])->values();
   }
   return $out;
  }
