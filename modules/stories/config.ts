@@ -27,6 +27,21 @@ export const STORY_PANEL = {
   marginHorizontal: 8,
   marginBottom: 8,
 } as const;
+// Screen-edge sheets share the Story design tokens; floating editor panels use STORY_PANEL.
+export const STORY_SHEET = {
+  width: '100%',
+  alignSelf: 'stretch',
+  marginHorizontal: 0,
+  marginBottom: 0,
+  backgroundColor: STORY_UI.surface,
+  borderTopLeftRadius: STORY_UI.sheetRadius,
+  borderTopRightRadius: STORY_UI.sheetRadius,
+  borderBottomLeftRadius: 0,
+  borderBottomRightRadius: 0,
+  borderWidth: 0,
+  borderTopWidth: 1,
+  borderColor: STORY_UI.panelBorder,
+} as const;
 export function storyFrame(width: number, height: number, insets: { top: number; bottom: number }, keyboardHeight = 0) {
   const top = Math.max(insets.top, 12);
   const bottom = Math.max(insets.bottom, 12) + 64 + Math.max(0, keyboardHeight);

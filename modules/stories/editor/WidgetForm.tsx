@@ -8,6 +8,7 @@ import { validWidget } from '../stickers/widgets';
 import { storyHaptic } from '../feedback/haptics';
 import StickerPreview from './StickerPreview';
 import { STICKER_STUDIO as S, WIDGET_PROMPTS } from './stickerStudio';
+import { STORY_UI } from '../config';
 
 export default function WidgetForm({ kind, initial, onDone }: { kind: WidgetContent['kind']; initial?: WidgetContent; onDone: (content: WidgetContent) => void }) {
   const [label, setLabel] = useState(initial?.label || ''), [tone, setTone] = useState<WidgetTone>(initial?.tone || 'paper');
@@ -66,12 +67,12 @@ export default function WidgetForm({ kind, initial, onDone }: { kind: WidgetCont
 const s = StyleSheet.create({
   form: { paddingBottom: 20, gap: 12 }, group: { gap: 9, marginTop: 6 },
   caption: { color: S.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.6, marginTop: 5 },
-  input: { color: S.ink, backgroundColor: S.input, borderWidth: 1, borderColor: S.border, borderRadius: 16, minHeight: 54, padding: 15, fontSize: 16 },
+  input: { color: S.ink, backgroundColor: S.input, borderWidth: 1, borderColor: S.border, borderRadius: STORY_UI.cardRadius, minHeight: 54, padding: 15, fontSize: 16 },
   option: { flexDirection: 'row', alignItems: 'center', backgroundColor: S.input, borderRadius: 15, paddingLeft: 15 },
   optionNumber: { color: S.accent, fontSize: 11, fontWeight: '700', width: 28 }, optionInput: { flex: 1, minHeight: 50, paddingVertical: 13, paddingRight: 12, color: S.ink, fontSize: 15 },
   remove: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' }, removeText: { color: S.muted, fontSize: 24 }, addOption: { minHeight: 44, justifyContent: 'center', alignItems: 'center' }, accent: { color: S.accent, fontSize: 13, fontWeight: '600' },
   hint: { color: S.muted, fontSize: 12, lineHeight: 18 }, emojiRow: { flexDirection: 'row', gap: 16, alignItems: 'center' }, emoji: { fontSize: 32, width: 88, textAlign: 'center' },
   dateRow: { flexDirection: 'row', gap: 10 }, date: { flex: 1, padding: 15, backgroundColor: S.input, borderRadius: 16, gap: 6, borderWidth: 1, borderColor: S.border }, dateSelected: { borderColor: S.accent }, dateText: { color: S.ink, fontSize: 17, fontWeight: '600' },
   tones: { flexDirection: 'row', gap: 8 }, tone: { flex: 1, minHeight: 50, borderRadius: 15, backgroundColor: S.card, borderWidth: 1, borderColor: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }, toneSelected: { borderColor: S.accent, backgroundColor: '#F0B59F0D' }, toneDot: { width: 17, height: 17, borderRadius: 9, borderWidth: 1, borderColor: '#FFFFFF33' }, toneLabel: { color: S.ink },
-  error: { color: S.accent, fontSize: 13 }, done: { minHeight: 54, borderRadius: 18, backgroundColor: S.ink, alignItems: 'center', justifyContent: 'center', marginTop: 4 }, doneText: { color: '#182021', fontSize: 15, fontWeight: '700' },
+  error: { color: S.accent, fontSize: 13 }, done: { minHeight: 54, borderRadius: STORY_UI.cardRadius, backgroundColor: S.ink, alignItems: 'center', justifyContent: 'center', marginTop: 4 }, doneText: { color: '#182021', fontSize: 15, fontWeight: '700' },
 });

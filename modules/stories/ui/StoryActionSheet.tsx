@@ -1,7 +1,7 @@
 import Ionicons from './StoryIcon';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { STORY_UI, STORY_PANEL } from '../config';
+import { STORY_UI, STORY_SHEET } from '../config';
 import { storyHaptic } from '../feedback/haptics';
 export type StoryAction = { text: string; selected?: boolean; destructive?: boolean; onPress: () => void };
 export type StoryActionMenu = { title: string; actions: StoryAction[] };
@@ -20,4 +20,4 @@ export default function StoryActionSheet({ menu, disabled = false, onClose }: { 
     </View>
   </Modal>;
 }
-const s=StyleSheet.create({backdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#0008'},sheet:{...STORY_PANEL,maxHeight:'75%',paddingHorizontal:18,paddingTop:10,borderTopLeftRadius:STORY_UI.sheetRadius,borderTopRightRadius:STORY_UI.sheetRadius,backgroundColor:STORY_UI.surface,borderWidth:1,borderColor:STORY_UI.panelBorder},handle:{width:34,height:4,borderRadius:2,backgroundColor:'#ffffff44',alignSelf:'center'},header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12},title:{fontSize:18,fontWeight:'700',color:'white'},close:{width:44,height:44,borderRadius:12,backgroundColor:STORY_UI.card,alignItems:'center',justifyContent:'center'},action:{width:'48%',flexGrow:1,minHeight:48,paddingHorizontal:16,borderRadius:STORY_UI.cardRadius,backgroundColor:STORY_UI.card,borderWidth:1,borderColor:'transparent',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},destructive:{width:'100%'},selected:{borderColor:STORY_UI.selected,backgroundColor:STORY_UI.selected},selectedLabel:{color:STORY_UI.selectedText},label:{fontSize:15,color:'white',flexShrink:1}});
+const s=StyleSheet.create({backdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#0008'},sheet:{...STORY_SHEET,maxHeight:'75%',paddingHorizontal:18,paddingTop:10,borderTopLeftRadius:STORY_UI.sheetRadius,borderTopRightRadius:STORY_UI.sheetRadius,backgroundColor:STORY_UI.surface},handle:{width:34,height:4,borderRadius:2,backgroundColor:'#ffffff44',alignSelf:'center'},header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12},title:{fontSize:18,fontWeight:'700',color:'white'},close:{width:44,height:44,borderRadius:12,backgroundColor:STORY_UI.card,alignItems:'center',justifyContent:'center'},action:{width:'48%',flexGrow:1,minHeight:48,paddingHorizontal:16,borderRadius:STORY_UI.cardRadius,backgroundColor:STORY_UI.card,borderWidth:1,borderColor:'transparent',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},destructive:{width:'100%'},selected:{borderColor:STORY_UI.selected,backgroundColor:STORY_UI.selected},selectedLabel:{color:STORY_UI.selectedText},label:{fontSize:15,color:'white',flexShrink:1}});

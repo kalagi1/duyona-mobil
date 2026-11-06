@@ -7,6 +7,7 @@ import { getChainPage } from './chainsApi';
 import { STICKER_STUDIO as S } from '../editor/stickerStudio';
 import { storyHaptic } from '../feedback/haptics';
 import StoryIcon from '../ui/StoryIcon';
+import { STORY_SHEET, STORY_UI } from '../config';
 
 export default function ChainSheet({ storyId, ownerId, onClose }: { storyId: number; ownerId: number; onClose: () => void }) {
   const insets = useSafeAreaInsets(), [visible, setVisible] = useState(true);
@@ -42,8 +43,8 @@ export default function ChainSheet({ storyId, ownerId, onClose }: { storyId: num
   </Modal>;
 }
 const s = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }, sheet: { maxHeight: '80%', marginHorizontal: 7, marginBottom: 7, borderRadius: 28, padding: 18, backgroundColor: S.surface, borderWidth: 1, borderColor: S.border, gap: 14 }, grab: { width: 32, height: 4, borderRadius: 3, backgroundColor: '#FFFFFF30', alignSelf: 'center', marginTop: -6 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 }, eyebrow: { color: S.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 }, title: { color: S.ink, fontSize: 24, fontWeight: '700', letterSpacing: -.6 }, close: { width: 44, height: 44, borderRadius: 22, backgroundColor: S.card, alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008', alignItems: 'stretch' }, sheet: { ...STORY_SHEET, maxHeight: '85%', paddingHorizontal: 20, paddingTop: 14, gap: 16 }, grab: { width: 34, height: 4, borderRadius: 3, backgroundColor: '#FFFFFF30', alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 2 }, eyebrow: { color: S.muted, fontSize: 10, fontWeight: '600', letterSpacing: 1 }, title: { color: S.ink, fontSize: 18, lineHeight: 24, fontWeight: '700' }, close: { width: STORY_UI.touchSize, height: STORY_UI.touchSize, borderRadius: STORY_UI.cardRadius, backgroundColor: S.card, alignItems: 'center', justifyContent: 'center' },
   promptCard: { backgroundColor: '#263B32', borderRadius: 21, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }, promptIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FFFFFF10', alignItems: 'center', justifyContent: 'center' }, prompt: { flex: 1, color: '#DFEEE4', fontSize: 19, fontWeight: '600', lineHeight: 26 }, join: { flexDirection: 'row', minHeight: 54, borderRadius: 18, backgroundColor: S.ink, alignItems: 'center', justifyContent: 'center', gap: 8 }, joinText: { color: '#182021', fontWeight: '700', fontSize: 14 }, disabled: { opacity: .45 }, listHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, borderBottomWidth: 1, borderColor: S.border }, avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F0B59F18', alignItems: 'center', justifyContent: 'center' }, initial: { color: S.accent, fontSize: 18, fontWeight: '700' }, name: { color: S.ink, fontWeight: '600', fontSize: 15 }, hint: { color: S.muted, fontSize: 11, lineHeight: 17 }, empty: { color: S.muted, paddingVertical: 25, textAlign: 'center', fontSize: 13 }, retry: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, accent: { color: S.accent, fontSize: 13, fontWeight: '600' }, error: { padding: 14, backgroundColor: S.card, borderRadius: 16, gap: 7 },
 });

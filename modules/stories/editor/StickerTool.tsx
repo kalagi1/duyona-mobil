@@ -10,6 +10,7 @@ import { searchStickers, type SearchItem } from '../stickers/search';
 import { storyHaptic } from '../feedback/haptics';
 import StickerPreview from './StickerPreview';
 import { STICKER_STUDIO as S, WIDGET_LABELS } from './stickerStudio';
+import { STORY_SHEET, STORY_UI } from '../config';
 type Mode = 'home' | 'emoji' | 'mention' | 'location' | 'link' | 'poll' | 'question' | 'slider' | 'countdown' | 'chain';
 const TITLES = { home: 'Çıkartmalar', emoji: 'Emoji', mention: 'Kişi etiketle', location: 'Konum', link: 'Bağlantı', poll:'Anket', question:'Soru kutusu', slider:'Emoji kaydırıcısı', countdown:'Geri sayım', chain:'Sen de Ekle' };
 const WIDGET_ICONS = { poll: 'stats-chart-outline', question: 'chatbubble-ellipses-outline', slider: 'happy-outline', countdown: 'timer-outline' };
@@ -116,10 +117,10 @@ export default function StickerTool({ initial, onDone, onCancel, personalSticker
 }
 const s = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: S.surface, marginHorizontal: 7, marginBottom: 7, borderRadius: 28, borderWidth: 1, borderColor: S.border, paddingHorizontal: 18, overflow: 'hidden' },
+  sheet: { ...STORY_SHEET, paddingHorizontal: 20, overflow: 'hidden' },
   grabArea: { height: 26, alignItems: 'center', justifyContent: 'center' }, grab: { width: 32, height: 4, borderRadius: 3, backgroundColor: '#FFFFFF30' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 20, paddingTop: 5 }, title: { color: S.ink, fontSize: 23, fontWeight: '700', letterSpacing: -.6 },
-  subtitle: { color: S.muted, fontSize: 12 }, icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: S.card, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 18, paddingTop: 5 }, title: { color: S.ink, fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  subtitle: { color: S.muted, fontSize: 12 }, icon: { width: STORY_UI.touchSize, height: STORY_UI.touchSize, borderRadius: STORY_UI.cardRadius, backgroundColor: S.card, alignItems: 'center', justifyContent: 'center' },
   home: { gap: 14, paddingBottom: 16 }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, sectionLabel: { color: S.muted, fontSize: 10, letterSpacing: 1.6, fontWeight: '700', marginTop: 4 },
   tile: { width: '47%', flexGrow: 1, padding: 10, borderRadius: 20, borderWidth: 1, borderColor: S.border, backgroundColor: S.card, gap: 12 },
   pressed: { opacity: .7, transform: [{ scale: .98 }] }, tilePreview: { minHeight: 86, borderRadius: 13, backgroundColor: '#EFE7DB', padding: 10, justifyContent: 'center', gap: 9 },

@@ -3,7 +3,9 @@ import Ionicons from '../ui/StoryIcon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { STORY_SHEET, STORY_UI } from '../config';
 import { getCapabilities, publishError, storyFeedKey } from '../publish/api';
 import { deleteStory, reportStory, setStoryAudience, withoutStory } from './management';
 import { saveOwnStory } from './saveStory';
@@ -11,6 +13,7 @@ import type { FeedGroup, StoryItem, StoryUser } from './feed';
 const reasons = ['Spam veya yanıltıcı içerik','Taciz veya zorbalık','Nefret söylemi','Uygunsuz içerik','Diğer'];
 export default function StoryMenu({ ownerId, user, item, onClose, onDeleted, onNotice, onOpenSource }: { ownerId: number; user: StoryUser; item: StoryItem; onClose: () => void; onDeleted: () => void; onNotice: (message: string) => void; onOpenSource?: () => Promise<void> }) {
   const own = ownerId === user.id, client = useQueryClient();
+  const insets = useSafeAreaInsets();
   const caps = useQuery({ queryKey: ['stories-v1','capabilities',ownerId], queryFn: ({ signal }) => getCapabilities(signal), enabled: own, retry: false, staleTime: 0 });
   const safety = useQuery({ queryKey: ['stories-v1','controls',ownerId,user.id], queryFn: ({ signal }) => getStoryControls(user.id,signal), retry: false, staleTime: 0 });
   const [mode, setMode] = useState<'main'|'delete'|'report'|'settings'|'block'>('main'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [progress, setProgress] = useState<number | null>(null);
@@ -65,7 +68,7 @@ export default function StoryMenu({ ownerId, user, item, onClose, onDeleted, onN
   }
   return <Modal transparent animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}><View style={s.backdrop}>
     <Pressable accessibilityRole="button" accessibilityLabel="Menüyü kapat" disabled={busy} style={{ flex: 1 }} onPress={onClose} />
-    <View style={s.sheet}><View style={s.handle} />
+    <View accessibilityViewIsModal style={[s.sheet,{paddingBottom:Math.max(18,insets.bottom)}]}><View style={s.handle} /><ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {mode === 'main' && (own ? <>
         <MenuRow busy={busy} label="Sil" icon="trash-outline" onPress={() => setMode('delete')} danger />
         {Platform.OS === 'ios' && <MenuRow busy={busy} label="Kaydet" icon="download-outline" onPress={() => void run(save)} />}
@@ -107,11 +110,11 @@ export default function StoryMenu({ ownerId, user, item, onClose, onDeleted, onN
       {busy && <View style={s.loading}><ActivityIndicator color="#B55239" />{progress !== null && <Text style={s.label}>%{Math.round(progress*100)}</Text>}</View>}
       {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
       {!busy && <Pressable accessibilityRole="button" onPress={onClose} style={s.row}><Text style={[s.label,{ textAlign: 'center' }]}>Kapat</Text></Pressable>}
-    </View>
+    </ScrollView></View>
   </View></Modal>;
 }
 function MenuRow({ busy, label, icon, onPress, danger }: { busy: boolean; label: string; icon: React.ComponentProps<typeof Ionicons>['name']; onPress: () => void; danger?: boolean }) {
   return <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={s.row}><Ionicons name={icon} size={22} color={danger ? '#ef8774' : 'white'} /><Text style={[s.label,danger && { color: '#ef8774' }]}>{label}</Text></Pressable>;
 }
 
-const s = StyleSheet.create({ backdrop: { flex: 1, backgroundColor: '#0006' }, sheet: { backgroundColor: '#202020', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingBottom: 32 }, handle: { alignSelf: 'center', width: 34, height: 4, borderRadius: 3, backgroundColor: '#777', marginTop: 9, marginBottom: 10 }, row: { minHeight: 52, flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 12 }, label: { flex: 1, color: 'white', fontSize: 15 }, title: { color: 'white', fontSize: 16, fontWeight: '600', textAlign: 'center', paddingVertical: 14 }, error: { color: '#efb19e', textAlign: 'center', paddingVertical: 12 }, loading: { flexDirection: 'row', gap: 12, paddingVertical: 12 } });
+const s = StyleSheet.create({ backdrop: { flex: 1, backgroundColor: '#0006' }, sheet: { ...STORY_SHEET, maxHeight: '85%', paddingHorizontal: 20 }, handle: { alignSelf: 'center', width: 34, height: 4, borderRadius: 3, backgroundColor: STORY_UI.border, marginTop: 9, marginBottom: 10 }, row: { minHeight: 52, flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 12 }, label: { flex: 1, color: 'white', fontSize: 15 }, title: { color: 'white', fontSize: 16, fontWeight: '600', textAlign: 'center', paddingVertical: 14 }, error: { color: '#efb19e', textAlign: 'center', paddingVertical: 12 }, loading: { flexDirection: 'row', gap: 12, paddingVertical: 12 } });
