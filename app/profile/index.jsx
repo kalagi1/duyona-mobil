@@ -1,5 +1,5 @@
-import ProfileScreen from "../components/ProfileScreen";
+import MainTabRedirect from "../components/MainTabRedirect";
 
 export default function ProfileIndexScreen() {
-  return <ProfileScreen />;
+  return <MainTabRedirect tab="Profile" />;
 }

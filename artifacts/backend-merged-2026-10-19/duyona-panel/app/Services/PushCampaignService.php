@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\UserDeviceToken;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -20,9 +21,10 @@ class PushCampaignService
         return $path;
     }
 
-    public function tokens(?int $userId = null, bool $respectMarketingConsent = false): array
+    public function tokens(?int $userId = null, bool $respectMarketingConsent = false, ?string $segment = null): array
     {
         return UserDeviceToken::query()->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
+            ->when($segment !== null && $segment !== 'all', fn ($q) => $q->whereIn('user_id', $this->segmentUserIds($segment)))
             ->when($respectMarketingConsent && Schema::hasTable('user_notification_preferences'), fn($q) => $q
                 ->whereExists(fn($pref) => $pref->selectRaw('1')->from('user_notification_preferences')
                     ->whereColumn('user_notification_preferences.user_id','user_device_tokens.user_id')
@@ -52,15 +54,30 @@ class PushCampaignService
         } finally { flock($lock, LOCK_UN); fclose($lock); }
     }
 
-    public function create(int $adminId, string $id, string $title, string $body, bool $test): array
+    /** Hedef kitle: psychologists | room_managers | users (banli/askidaki hesaplar haric). Alt sorgu doner. */
+    public function segmentUserIds(string $segment)
     {
-        return $this->locked($id, function ($state, $save) use ($adminId, $id, $title, $body, $test) {
+        $users = User::query()->where('is_banned', false)->where('is_suspended', false);
+        if ($segment === 'psychologists') {
+            $users->where('role', 'psychologist');
+        } elseif ($segment === 'room_managers') {
+            $users->where('role', 'user')->where('is_room_manager_candidate', true);
+        } else {
+            $users->where('role', 'user')->where(fn ($q) => $q->where('is_room_manager_candidate', false)->orWhereNull('is_room_manager_candidate'));
+        }
+
+        return $users->select('id');
+    }
+
+    public function create(int $adminId, string $id, string $title, string $body, bool $test, string $audience = 'all'): array
+    {
+        return $this->locked($id, function ($state, $save) use ($adminId, $id, $title, $body, $test, $audience) {
             if ($state) {
                 abort_unless($state['admin_id'] === $adminId, 403);
                 abort_unless($state['title'] === $title && $state['body'] === $body && $state['test'] === $test, 409, 'Bu gönderim kimliği daha önce kullanıldı.');
                 return $this->summary($state);
             }
-            $tokens = $this->tokens($test ? $adminId : null, !$test);
+            $tokens = $this->tokens($test ? $adminId : null, !$test, $test ? null : $audience);
             abort_if(!$tokens, 422, $test ? 'Admin hesabının kayıtlı telefonu yok. Aynı hesapla mobil uygulamaya girip bildirim izni ver.' : 'Gönderilebilecek kayıtlı cihaz yok.');
             $state = ['id'=>$id, 'admin_id'=>$adminId, 'title'=>$title, 'body'=>$body, 'test'=>$test,
                 'created_at'=>now()->toIso8601String(), 'devices'=>array_map(fn ($token) => ['token'=>$token, 'status'=>'pending'], $tokens)];

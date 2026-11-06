@@ -1,3 +1,4 @@
+import { fetchFavoriteManagerIds, setManagerFavorite, subscribeFavoriteManagers, managerIdentity } from "../src/services/favoriteManagers";
 import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
 import SearchInput from "./SearchInput";
 import AppHeader from "./AppHeader";
@@ -53,7 +54,6 @@ import SurveyBuilder from "./SurveyBuilder";
 const DEFAULT_WS = "https://duyona-ia8oh2zl.livekit.cloud";
 const OWNER_ABSENCE_TIMEOUT_SECONDS = 300;
 const PRIMARY = "#A34A38";
-const FAVORITE_MANAGERS_KEY = "@duyona_favorite_managers";
 const ROOM_CLOSED_NOTICE_KEY = "@duyona_room_closed_notice_v1";
 const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
 const DONATION_50_IMAGE = require("../../assets/images/donation-50.jpeg");
@@ -1589,9 +1589,9 @@ const RoomView = ({ item, embedded = false }: any) => {
       ),
     [currentRoom?.room_title, item?.roomTitle],
   );
-  const isManagerFavorited = favoriteManagers.includes(
-    String(roomManager?.displayName || ""),
-  );
+  const favoriteManagerId = managerIdentity(roomManager, currentRoom);
+  const isManagerFavorited = favoriteManagers.includes(favoriteManagerId);
+  const favoriteManagerBusy = useRef(false);
   const isOwnManagedRoom =
     parseInt(item?.isAdmin || 0) === 1 ||
     String(currentRoom?.user?.id || "") === String(item?.userId || "") ||
@@ -1638,15 +1638,13 @@ const RoomView = ({ item, embedded = false }: any) => {
   ]);
 
   useEffect(() => {
-    AsyncStorage.getItem(FAVORITE_MANAGERS_KEY)
-      .then((raw) => {
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setFavoriteManagers(parsed.map((item: any) => String(item)));
-        }
-      })
-      .catch(() => {});
+    let active = true;
+    fetchFavoriteManagerIds().then(ids => { if (active) setFavoriteManagers(ids); }).catch(() => {});
+    const unsubscribe = subscribeFavoriteManagers(event => setFavoriteManagers(previous => {
+      const id = String(event.manager_id);
+      return event.is_favorite ? Array.from(new Set([...previous, id])) : previous.filter(value => value !== id);
+    }));
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -3692,17 +3690,14 @@ const RoomView = ({ item, embedded = false }: any) => {
   };
 
   const toggleFavoriteManager = async () => {
-    const managerName = String(roomManager?.displayName || "").trim();
-    if (!managerName) return;
-
-    const next = favoriteManagers.includes(managerName)
-      ? favoriteManagers.filter((entry) => entry !== managerName)
-      : [...favoriteManagers, managerName];
-
-    setFavoriteManagers(next);
+    if (favoriteManagerBusy.current) return;
+    if (!favoriteManagerId) { Alert.alert("İşlem tamamlanamadı", "Yönetici bilgisi henüz hazır değil. Tekrar dene."); return; }
+    favoriteManagerBusy.current = true;
     try {
-      await AsyncStorage.setItem(FAVORITE_MANAGERS_KEY, JSON.stringify(next));
-    } catch {}
+      const result = await setManagerFavorite(favoriteManagerId, !isManagerFavorited);
+      setFavoriteManagers(previous => result.is_favorite ? Array.from(new Set([...previous, favoriteManagerId])) : previous.filter(id => id !== favoriteManagerId));
+    } catch { Alert.alert("Kaydedilemedi", "Favori tercihin güncellenemedi. Tekrar dene."); }
+    finally { favoriteManagerBusy.current = false; }
   };
 
   const fetchDonationHistory = useCallback(async () => {

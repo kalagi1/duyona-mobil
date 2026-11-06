@@ -3,11 +3,13 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { BlurView } from "expo-blur";
 import * as ImageManipulator from "expo-image-manipulator";
 import { router } from "expo-router";
+import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
   StyleSheet,
+  StatusBar,
   Text,
   TouchableOpacity,
   View,
@@ -30,6 +32,14 @@ const ABS = { position: "absolute" };
 export default function BookCoverCameraScreen() {
   const cameraRef = useRef(null);
   const [permission, requestPermission] = useCameraPermissions();
+  useFocusEffect(useCallback(() => {
+    const entry = StatusBar.pushStackEntry({
+      barStyle: !permission || permission.granted ? "light-content" : "dark-content",
+      backgroundColor: "transparent",
+      translucent: true,
+    });
+    return () => StatusBar.popStackEntry(entry);
+  }, [permission]));
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -173,7 +183,7 @@ export default function BookCoverCameraScreen() {
         </Text>
       </View>
 
-      <AppHeader title="Kapak Çek" showBack onBackPress={() => router.back()} safeTop style={{ position: "absolute", top: 0, left: 0, right: 0 }} />
+      <AppHeader title="Kapak Çek" transparent titleStyle={styles.titleChip} showBack onBackPress={() => router.back()} safeTop style={{ position: "absolute", top: 0, left: 0, right: 0 }} />
 
       <SafeAreaView style={styles.bottomBar} edges={["bottom"]}>
         <TouchableOpacity
@@ -193,6 +203,7 @@ export default function BookCoverCameraScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleChip: { alignSelf: "flex-start", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.94)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18 },
   root: { flex: 1, backgroundColor: "#000" },
   center: {
     flex: 1,

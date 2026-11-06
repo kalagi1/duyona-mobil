@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { optimizeImageForUpload } from "../../src/lib/optimizeImageUpload";
 import { findCommentTarget } from "../../src/lib/postNotification";
+import { withReplyMention } from "../../src/lib/replyMention";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, TextInput, Platform, Pressable, PanResponder, useWindowDimensions, StyleSheet, Text, View } from "react-native";
 import Modal from "../AppModal";
@@ -197,14 +198,6 @@ export default function CommentsSheet({
     };
   }, []);
 
-  const clearReplyMention = useCallback((text, comment) => {
-    const mention = buildReplyMention(comment);
-    if (mention && String(text || "").startsWith(mention)) {
-      return String(text || "").slice(mention.length).trimStart();
-    }
-    return text;
-  }, []);
-
   const comments = commentsQuery.data || [];
   const target = findCommentTarget(comments, targetCommentId);
   const isTargetReply = Boolean(target?.isReply);
@@ -290,11 +283,8 @@ export default function CommentsSheet({
     const mention = buildReplyMention(comment);
     setReplyTo(comment);
     setExpandedReplyIds((prev) => ({ ...prev, [String(comment.id)]: true }));
-    setCommentText((prev) => {
-      const withoutPreviousMention = replyTo ? clearReplyMention(prev, replyTo) : String(prev || "").trimStart();
-      return `${mention}${withoutPreviousMention}`.trim();
-    });
-  }, [clearReplyMention, replyTo]);
+    setCommentText((prev) => withReplyMention(prev, mention, buildReplyMention(replyTo)));
+  }, [replyTo]);
 
   const handleCancelReply = useCallback(() => {
     setReplyTo(null);

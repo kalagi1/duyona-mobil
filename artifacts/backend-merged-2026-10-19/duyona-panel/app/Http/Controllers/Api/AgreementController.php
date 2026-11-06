@@ -86,10 +86,10 @@ class AgreementController extends Controller
         $psychologist = User::query()->findOrFail($psychologistId);
         foreach (['session_price', 'appointment_fee', 'session_fee', 'price'] as $column) {
             if (array_key_exists($column, $psychologist->getAttributes())) {
-                return round((float) ($psychologist->{$column} ?? 850), 2);
+                return round(User::effectiveSessionPrice($psychologist->{$column}), 2);
             }
         }
 
-        return 850.0;
+        return (float) User::DEFAULT_SESSION_PRICE;
     }
 }

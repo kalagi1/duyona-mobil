@@ -233,7 +233,7 @@ function FeedPostState({
   const normalizedPost = useMemo(
     () => ({
       ...inputPost,
-      caption: String(inputPost?.caption ?? inputPost?.content ?? "").trim(),
+      caption: String(inputPost?.caption ?? inputPost?.content ?? ""),
       likes_count: Number(inputPost?.likes_count ?? inputPost?.like_count ?? 0),
       comments_count: Number(
         inputPost?.comments_count ??
@@ -268,10 +268,12 @@ function FeedPostState({
     () => (parsedTextPostCaption?.layout ? buildTextPostLayoutAppearance(parsedTextPostCaption.layout) : null),
     [parsedTextPostCaption]
   );
-  const trailingHashtagInfo = extractTrailingHashtagInfo(displayCaption || normalizedPost?.caption || "");
+  const resolvedPostType = resolvePostContentType(normalizedPost);
+  const trailingHashtagInfo = ["poem", "book", "thought"].includes(resolvedPostType)
+    ? { body: displayCaption, tags: [] }
+    : extractTrailingHashtagInfo(displayCaption || normalizedPost?.caption || "");
   const hashtags = trailingHashtagInfo.tags;
   const cleanDisplayCaption = trailingHashtagInfo.body;
-  const resolvedPostType = resolvePostContentType(normalizedPost);
   const specialPostType =
     resolvedPostType === "poem" || resolvedPostType === "book" ? resolvedPostType : null;
   const specialPostParts = extractSpecialPostParts(normalizedPost, cleanDisplayCaption);
@@ -292,11 +294,11 @@ function FeedPostState({
   );
   const collapsedLineLimit = resolvedPostType === "thought" ? 4 : 5;
   const forceShowReadMore =
-    primaryTextBody.split(/\r?\n/).filter((line) => line.trim().length > 0).length > collapsedLineLimit ||
+    primaryTextBody.split(/\r?\n/).length > collapsedLineLimit ||
     primaryTextBody.length > 220;
   const poemForceShowReadMore =
     specialPostType === "poem" &&
-    (primaryTextBody.length > 120 || primaryTextBody.split(/\r?\n/).filter((line) => line.trim().length > 0).length > 4);
+    (primaryTextBody.length > 120 || primaryTextBody.split(/\r?\n/).length > 4);
   const isTextOnlyPost = (mediaList.length === 0 && !postVideoUrl) || hasSpecialBookCover;
   const shouldShowReadMore =
     specialPostType === "poem"
@@ -563,7 +565,7 @@ function FeedPostState({
       />
       <PostActions post={post} likesHidden={likesHidden} commentsClosed={commentsClosed}
         onLikePress={likePost} onSavePress={savePost} onOpenLikers={onOpenLikers}
-        onCommentsPress={() => onCommentsPress ? onCommentsPress(post) : router.push({ pathname: "/post/detail", params: { id: String(post.id), open_comments: "1" } })} />
+        onCommentsPress={() => onCommentsPress ? onCommentsPress(post) : router.push({ pathname: "/post/detail", params: { id: String(post.id) } })} />
       </View>
       <View style={[styles.postSeparator, { marginLeft: -geometry.inset, marginRight: -geometry.inset }]} />
     </PostShell>

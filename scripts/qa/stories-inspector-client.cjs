@@ -1,7 +1,7 @@
 // Development-only native API test transport. No UI-event synthesis.
 const http = require('node:http');
 const WebSocket = require('ws');
-async function runDeviceProbe(probe, args, deviceName) {
+async function runDeviceProbe(probe, args, deviceName, timeoutMs = 60000) {
   const targets = await new Promise((resolve, reject) => {
     const req = http.get('http://127.0.0.1:8081/json/list', res => {
       let body = ''; res.on('data', chunk => { body += chunk; });
@@ -29,7 +29,7 @@ async function runDeviceProbe(probe, args, deviceName) {
     ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
   });
   const key = '__duyonaEditorQA' + Date.now();
-  const deadline = setTimeout(() => ws.terminate(), 60000);
+  const deadline = setTimeout(() => ws.terminate(), timeoutMs);
   try {
     await evaluate(`globalThis[${JSON.stringify(key)}]={running:true};
       (async()=>{try{

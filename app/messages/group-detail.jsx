@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import apiClient from "../src/lib/apiClient";
 import { resolveMediaUrl } from "../src/lib/mediaUrl";
@@ -21,6 +21,7 @@ import AvatarWithFallback from "../components/AvatarWithFallback";
 const PRIMARY = "#A34A38";
 export default function GroupDetail() {
   const { conversationId } = useLocalSearchParams();
+  const insets = useSafeAreaInsets();
   const base = `/messages/groups/${conversationId}`;
   const [group, setGroup] = useState(null);
   const [error, setError] = useState("");
@@ -79,7 +80,12 @@ export default function GroupDetail() {
   return <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
     <AppHeader title="Grup bilgisi" showBack onBackPress={() => router.back()} rightContent={<>{busy && <ActivityIndicator color={PRIMARY} />}</>} />
     {error ? <TouchableOpacity onPress={load} style={s.section}><Text>{error} Tekrar dene.</Text></TouchableOpacity> : !group ? <ActivityIndicator color={PRIMARY} /> :
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+      <ScrollView
+        style={s.detailsScroll}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+        showsVerticalScrollIndicator
+        accessibilityLabel={`Grup bilgileri, ${group.members.length} katılımcı`}
+      >
         <View style={s.hero}>
           <TouchableOpacity disabled={busy} onPress={changePhoto} accessibilityLabel="Grup fotoğrafını değiştir">
             <AvatarWithFallback uri={resolveMediaUrl(group.avatar_url)} label={group.name} style={s.photo} />
@@ -93,10 +99,10 @@ export default function GroupDetail() {
         </View>
         <View style={s.section}><Text style={s.label}>Açıklama</Text><Text style={s.description}>{group.description || "Henüz grup açıklaması eklenmedi."}</Text></View>
         <View style={s.section}>
-          <Text style={s.label}>{group.members.length} kişi</Text>
+          <Text style={s.label}>Katılımcılar · {group.members.length} kişi</Text>
           {group.can_manage_members && <TouchableOpacity disabled={busy || group.members.length >= 50} style={s.addRow} onPress={openPeople}><Ionicons name="person-add-outline" size={22} color={PRIMARY} /><Text style={s.link}>Kişi ekle</Text></TouchableOpacity>}
           {group.members.map(member => <View key={member.id} style={s.person}>
-            <TouchableOpacity style={s.personProfile} onPress={() => router.push({ pathname: "/appointment/detail", params: { id: String(member.id), name: member.name, role: member.role || "user", avatar_url: member.avatar_url || "", profile_image: member.profile_image || "" } })}>
+            <TouchableOpacity style={s.personProfile} accessibilityRole="button" accessibilityLabel={`${member.name} profilini aç`} onPress={() => router.push({ pathname: "/appointment/detail", params: { id: String(member.id), name: member.name, role: member.role || "user", avatar_url: member.avatar_url || "", profile_image: member.profile_image || "" } })}>
               <AvatarWithFallback uri={personAvatar(member)} label={member.name} style={s.avatar} />
               <View style={{ flex: 1 }}><Text style={s.personName}>{member.name}</Text>{member.username ? <Text style={s.muted}>@{member.username}</Text> : null}</View>
             </TouchableOpacity>
@@ -133,6 +139,7 @@ export default function GroupDetail() {
   </SafeAreaView>;
 }
 const s = StyleSheet.create({
+  detailsScroll: { flex: 1 },
   safe: { flex: 1, backgroundColor: "#FFF" }, header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
   icon: { ...HEADER_BUTTON_SHAPE,  }, heading: { flex: 1, fontSize: 18, fontWeight: "700", color: "#28232A" },
   hero: { alignItems: "center", padding: 24, gap: 10, backgroundColor: "#FCF8F6" }, photo: { width: 116, height: 116, borderRadius: 58 },

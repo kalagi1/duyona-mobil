@@ -14,6 +14,12 @@ export const fetchPublicLandingContent = async () => {
   return asObject(data?.content?.landing);
 };
 
+export const fetchPublicTeam = async () => {
+  const { data } = await apiClient.get("/site-content", { skipAuth: true });
+  const team = data?.content?.team;
+  return Array.isArray(team) ? team : [];
+};
+
 export const fetchPublicAuthBranding = async () => {
   const landing = await fetchPublicLandingContent();
   const branding = asObject(landing?.auth_branding);

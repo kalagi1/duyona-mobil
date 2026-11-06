@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { getStoryControls, setStoryControls } from "../../modules/stories/viewer/safety";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,16 +13,17 @@ import { queryClient } from "../src/lib/queryClient";
 import apiClient from "../src/lib/apiClient";
 import { queryKeys } from "../src/services/queryOptions";
 import { PRIMARY, SectionCard } from "./_settingsShared";
+import { privateAccountValue } from "../src/lib/profilePrivacy";
 
 const OPTIONS = ["herkes", "takipçiler", "kimse"];
 
 export default function PrivacyScreen() {
-  const [profilePrivate, setProfilePrivate] = useState(false);
   const [msgPermission, setMsgPermission] = useState("herkes");
   const [readReceipt, setReadReceipt] = useState(true);
   const [commentPermission, setCommentPermission] = useState("herkes");
   const [tagging, setTagging] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const { data: profile } = useProfileQuery();
   const ownerId = Number(profile?.id);
   const storyControlsKey = ["stories-v1", "controls", ownerId, ownerId];
@@ -40,11 +41,11 @@ export default function PrivacyScreen() {
     },
     onError: () => Alert.alert("Hata", "Hikâye yanıt izni kaydedilemedi."),
   });
-
+  const profilePrivate = privateAccountValue(profile?.is_private_account) === true;
+  const privacyLoaded = privateAccountValue(profile?.is_private_account) !== null;
 
   useEffect(() => {
     const load = async () => {
-      setProfilePrivate(!!profile?.is_private_account);
       try {
         const raw = await AsyncStorage.getItem("@duyona_privacy");
         if (!raw) return;
@@ -58,7 +59,7 @@ export default function PrivacyScreen() {
       }
     };
     load();
-  }, [profile?.is_private_account]);
+  }, []);
 
   const persistLocal = async (patch) => {
     const next = { msgPermission, readReceipt, commentPermission, tagging, ...patch };
@@ -66,24 +67,29 @@ export default function PrivacyScreen() {
   };
 
   const togglePrivate = async (nextValue) => {
-    if (saving) return;
-    const previousValue = profilePrivate;
-    setProfilePrivate(nextValue);
+    if (savingRef.current || !privacyLoaded) return;
+    savingRef.current = true;
     setSaving(true);
     try {
+      await queryClient.cancelQueries({ queryKey: queryKeys.profile(), exact: true });
       const response = await apiClient.put("/profile", { is_private_account: nextValue });
-      const rawUser = await AsyncStorage.getItem("user");
-      const parsed = rawUser ? JSON.parse(rawUser) : {};
-      await AsyncStorage.setItem("user", JSON.stringify({ ...parsed, is_private_account: nextValue }));
+      const savedValue = privateAccountValue(response?.data?.is_private_account);
+      if (savedValue !== nextValue) throw new Error("Gizlilik tercihi sunucu tarafından doğrulanamadı.");
       queryClient.setQueryData(
         queryKeys.profile(),
-        response?.data || { ...(profile || {}), is_private_account: nextValue }
+        previous => ({ ...(profile || {}), ...(previous || {}), ...response.data, is_private_account: savedValue })
       );
-      await queryClient.invalidateQueries({ queryKey: queryKeys.profile() });
+      // Local storage and refetch failures cannot undo a successful server save.
+      try {
+        const rawUser = await AsyncStorage.getItem("user");
+        const parsed = rawUser ? JSON.parse(rawUser) : {};
+        await AsyncStorage.setItem("user", JSON.stringify({ ...parsed, is_private_account: savedValue }));
+      } catch { /* The server and query cache remain authoritative. */ }
+      queryClient.invalidateQueries({ queryKey: queryKeys.profile(), exact: true }).catch(() => {});
     } catch {
-      setProfilePrivate(previousValue);
       Alert.alert("Hata", "Gizli hesap tercihi şu an kaydedilemedi. Lütfen tekrar dene.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -111,7 +117,7 @@ export default function PrivacyScreen() {
       >
         <View style={styles.summaryRow}>
           <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>{profilePrivate ? "Gizli" : "Açık"}</Text>
+            <Text style={styles.summaryValue}>{privacyLoaded ? profilePrivate ? "Gizli" : "Açık" : "Yükleniyor"}</Text>
             <Text style={styles.summaryLabel}>Profil görünürlüğü</Text>
           </SectionCard>
           <SectionCard style={styles.summaryCard}>
@@ -132,7 +138,9 @@ export default function PrivacyScreen() {
             <Switch
               value={profilePrivate}
               onValueChange={togglePrivate}
-              disabled={saving}
+              disabled={saving || !privacyLoaded}
+              accessibilityLabel="Gizli Hesap"
+              accessibilityState={{ busy: saving, disabled: saving || !privacyLoaded }}
               trackColor={{ false: "#E2E8F0", true: PRIMARY }}
               thumbColor="#FFFFFF"
               ios_backgroundColor="#E2E8F0"

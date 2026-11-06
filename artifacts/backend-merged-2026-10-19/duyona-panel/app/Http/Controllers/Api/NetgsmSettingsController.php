@@ -93,11 +93,13 @@ class NetgsmSettingsController extends Controller
 
         $phones = $query->pluck('phone')->filter()->values();
 
+        // Her numara için NetGSM çağrısı sırayla yapılır; yüzlerce numarada PHP süre sınırına takılıp 500 vermesin.
+        @set_time_limit(0);
+        ignore_user_abort(true);
+
         Log::info('Toplu SMS başlatıldı', [
             'target' => $data['target'],
             'phone_count' => $phones->count(),
-            'phones' => $phones->toArray(),
-            'message' => $data['message'],
         ]);
 
         if ($phones->isEmpty()) {
@@ -116,7 +118,7 @@ class NetgsmSettingsController extends Controller
         foreach ($phones as $phone) {
             try {
                 $result = $this->netgsmSmsService->sendMessage((string) $phone, $data['message']);
-                Log::info('SMS sonuç', ['phone' => $phone, 'result' => $result]);
+                Log::info('SMS sonuç', ['success' => (bool) ($result['success'] ?? false), 'message' => $result['message'] ?? null]);
                 if ($result['success'] ?? false) {
                     $sent++;
                 } else {
@@ -126,7 +128,7 @@ class NetgsmSettingsController extends Controller
             } catch (\Throwable $e) {
                 $failed++;
                 $errors[] = ['phone' => $phone, 'reason' => $e->getMessage()];
-                Log::error('SMS exception', ['phone' => $phone, 'error' => $e->getMessage()]);
+                Log::error('SMS exception', ['error' => $e->getMessage()]);
             }
         }
 

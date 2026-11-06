@@ -4,7 +4,7 @@ import TurkishUppercaseText from "../TurkishUppercaseText";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Animated, StatusBar, Easing, Vibration } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Animated, StatusBar, Easing, Vibration } from "react-native";
 import Modal from "../AppModal";
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, createAudioPlayer, RecordingPresets, type AudioPlayer } from 'expo-audio';
@@ -1121,6 +1121,8 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   const recordingActiveRef = useRef(false);
   const meterIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const micGrantedRef = useRef(false);
+  const [touchMode, setTouchMode] = useState(true);
+  const assistHolding = useRef(false);
   const recentDbRef = useRef<number[]>([]); // son okumaların geçmişi (üfleme tespiti)
   const soundRef = useRef<AudioPlayer | null>(null);
 
@@ -1426,6 +1428,8 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
     cleanup();
     resetGameState();
 
+    if (skipMic) micGrantedRef.current = false;
+    assistHolding.current = false;
     if (!skipMic) {
       const ok = await startMic();
       if (!ok && !micGrantedRef.current) {
@@ -1698,6 +1702,11 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
         const holdProg = holdRaw < 0.4 ? 0 : (holdRaw - 0.4) / 0.6;
         if (frameCount % 10 === 0) setHoldProgress(holdProg);
         const currentRadius = (HOLD_CIRCLE_MAX - (HOLD_CIRCLE_MAX - HOLD_CIRCLE_MIN) * holdProg) / 2;
+        if (skipMic && assistHolding.current) {
+          leafXRef.current *= 0.8;
+          leafYOffsetRef.current *= 0.8;
+          driftVelRef.current *= 0.7;
+        }
         const dx = leafXRef.current;
         const dy = leafYOffsetRef.current; // çemberin merkezinden dikey sapma
         const dist = Math.sqrt(dx * dx + dy * dy);
@@ -1980,12 +1989,13 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
 
           {/* Menü UI — fade out */}
           <Animated.View style={{ flex: 1, opacity: menuFadeAnim }}>
-            <AppHeader style={{ marginHorizontal: -20 }} title="Son Yaprak" showBack onBackPress={onBack} />
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+            <AppHeader style={{ marginHorizontal: -20 }} title="Son Yaprak" showBack onBackPress={onBack} backgroundColor={BG_TOP} leftIconColor="#FFFFFF" titleStyle={{ color: "#FFFFFF" }} />
 
             <FadeInCard delay={0}>
               <View style={sty.menuLeafWrap}>
-                <View style={{ width: 96, height: 96 }} />
-                <Text style={sty.menuSubtitle}>Nefes döngüsü ile yaprağı kontrol et</Text>
+                <View style={{ width: 64, height: 64 }} />
+                <Text style={sty.menuSubtitle}>Dokun, dengele, yaprağı havada tut</Text>
               </View>
             </FadeInCard>
 
@@ -2023,7 +2033,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
                   <View style={sty.phaseLine} />
                   <View style={{ flex: 1 }}>
                     <Text style={sty.rulePhase}>Tut · {HOLD_DUR}sn</Text>
-                    <Text style={sty.ruleText}>Telefonu eğerek yaprağı dengede tut</Text>
+                    <Text style={sty.ruleText}>{touchMode ? "Dengele düğmesine basılı tut" : "Telefonu eğerek yaprağı dengede tut"}</Text>
                   </View>
                 </View>
                 <View style={[sty.phaseStep, { marginBottom: 0 }]}>
@@ -2032,17 +2042,21 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={sty.rulePhase}>Nefes Ver · {EXHALE_DUR}sn</Text>
-                    <Text style={sty.ruleText}>Mikrofona üfle, durma → düşer!</Text>
+                    <Text style={sty.ruleText}>{touchMode ? "Rüzgar ikonlarına dokunmaya devam et" : "Yavaşça mikrofona üfle"}</Text>
                   </View>
                 </View>
               </View>
             </FadeInCard>
 
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {[true, false].map(touch => <TouchableOpacity key={String(touch)} accessibilityRole="radio" accessibilityState={{ checked: touchMode === touch }} accessibilityLabel={touch ? "Dokunarak oyna, mikrofon gerekmez" : "Mikrofonla oyna"} onPress={() => setTouchMode(touch)} style={[sty.modeButton, touchMode === touch && { backgroundColor: '#A34A38' }]}><Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>{touch ? 'Dokunarak' : 'Mikrofonla'}</Text></TouchableOpacity>)}
+            </View>
             <FadeInCard delay={360}>
-              <TouchableOpacity style={sty.startBtn} onPress={handleStartFall} activeOpacity={0.8}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Son Yaprak başla" style={sty.startBtn} onPress={handleStartFall} activeOpacity={0.8}>
                 <Text style={sty.startBtnText}>Başla</Text>
               </TouchableOpacity>
             </FadeInCard>
+            </ScrollView>
           </Animated.View>
 
           {/* Yaprak — absolute full screen, overflow yok */}
@@ -2051,7 +2065,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
             pointerEvents: 'none', zIndex: 10,
           }}>
             <View style={{ position: 'absolute', top: H * 0.10, alignSelf: 'center' }}>
-              <FloatingMenuLeaf falling={leafFalling} onFallDone={() => startGame()} />
+              <FloatingMenuLeaf falling={leafFalling} onFallDone={() => startGame(touchMode)} />
             </View>
           </View>
         </View>
@@ -2162,12 +2176,13 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
 
         {/* Faz talimatı (alt kısımda) */}
         {breathPhase !== 'idle' && breathPhase !== 'transition' && (
-          <View style={sty.phaseHint} pointerEvents="none">
+          <View style={sty.phaseHint} pointerEvents="box-none">
             <Text style={[sty.phaseHintText, { color: phaseInfo.color }]}>
               {breathPhase === 'inhale' && 'Rüzgar ikonlarına dokunarak yaprağı yükselt'}
-              {breathPhase === 'hold' && 'Telefonu eğerek yaprağı çemberde tut'}
+              {breathPhase === 'hold' && (touchMode ? 'Dengele düğmesine basılı tut' : 'Telefonu eğerek yaprağı çemberde tut')}
               {breathPhase === 'exhale' && (micGrantedRef.current ? 'Ağızdan yavaşça üfle, durma!' : 'Rüzgar ikonlarına dokunarak yaprağı tut')}
             </Text>
+            {touchMode && breathPhase === 'hold' && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yaprağı dengele, basılı tut" onPressIn={() => { assistHolding.current = true; }} onPressOut={() => { assistHolding.current = false; }} style={[sty.modeButton, { minWidth: 180, marginTop: 10, backgroundColor: '#A34A38' }]}><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Basılı tut · Dengele</Text></TouchableOpacity>}
           </View>
         )}
       </Animated.View>
@@ -2193,7 +2208,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
             <Text style={sty.recordText}>Yeni rekor! {cycleCount} döngü</Text>
           </View>
         )}
-        <TouchableOpacity style={sty.modalBtnPrimary} onPress={() => { setShowGameOver(false); startGame(); }}>
+        <TouchableOpacity style={sty.modalBtnPrimary} onPress={() => { setShowGameOver(false); startGame(touchMode); }}>
           <MaterialIcons name="replay" size={20} color="#fff" />
           <Text style={sty.modalBtnText}>  Tekrar Dene</Text>
         </TouchableOpacity>
@@ -2222,6 +2237,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
 
 // ─── Stiller ───
 const sty = StyleSheet.create({
+  modeButton: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
   safeArea: { flex: 1, backgroundColor: BG_TOP },
   menuBg: { flex: 1, backgroundColor: BG_TOP, paddingHorizontal: 20 },
   menuHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
@@ -2239,18 +2255,18 @@ const sty = StyleSheet.create({
   phaseNumText: { fontSize: 13, fontWeight: '800' as const, color: '#f5e6d3' },
   phaseLine: { position: 'absolute' as const, left: 13, top: 30, width: 1.5, height: 24, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 1 },
   rulePhase: { fontSize: 13, color: '#f5e6d3', fontWeight: '700', marginBottom: 3 },
-  ruleText: { fontSize: 11.5, color: '#94a3b8', lineHeight: 16 },
-  startBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: LEAF_CLR, paddingVertical: 16, borderRadius: 16, gap: 8, shadowColor: LEAF_CLR, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 14, elevation: 5 },
-  startBtnText: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  ruleText: { fontSize: 13, color: '#CBD5E1', lineHeight: 19 },
+  startBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#A34A38', minHeight: 52, paddingVertical: 14, borderRadius: 16, gap: 8, shadowColor: LEAF_CLR, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 14, elevation: 5 },
+  startBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   // Oyun
   gameBg: { flex: 1, backgroundColor: SKY_COLORS[0] },
   ground: { position: 'absolute', bottom: 0, left: 0, right: 0, height: H - VISUAL_GROUND_Y + 30, backgroundColor: '#102530' },
   // HUD
   hud: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 6, zIndex: 50 },
-  hudBackBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
+  hudBackBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   timerText: { fontSize: 24, fontWeight: '900', color: '#fff', fontVariant: ['tabular-nums'], textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
   cycleText: { fontSize: 11, fontWeight: '700', color: '#94a3b8', marginTop: 1 },
-  micIndicator: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
+  micIndicator: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   // Faz talimatı
   phaseHint: { position: 'absolute', bottom: H - GROUND_Y + 40, left: 0, right: 0, alignItems: 'center' },
   phaseHintText: { fontSize: 13, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },

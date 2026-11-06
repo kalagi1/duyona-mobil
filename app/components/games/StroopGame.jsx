@@ -294,10 +294,14 @@ export default function StroopGame({ onBack }) {
   const urgent = phase === "playing" && timeLeftDisplay <= 10;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.screen}>
         <View >
-          <AppHeader title="Stroop" subtitle="Kelimeyi değil, rengi seç" showBack onBackPress={onBack} rightContent={<><View style={styles.scoreRow}>
+          <AppHeader title="Stroop" subtitle="Yazının rengini seç" showBack onBackPress={onBack} />
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.scoreRow}>
               <View style={styles.scoreBadge}>
                 <Text style={styles.scoreLbl}>SKOR</Text>
                 <Text style={styles.scoreText}>{score}</Text>
@@ -306,10 +310,7 @@ export default function StroopGame({ onBack }) {
                 <Text style={styles.scoreLblMuted}>EN İYİ</Text>
                 <Text style={styles.scoreTextMuted}>{bestScore}</Text>
               </View>
-            </View></>} />
-        </View>
-
-        <View style={styles.content}>
+            </View>
           <View style={styles.infoStrip}>
             <View style={[styles.infoPill, urgent && styles.infoPillUrgent]}>
               <MaterialIcons name="timer" size={15} color={urgent ? "#DC2626" : PRIMARY} />
@@ -343,19 +344,20 @@ export default function StroopGame({ onBack }) {
                 >
                   <TouchableOpacity
                     activeOpacity={0.85}
+                    accessibilityRole="button" accessibilityLabel={`${color.label} rengini seç`}
                     disabled={phase !== "playing"}
                     onPress={() => handleAnswer(color.key, index)}
                     style={[
                       styles.swatch,
                       {
                         width: swatchSize,
-                        height: swatchSize,
-                        borderRadius: swatchSize / 2,
+                        height: Math.max(48, Math.min(76, swatchSize)),
+                        borderRadius: 16,
                         backgroundColor: color.hex,
                       },
                       flash?.index === index && (flash.correct ? styles.swatchCorrect : styles.swatchWrong),
                     ]}
-                  />
+                  ><Text style={{ color: ["yellow", "orange", "green"].includes(color.key) ? "#15202B" : "#FFFFFF", fontSize: 14, fontWeight: "700" }}>{color.label}</Text></TouchableOpacity>
                 </Animated.View>
               ))}
             </View>
@@ -365,10 +367,10 @@ export default function StroopGame({ onBack }) {
                 <View style={styles.overlayCard}>
                   <Text style={styles.overlayTitle}>Hazır mısın?</Text>
                   <Text style={styles.overlayHint}>
-                    Ekrandaki kelimeyi değil, yazının rengini seç. 60 saniyede en yüksek skoru topla,
-                    yanlış cevap süreden düşer.
+                    Örnek: “Mavi” yazısı kırmızıysa Kırmızı düğmesine dokun.
+                    60 saniyen var; yanlış cevap süreden düşer.
                   </Text>
-                  <TouchableOpacity style={styles.btn} onPress={beginRun}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stroop başla" style={styles.btn} onPress={beginRun}>
                     <Text style={styles.btnText}>Başla</Text>
                   </TouchableOpacity>
                 </View>
@@ -419,7 +421,7 @@ export default function StroopGame({ onBack }) {
                   <Text style={styles.overlayTitle}>Süre Bitti!</Text>
                   {isNewRecord ? <Text style={styles.overlayScore}>Yeni Rekor!</Text> : null}
                   <Text style={styles.overlayHint}>Skor: {finalScore}</Text>
-                  <TouchableOpacity style={styles.btn} onPress={beginRun}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stroop başla" style={styles.btn} onPress={beginRun}>
                     <Text style={styles.btnText}>Tekrar Oyna</Text>
                   </TouchableOpacity>
                 </Animated.View>
@@ -461,7 +463,8 @@ const styles = StyleSheet.create({
   titleWrap: { flex: 1, paddingHorizontal: 12 },
   topTitle: { color: "#111827", fontSize: 17, fontWeight: "800" },
   topSubtitle: { color: "#8A94A6", fontSize: 12, marginTop: 2, fontWeight: "600" },
-  scoreRow: { flexDirection: "row", gap: 8 },
+  scoreRow: {
+    justifyContent: "flex-end", flexDirection: "row", gap: 8 },
   scoreBadge: {
     backgroundColor: PRIMARY,
     borderRadius: 14,
@@ -514,22 +517,23 @@ const styles = StyleSheet.create({
   comboText: { fontSize: 12, fontWeight: "700", color: "#111827" },
   gameCard: {
     flex: 1,
-    backgroundColor: "#111827",
-    borderRadius: 28,
+    backgroundColor: "#F8F8F8",
+    borderRadius: 18,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#1F2937",
+    borderColor: "#E5E7EB",
     alignItems: "center",
     justifyContent: "space-evenly",
     paddingVertical: 24,
   },
   wordWrap: {
+    backgroundColor: "#111827", borderRadius: 18, paddingVertical: 20,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
   },
   wordText: {
-    fontSize: 44,
+    fontSize: 36,
     fontWeight: "800",
     letterSpacing: 1,
     textAlign: "center",
@@ -543,6 +547,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   swatch: {
+    alignItems: "center", justifyContent: "center",
     shadowColor: "#000",
     shadowOpacity: 0.25,
     shadowRadius: 5,

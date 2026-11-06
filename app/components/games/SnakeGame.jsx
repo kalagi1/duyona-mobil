@@ -1,3 +1,4 @@
+import GameDirections from "./GameDirections";
 import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -11,8 +12,9 @@ const PRIMARY = "#a34a38";
 const SNAKE_BEST_KEY = "@duyona_snake_best";
 const { width: screenWidth } = Dimensions.get("window");
 const CELL = 20;
+const FOOD_SIZE = CELL - 6;
+const FOOD_OFFSET = (CELL - FOOD_SIZE) / 2;
 const DEFAULT_COLS = Math.max(10, Math.floor((screenWidth - 32) / CELL));
-const TICK = 110;
 const SWIPE_THRESHOLD = 6;
 const OPPOSITE = { UP: "DOWN", DOWN: "UP", LEFT: "RIGHT", RIGHT: "LEFT" };
 const INIT_SNAKE = [{ x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }];
@@ -47,6 +49,8 @@ export default function SnakeGame({ onBack }) {
   const [best, setBest] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [running, setRunning] = useState(false);
+
+  const [pace, setPace] = useState(220);
 
   const rowsRef = useRef(20);
   const colsRef = useRef(DEFAULT_COLS);
@@ -145,17 +149,17 @@ export default function SnakeGame({ onBack }) {
       }
       Animated.timing(anim.x, {
         toValue: segment.x * CELL,
-        duration: TICK * 0.6,
+        duration: pace * 0.6,
         useNativeDriver: true,
       }).start();
       Animated.timing(anim.y, {
         toValue: segment.y * CELL,
-        duration: TICK * 0.6,
+        duration: pace * 0.6,
         useNativeDriver: true,
       }).start();
     });
     prevLenRef.current = newSnake.length;
-  }, [getAnim]);
+  }, [getAnim, pace]);
 
   const tick = useCallback(() => {
     setSnake((prev) => {
@@ -207,14 +211,14 @@ export default function SnakeGame({ onBack }) {
 
   useEffect(() => {
     if (running) {
-      intervalRef.current = setInterval(tick, TICK);
+      intervalRef.current = setInterval(tick, pace);
     } else if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [running, tick]);
+  }, [running, tick, pace]);
 
   const reset = () => {
     INIT_SNAKE.forEach((segment, index) => {
@@ -234,7 +238,7 @@ export default function SnakeGame({ onBack }) {
   const queueDirection = useCallback((newDir) => {
     if (!newDir) return;
     const lastDir = queuedDirRef.current || dirRef.current;
-    if (newDir === lastDir) return;
+    if (newDir === lastDir) { if (!running && !gameOver) setRunning(true); return; }
     if (newDir === OPPOSITE[lastDir]) return;
     queuedDirRef.current = newDir;
     if (!running && !gameOver) setRunning(true);
@@ -265,7 +269,7 @@ export default function SnakeGame({ onBack }) {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaView style={snakeStyles.safeArea} edges={["top"]}>
+      <SafeAreaView style={snakeStyles.safeArea} edges={["top", "bottom", "left", "right"]}>
         <GestureDetector gesture={swipe}>
           <View style={snakeStyles.screen}>
             <View >
@@ -285,7 +289,7 @@ export default function SnakeGame({ onBack }) {
               <View style={snakeStyles.infoStrip}>
                 <View style={snakeStyles.infoPill}>
                   <MaterialIcons name="swipe" size={15} color={PRIMARY} />
-                  <Text style={snakeStyles.infoText}>Başlamak için ekranda kaydır</Text>
+                  <Text style={snakeStyles.infoText}>Kaydır veya yön düğmelerini kullan</Text>
                 </View>
               </View>
 
@@ -300,8 +304,8 @@ export default function SnakeGame({ onBack }) {
                     style={[
                       snakeStyles.food,
                       {
-                        left: food.x * CELL + 2,
-                        top: food.y * CELL + 2,
+                        left: food.x * CELL + FOOD_OFFSET,
+                        top: food.y * CELL + FOOD_OFFSET,
                         transform: [{ scale: foodScale }],
                       },
                     ]}
@@ -320,15 +324,21 @@ export default function SnakeGame({ onBack }) {
                           </>
                         ) : (
                           <>
-                            <Text style={snakeStyles.overlayTitle}>Hazırsan Başlayalım</Text>
-                            <Text style={snakeStyles.overlayHint}>Yılanı hareket ettirmek için kaydır</Text>
-                            <Text style={snakeStyles.overlayWish}>Duyona iyi oyunlar diler</Text>
+                            <Text style={snakeStyles.overlayTitle}>Yemi topla, yönünü seç</Text>
+                            <Text style={snakeStyles.overlayHint}>Yemi topla. Duvarlara ve kendine çarpma.</Text>
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yılanı başlat" style={snakeStyles.btn} onPress={() => setRunning(true)}><Text style={snakeStyles.btnText}>Oynamaya başla</Text></TouchableOpacity>
                           </>
                         )}
                       </View>
                     </View>
                   ) : null}
                 </View>
+              </View>
+              <View style={snakeStyles.paceRow}>{[[220, "Rahat"], [160, "Normal"]].map(([value, label]) => <TouchableOpacity key={value} accessibilityRole="radio" accessibilityLabel={`${label} hız`} accessibilityState={{ checked: pace === value }} onPress={() => { setRunning(false); setPace(value); }} style={[snakeStyles.controlButton, pace === value && snakeStyles.selectedPace]}><Text style={snakeStyles.controlText}>{label}</Text></TouchableOpacity>)}</View>
+              <GameDirections onDirection={direction => queueDirection(direction.toUpperCase())} disabled={gameOver} />
+              <View style={snakeStyles.playControls}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={running ? "Yılanı duraklat" : "Yılanı başlat"} disabled={gameOver} onPress={() => setRunning(value => !value)} style={snakeStyles.controlButton}><Text style={snakeStyles.controlText}>{running ? "Duraklat" : "Devam et"}</Text></TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yeni yılan oyunu" onPress={reset} style={snakeStyles.controlButton}><Text style={snakeStyles.controlText}>Yeniden başla</Text></TouchableOpacity>
               </View>
             </View>
           </View>
@@ -339,6 +349,11 @@ export default function SnakeGame({ onBack }) {
 }
 
 const snakeStyles = StyleSheet.create({
+  paceRow: { flexDirection: "row", gap: 8 },
+  selectedPace: { backgroundColor: "#F7E7E0", borderWidth: 1, borderColor: "#EFD8CF" },
+  playControls: { flexDirection: "row", gap: 8 },
+  controlButton: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: "#F8F8F8", alignItems: "center", justifyContent: "center" },
+  controlText: { color: PRIMARY, fontSize: 13, fontWeight: "600" },
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
   screen: { flex: 1, backgroundColor: "#FFFFFF" },
   headerShell: {
@@ -394,9 +409,9 @@ const snakeStyles = StyleSheet.create({
   scoreTextMuted: { color: "#111827", fontWeight: "800", fontSize: 15 },
   content: {
     flex: 1,
-    padding: 16,
-    paddingTop: 14,
-    gap: 12,
+    padding: 12,
+    paddingTop: 8,
+    gap: 8,
   },
   infoStrip: {
     alignItems: "flex-start",
@@ -420,7 +435,9 @@ const snakeStyles = StyleSheet.create({
   gameCard: {
     flex: 1,
     backgroundColor: "#111827",
-    borderRadius: 28,
+    borderRadius: 18,
+    // Keep the rectangular grid inside the card's rounded clipping boundary.
+    padding: 10,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "#1F2937",
@@ -436,8 +453,8 @@ const snakeStyles = StyleSheet.create({
   head: { backgroundColor: PRIMARY, borderRadius: 8, width: CELL - 1, height: CELL - 1 },
   food: {
     position: "absolute",
-    width: CELL - 6,
-    height: CELL - 6,
+    width: FOOD_SIZE,
+    height: FOOD_SIZE,
     borderRadius: CELL,
     backgroundColor: "#f59e0b",
   },
@@ -459,7 +476,7 @@ const snakeStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.1)",
   },
-  overlayTitle: { fontSize: 26, fontWeight: "800", color: "white", textAlign: "center" },
+  overlayTitle: { fontSize: 21, fontWeight: "700", color: "white", textAlign: "center" },
   overlayScore: { fontSize: 19, fontWeight: "700", color: "#FDBA74", marginTop: 8 },
   overlayHint: { fontSize: 14, color: "rgba(255,255,255,0.72)", marginTop: 10, textAlign: "center" },
   overlayWish: { fontSize: 12, color: "rgba(255,255,255,0.48)", marginTop: 6, textAlign: "center" },

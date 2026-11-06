@@ -1,5 +1,7 @@
-import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
 import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
+import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
+import { watchProfileMembership } from "../src/lib/profileMembershipRefresh";
+import RepostPermissionMenuItem from "./RepostPermissionMenuItem";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { formFieldStyle } from "../src/theme/formInput";
 import ProfileShortcuts from "./ProfileShortcuts";
@@ -26,7 +28,7 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, Animated, Dimensions, Image, Linking, Platform, RefreshControl, Share, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, Dimensions, Image, Linking, Platform, RefreshControl, Share, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -265,6 +267,8 @@ export default function PsychologistDetailScreen({
           const relationData = relationRes?.data || {};
           mergedProfile = {
             ...(data || {}),
+            is_premium: relationData?.is_premium ?? data?.is_premium,
+            premium_until: relationData?.premium_until !== undefined ? relationData.premium_until : data?.premium_until,
             follow_status: relationData?.follow_status || "none",
             is_private_account: relationData?.is_private_account ?? data?.is_private_account,
             can_view_posts: relationData?.can_view_posts ?? data?.can_view_posts,
@@ -278,7 +282,8 @@ export default function PsychologistDetailScreen({
         } catch {
           mergedProfile = {
             ...(data || {}),
-            follow_status: data?.follow_status || "none"
+            follow_status: data?.follow_status || "none",
+            can_view_posts: false
           };
         }
       }
@@ -299,8 +304,8 @@ export default function PsychologistDetailScreen({
         }
       }
     } catch (_err) {
-      if (!forceOwnProfile && profileId && !isExternalPsychologist) {
-        setProfile(initialProfile || null);
+      if (!forceOwnProfile && profileId) {
+        setProfile(previous => String(previous?.id || "") === String(profileId) ? previous : initialProfile || null);
         return;
       }
       try {
@@ -319,6 +324,7 @@ export default function PsychologistDetailScreen({
       }
     }
   }, [forceOwnProfile, initialProfile, isExternalPsychologist, isOwnProfileRequest, ownProfileData, profileId, refetchOwnProfile]);
+  useEffect(() => watchProfileMembership({ navigation, appState: AppState, refresh: loadProfile }), [navigation, loadProfile]);
   const loadUserPosts = useCallback(async targetUserId => {
     if (!targetUserId) {
       setUserPosts([]);
@@ -337,16 +343,11 @@ export default function PsychologistDetailScreen({
         data
       } = await apiClient.get(`/users/${targetUserId}/posts`);
       setUserPosts(Array.isArray(data?.items) ? data.items.map(normalizeFeedPost) : []);
-      if (isExternalPsychologist) {
-        setPostsLocked(false);
-        setPostsLockedMessage("");
-      } else {
-        setPostsLocked(!!data?.locked);
-        setPostsLockedMessage(data?.message || "");
-      }
+      setPostsLocked(!!data?.locked);
+      setPostsLockedMessage(data?.message || "");
     } catch {
       setUserPosts([]);
-      setPostsLocked(false);
+      setPostsLocked(!isOwnProfileRequest);
       setPostsLockedMessage("");
     } finally {
       if (profileId) {
@@ -356,7 +357,7 @@ export default function PsychologistDetailScreen({
         }
       }
     }
-  }, [isExternalPsychologist, profileId]);
+  }, [isOwnProfileRequest, profileId]);
   useEffect(() => subscribeReposts(event => {
     if (!event.data) return;
     const ownerId = profile?.id || profileId || initialProfile?.id;
@@ -416,8 +417,7 @@ export default function PsychologistDetailScreen({
       })();
       return;
     }
-    loadProfile();
-  }, [isOwnProfileRequest, loadProfile, navigation]);
+  }, [isOwnProfileRequest, navigation]);
 
   // navigation yoksa (bkz. yukaridaki not) react-navigation'in useFocusEffect'i
   // de ayni sebeple throw eder - sadece navigation gercekten mevcutsa 'focus'
@@ -437,10 +437,7 @@ export default function PsychologistDetailScreen({
   }, [isOwnProfileRequest, ownProfileData]);
   const getMediaUrl = resolveMediaUrl;
   const profileImageUrl = useMemo(() => {
-    const raw = profile?.profile_image || profile?.avatar_url;
-    if (!raw) return null;
-    if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-    return `${API_CONFIG.FRONT_URL}${raw.replace(/^\/?/, "")}`;
+    return resolveMediaUrl(profile?.profile_image || profile?.avatar_url);
   }, [profile]);
   const coverImageUrl = useMemo(() => {
     const raw = profile?.cover_image || profile?.cover_profile || profile?.background_image || profile?.cover_url || null;
@@ -727,7 +724,9 @@ export default function PsychologistDetailScreen({
       } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
       updateProfilePostLocally(post.id, {
         hide_likes: !!data?.hide_likes,
-        comments_closed: !!data?.comments_closed
+        comments_closed: !!data?.comments_closed,
+        reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
+        can_repost: data?.can_repost ?? post.can_repost
       });
       setPostMenuOpen(false);
       setPostMenuPost(null);
@@ -1648,7 +1647,8 @@ export default function PsychologistDetailScreen({
                       {postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
+                  <RepostPermissionMenuItem post={postMenuPost} ownerId={ownProfileData?.id || profile?.id} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
+                    <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
             comments_closed: !postMenuPost?.comments_closed
           })}>
                     <Text style={styles.postMenuItemText}>

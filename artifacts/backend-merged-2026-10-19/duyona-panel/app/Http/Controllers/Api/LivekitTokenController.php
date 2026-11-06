@@ -43,15 +43,22 @@ class LivekitTokenController extends Controller
         $avatar = $user->avatar_url ? url('/storage/' . $user->avatar_url) : null;
         $profileImage = $user->profile_image ? url('/storage/' . $user->profile_image) : null;
         $room = Room::query()
-            ->select(['room_id', 'user_id'])
+            ->select(['room_id', 'user_id', 'id', 'created_at', 'is_ended', 'ended_reason', 'owner_left_at'])
             ->where('room_id', $data['room_id'])
             ->first();
+        if ($room?->isDemoRoom()) {
+            app(\App\Services\DemoLiveRoomService::class)->expire($room);
+            if (!$room->isOpenDemoRoom()) return response()->json(['message' => 'Deneme odasının süresi doldu.'], 410);
+        }
+        $ttl = $room?->isDemoRoom()
+            ? max(1, $room->demoExpiresAt()->getTimestamp() - now()->getTimestamp())
+            : ($settings->token_ttl ?? 3600);
         $isAdmin = $room && (int) $room->user_id === (int) $user->id ? 1 : 0;
 
         $options = (new AccessTokenOptions())
             ->setIdentity($identity)
             ->setName($name)
-            ->setTtl($settings->token_ttl ?? 3600)
+            ->setTtl($ttl)
             ->setMetadata(json_encode([
                 'avatar_url' => $avatar,
                 'profile_image' => $profileImage,

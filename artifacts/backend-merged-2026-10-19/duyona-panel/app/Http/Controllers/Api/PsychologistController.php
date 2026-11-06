@@ -110,9 +110,10 @@ class PsychologistController extends Controller
                 $query->where(function ($builder) use ($priceColumn, $data) {
                     $builder
                         ->whereNull($priceColumn)
+                        ->orWhere($priceColumn, 0)
                         ->orWhere($priceColumn, '<=', (float) $data['max_price']);
                 });
-            } elseif ((float) $data['max_price'] < 850) {
+            } elseif ((float) $data['max_price'] < User::DEFAULT_SESSION_PRICE) {
                 return response()->json([]);
             }
         }
@@ -150,7 +151,7 @@ class PsychologistController extends Controller
                     ->select('service_areas.id as id', 'service_areas.title as title', 'service_areas.icon as icon')
                     ->get();
 
-                $sessionFee = $priceColumn ? (float) ($user->{$priceColumn} ?? 850) : 850;
+                $sessionFee = $priceColumn ? User::effectiveSessionPrice($user->{$priceColumn}) : (float) User::DEFAULT_SESSION_PRICE;
 
                 return [
                     'id' => $user->id,
@@ -246,13 +247,13 @@ class PsychologistController extends Controller
             'available_weekdays' => $psychologist->available_weekdays ?? [1, 2, 3, 4, 5],
             'working_hours_schedule' => $psychologist->working_hours_schedule,
             'blocked_time_ranges' => $this->extractBlockedTimeRanges($psychologist->working_hours_schedule),
-            'session_price' => $priceColumn ? (float) ($psychologist->{$priceColumn} ?? 850) : 850,
+            'session_price' => $priceColumn ? User::effectiveSessionPrice($psychologist->{$priceColumn}) : (float) User::DEFAULT_SESSION_PRICE,
             'rating' => round((float) ($ratingStats->avg_rating ?? $psychologist->rating_avg ?? 0), 1),
             'review_count' => (int) ($ratingStats->rating_count ?? $psychologist->rating_count ?? 0),
             'completed_sessions' => $successfulSessions,
-            'session_fee' => $priceColumn ? (float) ($psychologist->{$priceColumn} ?? 850) : 850,
-            'appointment_fee' => $priceColumn ? (float) ($psychologist->{$priceColumn} ?? 850) : 850,
-            'price' => $priceColumn ? (float) ($psychologist->{$priceColumn} ?? 850) : 850,
+            'session_fee' => $priceColumn ? User::effectiveSessionPrice($psychologist->{$priceColumn}) : (float) User::DEFAULT_SESSION_PRICE,
+            'appointment_fee' => $priceColumn ? User::effectiveSessionPrice($psychologist->{$priceColumn}) : (float) User::DEFAULT_SESSION_PRICE,
+            'price' => $priceColumn ? User::effectiveSessionPrice($psychologist->{$priceColumn}) : (float) User::DEFAULT_SESSION_PRICE,
             'service_areas' => $psychologist->serviceAreas()->select('service_areas.id as id', 'service_areas.title as title', 'service_areas.icon as icon')->get(),
             'educations' => $educations,
             'certificates' => $certificates,
@@ -319,8 +320,12 @@ class PsychologistController extends Controller
                 return [$key => $slot];
             });
 
+        // İptal edilen randevular saati dolu göstermesin.
         $appointments = Appointment::where('user_id', $psychologist->id)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', '!=', 'cancelled');
+            })
             ->get()
             ->mapWithKeys(function ($appointment) {
                 $hour = (int) substr($appointment->start_time ?? '00:00', 0, 2);

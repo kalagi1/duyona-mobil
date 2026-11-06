@@ -15,6 +15,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
+import { listSudokuDrafts, sudokuCompletionPercent } from "../src/lib/sudokuDraft";
 
 const PRIMARY = "#A34A38";
 const LEVEL_COUNT = 100;
@@ -33,6 +34,7 @@ export default function SudokuLevelsScreen() {
   const [difficulty, setDifficulty] = useState("easy");
   const [levels, setLevels] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [savedGame, setSavedGame] = useState(null);
 
   const loadLocalProgress = useCallback(async () => {
     try {
@@ -98,6 +100,14 @@ export default function SudokuLevelsScreen() {
     }, [loadLevels])
   );
 
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    listSudokuDrafts(AsyncStorage).then(drafts => {
+      if (active) setSavedGame(drafts[0] || null);
+    }).catch(() => { if (active) setSavedGame(null); });
+    return () => { active = false; };
+  }, []));
+
   const unlockedLevels = useMemo(
     () => new Set(levels.filter((item) => item?.unlocked).map((item) => item.level_number)),
     [levels]
@@ -116,6 +126,7 @@ export default function SudokuLevelsScreen() {
             params: { difficulty, level: String(item.level_number) },
           })
         }
+        accessibilityRole="button" accessibilityLabel={`Seviye ${item.level_number}, ${isCompleted ? "tamamlandı" : isUnlocked ? "oyna" : "kilitli"}`} accessibilityState={{ disabled: !isUnlocked }}
         disabled={!isUnlocked}
       >
         <View>
@@ -158,6 +169,19 @@ export default function SudokuLevelsScreen() {
             subtitleStyle={styles.headerSubtitle}
           />
         </View>
+
+        {savedGame && <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Kaldığın Yerden Devam Et"
+          style={styles.resumeCard}
+          onPress={() => router.push({ pathname: "/sudoku/play", params: { difficulty: savedGame.difficulty, level: String(savedGame.level), resume: "1" } })}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.resumeTitle}>Kaldığın Yerden Devam Et</Text>
+            <Text style={styles.resumeSubtitle}>{DIFFICULTIES.find(d => d.key === savedGame.difficulty)?.label} · Seviye {savedGame.level} · %{sudokuCompletionPercent(savedGame.draft.grid, savedGame.draft.solution)} tamamlandı</Text>
+          </View>
+          <Ionicons name="play-circle" size={32} color={PRIMARY} />
+        </TouchableOpacity>}
 
         <View style={styles.difficultyWrap}>
           <View style={styles.difficultyRow}>
@@ -218,6 +242,9 @@ const styles = StyleSheet.create({
     color: "#8A94A6",
     marginTop: 2,
   },
+  resumeCard: { marginHorizontal: 16, marginTop: 12, padding: 16, borderRadius: 18, backgroundColor: "#FFF4ED", flexDirection: "row", alignItems: "center", gap: 10 },
+  resumeTitle: { fontSize: 15, fontWeight: "800", color: PRIMARY },
+  resumeSubtitle: { marginTop: 6, fontSize: 12, color: "#6B7280" },
   difficultyWrap: {
     paddingHorizontal: 16,
     paddingTop: 12,
@@ -238,7 +265,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   difficultyActive: {
-    backgroundColor: "#111111",
+    backgroundColor: PRIMARY,
   },
   difficultyText: {
     color: "#6B7280",
@@ -279,8 +306,8 @@ const styles = StyleSheet.create({
     opacity: 0.58,
   },
   levelTitle: {
-    fontSize: 16,
-    fontWeight: "800",
+    fontSize: 15,
+    fontWeight: "600",
     color: "#111827",
   },
   levelSub: {
@@ -293,8 +320,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   playWrap: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
@@ -304,7 +331,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#111111",
+    backgroundColor: PRIMARY,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,

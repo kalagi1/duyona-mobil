@@ -37,7 +37,9 @@ export default function ProfileLayout() {
       headerShown: false
     }} />
       <Stack.Screen name="game-2048" options={{
-      headerShown: false
+      headerShown: false,
+      gestureEnabled: false,
+      fullScreenGestureEnabled: false
     }} />
       <Stack.Screen name="son-yaprak" options={{
       headerShown: false

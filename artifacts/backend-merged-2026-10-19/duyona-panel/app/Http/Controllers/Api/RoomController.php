@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livekit\TrackType;
 
@@ -235,6 +236,8 @@ class RoomController extends Controller
             'allow_questions' => (bool) $room->allow_questions,
             'allow_donation' => (bool) $room->allow_donation,
             'is_ended' => (bool) $room->is_ended,
+                    'is_demo' => $room->isDemoRoom(),
+                    'demo_expires_at' => $room->demoExpiresAt()?->toIso8601String(),
             'ended_reason' => $room->ended_reason,
         ]);
     }
@@ -345,6 +348,7 @@ class RoomController extends Controller
 
     public function index(Request $request)
     {
+        app(\App\Services\DemoLiveRoomService::class)->closeExpired();
         $userId = $request->user()->id;
         $status = $request->input('status');
         $includeCounts = $request->boolean('include_counts');
@@ -352,7 +356,7 @@ class RoomController extends Controller
         $categoryId = $request->input('category_id');
         $mine = $request->boolean('mine');
 
-        $cacheKey = 'rooms:list:' . md5(json_encode([
+        $cacheKey = 'rooms:list:v2:' . md5(json_encode([
             'u' => $userId,
             's' => $status,
             'c' => $categoryId,
@@ -369,29 +373,37 @@ class RoomController extends Controller
             $categoryId,
             $mine
         ) {
+            $roomColumns = [
+                'id',
+                'room_id',
+                'room_title',
+                'description',
+                'category_id',
+                'user_id',
+                'tags',
+                'max_participants',
+                'room_cover',
+                'allow_anonymous',
+                'room_mode',
+                'scheduled_at',
+                'is_ended',
+                'allow_mic',
+                'allow_questions',
+                'allow_donation',
+                'created_at',
+            ];
+
+            // Eski canlı veritabanlarında bu iki yardımcı alan henüz olmayabilir.
+            // Listeleme bu yüzden tamamen 500 vermesin; migration gelene kadar null kabul et.
+            foreach (['owner_left_at', 'ended_reason', 'join_window_opened_at'] as $optionalColumn) {
+                if (Schema::hasColumn('rooms', $optionalColumn)) {
+                    $roomColumns[] = $optionalColumn;
+                }
+            }
+
             $query = Room::query()
-                ->select([
-                    'id',
-                    'room_id',
-                    'room_title',
-                    'description',
-                    'category_id',
-                    'user_id',
-                    'tags',
-                    'max_participants',
-                    'room_cover',
-                    'allow_anonymous',
-                    'room_mode',
-                    'scheduled_at',
-                    'is_ended',
-                    'allow_mic',
-                    'allow_questions',
-                    'allow_donation',
-                    'owner_left_at',
-                    'ended_reason',
-                    'created_at',
-                ])
-                ->with(['category:id,title', 'user:id,name,username,avatar_url,profile_image,role,is_room_manager_candidate']);
+                ->select($roomColumns)
+                ->with(['category:id,title', 'user:id,name,username,avatar_url,profile_image,role']);
 
             if (!empty($q)) {
                 $query->where('room_title', 'like', '%' . $q . '%');
@@ -436,7 +448,7 @@ class RoomController extends Controller
 
             $expiredOwnerAbsenceIds = $rooms
                 ->filter(function ($room) {
-                    if ((bool) $room->is_ended) return false;
+                    if ((bool) $room->is_ended || $room->isAwaitingScheduledStart() || $room->isOpenDemoRoom()) return false;
                     if (!$room->owner_left_at) return false;
                     $elapsed = now()->getTimestamp() - $room->owner_left_at->getTimestamp();
                     return $elapsed >= self::OWNER_ABSENCE_TIMEOUT_SECONDS;
@@ -465,7 +477,7 @@ class RoomController extends Controller
             if ($shouldCheckLivePresence) {
                 $client = $client ?? $this->makeLivekitClient();
                 $rooms = $rooms->map(function ($room) use ($client, $liveParticipantCounts) {
-                    if ((bool) $room->is_ended) {
+                    if ((bool) $room->is_ended || $room->isAwaitingScheduledStart() || $room->isOpenDemoRoom()) {
                         return $room;
                     }
 
@@ -495,19 +507,21 @@ class RoomController extends Controller
 
                 $cachedCount = Cache::get('room_count:' . $room->room_id);
                 $count = (int) ($liveParticipantCounts[$room->room_id] ?? $cachedCount ?? 0);
-                $isFuturePlannedRoom = $room->room_mode === 'planned' && $room->scheduled_at && optional($room->scheduled_at)->isFuture();
+                $isPlannedRoom = $room->isAwaitingScheduledStart();
                 $isFreshLiveRoom = $room->created_at && $room->created_at->greaterThan(now()->subMinutes(10));
 
-                if ($isFuturePlannedRoom) {
+                // Planlanan saat geçmiş olsa bile yönetici odayı başlatana veya
+                // iptal edene kadar planlı oda listede kalmalıdır.
+                if ($isPlannedRoom) {
                     return $status !== 'live';
                 }
 
-                return $count > 0 || $isFreshLiveRoom;
+                return $room->isOpenDemoRoom() || $count > 0 || $isFreshLiveRoom;
             })->values();
 
             return $rooms->map(function ($room) use ($includeCounts, $userId, $liveParticipantCounts) {
                 $remaining = 0;
-                if (!(bool) $room->is_ended && $room->owner_left_at) {
+                if (!(bool) $room->is_ended && !$room->isDemoRoom() && $room->owner_left_at) {
                     $elapsed = now()->getTimestamp() - $room->owner_left_at->getTimestamp();
                     $remaining = max(0, self::OWNER_ABSENCE_TIMEOUT_SECONDS - max(0, $elapsed));
                 }
@@ -526,7 +540,7 @@ class RoomController extends Controller
                     'participant_count' => $participantCount ?? 0,
                     'participants' => $participantAvatars,
                     'owner_present' => $ownerPresent,
-                    'owner_absent_since' => $room->owner_left_at?->toIso8601String(),
+                    'owner_absent_since' => $room->isDemoRoom() ? null : $room->owner_left_at?->toIso8601String(),
                     'owner_absent_remaining_seconds' => $remaining,
                 ];
 
@@ -562,11 +576,13 @@ class RoomController extends Controller
                     'allow_anonymous' => (bool) ($room->allow_anonymous ?? false),
                     'room_mode' => $room->room_mode,
                     'scheduled_at' => $room->scheduled_at,
-            'join_window_opened_at' => $room->join_window_opened_at,
+                    'join_window_opened_at' => $room->join_window_opened_at,
                     'allow_mic' => (bool) $room->allow_mic,
                     'allow_questions' => (bool) $room->allow_questions,
                     'allow_donation' => (bool) $room->allow_donation,
                     'is_ended' => (bool) $room->is_ended,
+                    'is_demo' => $room->isDemoRoom(),
+                    'demo_expires_at' => $room->demoExpiresAt()?->toIso8601String(),
                     'ended_reason' => $room->ended_reason,
                     'participant_count' => $participantCount,
                     'participants' => $participantAvatars,
@@ -580,7 +596,33 @@ class RoomController extends Controller
         };
 
         $ttl = $includeCounts ? now()->addSeconds(5) : now()->addSeconds(10);
-        return response()->json(Cache::remember($cacheKey, $ttl, $resolver));
+        // Reservation changes must be visible even while the room/presence list is cached.
+        $rooms = Cache::remember($cacheKey, $ttl, $resolver);
+        return response()->json($this->attachReservationCounts(collect($rooms)->filter(fn ($room) => empty($room['is_demo']) || $status === 'ended' || (!empty($room['demo_expires_at']) && \Illuminate\Support\Carbon::parse($room['demo_expires_at'])->isFuture()))->values(), (int) $userId));
+    }
+
+    private function attachReservationCounts($rooms, int $userId)
+    {
+        $counts = collect();
+        $mine = collect();
+        $ids = $rooms->pluck('id')->filter()->values();
+        if ($ids->isNotEmpty() && Schema::hasTable('room_reminders')) {
+            $counts = RoomReminder::query()->whereIn('room_id', $ids)
+                ->selectRaw('room_id, COUNT(DISTINCT user_id) AS total')
+                ->groupBy('room_id')->pluck('total', 'room_id');
+            $mine = RoomReminder::query()->whereIn('room_id', $ids)
+                ->where('user_id', $userId)->pluck('room_id')->flip();
+        }
+
+        return $rooms->map(function ($room) use ($counts, $mine) {
+            $count = (int) ($counts[$room['id']] ?? 0);
+            $capacity = (int) ($room['max_participants'] ?? 0);
+            return array_merge($room, [
+                'reserved_count' => $count,
+                'my_reservation' => $mine->has($room['id']),
+                'is_full' => $capacity > 0 && $count >= $capacity,
+            ]);
+        })->values();
     }
 
     public function mine(Request $request)
@@ -590,14 +632,54 @@ class RoomController extends Controller
         );
     }
 
+    public function plannedMine(Request $request)
+    {
+        $query = Room::query()
+            ->where('user_id', $request->user()->id)
+            ->where('room_mode', 'planned')
+            ->where('is_ended', false)
+            ->with('category:id,title')
+            ->orderByRaw('scheduled_at IS NULL')
+            ->orderBy('scheduled_at');
+
+        if (Schema::hasTable('room_reminders')) {
+            $query->withCount(['reminders as reserved_count']);
+        }
+
+        return response()->json(
+            $query->get()->map(function (Room $room) {
+                return [
+                    'id' => $room->id,
+                    'room_id' => $room->room_id,
+                    'room_title' => $room->room_title,
+                    'description' => $room->description,
+                    'category_id' => $room->category_id,
+                    'category_title' => $room->category?->title,
+                    'tags' => $this->resolveRoomTagTitles($room->tags ?? []),
+                    'max_participants' => $room->max_participants,
+                    'reserved_count' => (int) ($room->reserved_count ?? 0),
+                    'room_cover' => $room->room_cover,
+                    'room_mode' => $room->room_mode,
+                    'scheduled_at' => $room->scheduled_at,
+                    'join_window_opened_at' => $room->join_window_opened_at,
+                    'is_ended' => (bool) $room->is_ended,
+                    'is_demo' => $room->isDemoRoom(),
+                    'demo_expires_at' => $room->demoExpiresAt()?->toIso8601String(),
+                    'created_at' => $room->created_at,
+                ];
+            })->values()
+        );
+    }
+
     public function show(Request $request, $roomId)
     {
         $room = Room::with(['category:id,title', 'user:id,name,username,avatar_url,profile_image'])
             ->where('room_id', $roomId)
             ->firstOrFail();
 
+        app(\App\Services\DemoLiveRoomService::class)->expire($room);
         $client = $request->boolean('check_owner_presence') ? $this->makeLivekitClient() : null;
-        if (!(bool) $room->is_ended) {
+        if (!(bool) $room->is_ended && !$room->isAwaitingScheduledStart() && !$room->isOpenDemoRoom()) {
             $presenceSnapshot = $this->refreshRoomOwnerPresence($room, $client);
             $participantCount = (int) ($presenceSnapshot['participant_count'] ?? 0);
             $isFuturePlannedRoom = $room->room_mode === 'planned' && $room->scheduled_at && optional($room->scheduled_at)->isFuture();
@@ -613,7 +695,7 @@ class RoomController extends Controller
         }
         $presence = $this->buildRoomPresencePayload($room, $client);
 
-        return response()->json([
+        $payload = [
             'id' => $room->id,
             'room_id' => $room->room_id,
             'room_title' => $room->room_title,
@@ -638,6 +720,8 @@ class RoomController extends Controller
             'allow_questions' => (bool) $room->allow_questions,
             'allow_donation' => (bool) $room->allow_donation,
             'is_ended' => (bool) $room->is_ended,
+                    'is_demo' => $room->isDemoRoom(),
+                    'demo_expires_at' => $room->demoExpiresAt()?->toIso8601String(),
             'ended_reason' => $room->ended_reason,
             'participant_count' => $presence['participant_count'],
             'participants' => $presence['participants'],
@@ -645,7 +729,8 @@ class RoomController extends Controller
             'owner_absent_since' => $presence['owner_absent_since'],
             'owner_absent_remaining_seconds' => $presence['owner_absent_remaining_seconds'],
             'is_admin' => $room->user_id === $request->user()->id,
-        ]);
+        ];
+        return response()->json($this->attachReservationCounts(collect([$payload]), (int) $request->user()->id)->first());
     }
 
     public function isRoomAdmin(Request $request)
@@ -824,6 +909,7 @@ class RoomController extends Controller
 public function requestJoin(Request $request, string $roomId)
 {
     $room = Room::where('room_id', $roomId)->firstOrFail();
+    app(\App\Services\DemoLiveRoomService::class)->expire($room);
     $requester = $request->user();
 
     if ((int) $room->user_id === (int) $requester->id) {
@@ -1172,7 +1258,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
 
     private function syncRoomOwnerAbsenceAndAutoEnd(Room $room, bool $ownerPresent, ?RoomServiceClient $client): void
     {
-        if ((bool) $room->is_ended) {
+        if ((bool) $room->is_ended || $room->isAwaitingScheduledStart() || $room->isOpenDemoRoom()) {
             return;
         }
 
@@ -1213,7 +1299,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
 
     private function endRoomBecauseEmpty(Room $room, ?RoomServiceClient $client): void
     {
-        if ((bool) $room->is_ended) {
+        if ((bool) $room->is_ended || $room->isAwaitingScheduledStart() || $room->isOpenDemoRoom()) {
             return;
         }
 
@@ -1239,7 +1325,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         $snapshot = $snapshot ?? $this->refreshRoomOwnerPresence($room, $client);
 
         $remaining = 0;
-        if (!(bool) $room->is_ended && !$snapshot['owner_present'] && $room->owner_left_at) {
+        if (!(bool) $room->is_ended && !$room->isDemoRoom() && !$snapshot['owner_present'] && $room->owner_left_at) {
             $elapsed = now()->getTimestamp() - $room->owner_left_at->getTimestamp();
             $remaining = max(0, self::OWNER_ABSENCE_TIMEOUT_SECONDS - max(0, $elapsed));
         }
@@ -1248,7 +1334,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
             'participant_count' => (int) ($snapshot['participant_count'] ?? 0),
             'participants' => $snapshot['participants'] ?? [],
             'owner_present' => (bool) ($snapshot['owner_present'] ?? true),
-            'owner_absent_since' => $room->owner_left_at?->toIso8601String(),
+            'owner_absent_since' => $room->isDemoRoom() ? null : $room->owner_left_at?->toIso8601String(),
             'owner_absent_remaining_seconds' => $remaining,
         ];
     }

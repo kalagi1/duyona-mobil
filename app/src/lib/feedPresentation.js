@@ -1,5 +1,5 @@
 import { resolvePostContentType } from "./postClassification.js";
-import { parseTextPostCaption } from "./textPostLayout.js";
+import { parseTextPostCaption, readTextPostContent } from "./textPostLayout.js";
 export const formatAudioClock = (value) => {
   const total = Math.max(0, Math.floor(Number(value || 0) || 0));
   const min = Math.floor(total / 60);
@@ -35,26 +35,16 @@ export const resolvePostAudioTitle = (post) => {
 
 export const resolveDisplayCaption = (post, hasPostAudio, audioTitle) => {
   const parsedCaption = parseTextPostCaption(post?.caption);
-  const rawCaption = String(parsedCaption?.text || "").trim();
-  if (!rawCaption) return "";
+  const content = readTextPostContent(parsedCaption);
+  if (content) return content.body;
+  const rawCaption = String(parsedCaption?.text || "");
+  if (!rawCaption.trim()) return "";
 
-  // Siir/kitap notu: satir kirilimlari ve kitalar arasi bosluklar ANLAMLI -
-  // her satiri paragraf yapip cift bosluk vermiyoruz, orijinal yapi korunuyor.
-  const contentType = resolvePostContentType(post);
-  if ((contentType === "poem" || contentType === "book") && !hasPostAudio) {
-    return rawCaption
-      .split("\n")
-      .filter((line) => !/^\s*\[[^\]]+\]\s*$/.test(line))
-      .join("\n")
-      .trim();
-  }
-
-  const lines = rawCaption
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .filter((line) => !/^\[[^\]]+\]$/.test(line))
-  if (!hasPostAudio) return lines.join("\n").trim();
+  // Legacy generated category labels occupy only the first header block.
+  // Bracketed lines in the body belong to the author.
+  const withoutCategory = rawCaption.replace(/^\[(?:Şiir|Siir|Kitap Notu|Düşünce|Dusunce|Ses Kaydı)\]\r?\n(?:\r?\n)?/i, "");
+  if (!hasPostAudio) return withoutCategory;
+  const lines = withoutCategory.split("\n");
 
   const normalizedTitle = String(audioTitle || "").trim().toLowerCase();
   return lines
@@ -66,7 +56,7 @@ export const resolveDisplayCaption = (post, hasPostAudio, audioTitle) => {
 };
 
 export const extractTrailingHashtagInfo = (captionText = "") => {
-  const rawText = String(captionText || "").trim();
+  const rawText = String(captionText || "");
   if (!rawText) return { body: "", tags: [] };
 
   const trailingMatch = rawText.match(/(?:\n|\s)+(#[\p{L}\p{N}_]+(?:\s+#[\p{L}\p{N}_]+)*)\s*$/u);
@@ -83,51 +73,21 @@ export const extractTrailingHashtagInfo = (captionText = "") => {
 };
 
 export const extractSpecialPostParts = (post, fallbackCaption) => {
+  const structured = readTextPostContent(parseTextPostCaption(post?.caption));
+  if (structured) return structured;
   const title = String(post?.title || "").trim();
   const contentType = resolvePostContentType(post);
-  const preserveBlankLines = contentType === "poem" || contentType === "book";
-  // Siir/kitap notunda bos satirlari KORU (kita boslugu anlamli).
-  const lines = String(fallbackCaption || "")
-    .split("\n")
-    .map((line) => preserveBlankLines ? line : line.trim())
-    .filter((line) => preserveBlankLines || Boolean(line));
-
-  const sourceLine = lines.find((line) => line.toLowerCase().startsWith("kaynak:"));
-  const source = sourceLine ? sourceLine.replace(/^kaynak:\s*/i, "").trim() : "";
-  const titleFallback =
-    title || (contentType === "poem" || contentType === "book" ? "" : lines[0] || "");
-  const contentLines = lines.filter((line, index) => {
-    const normalizedLine = String(line || "").trim().toLowerCase();
-    const normalizedSource = String(source || "").trim().toLowerCase();
-    if (line === sourceLine) return false;
-    if (index === 0 && titleFallback && normalizedLine === titleFallback.toLowerCase()) return false;
-    if (normalizedSource && normalizedLine === normalizedSource) return false;
-    return true;
-  });
-
-  if (title) {
-    return {
-      title,
-      source,
-      body: contentLines.join("\n").trim(),
-    };
+  if (contentType === "poem" || contentType === "book") {
+    let body = String(fallbackCaption || "");
+    // Consume only generated header blocks; never filter matching body lines.
+    if (title && body.startsWith(`${title}\n\n`)) body = body.slice(title.length + 2);
+    const sourceHeader = body.match(/^Kaynak: ([^\r\n]+)\r?\n\r?\n/i);
+    const source = sourceHeader ? sourceHeader[1].trim() : "";
+    if (sourceHeader) body = body.slice(sourceHeader[0].length);
+    return { title, source, body };
   }
-
-  if (contentType === "book") {
-    return {
-      title: "",
-      source,
-      body: contentLines.join("\n").trim(),
-    };
-  }
-
-  if (contentType === "poem") {
-    return {
-      title: title || "",
-      source,
-      body: contentLines.join("\n").trim(),
-    };
-  }
+  const contentLines = String(fallbackCaption || "").split("\n");
+  const source = "";
 
   return {
     title: contentLines[0] || "",

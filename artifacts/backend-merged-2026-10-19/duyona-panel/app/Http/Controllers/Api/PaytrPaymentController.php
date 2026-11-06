@@ -704,10 +704,10 @@ class PaytrPaymentController extends Controller
             ->first(fn ($column) => Schema::hasColumn('users', $column));
 
         if (!$priceColumn) {
-            return 850;
+            return (float) User::DEFAULT_SESSION_PRICE;
         }
 
-        return round((float) ($psychologist->{$priceColumn} ?? 850), 2);
+        return round(User::effectiveSessionPrice($psychologist->{$priceColumn}), 2);
     }
 
     private function resolveAppointmentAmountFromOfferContext(

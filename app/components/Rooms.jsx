@@ -1,3 +1,4 @@
+import { fetchFavoriteManagerIds, subscribeFavoriteManagers } from "../src/services/favoriteManagers";
 import AppHeader from "./AppHeader";
 import SearchInput from "./SearchInput";
 import { filterDiscoveryRooms, sortUpcomingRooms, isOpenDemoRoom } from "../src/lib/roomDiscovery";
@@ -35,7 +36,6 @@ const ANONYMOUS_JOIN_NAME = "Rumuz";
 const JOINED_ROOMS_KEY = "@duyona_joined_rooms";
 const ROOM_REMINDERS_KEY = "@duyona_room_reminders";
 const ROOM_NOTIFICATION_PREFS_KEY = "rooms_notification_preferences_v1";
-const FAVORITE_MANAGERS_KEY = "@duyona_favorite_managers";
 const ROOMS_LOCAL_OVERRIDES_KEY = "rooms_local_overrides_v1";
 
 const ROOM_ICON_MAP = {
@@ -488,12 +488,12 @@ export default function CallRooms({ embedded = false }) {
 
   const loadLocalState = useCallback(async () => {
     try {
-      const [joinedRaw, reminderRaw, notifyRaw, userRaw, favoriteRaw, overridesRaw] = await Promise.all([
+      const [joinedRaw, reminderRaw, notifyRaw, userRaw, favoriteIds, overridesRaw] = await Promise.all([
         AsyncStorage.getItem(JOINED_ROOMS_KEY),
         AsyncStorage.getItem(ROOM_REMINDERS_KEY),
         AsyncStorage.getItem(ROOM_NOTIFICATION_PREFS_KEY),
         AsyncStorage.getItem("user"),
-        AsyncStorage.getItem(FAVORITE_MANAGERS_KEY),
+        fetchFavoriteManagerIds().catch(() => []),
         AsyncStorage.getItem(ROOMS_LOCAL_OVERRIDES_KEY),
       ]);
 
@@ -514,20 +514,6 @@ export default function CallRooms({ embedded = false }) {
         setUsername(user?.username || user?.name || null);
       }
 
-      const parsedFavorites = favoriteRaw ? JSON.parse(favoriteRaw) : [];
-      const favoriteIds = Array.isArray(parsedFavorites)
-        ? parsedFavorites
-            .map((item) =>
-              String(
-                item?.id ??
-                  item?.user_id ??
-                  item?.manager_id ??
-                  item?.profile_id ??
-                  item
-              )
-            )
-            .filter(Boolean)
-        : [];
       setFavoriteManagerIds(Array.from(new Set(favoriteIds)));
 
       const parsedOverrides = overridesRaw ? JSON.parse(overridesRaw) : {};
@@ -540,6 +526,11 @@ export default function CallRooms({ embedded = false }) {
       setFavoriteManagerIds([]);
     }
   }, []);
+
+  useEffect(() => subscribeFavoriteManagers(event => setFavoriteManagerIds(previous => {
+    const id = String(event.manager_id);
+    return event.is_favorite ? Array.from(new Set([...previous, id])) : previous.filter(value => value !== id);
+  })), []);
 
   const loadFollowingIds = useCallback(async (profile = null) => {
     const myId = profile?.id || currentUser?.id;

@@ -1,7 +1,11 @@
+import MainTabRedirect from "../components/MainTabRedirect";
+import RepostPermissionMenuItem from "../components/RepostPermissionMenuItem";
+import { requestFailureMessage } from "../src/lib/requestFailure";
+import { agendaCategoryLabel } from "../src/lib/agendaPresentation";
 import StoryEntryButton from "../../modules/stories/navigation/StoryEntryButton";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { applyRepostFeedEvent } from "../src/lib/repostFeedUpdate";
-import AgendaListItem, { AgendaListSkeleton } from "../components/feed/AgendaListItem";
+import { AgendaNewspaper, AgendaListSkeleton, AgendaMasthead } from "../components/feed/AgendaListItem";
 import FeedSkeleton from "../components/feed/FeedSkeleton";
 import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import { useFeedHeaderScroll } from "../src/hooks/useFeedHeaderScroll";
@@ -23,17 +27,17 @@ import { ActivityIndicator, Animated, AppState, Dimensions, Image, PanResponder,
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { State as GestureState, PinchGestureHandler } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import ProfilePostTabs from "../components/ProfilePostTabs";
 import AvatarQuickActionsModal from "../components/AvatarQuickActionsModal";
-import CommentsSheet from "../components/comments/CommentsSheet";
 import PostLikersSheet from "../components/PostLikersSheet";
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
 import { fetchConversationRequests, fetchConversations, fetchCurrentUser } from "../src/services/directMessages";
 import { saveArchivedPost } from "../src/services/archivedPosts";
+import { notificationSnapshot, refreshNotifications, subscribeNotifications } from "../src/services/notificationSync";
 import { profileQueryOptions } from "../src/services/queryOptions";
 import { useUserBlocksQuery } from "../src/hooks/useAppQueries";
 import { DEFAULT_HEART_MESSAGES } from "../src/constants/heartMessages";
@@ -212,7 +216,11 @@ const normalizeFeedPost = post => ({
   updated_at: post?.updated_at || post?.created_at || post?.post_time || null,
   images: Array.isArray(post?.images) ? post.images : []
 });
-export default function HomeTasksScreen() {
+export default function HomeTasksScreen({ embedded = false } = {}) {
+  return embedded ? <HomeTasksScreenContent embedded /> : <MainTabRedirect tab="Grid" />;
+}
+
+function HomeTasksScreenContent() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -250,7 +258,6 @@ export default function HomeTasksScreen() {
     title: "",
     message: ""
   });
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const [activePost, setActivePost] = useState(null);
   const [postMenuOpen, setPostMenuOpen] = useState(false);
   const [postMenuPost, setPostMenuPost] = useState(null);
@@ -379,27 +386,8 @@ export default function HomeTasksScreen() {
       cancelled = true;
     };
   }, []);
-  const refreshNotificationDot = useCallback(async () => {
-    try {
-      const cached = await AsyncStorage.getItem(NOTIFICATIONS_UNREAD_KEY);
-      if (cached != null) {
-        setNotificationHasUnread(cached === "1");
-      }
-    } catch {
-      // sessiz
-    }
-    try {
-      const {
-        data
-      } = await apiClient.get("/notifications?limit=20");
-      const items = Array.isArray(data) ? data : [];
-      const hasUnread = items.some(item => !item?.is_read);
-      setNotificationHasUnread(hasUnread);
-      await AsyncStorage.setItem(NOTIFICATIONS_UNREAD_KEY, hasUnread ? "1" : "0");
-    } catch {
-      // sessiz
-    }
-  }, []);
+  useEffect(() => subscribeNotifications(() => setNotificationHasUnread(notificationSnapshot().unreadCount > 0)), []);
+  const refreshNotificationDot = useCallback(() => refreshNotifications(), []);
   const refreshMessageUnread = useCallback(async () => {
     try {
       let activeUserId = Number(user?.id || currentUserIdRef.current || 0);
@@ -704,12 +692,7 @@ export default function HomeTasksScreen() {
     setLikesOpen(prev => prev && String(likesPostId || "") === String(postId) ? false : prev);
     if (String(likesPostId || "") === String(postId)) setLikesPostId(null);
     setActivePost(prev => prev?.id === postId ? null : prev);
-    setCommentsOpen(prev => activePost?.id === postId ? false : prev);
-  }, [activePost?.id, likesPostId]);
-  const closeCommentsModal = useCallback(() => {
-    setCommentsOpen(false);
-    setActivePost(null);
-  }, []);
+  }, [likesPostId]);
   const openHeartModal = useCallback(() => {
     setActiveHeartMessage(pickRandomHeartMessage());
     setHeartModalOpen(true);
@@ -903,10 +886,10 @@ export default function HomeTasksScreen() {
       });
       setPostsPage(page);
       setPostsHasMore(hasMore);
-    } catch {
+    } catch (error) {
       if (!append) {
         setPosts([]);
-        setFeedError(true);
+        setFeedError(requestFailureMessage(error));
       }
     } finally {
       if (append) {
@@ -986,20 +969,21 @@ export default function HomeTasksScreen() {
   }, [feedFilter]);
   const renderAgendaCards = () => {
     if (agendasLoading) {
-      return <AgendaListSkeleton animatedStyle={skeletonAnimatedStyle} />;
+      return <><AgendaMasthead /><AgendaListSkeleton animatedStyle={skeletonAnimatedStyle} /></>;
     }
     if (!agendas.length) {
-      return <Text style={styles.emptyText}>Henüz eklenmiş gündem yok.</Text>;
+      return <><AgendaMasthead /><Text style={styles.emptyText}>Henüz eklenmiş gündem yok.</Text></>;
     }
-    return agendas.map(agenda => <AgendaListItem key={agenda.id} agenda={agenda} onPress={() => router.push({
+    return <AgendaNewspaper agendas={agendas} onOpen={agenda => router.push({
       pathname: "/agenda/[id]",
       params: {
         id: String(agenda.id),
         title: String(agenda.title || "Gündem"),
         description: String(agenda.description || ""),
-        badge: String(agenda.badge || "Gündem")
+        badge: String(agendaCategoryLabel(agenda)),
+        published_at: String(agenda.published_at || agenda.created_at || "")
       }
-    })} />);
+    })} />;
   };
   useFocusEffect(useCallback(() => {
     refreshNotificationDot();
@@ -1393,8 +1377,7 @@ export default function HomeTasksScreen() {
     if (post?.id) router.push({
       pathname: "/post/detail",
       params: {
-        id: String(post.id),
-        open_comments: "1"
+        id: String(post.id)
       }
     });
   };
@@ -1428,7 +1411,9 @@ export default function HomeTasksScreen() {
       } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
       updatePostLocally(post.id, () => ({
         hide_likes: !!data?.hide_likes,
-        comments_closed: !!data?.comments_closed
+        comments_closed: !!data?.comments_closed,
+        reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
+        can_repost: data?.can_repost ?? post.can_repost
       }));
       setPostMenuOpen(false);
       setPostMenuPost(null);
@@ -1487,10 +1472,6 @@ export default function HomeTasksScreen() {
     try {
       await apiClient.post(`/posts/${post.id}/hide`);
       removePostLocally(post.id);
-      if (activePost && Number(activePost?.id || 0) === Number(post.id || 0)) {
-        setCommentsOpen(false);
-        setActivePost(null);
-      }
       setPostMenuOpen(false);
       setPostMenuPost(null);
       showAlert("Tamam", "Gönderi gizlendi.");
@@ -1604,7 +1585,7 @@ export default function HomeTasksScreen() {
         <Ionicons name="cloud-offline-outline" size={40} color="#B8BFCC" />
         <Text style={styles.feedErrorTitle}>İçerik yüklenemedi</Text>
         <Text style={styles.feedErrorText}>
-          İnternet bağlantını kontrol edip tekrar dene.
+          {feedError}
         </Text>
         <TouchableOpacity style={styles.feedErrorBtn} onPress={() => fetchPosts()} activeOpacity={0.85}>
           <Ionicons name="refresh" size={16} color="#FFFFFF" />
@@ -1767,7 +1748,7 @@ export default function HomeTasksScreen() {
     label: "Trendler",
     icons: ["trending-up-outline", "trending-up"]
   }]} />;
-  return <View style={styles.container}>
+  return <SafeAreaView edges={["top"]} style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} animated />
       {homeTab === "discover" || user?.role === "psychologist" ? <View style={styles.heroStickyWrap}>
           <Animated.View style={feedHeader.style}>
@@ -1775,9 +1756,9 @@ export default function HomeTasksScreen() {
           </Animated.View>
           <View style={styles.primaryFeedTabs}>{renderFeedTabs()}</View>
         </View> : null}
-      {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView ref={discoverScrollRef} contentContainerStyle={styles.discoverWrap} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+      {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={discoverScrollRef} contentContainerStyle={styles.discoverWrap} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
-          <StoryEntryButton />
+          {feedFilter !== "agenda" && <StoryEntryButton />}
           {renderUpcomingAppointmentCard()}
 
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
@@ -1852,17 +1833,17 @@ export default function HomeTasksScreen() {
           <Text style={styles.tasksTitle}>Tekliflerim</Text>
         </View> : null}
 
-      {user?.role !== "psychologist" && homeTab === "discover" ? null : loading ? <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+      {user?.role !== "psychologist" && homeTab === "discover" ? null : loading ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
           {homeTab === "offers" ? renderOfferSkeleton() : renderTaskSkeleton()}
-        </ScrollView> : user?.role === "psychologist" ? <ScrollView ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+        </ScrollView> : user?.role === "psychologist" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
-          <StoryEntryButton />
+          {feedFilter !== "agenda" && <StoryEntryButton />}
           {renderUpcomingAppointmentCard()}
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
           {postsLoadingMore ? <ActivityIndicator style={{
         marginTop: 16
       }} color={PRIMARY} /> : null}
-        </ScrollView> : homeTab === "offers" ? complaints.length === 0 ? <Text style={styles.emptyText}>Henüz şikayet yok.</Text> : <ScrollView ref={offersScrollRef} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+        </ScrollView> : homeTab === "offers" ? complaints.length === 0 ? <Text style={styles.emptyText}>Henüz şikayet yok.</Text> : <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={offersScrollRef} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
             {complaints.map(c => <TouchableOpacity key={c.id} style={styles.taskCard} onPress={() => router.push({
         pathname: "/complaints/detail",
         params: {
@@ -1878,7 +1859,7 @@ export default function HomeTasksScreen() {
                   Durum: {c.status === "accepted" ? "Kabul edildi" : "Açık"}
                 </Text>
               </TouchableOpacity>)}
-          </ScrollView> : tasks.length === 0 ? <Text style={styles.emptyText}>Bu tarihte ödev yok.</Text> : <ScrollView ref={tasksScrollRef} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+          </ScrollView> : tasks.length === 0 ? <Text style={styles.emptyText}>Bu tarihte ödev yok.</Text> : <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={tasksScrollRef} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
           {tasks.map(task => <TouchableOpacity key={task.id} style={[styles.taskCard, task.completed && styles.taskDone, highlightTaskId && String(task.id) === String(highlightTaskId) && styles.taskHighlight]} onPress={() => toggleTask(task)}>
               <View style={styles.checkbox}>
                 {task.completed ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
@@ -1953,13 +1934,6 @@ export default function HomeTasksScreen() {
         </Animated.View>
       </Modal>
 
-      <CommentsSheet visible={commentsOpen} postId={activePost?.id} onClose={closeCommentsModal} currentUser={user} onCommentCountChange={(delta, createdComment) => handlePostCommentCountChange(Number(createdComment?.post_id || activePost?.id || 0), delta)} onOpenUserProfile={profileUser => {
-      closeCommentsModal();
-      requestAnimationFrame(() => {
-        openUserProfile(profileUser);
-      });
-    }} />
-
       <MenuBottomSheet visible={postMenuOpen} onClose={closePostMenu}>
             {postMenuPost ? <>
                 <Text style={styles.postMenuTitle}>Gönderi Seçenekleri</Text>
@@ -1979,6 +1953,7 @@ export default function HomeTasksScreen() {
                         {postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}
                       </Text>
                     </TouchableOpacity>
+                    <RepostPermissionMenuItem post={postMenuPost} ownerId={user?.id} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
             comments_closed: !postMenuPost?.comments_closed
           })}>
@@ -2073,7 +2048,7 @@ export default function HomeTasksScreen() {
           <Ionicons name="heart" size={22} color={PRIMARY} />
         </TouchableOpacity>
       </View>
-    </View>;
+    </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   container: {
@@ -2106,7 +2081,13 @@ const styles = StyleSheet.create({
   },
   heroStickyWrap: {
     backgroundColor: "#FFFFFF",
+    flexShrink: 0,
+    overflow: "hidden",
     zIndex: 20
+  },
+  feedScroll: {
+    flex: 1,
+    overflow: "hidden"
   },
   primaryFeedTabs: {
     borderTopWidth: StyleSheet.hairlineWidth,

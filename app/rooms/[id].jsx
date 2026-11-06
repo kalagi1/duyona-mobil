@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import Modal from "../components/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,7 +10,7 @@ import AppHeader from "../components/AppHeader";
 import { API_CONFIG } from "../src/config/api";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import { useShadowMatch } from "../src/context/ShadowMatchContext";
-import RoomCoverArt, { isRoomCoverPreset } from "../src/lib/roomCoverPresets";
+import RoomCover, { isRoomCoverPreset } from "../src/lib/roomCoverPresets";
 import apiClient from "../src/lib/apiClient";
 const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
 const ANONYMOUS_JOIN_NAME = "Rumuz";
@@ -61,29 +61,41 @@ export default function RoomDetailScreen() {
   const { openActiveRoomSession, requestJoinForRoom } = useRoomSession();
   const { shadowMatch } = useShadowMatch();
   const [username, setUsername] = useState("");
-  const [error, setError] = useState(null);
+  const [actionError, setError] = useState(null);
   const [currentRoom, setCurrentRoom] = useState({});
   const [currentUser, setCurrentUser] = useState({});
   const [profileImage, setProfileImage] = useState("");
-  const [roomLoading, setRoomLoading] = useState(true);
-  const [autoJoinHandled, setAutoJoinHandled] = useState(false);
+  const [loadedRoomId, setLoadedRoomId] = useState("");
+  const roomLoading = Boolean(routeRoomId) && loadedRoomId !== routeRoomId;
+  const error = routeRoomId ? actionError : "Oda bulunamadı. Listeye dönüp tekrar deneyebilirsin.";
+  const autoJoinedRoomId = useRef("");
   const [reminderCreated, setReminderCreated] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState({ text: "", type: "success" });
   const [joinModePromptVisible, setJoinModePromptVisible] = useState(false);
   const [joinModePromptType, setJoinModePromptType] = useState("choice");
+  const [reservationPending, setReservationPending] = useState(false);
+
+  const isPlannedRoom = String(currentRoom?.room_mode || "").toLowerCase() === "planned";
+  const isOwnRoom = currentUser?.id === currentRoom?.user?.id;
+  const isJoinWindowOpen = Boolean(currentRoom?.join_window_opened_at);
+  const joinBlockedByPlan =
+    !isOwnRoom && isPlannedRoom && !isJoinWindowOpen;
+  const reservationFull = Number(currentRoom?.max_participants || 0) > 0 &&
+    Number(currentRoom?.reserved_count || 0) >= Number(currentRoom.max_participants);
+  const primaryActionDisabled = joinBlockedByPlan
+    ? reservationPending || (reservationFull && !reminderCreated)
+    : shadowMatch?.status === "searching";
 
   useEffect(() => {
     let mounted = true;
     if (!routeRoomId) {
-      setRoomLoading(false);
-      setError("Oda bulunamadı. Listeye dönüp tekrar deneyebilirsin.");
       return () => {
         mounted = false;
       };
     }
-    setRoomLoading(true);
     apiClient.get(`/rooms/${routeRoomId}`).then((res) => {
       if (!mounted) return;
+      setError(null);
       setCurrentRoom(res.data);
       if (!res?.data?.room_cover) {
         // Sunucu hazir kapagi henuz kaydetmiyorsa bu cihazda secileni goster.
@@ -104,7 +116,7 @@ export default function RoomDetailScreen() {
       setError("Oda bulunamadı. Liste güncellenmiş olabilir.");
     }).finally(() => {
       if (!mounted) return;
-      setRoomLoading(false);
+      setLoadedRoomId(routeRoomId);
     });
     return () => {
       mounted = false;
@@ -155,13 +167,6 @@ export default function RoomDetailScreen() {
       "Söz almadan mikrofonunuzu açmayın.",
     ];
   }, [currentRoom]);
-
-  const hasAnonymousJoinAccess = useMemo(
-    () =>
-      Boolean(currentUser?.is_premium) &&
-      (!currentUser?.premium_until || new Date(currentUser.premium_until).getTime() > Date.now()),
-    [currentUser?.is_premium, currentUser?.premium_until]
-  );
 
   const buildJoinIdentity = useCallback(
     (joinAnonymously = false) => {
@@ -250,22 +255,20 @@ export default function RoomDetailScreen() {
       );
     }
   }, [
-    currentRoom?.room_id,
-    currentRoom?.room_mode,
-    currentRoom?.room_title,
-    currentRoom?.user?.id,
+    currentRoom,
     currentUser?.id,
-    currentUser?.name,
     buildJoinIdentity,
     openActiveRoomSession,
     requestJoinForRoom,
     routeRoomId,
     router,
-    username,
     joinBlockedByPlan,
+    roomAllowsAnonymous,
   ]);
 
   const navigateDetail = useCallback(async () => {
+    const hasAnonymousJoinAccess = Boolean(currentUser?.is_premium) &&
+      (!currentUser?.premium_until || new Date(currentUser.premium_until).getTime() > Date.now());
     if (hasAnonymousJoinAccess && roomAllowsAnonymous) {
       setJoinModePromptType("choice");
       setJoinModePromptVisible(true);
@@ -273,7 +276,7 @@ export default function RoomDetailScreen() {
     }
 
     await submitJoinRequest(false);
-  }, [hasAnonymousJoinAccess, roomAllowsAnonymous, submitJoinRequest]);
+  }, [currentUser, roomAllowsAnonymous, submitJoinRequest]);
 
   const handleShare = async () => {
     try {
@@ -317,8 +320,9 @@ export default function RoomDetailScreen() {
 
   const handleReminderToggle = useCallback(async () => {
     const targetRoomId = currentRoom?.room_id || routeRoomId;
-    if (!targetRoomId || !isPlannedRoom) return;
+    if (!targetRoomId || !isPlannedRoom || reservationPending) return;
 
+    setReservationPending(true);
     try {
       if (reminderCreated) {
         await apiClient.delete(`/rooms/${targetRoomId}/reservation`).catch(async (err) => {
@@ -326,6 +330,7 @@ export default function RoomDetailScreen() {
           await apiClient.delete(`/rooms/${targetRoomId}/reminder`);
         });
         setReminderCreated(false);
+        setCurrentRoom((prev) => ({ ...prev, reserved_count: Math.max(0, Number(prev.reserved_count || 0) - 1) }));
         setReminderFeedback({ text: "Yer ayırtma iptal edildi.", type: "success" });
       } else {
         await apiClient.post(`/rooms/${targetRoomId}/reservation`).catch(async (err) => {
@@ -333,6 +338,7 @@ export default function RoomDetailScreen() {
           await apiClient.post(`/rooms/${targetRoomId}/reminder`, { source: "room_detail" });
         });
         setReminderCreated(true);
+        setCurrentRoom((prev) => ({ ...prev, reserved_count: Number(prev.reserved_count || 0) + 1 }));
         setReminderFeedback({ text: "Yerin ayrıldı. Başlamadan önce bildirim alacaksın.", type: "success" });
       }
     } catch (err) {
@@ -342,29 +348,29 @@ export default function RoomDetailScreen() {
         ),
         type: "error",
       });
+    } finally {
+      setReservationPending(false);
     }
-  }, [currentRoom?.room_id, isPlannedRoom, reminderCreated, routeRoomId]);
+  }, [currentRoom?.room_id, isPlannedRoom, reminderCreated, reservationPending, routeRoomId]);
 
   const hostImage = toAbsoluteMedia(
     currentRoom?.user?.avatar_url || currentRoom?.user?.profile_image
   ) || null;
   const isShadowMatchWaiting = shadowMatch?.status === "searching";
   const shouldAutoJoin = String(room?.autoJoin || "") === "1";
-  const isPlannedRoom = String(currentRoom?.room_mode || "").toLowerCase() === "planned";
-  const isOwnRoom = currentUser?.id === currentRoom?.user?.id;
-  const isJoinWindowOpen = Boolean(currentRoom?.join_window_opened_at);
-  const joinBlockedByPlan =
-    !isOwnRoom && isPlannedRoom && !isJoinWindowOpen;
 
   useEffect(() => {
-    if (!shouldAutoJoin || autoJoinHandled) return;
+    if (!shouldAutoJoin || autoJoinedRoomId.current === routeRoomId) return;
     if (!currentRoom?.room_id || !currentUser?.id) return;
     if (isShadowMatchWaiting || joinBlockedByPlan) return;
 
-    setAutoJoinHandled(true);
-    submitJoinRequest(false);
+    const timer = setTimeout(() => {
+      autoJoinedRoomId.current = routeRoomId;
+      submitJoinRequest(false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [
-    autoJoinHandled,
+    routeRoomId,
     currentRoom?.room_id,
     currentUser?.id,
     isShadowMatchWaiting,
@@ -502,7 +508,7 @@ export default function RoomDetailScreen() {
               <>
                 <View style={styles.dtHero}>
                   {coverIsPreset ? (
-                    <RoomCoverArt presetKey={String(rawCover).trim()} style={styles.dtHeroImage} />
+                    <RoomCover presetKey={String(rawCover).trim()} style={styles.dtHeroImage} />
                   ) : coverUri ? (
                     <Image source={{ uri: coverUri }} style={styles.dtHeroImage} />
                   ) : (
@@ -620,25 +626,27 @@ export default function RoomDetailScreen() {
         </ScrollView>
 
         <View style={styles.dtFooter}>
-          {isShadowMatchWaiting || joinBlockedByPlan ? (
-            <Text style={styles.joinBlockedText}>
-              {isShadowMatchWaiting
-                ? "Gölge sohbet eşleşmesi bekliyorsun"
-                : "Bu planlı oda henüz katılıma açılmadı"}
-            </Text>
+          {isShadowMatchWaiting && !joinBlockedByPlan ? (
+            <Text style={styles.joinBlockedText}>Gölge sohbet eşleşmesi bekliyorsun</Text>
           ) : null}
           <TouchableOpacity
-            onPress={navigateDetail}
+            onPress={joinBlockedByPlan ? handleReminderToggle : navigateDetail}
             style={[
               styles.joinButton,
               styles.dtJoinButton,
-              (isShadowMatchWaiting || joinBlockedByPlan) && styles.joinButtonDisabled,
+              primaryActionDisabled && styles.joinButtonDisabled,
             ]}
-            disabled={isShadowMatchWaiting || joinBlockedByPlan}
+            disabled={primaryActionDisabled}
           >
-            <Ionicons name="headset" size={20} color="#fff" />
+            <Ionicons
+              name={joinBlockedByPlan ? (reminderCreated ? "bookmark" : "bookmark-outline") : "headset"}
+              size={20}
+              color="#fff"
+            />
             <Text style={styles.joinText}>
-              {isOwnRoom && isPlannedRoom ? "Şimdi Katıl" : "Odaya Katıl"}
+              {joinBlockedByPlan
+                ? reservationPending ? "İşleniyor..." : reminderCreated ? "Yer Ayırtmayı İptal Et" : reservationFull ? "Kontenjan Doldu" : "Yer Ayırt"
+                : isOwnRoom && isPlannedRoom ? "Şimdi Katıl" : "Odaya Katıl"}
             </Text>
           </TouchableOpacity>
         </View>

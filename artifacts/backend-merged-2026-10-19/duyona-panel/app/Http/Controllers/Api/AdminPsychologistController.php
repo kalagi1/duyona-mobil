@@ -86,6 +86,7 @@ class AdminPsychologistController extends Controller
                     ])->values(),
                     'can_create_room' => (bool) $user->can_create_room,
                     'is_psychologist_approved' => (bool) $user->is_psychologist_approved,
+                    'show_on_web' => (bool) $user->show_on_web,
                     'profile_image' => $user->profile_image ? 'storage/' . $user->profile_image : null,
                     'avatar_url' => $user->avatar_url ? 'storage/' . $user->avatar_url : null,
                     'verified' => $this->isVerifiedPsychologist($user->id),
@@ -194,6 +195,8 @@ class AdminPsychologistController extends Controller
             'is_psychologist_approved' => true,
             // Kademeli komisyon bu tarihten itibaren sayılır (daha önce onaylıysa korunur)
             'psychologist_approved_at' => $psychologist->psychologist_approved_at ?? now(),
+            // Ücret boş ya da 0 ise varsayılan seans ücreti atanır
+            'session_price' => (int) User::effectiveSessionPrice($psychologist->session_price),
         ]);
 
         UserEducation::where('user_id', $psychologist->id)

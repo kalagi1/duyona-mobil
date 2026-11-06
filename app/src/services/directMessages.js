@@ -1,4 +1,4 @@
-import { messageSenderAvatar, messageUserAvatar } from "../lib/messageAvatar";
+import { messageSenderIdentity, messageUserAvatar } from "../lib/messageAvatar";
 import { replyFields } from "../lib/messageReply";
 import { resolveMediaUrl } from "../lib/mediaUrl";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -141,16 +141,13 @@ const normalizeConversation = (item, meId) => {
 };
 
 const normalizeMessage = (msg, fallbackMeId) => {
-  const senderId = String(
-    msg?.sender_id || msg?.user_id || msg?.from_user_id || msg?.author_id || msg?.owner_id || ""
-  );
+  const sender = messageSenderIdentity(msg);
+  const senderId = sender.senderId;
   const replyTo = msg?.reply_to && typeof msg.reply_to === "object" ? msg.reply_to : null;
   return {
     id: String(msg?.id || msg?.message_id || `${Date.now()}-${Math.random()}`),
     text: String(msg?.message || msg?.text || msg?.body || ""),
-    senderId,
-    senderName: String(msg?.user?.name || msg?.sender_name || "Kullanıcı"),
-    senderAvatar: messageSenderAvatar(msg),
+    ...sender,
     mine: senderId && String(senderId) === String(fallbackMeId),
     createdAt: msg?.created_at || msg?.timestamp || msg?.createdAt || new Date().toISOString(),
     attachmentType: msg?.attachment_type || null,
@@ -525,6 +522,8 @@ export const openOrCreateConversation = async ({ myUserId, targetUser }) => {
 };
 
 // Sayfali mesaj yukleme: {items, hasMore, nextBeforeId, peerLastReadAt, myLastReadAt}
+export const isConversationMuted = (value) => value === true || value === 1 || value === "1";
+
 export const fetchMessagesPage = async ({ conversationId, myUserId, beforeId }) => {
   const empty = { items: [], hasMore: false, nextBeforeId: null, peerLastReadAt: null, myLastReadAt: null };
   if (!conversationId) return empty;
@@ -540,7 +539,7 @@ export const fetchMessagesPage = async ({ conversationId, myUserId, beforeId }) 
   return {
     items: list.map((m) => normalizeMessage(m, myUserId)),
     isGroup: Boolean(data?.is_group),
-    isMuted: data?.is_muted === true || data?.is_muted === 1,
+    isMuted: isConversationMuted(data?.is_muted),
     groupName: data?.name || "",
     groupAvatar: data?.avatar_url || null,
     hasMore: Boolean(data?.has_more),
@@ -571,8 +570,8 @@ export const sendMessage = async ({
   targetName,
   targetAvatar,
   attachment = null, // { uri, name, mimeType }
-  storyId, clientMessageId,
   replyToId = null,
+  storyId, clientMessageId,
 }) => {
   const trimmed = String(text || "").trim();
   if (!conversationId || (!trimmed && !attachment?.uri)) return null;
@@ -594,8 +593,8 @@ export const sendMessage = async ({
 
   const normalizedTargetUserId = String(targetUserId || "");
   const payload = {
-    ...(storyId ? { story_id: Number(storyId), client_message_id: clientMessageId } : {}),
     message: trimmed,
+    ...(storyId ? { story_id: Number(storyId), client_message_id: clientMessageId } : {}),
     reply_to_id: replyToId ? Number(replyToId) || undefined : undefined,
     recipient_id: normalizedTargetUserId || undefined,
     conversation_id: String(conversationId),

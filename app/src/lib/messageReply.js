@@ -1,3 +1,5 @@
+import { storyReplyPreview } from "./storyReply.js";
+
 export function replyFields(message, myUserId) {
   if (!message) return {};
   const senderId = String(message.senderId ?? message.user_id ?? message.sender_id ?? '');
@@ -16,7 +18,7 @@ export function replyPreview(message, original, { isGroup = false, targetName = 
   if (!message?.replyToId) return null;
   const reply = original ? replyFields(original, myUserId) : message;
   const deleted = reply.replyDeleted;
-  const text = deleted ? 'Bu mesaj silindi' : reply.replyText?.trim() || ({ audio: 'Sesli mesaj', image: 'Fotoğraf', video: 'Video' }[reply.replyAttachmentType]) || 'Mesaj artık mevcut değil';
+  const text = deleted ? 'Bu mesaj silindi' : storyReplyPreview(reply.replyText)?.trim() || ({ audio: 'Sesli mesaj', image: 'Fotoğraf', video: 'Video' }[reply.replyAttachmentType]) || 'Mesaj artık mevcut değil';
   return {
     name: reply.replyMine ? 'Sen' : (reply.replySenderName && reply.replySenderName !== 'Kullanıcı' ? reply.replySenderName : isGroup ? 'Kullanıcı' : targetName || 'Kullanıcı'),
     text,

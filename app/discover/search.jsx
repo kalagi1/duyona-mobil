@@ -20,6 +20,7 @@ import { AppBackButton } from "../components/AppHeader";
 import FeedPostCard from "../components/FeedPostCard";
 import SearchInput from "../components/SearchInput";
 import apiClient from "../src/lib/apiClient";
+import { normalizeHashtag, fetchHashtagSuggestions, hashtagSearchRoute } from "../src/lib/hashtagSearch";
 import { API_CONFIG } from "../src/config/api";
 
 const PRIMARY = "#A34A38";
@@ -28,13 +29,6 @@ const HISTORY_KEY = "discover_recent_searches";
 const DEFAULT_HISTORY = [];
 const LEGACY_DEFAULT_HISTORY = ["Dr. Ayşe Yılmaz", "Kaygı Yönetimi", "Grup Terapisi"];
 
-
-function normalizeHashtag(value) {
-  return String(Array.isArray(value) ? value[0] : value || "")
-    .trim()
-    .replace(/^#+/, "")
-    .replace(/[^\p{L}\p{N}_]/gu, "");
-}
 
 function normalizeList(raw) {
   if (Array.isArray(raw)) return raw;
@@ -49,7 +43,7 @@ function normalizeList(raw) {
 function normalizeFeedPost(post) {
   return {
     ...post,
-    caption: String(post?.caption ?? post?.content ?? "").trim(),
+    caption: String(post?.caption ?? post?.content ?? ""),
     likes_count: Number(post?.likes_count ?? post?.like_count ?? 0),
     comments_count: Number(
       post?.comments_count ??
@@ -96,10 +90,11 @@ export default function DiscoverSearchScreen() {
   const [history, setHistory] = useState(DEFAULT_HISTORY);
   const [usersLoading, setUsersLoading] = useState(false);
   const [userResults, setUserResults] = useState([]);
-  const [hashtagLoading, setHashtagLoading] = useState(false);
-  const [hashtagResults, setHashtagResults] = useState([]);
-  const [forcedHashtag, setForcedHashtag] = useState("");
+  const [hashtagFeed, setHashtagFeed] = useState({ tag: null, items: [], status: "loading" });
+  const [forcedHashtag, setForcedHashtag] = useState(() => normalizeHashtag(params.hashtag));
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [suggestions, setSuggestions] = useState({ query: null, items: [], status: "loading" });
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const nextHashtag = normalizeHashtag(params?.hashtag);
@@ -222,24 +217,36 @@ export default function DiscoverSearchScreen() {
     };
   }, [searchText]);
 
-  const activeHashtag = useMemo(() => {
-    const q = searchText.trim();
-    if (q.startsWith("#")) return normalizeHashtag(q);
-    return forcedHashtag;
-  }, [forcedHashtag, searchText]);
-
-  const hashtagMode = Boolean(activeHashtag);
+  const hashtagQuery = normalizeHashtag(searchText);
+  const hashtagMode = Boolean(forcedHashtag) && hashtagQuery === forcedHashtag;
+  const activeHashtag = hashtagMode ? forcedHashtag : "";
+  const feedReady = hashtagFeed.tag === activeHashtag;
+  const hashtagLoading = hashtagMode && (!feedReady || hashtagFeed.status === "loading");
+  const hashtagResults = feedReady ? hashtagFeed.items : [];
+  const hashtagError = feedReady && hashtagFeed.status === "error";
+  const suggestionMode = searchText.trim().startsWith("#") && !hashtagMode;
+  const suggestionsLoading = suggestions.query !== hashtagQuery || suggestions.status === "loading";
 
   useEffect(() => {
-    if (!hashtagMode || !activeHashtag) {
-      setHashtagResults([]);
-      setHashtagLoading(false);
-      return;
-    }
+    if (!suggestionMode) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSuggestions({ query: hashtagQuery, items: [], status: "loading" });
+      try {
+        const items = await fetchHashtagSuggestions(apiClient, hashtagQuery, controller.signal);
+        if (!controller.signal.aborted) setSuggestions({ query: hashtagQuery, items, status: "success" });
+      } catch {
+        if (!controller.signal.aborted) setSuggestions({ query: hashtagQuery, items: [], status: "error" });
+      }
+    }, 260);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [hashtagQuery, suggestionMode, retry]);
+
+  useEffect(() => {
+    if (!hashtagMode || !activeHashtag) return;
 
     let mounted = true;
     const load = async () => {
-      setHashtagLoading(true);
       try {
         const { data } = await apiClient.get("/posts", {
           params: {
@@ -250,12 +257,12 @@ export default function DiscoverSearchScreen() {
           },
         });
         if (mounted) {
-          setHashtagResults(normalizeList(data).map(normalizeFeedPost));
+          setHashtagFeed({ tag: activeHashtag, items: normalizeList(data).map(normalizeFeedPost), status: "success" });
         }
       } catch {
-        if (mounted) setHashtagResults([]);
-      } finally {
-        if (mounted) setHashtagLoading(false);
+        if (mounted) {
+          setHashtagFeed({ tag: activeHashtag, items: [], status: "error" });
+        }
       }
     };
 
@@ -263,19 +270,21 @@ export default function DiscoverSearchScreen() {
     return () => {
       mounted = false;
     };
-  }, [activeHashtag, hashtagMode]);
+  }, [activeHashtag, hashtagMode, retry]);
 
   const filteredUsers = useMemo(() => userResults, [userResults]);
+
+  const retryHashtagSearch = () => {
+    if (suggestionMode) setSuggestions({ query: hashtagQuery, items: [], status: "loading" });
+    if (hashtagMode) setHashtagFeed({ tag: activeHashtag, items: [], status: "loading" });
+    setRetry(value => value + 1);
+  };
 
   const handleSearchChange = (value) => {
     const next = String(value || "");
     setSearchText(next);
-    if (!next.trim().startsWith("#")) {
-      setForcedHashtag("");
-      if (params?.hashtag) {
-        router.setParams({ hashtag: undefined });
-      }
-    }
+    setForcedHashtag("");
+    if (params?.hashtag) router.setParams({ hashtag: undefined });
   };
 
   const handleSubmitSearch = async () => {
@@ -283,6 +292,16 @@ export default function DiscoverSearchScreen() {
     if (!q) return;
     await addRecentSearch(q);
     Keyboard.dismiss();
+    if (q.startsWith("#") && hashtagQuery) {
+      setForcedHashtag(hashtagQuery);
+      router.setParams({ hashtag: hashtagQuery });
+    }
+  };
+
+  const openHashtag = async (tag) => {
+    await addRecentSearch(`#${tag}`);
+    Keyboard.dismiss();
+    router.push(hashtagSearchRoute(tag));
   };
 
   const openPostDetail = (post) => {
@@ -343,10 +362,51 @@ export default function DiscoverSearchScreen() {
         </View>
 
         {searchText.trim().length > 0 ? (
-          hashtagMode ? (
+          suggestionMode ? (
+            suggestionsLoading ? (
+              <View style={styles.centerState}><ActivityIndicator color={PRIMARY} /></View>
+            ) : suggestions.status === "error" ? (
+              <View style={styles.centerState}>
+                <Text style={styles.emptyTitle}>Etiketler yüklenemedi</Text>
+                <Text style={styles.emptyText}>Bağlantını kontrol edip tekrar dene.</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={retryHashtagSearch} style={styles.retryButton}>
+                  <Text style={styles.clearText}>Tekrar dene</Text>
+                </TouchableOpacity>
+              </View>
+            ) : suggestions.items.length ? (
+              <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.scrollContent}>
+                <View style={styles.resultsHeader}><Text style={styles.resultsTitle}>{hashtagQuery ? "Etiketler" : "Popüler etiketler"}</Text></View>
+                <View style={styles.resultsList}>
+                  {suggestions.items.map(item => (
+                    <TouchableOpacity key={item.tag} accessibilityRole="button" accessibilityLabel={`#${item.tag} etiketini aç`} style={styles.userCard} onPress={() => openHashtag(item.tag)}>
+                      <Ionicons name="pricetag-outline" size={24} color={PRIMARY} />
+                      <View style={styles.userContent}>
+                        <Text style={styles.userName}>#{item.tag}</Text>
+                        <Text style={styles.userUsername}>{item.posts_count} gönderi</Text>
+                      </View>
+                      <MaterialIcons name="chevron-right" size={20} color="#CBD5E1" />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+            ) : (
+              <View style={styles.centerState}>
+                <Text style={styles.emptyTitle}>{hashtagQuery ? "Etiket bulunamadı" : "Henüz etiket yok"}</Text>
+                <Text style={styles.emptyText}>{hashtagQuery ? "Farklı bir etiket veya daha kısa bir kelime dene." : "Herkese açık gönderilerdeki etiketler burada listelenir."}</Text>
+              </View>
+            )
+          ) : hashtagMode ? (
             hashtagLoading ? (
               <View style={styles.centerState}>
                 <ActivityIndicator color={PRIMARY} />
+              </View>
+            ) : hashtagError ? (
+              <View style={styles.centerState}>
+                <Text style={styles.emptyTitle}>Gönderiler yüklenemedi</Text>
+                <Text style={styles.emptyText}>Bağlantını kontrol edip tekrar dene.</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={retryHashtagSearch} style={styles.retryButton}>
+                  <Text style={styles.clearText}>Tekrar dene</Text>
+                </TouchableOpacity>
               </View>
             ) : hashtagResults.length > 0 ? (
               <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}
@@ -361,7 +421,7 @@ export default function DiscoverSearchScreen() {
                 </View>
                 <View style={styles.hashtagList}>
                   {hashtagResults.map((post) => (
-                    <FeedPostCard onMediaCommentCountChange={(id, delta) => setHashtagResults(items => items.map(item => String(item.id) === String(id) ? { ...item, comments_count: Math.max(0, Number(item.comments_count || 0) + delta) } : item))} mediaPosts={hashtagResults}
+                    <FeedPostCard onMediaCommentCountChange={(id, delta) => setHashtagFeed(feed => ({ ...feed, items: feed.items.map(item => String(item.id) === String(id) ? { ...item, comments_count: Math.max(0, Number(item.comments_count || 0) + delta) } : item) }))} mediaPosts={hashtagResults}
                       key={`hashtag-post-${post?.id}`}
                       post={post}
                       currentUserId={currentUserId}
@@ -445,7 +505,7 @@ export default function DiscoverSearchScreen() {
                     key={`${item}-${index}`}
                     activeOpacity={0.8}
                     onPress={() => {
-                      setSearchText(item);
+                      handleSearchChange(item);
                       inputRef.current?.focus();
                     }}
                     style={styles.historyRow}
@@ -483,6 +543,7 @@ export default function DiscoverSearchScreen() {
 
 const styles = StyleSheet.create({
   searchHeader: { width: "100%", maxWidth: 760, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#ECE7E2" },
+  retryButton: { paddingHorizontal: 20, paddingVertical: 14, marginTop: 10 },
   searchControl: { flex: 1, width: "auto", minWidth: 0 },
   searchIntro: { paddingHorizontal: 36, paddingVertical: 40, alignItems: "center", gap: 12 },
   searchIntroIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: "#F7EEE8", alignItems: "center", justifyContent: "center", marginBottom: 4 },

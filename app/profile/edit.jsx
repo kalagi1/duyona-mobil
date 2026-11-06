@@ -4,11 +4,11 @@ import ProfileCoverFallback from "../components/ProfileCoverFallback";
 import { showProfilePhotoOptions } from "../src/lib/profilePhotoOptions";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
-import { Alert } from "../src/lib/feedback/store";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect } from "../src/lib/safeNavigation";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -17,7 +17,6 @@ import AppAlert from "../components/AppAlert";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
 import { API_CONFIG } from "../src/config/api";
-import apiClient from "../src/lib/apiClient";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
 import { optimizeImageForUpload } from "../src/lib/optimizeImageUpload";
 import { queryKeys } from "../src/services/queryOptions";
@@ -189,6 +188,15 @@ export default function EditProfileScreen() {
     birth_date: "",
   });
   const [loading, setLoading] = useState(true);
+  const [coverAtTop, setCoverAtTop] = useState(true);
+  useFocusEffect(useCallback(() => {
+    const entry = StatusBar.pushStackEntry({
+      barStyle: !loading && coverAtTop ? "light-content" : "dark-content",
+      backgroundColor: "transparent",
+      translucent: true,
+    });
+    return () => StatusBar.popStackEntry(entry);
+  }, [loading, coverAtTop]));
   const [saving, setSaving] = useState(false);
   const [profileImage, setProfileImage] = useState(null);
   const [removeProfileImage, setRemoveProfileImage] = useState(false);
@@ -199,9 +207,10 @@ export default function EditProfileScreen() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [errorAlert, setErrorAlert] = useState({ visible: false, message: "" });
   const { data } = useProfileQuery();
+  const [hydratedProfile, setHydratedProfile] = useState(null);
 
-  useEffect(() => {
-    if (!data) return;
+  if (data && data !== hydratedProfile) {
+    setHydratedProfile(data);
     setProfile({
       full_name: data.full_name || data.name || "",
       username: data.username || "",
@@ -213,7 +222,7 @@ export default function EditProfileScreen() {
     setProfilePreview(resolveMediaUrl(data?.profile_image || data?.avatar_url || ""));
     setCoverPreview(resolveMediaUrl(data?.cover_image || data?.cover_profile || data?.background_image || data?.cover_url || ""));
     setLoading(false);
-  }, [data]);
+  }
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -425,16 +434,33 @@ export default function EditProfileScreen() {
           ref={scrollViewRef}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
+          automaticallyAdjustsScrollIndicatorInsets={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 20 }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          scrollEventThrottle={16}
+          onScroll={({ nativeEvent }) => setCoverAtTop(nativeEvent.contentOffset.y < coverHeight - insets.top)}
         >
           <View>
             <View style={[styles.cover, { height: coverHeight }]}>
               {coverPreview ? <Image source={{ uri: coverPreview }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <ProfileCoverFallback />}
               <TouchableOpacity accessibilityLabel="Kapak fotoğrafını değiştir" disabled={saving} onPress={pickCoverImage} style={StyleSheet.absoluteFill} />
-              <AppHeader title="Profili düzenle" showBack onBackPress={() => router.back()} style={{ position: "absolute", top: insets.top, left: 0, right: 0 }} />
+              <LinearGradient
+                pointerEvents="none"
+                colors={["rgba(0,0,0,0.62)", "rgba(0,0,0,0)"]}
+                style={[styles.coverScrim, { height: insets.top + 80 }]}
+              />
+              <AppHeader
+                title="Profili düzenle"
+                showBack
+                transparent
+                bordered={false}
+                elevated={false}
+                onBackPress={() => router.canGoBack() ? router.back() : router.replace("/home")}
+                titleStyle={styles.editTitle}
+                style={[styles.coverHeader, { top: insets.top }]}
+              />
               <TouchableOpacity accessibilityLabel="Kapak fotoğrafını değiştir" disabled={saving} onPress={pickCoverImage} style={[styles.photoButton, styles.coverEdit]}>
                 <Ionicons name="image-outline" size={20} color="#252A34" />
               </TouchableOpacity>
@@ -520,6 +546,11 @@ export default function EditProfileScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      {coverAtTop && insets.top > 0 ? <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0)"]}
+        style={[styles.statusBarScrim, { height: insets.top + 20 }]}
+      /> : null}
 
       <Modal
         visible={genderModalVisible}
@@ -694,10 +725,12 @@ const styles = StyleSheet.create({
   },
   content: { paddingTop: 0, paddingBottom: 36, gap: 16 },
   cover: { width: "100%", position: "relative", overflow: "hidden", backgroundColor: "#EADFD7" },
-  coverHeader: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 12 },
+  coverHeader: { position: "absolute", left: 0, right: 0, zIndex: 2 },
+  coverScrim: { position: "absolute", top: 0, left: 0, right: 0 },
+  statusBarScrim: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 3 },
   photoButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.94)", alignItems: "center", justifyContent: "center" },
   coverEdit: { position: "absolute", bottom: 12, right: 16 },
-  editTitle: { fontSize: 16, fontWeight: "700", color: "#252A34", backgroundColor: "rgba(255,255,255,0.94)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18 },
+  editTitle: { alignSelf: "flex-start", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.94)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18 },
   editAvatar: { marginTop: -34, marginLeft: 18, width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: "#EEF1F4", backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   editAvatarImage: { width: 82, height: 82, borderRadius: 41 },
   avatarEditIcon: { position: "absolute", right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF" },

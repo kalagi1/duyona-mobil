@@ -1,3 +1,6 @@
+import RepostPermissionMenuItem from "../components/RepostPermissionMenuItem";
+import { AgendaMetadata } from "../components/feed/AgendaListItem";
+import { AGENDA } from "../src/theme/agenda";
 import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import AppHeader from "../components/AppHeader";
 import FeedSkeleton from "../components/feed/FeedSkeleton";
@@ -11,7 +14,6 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import CommentsSheet from "../components/comments/CommentsSheet";
 import FeedPostCard from "../components/FeedPostCard";
 import PostLikersSheet from "../components/PostLikersSheet";
 import { useUserBlocksQuery } from "../src/hooks/useAppQueries";
@@ -49,14 +51,12 @@ export default function AgendaDetailScreen() {
   const agendaTitle = String(params?.title || "Gündem");
   const agendaDescription = String(params?.description || "");
   const agendaBadge = String(params?.badge || "Gündem");
+  const agendaPublishedAt = String(params?.published_at || "");
   const [posts, setPosts] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
-  const [activePost, setActivePost] = useState(null);
   const [likesOpen, setLikesOpen] = useState(false);
   const [likesPostId, setLikesPostId] = useState(null);
   const [postMenuOpen, setPostMenuOpen] = useState(false);
@@ -73,10 +73,8 @@ export default function AgendaDetailScreen() {
         const raw = await AsyncStorage.getItem("user");
         const parsed = raw ? JSON.parse(raw) : null;
         if (parsed?.id) setCurrentUserId(parsed.id);
-        setCurrentUser(parsed || null);
       } catch {
         setCurrentUserId(null);
-        setCurrentUser(null);
       }
     })();
   }, []);
@@ -144,10 +142,6 @@ export default function AgendaDetailScreen() {
   const removePostLocally = (postId) => {
     if (!postId) return;
     setPosts((prev) => prev.filter((item) => Number(item?.id || 0) !== Number(postId)));
-    if (Number(activePost?.id || 0) === Number(postId)) {
-      setCommentsOpen(false);
-      setActivePost(null);
-    }
     if (String(likesPostId || "") === String(postId)) {
       setLikesOpen(false);
       setLikesPostId(null);
@@ -171,7 +165,9 @@ export default function AgendaDetailScreen() {
     setPostMenuBusy(true);
     try {
       const { data } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
-      setPosts((prev) => prev.map((item) => Number(item?.id || 0) === Number(post.id) ? { ...item, hide_likes: !!data?.hide_likes, comments_closed: !!data?.comments_closed } : item));
+      setPosts((prev) => prev.map((item) => Number(item?.id || 0) === Number(post.id) ? { ...item, hide_likes: !!data?.hide_likes, comments_closed: !!data?.comments_closed,
+        reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
+        can_repost: data?.can_repost ?? post.can_repost } : item));
       setPostMenuOpen(false);
       setPostMenuPost(null);
     } catch {
@@ -245,28 +241,8 @@ export default function AgendaDetailScreen() {
   };
 
   const openComments = (post) => {
-    setActivePost(post);
-    setCommentsOpen(true);
-  };
-
-  const closeCommentsModal = () => {
-    setCommentsOpen(false);
-  };
-
-  const handlePostCommentCountChange = (postId, delta = 1) => {
-    if (!postId || !delta) return;
-    setPosts((prev) =>
-      prev.map((item) =>
-        Number(item?.id || 0) === Number(postId)
-          ? { ...item, comments_count: Math.max(0, Number(item?.comments_count || 0) + delta) }
-          : item
-      )
-    );
-    if (Number(activePost?.id || 0) === Number(postId)) {
-      setActivePost((prev) =>
-        prev ? { ...prev, comments_count: Math.max(0, Number(prev?.comments_count || 0) + delta) } : prev
-      );
-    }
+    if (!post?.id) return;
+    router.push({ pathname: "/post/detail", params: { id: String(post.id) } });
   };
 
   const toggleLikePost = async (postId) => {
@@ -313,9 +289,9 @@ export default function AgendaDetailScreen() {
         }
       >
         <View style={styles.intro}>
+          <View style={styles.articleEdition}><Text style={styles.articleEditionText}>DUYONA</Text><Text style={styles.articleEditionLabel}>GÜNDEM DOSYASI</Text></View>
           <View style={styles.topicRow}>
-            <View style={styles.topicIcon}><Ionicons name="newspaper-outline" size={22} color={PRIMARY} /></View>
-            <Text style={styles.agendaBadge}>{agendaBadge}</Text>
+            <AgendaMetadata agenda={{ badge: agendaBadge, published_at: agendaPublishedAt }} />
           </View>
           <Text style={styles.topicTitle}>{agendaTitle}</Text>
           {agendaDescription ? <Text style={styles.topicDescription}>{agendaDescription}</Text> : null}
@@ -378,32 +354,6 @@ export default function AgendaDetailScreen() {
         )}
       </ScrollView>
 
-      <CommentsSheet
-        visible={commentsOpen}
-        postId={activePost?.id}
-        onClose={closeCommentsModal}
-        currentUser={currentUser}
-        onCommentCountChange={(delta, createdComment) =>
-          handlePostCommentCountChange(Number(createdComment?.post_id || activePost?.id || 0), delta)
-        }
-        onOpenUserProfile={(profileUser) => {
-          closeCommentsModal();
-          requestAnimationFrame(() => {
-            if (!profileUser?.id) return;
-            router.push({
-              pathname: "/appointment/detail",
-              params: {
-                id: String(profileUser.id),
-                role: String(profileUser?.role || "user"),
-                name: String(profileUser?.name || ""),
-                profile_image: String(profileUser?.profile_image || profileUser?.avatar_url || ""),
-                avatar_url: String(profileUser?.avatar_url || profileUser?.profile_image || ""),
-              },
-            });
-          });
-        }}
-      />
-
       <PostLikersSheet
         visible={likesOpen}
         postId={likesPostId}
@@ -425,6 +375,7 @@ export default function AgendaDetailScreen() {
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, { hide_likes: !postMenuPost?.hide_likes })}>
                       <Text style={styles.postMenuItemText}>{postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}</Text>
                     </TouchableOpacity>
+                    <RepostPermissionMenuItem post={postMenuPost} ownerId={currentUserId} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, { comments_closed: !postMenuPost?.comments_closed })}>
                       <Text style={styles.postMenuItemText}>{postMenuPost?.comments_closed ? "Yorumları Aç" : "Yorum Yapmayı Engelle"}</Text>
                     </TouchableOpacity>
@@ -474,11 +425,14 @@ export default function AgendaDetailScreen() {
 
 const styles = StyleSheet.create({
   headerCompact: { minHeight: 52, height: 52 },
-  intro: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", padding: 20, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#E5E7EB" },
-  topicRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 },
+  intro: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", backgroundColor: AGENDA.paper, padding: 16, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: AGENDA.rule },
+  articleEdition: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: AGENDA.rule, paddingVertical: 8, marginBottom: 12 },
+  articleEditionLabel: { fontSize: 8, lineHeight: 14, letterSpacing: 1.3, color: AGENDA.secondary },
+  articleEditionText: { fontSize: 9, lineHeight: 14, letterSpacing: 1.8, fontWeight: "600", color: AGENDA.accent },
+  topicRow: { marginBottom: 8 },
   topicIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#F8EDE8", alignItems: "center", justifyContent: "center" },
-  topicTitle: { fontSize: 23, lineHeight: 31, fontWeight: "700", color: "#202531" },
-  topicDescription: { marginTop: 10, color: "#7A8190", fontSize: 14, lineHeight: 22 },
+  topicTitle: { fontFamily: AGENDA.serif, fontSize: 22, lineHeight: 30, letterSpacing: -0.3, fontWeight: "700", color: AGENDA.ink },
+  topicDescription: { marginTop: 12, color: AGENDA.secondary, fontSize: 14, lineHeight: 23, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: AGENDA.rule },
   sectionTitle: { fontSize: 13, fontWeight: "700", color: "#303644" },
   emptyState: { paddingHorizontal: 36, paddingVertical: 40, alignItems: "center", gap: 12 , ...EMPTY_LAYOUT },
   emptyTitle: { color: "#202531", fontSize: 17, fontWeight: "700" , ...EMPTY_TITLE },
@@ -501,7 +455,7 @@ const styles = StyleSheet.create({
   },
 
   content: { paddingTop: 0 },
-  shareCard: { marginTop: 20, borderRadius: 16, backgroundColor: "#F8EDE8", paddingHorizontal: 14, paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 10 },
+  shareCard: { marginTop: 20, minHeight: 44, borderRadius: FEED.radius.media, borderWidth: StyleSheet.hairlineWidth, borderColor: AGENDA.rule, backgroundColor: "#FFFFFF", paddingHorizontal: 12, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10 },
 
   shareTitle: { flex: 1, fontSize: 13, fontWeight: "600", color: PRIMARY },
   

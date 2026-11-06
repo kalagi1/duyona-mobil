@@ -26,34 +26,40 @@ const normalizeLayout = (raw = {}) => ({
   mode: raw?.mode || DEFAULT_TEXT_POST_LAYOUT.mode,
   align: raw?.align || DEFAULT_TEXT_POST_LAYOUT.align,
   fontSize: cleanNumber(raw?.fontSize, DEFAULT_TEXT_POST_LAYOUT.fontSize),
+  ...(raw?.lineHeight != null ? { lineHeight: cleanNumber(raw.lineHeight, 32) } : {}),
   preset: raw?.preset || DEFAULT_TEXT_POST_LAYOUT.preset,
   fontFamily: raw?.fontFamily || undefined,
   fontWeight: raw?.fontWeight || undefined,
   fontStyle: raw?.fontStyle || undefined,
   letterSpacing:
     raw?.letterSpacing != null ? cleanNumber(raw.letterSpacing, 0) : undefined,
+  // Generated headers are separate from the author's exact body text.
+  ...(raw?.contentHeader && typeof raw.contentHeader === "object"
+    ? { contentHeader: raw.contentHeader } : {}),
   // Kitap notu ek alanlari (kapak/tur/puan/durum/alinti/spoiler) - oldugu gibi tasinir
   ...(raw?.book && typeof raw.book === "object" ? { book: raw.book } : {}),
 });
 
 export const appendTextPostLayoutMeta = (visibleText = "", layout = DEFAULT_TEXT_POST_LAYOUT) => {
-  const text = String(visibleText || "").trim();
-  if (!text) return "";
+  const text = String(visibleText || "");
+  if (!text.trim()) return "";
   const compact = encodeURIComponent(JSON.stringify(normalizeLayout(layout)));
   return [text, `${TEXT_POST_META_MARKER}${compact}`].join("\n\n");
 };
 
 export const parseTextPostCaption = (rawCaption) => {
   const caption = String(rawCaption || "");
-  const markerIndex = caption.indexOf(TEXT_POST_META_MARKER);
+  const markerIndex = caption.lastIndexOf(TEXT_POST_META_MARKER);
   if (markerIndex < 0) {
     return {
-      text: caption.trim(),
+      text: caption,
       layout: null,
     };
   }
 
-  const visible = caption.slice(0, markerIndex).trim();
+  // Remove only the separator appended by appendTextPostLayoutMeta.
+  const beforeMeta = caption.slice(0, markerIndex);
+  const visible = beforeMeta.endsWith("\n\n") ? beforeMeta.slice(0, -2) : beforeMeta;
   const encoded = caption.slice(markerIndex + TEXT_POST_META_MARKER.length).trim();
   if (!encoded) {
     return { text: visible, layout: null };
@@ -71,6 +77,29 @@ export const parseTextPostCaption = (rawCaption) => {
       layout: null,
     };
   }
+};
+
+export const buildTextPostCaption = ({ category, title = "", source = "", body = "", layout }) => {
+  const labels = { thought: "Düşünce", poem: "Şiir", book: "Kitap Notu" };
+  const heading = [];
+  if (category !== "book") heading.push(`[${labels[category] || labels.thought}]`);
+  const hasHeading = category === "poem" || category === "book";
+  const cleanTitle = hasHeading ? title.trim() : "";
+  const cleanSource = hasHeading ? source.trim() : "";
+  if (cleanTitle) heading.push(cleanTitle);
+  if (cleanSource) heading.push(`Kaynak: ${cleanSource}`);
+  const prefix = heading.length ? `${heading.join("\n\n")}\n\n` : "";
+  return appendTextPostLayoutMeta(prefix + body, {
+    ...layout,
+    contentHeader: { bodyOffset: prefix.length, title: cleanTitle, source: cleanSource },
+  });
+};
+
+export const readTextPostContent = (parsedCaption) => {
+  const header = parsedCaption?.layout?.contentHeader;
+  const text = parsedCaption?.text || "";
+  if (!header || !Number.isInteger(header.bodyOffset) || header.bodyOffset < 0 || header.bodyOffset > text.length) return null;
+  return { title: String(header.title || ""), source: String(header.source || ""), body: text.slice(header.bodyOffset) };
 };
 
 export const buildTextPostLayoutAppearance = (layout = DEFAULT_TEXT_POST_LAYOUT) => {
@@ -125,7 +154,7 @@ export const buildTextPostLayoutAppearance = (layout = DEFAULT_TEXT_POST_LAYOUT)
       color: textColor,
       textAlign: resolved.align || "center",
       fontSize: Math.max(18, cleanNumber(resolved.fontSize, 34)),
-      lineHeight: Math.max(24, cleanNumber(resolved.fontSize, 34) + 10),
+      lineHeight: resolved.lineHeight ?? Math.max(24, cleanNumber(resolved.fontSize, 34) + 10),
       fontFamily: resolved.fontFamily || undefined,
       fontWeight: resolved.fontWeight || undefined,
       fontStyle: resolved.fontStyle || undefined,

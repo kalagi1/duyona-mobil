@@ -171,6 +171,22 @@ class PostController extends Controller
             ->pluck('post_id');
     }
 
+    public function hashtags(Request $request)
+    {
+        $data = $request->validate(['q' => 'nullable|string|max:100', 'limit' => 'nullable|integer|min:1|max:50']);
+        $userId = (int) $request->user()->id;
+        $query = Post::query()->select(['id', 'caption', 'tags'])
+            ->where('is_archived', false)->whereNull('agenda_id')
+            ->whereHas('user', fn ($q) => $q->where('is_private_account', false))
+            ->whereNotIn('id', $this->hiddenPostIdsForUser($userId))
+            ->whereNotIn('user_id', $this->blockedUserIdsForViewer($userId));
+        $this->excludeWebPsychologistCommunityPosts($query);
+
+        return response()->json(['items' => app(\App\Services\HashtagCatalog::class)->suggestions(
+            $query->cursor(), (string) ($data['q'] ?? ''), (int) ($data['limit'] ?? 20)
+        )]);
+    }
+
     public function index(Request $request)
     {
         $userId = $request->user()->id;
@@ -194,8 +210,9 @@ class PostController extends Controller
             ->values();
 
         $query = Post::query()
-            ->with(['user:id,name,username,profile_image,avatar_url,is_private_account,role,is_psychologist_approved,is_premium,premium_until', 'media'])
-            ->withCount(['likes', 'comments', 'saves', 'reposts'])->withExists(['reposts as reposted_by_me' => fn ($q) => $q->where('user_id', $userId)])
+            ->visibleTo((int) $userId)
+            ->with(['user:id,name,username,profile_image,avatar_url,role,is_psychologist_approved,is_private_account,is_premium,premium_until', 'media'])
+            ->withCount(['likes', 'comments', 'saves'])
             ->where('is_archived', false);
         $hiddenPostIds = $this->hiddenPostIdsForUser($userId);
         $blockedUserIds = $this->blockedUserIdsForViewer($userId);
@@ -214,21 +231,18 @@ class PostController extends Controller
             $this->excludeWebPsychologistCommunityPosts($query);
         }
 
-        $repostService = app(\App\Services\PostRepostService::class);
-        $repostService->enrich($query, $userId, $feedScope === 'for_you' ? $allowedUserIds : null);
+        app(\App\Services\PostRepostService::class)->enrich($query, $userId, $feedScope === 'for_you' ? $allowedUserIds : null);
 
         if ($feedScope === 'for_you') {
             $query
                 ->where(function ($q) use ($allowedUserIds, $blockedUserIds) {
-                    $q->whereIn('user_id', $allowedUserIds)->orWhere(function ($r) use ($allowedUserIds, $blockedUserIds) {
-                        $r->repostable()->whereHas('reposts', fn ($rp) => $rp->whereIn('user_id', $allowedUserIds->diff($blockedUserIds))->whereHas('user'));
-                    });
+                    $q->whereIn('user_id', $allowedUserIds)->orWhere(fn ($p) => $p->repostable()->whereHas('reposts', fn ($r) => $r->whereIn('user_id', $allowedUserIds->diff($blockedUserIds))->whereHas('user')));
                 })
                 ->whereNull('agenda_id');
         } elseif ($feedScope === 'discover') {
             $query
                 ->whereHas('user', function ($q) {
-                    $q->where('is_private_account,is_premium,premium_until', false);
+                    $q->where('is_private_account', false);
                 })
                 ->whereNotIn('user_id', $allowedUserIds)
                 ->whereNull('agenda_id');
@@ -236,13 +250,13 @@ class PostController extends Controller
             if ($agendaId !== '') {
                 $query->where(function ($agendaQuery) use ($allowedUserIds) {
                     $agendaQuery->whereHas('user', function ($q) {
-                        $q->where('is_private_account,is_premium,premium_until', false);
+                        $q->where('is_private_account', false);
                     })->orWhereIn('user_id', $allowedUserIds);
                 });
             } else {
                 $query
                     ->whereHas('user', function ($q) {
-                        $q->where('is_private_account,is_premium,premium_until', false);
+                        $q->where('is_private_account', false);
                     })
                     ->where(function ($tagQuery) {
                         $tagQuery
@@ -256,12 +270,12 @@ class PostController extends Controller
             }
         } elseif ($publicOnly) {
             $query->whereHas('user', function ($q) {
-                $q->where('is_private_account,is_premium,premium_until', false);
+                $q->where('is_private_account', false);
             })->whereNull('agenda_id');
         } else {
             $query->where(function ($query) use ($allowedUserIds) {
                 $query->whereHas('user', function ($q) {
-                    $q->where('is_private_account,is_premium,premium_until', false);
+                    $q->where('is_private_account', false);
                 })->orWhereIn('user_id', $allowedUserIds);
             })->whereNull('agenda_id');
         }
@@ -284,6 +298,8 @@ class PostController extends Controller
                 $hashtagQuery
                     ->whereJsonContains('tags', $normalizedHashtag)
                     ->orWhereJsonContains('tags', $tagWithHash)
+                    ->orWhereJsonContains('tags->topics', $normalizedHashtag)
+                    ->orWhereJsonContains('tags->topics', $tagWithHash)
                     ->orWhere('caption', 'like', '%' . $tagWithHash . '%');
             });
         }
@@ -343,13 +359,13 @@ class PostController extends Controller
 
     public function show(Request $request, Post $post)
     {
-        $userId = (int) $request->user()->id;
         $author = $post->user;
         abort_if(!$author || $post->is_archived, 404);
-        abort_if(app(\App\Services\PostRepostService::class)->blockedIds($userId)->contains($post->user_id), 404);
-        if ($author->is_private_account && (int) $author->id !== $userId) {
-            abort_unless(UserFollow::where('follower_id', $userId)->where('followed_id', $author->id)->where('status', 'accepted')->exists(), 404);
+        abort_if(app(\App\Services\PostRepostService::class)->blockedIds((int) $request->user()->id)->contains($post->user_id), 404);
+        if ($author->is_private_account && (int) $author->id !== (int) $request->user()->id) {
+            abort_unless(UserFollow::where('follower_id', $request->user()->id)->where('followed_id', $author->id)->where('status', 'accepted')->exists(), 404);
         }
+        $userId = (int) $request->user()->id;
         $isHidden = PostHide::query()
             ->where('post_id', $post->id)
             ->where('user_id', $userId)
@@ -359,7 +375,6 @@ class PostController extends Controller
             return response()->json(['message' => 'Bu gönderi gizlendi.'], 404);
         }
 
-        $post->loadCount('reposts')->loadExists(['reposts as reposted_by_me' => fn ($q) => $q->where('user_id', $userId)]);
         $post->load(['user:id,name,username,profile_image,avatar_url,is_private_account,is_premium,premium_until', 'media']);
 
         $likedByMe = PostLike::query()
@@ -383,8 +398,9 @@ class PostController extends Controller
         return response()->json($postArr);
     }
 
-    public function likers(Post $post)
+    public function likers(Request $request, Post $post)
     {
+        abort_unless(Post::whereKey($post->id)->visibleTo((int) $request->user()->id)->exists(), 404);
         $likers = PostLike::query()
             ->where('post_likes.post_id', $post->id)
             ->join('users', 'users.id', '=', 'post_likes.user_id')
@@ -403,6 +419,25 @@ class PostController extends Controller
 
     public function store(Request $request)
     {
+        // Multipart calismayan sunucularda istemci base64 gonderir.
+        $b64Music = \App\Support\Base64Media::toUploadedFile($request->input('music_base64'), 'post-audio');
+        if ($b64Music && !$request->files->has('music')) {
+            $request->files->set('music', $b64Music);
+        }
+        $b64Images = $request->input('images_base64');
+        if (is_array($b64Images) && !$request->files->has('images')) {
+            $resolved = [];
+            foreach ($b64Images as $b64) {
+                $f = \App\Support\Base64Media::toUploadedFile($b64, 'post-image');
+                if ($f) {
+                    $resolved[] = $f;
+                }
+            }
+            if ($resolved) {
+                $request->files->set('images', $resolved);
+            }
+        }
+
         $data = $request->validate([
             'caption' => 'nullable|string|max:4000',
             'title' => 'nullable|string|max:255',
@@ -412,23 +447,34 @@ class PostController extends Controller
             'agenda_id' => 'nullable|string|max:80',
             'is_anonymous' => 'nullable|boolean',
             'comments_closed' => 'nullable|boolean',
-            'music' => 'nullable|file|mimes:mp3,m4a,wav,aac,ogg,webm|max:15360',
+            // m4a bir mp4 konteyneridir; sunucu icerigi mp4/m4v olarak
+            // sniff'leyebiliyor, bu yuzden bu uzantilar da kabul edilmeli.
+            'music' => 'nullable|file|mimes:mp3,m4a,wav,aac,ogg,webm,mp4,m4v|max:15360',
             'music_duration_seconds' => 'nullable|integer|min:0|max:86400',
             'images' => 'nullable|array',
             'images.*' => 'file|mimes:jpg,jpeg,png,webp|max:10240',
-            'video' => 'nullable|file|mimes:mp4,mov,m4v,webm|max:51200',
-            'video_duration_seconds' => 'nullable|integer|min:0|max:60',
+            // Video: en fazla ~50 MB ve 60 sn (sunucuda php upload_max_filesize/post_max_size >= 64M olmali)
+            'video' => 'nullable|file|mimes:mp4,mov,m4v|max:51200',
+            'video_duration_seconds' => 'nullable|integer|min:0|max:3600',
         ]);
 
         $hasImages = $request->hasFile('images');
-        $hasVideo = $request->hasFile('video');
         $hasCaption = !empty(trim((string) ($data['caption'] ?? '')));
+        $hasMusic = $request->hasFile('music');
+        $hasVideo = $request->hasFile('video');
 
-        if (!$hasImages && !$hasVideo && !$hasCaption) {
+        if (isset($data['video_duration_seconds']) && (int) $data['video_duration_seconds'] > 60) {
             return response()->json([
-                'message' => 'En az bir görsel, video veya metin zorunludur.',
+                'message' => 'Video en fazla 60 saniye olabilir.',
+                'errors' => ['video' => ['Video en fazla 60 saniye olabilir.']],
+            ], 422);
+        }
+
+        if (!$hasImages && !$hasCaption && !$hasMusic && !$hasVideo) {
+            return response()->json([
+                'message' => 'En az bir görsel, video, metin veya ses kaydı zorunludur.',
                 'errors' => [
-                    'caption' => ['Metin, görsel veya video ekleyin.'],
+                    'caption' => ['Metin, görsel, video veya ses kaydı ekleyin.'],
                 ],
             ], 422);
         }
@@ -450,6 +496,7 @@ class PostController extends Controller
         }
 
         $tags = [];
+        $userTags = [];
         if (!empty($data['tags'])) {
             $rawTags = $data['tags'];
 
@@ -466,6 +513,23 @@ class PostController extends Controller
                 } else {
                     $topicTags = $rawTags['topics'] ?? [];
                     $tags = is_array($topicTags) ? $topicTags : [];
+                    $userTagData = \Illuminate\Support\Facades\Validator::make([
+                        'user_tags' => $rawTags['user_tags'] ?? [],
+                    ], [
+                        'user_tags' => 'array|max:200',
+                        'user_tags.*' => 'array',
+                        'user_tags.*.user_id' => 'required|integer|exists:users,id',
+                        'user_tags.*.username' => 'nullable|string|max:255',
+                        'user_tags.*.name' => 'nullable|string|max:255',
+                        'user_tags.*.x' => 'required|numeric|between:0,1',
+                        'user_tags.*.y' => 'required|numeric|between:0,1',
+                        'user_tags.*.asset_key' => 'nullable|string|max:2048',
+                        'user_tags.*.asset_index' => 'required|integer|min:0|max:'.(count($request->file('images', [])) - 1),
+                    ])->validate();
+                    $userTags = collect($userTagData['user_tags'])
+                        ->map(fn ($tag) => \Illuminate\Support\Arr::only($tag, ['user_id', 'username', 'name', 'x', 'y', 'asset_key', 'asset_index']))
+                        ->unique(fn ($tag) => $tag['asset_index'].':'.$tag['user_id'])
+                        ->values()->all();
                 }
             }
         }
@@ -506,6 +570,11 @@ class PostController extends Controller
             $musicPath = 'storage/' . $request->file('music')->store('posts_music', 'public');
         }
 
+        $videoPath = null;
+        if ($hasVideo) {
+            $videoPath = 'storage/' . $request->file('video')->store('posts_video', 'public');
+        }
+
         $shareAsAnonymous = (bool) ($data['is_anonymous'] ?? false);
         if ($shareAsAnonymous && !$this->isPremiumActive($request->user())) {
             return response()->json([
@@ -521,10 +590,13 @@ class PostController extends Controller
             'caption' => $data['caption'] ?? null,
             'title' => $data['title'] ?? null,
             'tags' => $tags,
+            ...($userTags ? ['user_tags' => $userTags] : []),
             'location' => $data['location'] ?? null,
             'agenda_id' => $agendaId !== '' ? $agendaId : null,
             'music_path' => $musicPath,
             'music_duration_seconds' => isset($data['music_duration_seconds']) ? (int) $data['music_duration_seconds'] : null,
+            'video_path' => $videoPath,
+            'video_duration_seconds' => isset($data['video_duration_seconds']) ? (int) $data['video_duration_seconds'] : null,
             'is_anonymous' => $shareAsAnonymous,
             'comments_closed' => (bool) ($data['comments_closed'] ?? false),
             'hide_likes' => false,
@@ -545,38 +617,21 @@ class PostController extends Controller
             }
         }
 
-        if ($request->hasFile('video')) {
-            $path = $request->file('video')->store('posts', 'public');
-            PostMedia::create([
-                'post_id' => $post->id,
-                'path' => 'storage/' . $path,
-                'sort_order' => 0,
-            ]);
+        if ($videoPath) {
+            PostMedia::create(['post_id' => $post->id, 'path' => $videoPath, 'sort_order' => 0]);
         }
 
         $post->load(['user:id,name,username,profile_image,avatar_url,is_private_account,is_premium,premium_until', 'media']);
+        \App\Http\Controllers\Api\PublicExpertController::bust();
 
         $this->publishAbly('posts:all', 'post.created', ['id' => $post->id, 'user_id' => $post->user_id]);
-
-        if (!$shareAsAnonymous) {
-            $authorName = (string) ($request->user()->name ?: 'Takip ettiğin bir kullanıcı');
-            UserFollow::query()->where('followed_id',$request->user()->id)->where('status','accepted')
-                ->pluck('follower_id')->each(function ($followerId) use ($post,$authorName) {
-                    app(ExpoPushService::class)->createNotification((int)$followerId,
-                        $authorName.' yeni bir paylaşım yaptı',
-                        'Yeni gönderiyi görmek için dokun.',
-                        ['type'=>'followed_user_post','post_id'=>(int)$post->id,'actor_id'=>(int)$post->user_id],
-                        true,
-                        ['category'=>'social','dedupe_key'=>"followed-post:{$post->id}:{$followerId}"]
-                    );
-                });
-        }
 
         return response()->json($this->attachAgendaMeta($this->maskAnonymousPost($post->toArray())), 201);
     }
 
     public function toggleLike(Request $request, Post $post)
     {
+        abort_unless(Post::whereKey($post->id)->visibleTo((int) $request->user()->id)->exists(), 404);
         $userId = $request->user()->id;
         $existing = PostLike::query()
             ->where('post_id', $post->id)
@@ -637,6 +692,7 @@ class PostController extends Controller
 
     public function toggleSave(Request $request, Post $post)
     {
+        abort_unless(Post::whereKey($post->id)->visibleTo((int) $request->user()->id)->exists(), 404);
         $userId = $request->user()->id;
         $existing = PostSave::query()
             ->where('post_id', $post->id)
@@ -666,6 +722,7 @@ class PostController extends Controller
         $hiddenPostIds = $this->hiddenPostIdsForUser($userId);
 
         $posts = Post::query()
+            ->visibleTo((int) $userId)
             ->where('is_archived', false)
             ->whereHas('saves', function ($query) use ($userId) {
                 $query->where('user_id', $userId);
@@ -678,8 +735,8 @@ class PostController extends Controller
             ->when($hiddenPostIds->isNotEmpty(), function ($query) use ($hiddenPostIds) {
                 $query->whereNotIn('id', $hiddenPostIds);
             })
-            ->with(['user:id,name,username,profile_image,avatar_url,is_private_account,role,is_premium,premium_until', 'media'])
-            ->withCount(['likes', 'comments', 'saves', 'reposts'])->withExists(['reposts as reposted_by_me' => fn ($q) => $q->where('user_id', $userId)])
+            ->with(['user:id,name,username,profile_image,avatar_url,role,is_private_account,is_premium,premium_until', 'media'])
+            ->withCount(['likes', 'comments', 'saves'])
             ->latest()
             ->get();
 
@@ -736,6 +793,7 @@ class PostController extends Controller
         $data = $request->validate([
             'hide_likes' => 'nullable|boolean',
             'comments_closed' => 'nullable|boolean',
+            'reposts_allowed' => 'sometimes|boolean',
         ]);
 
         if (array_key_exists('hide_likes', $data)) {
@@ -744,10 +802,15 @@ class PostController extends Controller
         if (array_key_exists('comments_closed', $data)) {
             $post->comments_closed = (bool) $data['comments_closed'];
         }
+        if (array_key_exists('reposts_allowed', $data)) {
+            $post->reposts_allowed = (bool) $data['reposts_allowed'];
+        }
         $post->save();
 
         return response()->json([
             'id' => $post->id,
+            'reposts_allowed' => (bool) $post->reposts_allowed,
+            'can_repost' => app(\App\Services\PostRepostService::class)->metadata($post)['can_repost'],
             'hide_likes' => (bool) $post->hide_likes,
             'comments_closed' => (bool) $post->comments_closed,
         ]);
@@ -761,6 +824,7 @@ class PostController extends Controller
 
         $post->is_archived = !$post->is_archived;
         $post->save();
+        \App\Http\Controllers\Api\PublicExpertController::bust();
 
         return response()->json([
             'id' => $post->id,
@@ -791,11 +855,19 @@ class PostController extends Controller
             }
         }
 
+        if ($post->video_path) {
+            $videoPath = ltrim((string) $post->video_path, '/');
+            if ($videoPath !== '' && str_starts_with($videoPath, 'storage/')) {
+                Storage::disk('public')->delete(substr($videoPath, 8));
+            }
+        }
+
         $post->likes()->delete();
         $post->saves()->delete();
         $post->comments()->delete();
         $postId = $post->id;
         $post->delete();
+        \App\Http\Controllers\Api\PublicExpertController::bust();
 
         $this->publishAbly('posts:all', 'post.deleted', ['id' => $postId]);
 

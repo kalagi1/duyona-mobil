@@ -8,8 +8,10 @@ export default function PsychologistDetailScreen() {
   const params = useLocalSearchParams();
   const isFocused = useIsFocused();
   const id = params?.id ? String(params.id) : undefined;
-  const role = params?.role ? String(params.role) : "psychologist";
+  // A user ID alone does not imply a psychologist; resolve identity through the user API.
+  const role = params?.role ? String(params.role) : "user";
   const name = params?.name ? String(params.name) : undefined;
+  const username = params?.username ? String(params.username).replace(/^@+/, "") : undefined;
   const profileImage = params?.profile_image ? String(params.profile_image) : undefined;
   const avatarUrl = params?.avatar_url ? String(params.avatar_url) : undefined;
 
@@ -18,18 +20,19 @@ export default function PsychologistDetailScreen() {
       id
         ? {
             id: Number(id),
-            role: role || "psychologist",
+            role,
+            username: username || "",
             name: name || "",
             full_name: name || "",
             profile_image: profileImage || "",
             avatar_url: avatarUrl || "",
           }
         : undefined,
-    [id, role, name, profileImage, avatarUrl],
+    [id, role, name, username, profileImage, avatarUrl],
   );
 
   return <>
     {isFocused && <StatusBar style="dark" backgroundColor="transparent" translucent animated={false} />}
-    <ProfileScreen profileId={id} profileRole={role} initialProfile={initialProfile} />
+    <ProfileScreen key={id || "own"} profileId={id} profileRole={role} initialProfile={initialProfile} />
   </>;
 }

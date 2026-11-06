@@ -30,11 +30,13 @@ test('message history retains sender photos instead of dropping the API field', 
     '../lib/messageAvatar': avatars, '../lib/mediaUrl': { resolveMediaUrl: value => value },
     '../lib/messageReply': { replyFields: () => ({}) }, '../config/api': config,
     '@react-native-async-storage/async-storage': {}, '../lib/queryClient': {}, './queryOptions': {},
-    '../lib/apiClient': { get: async () => ({ data: { items: [{ id: 1, user_id: 2, user: { name: 'Deniz', profile_image: 'profiles/deniz.jpg' }, message: 'Merhaba' }] } }) },
+    '../lib/apiClient': { get: async () => ({ data: { items: [{ id: 1, user_id: 2, user: { name: 'Deniz', username: 'deniz2', role: 'psychologist', profile_image: 'profiles/deniz.jpg' }, message: 'Merhaba' }] } }) },
   });
   const page = await service.fetchMessagesPage({ conversationId: '10', myUserId: '3' });
   assert.equal(page.items[0].senderAvatar, 'https://api.duyona.com/public/storage/profiles/deniz.jpg');
   assert.equal(page.items[0].senderName, 'Deniz');
+  assert.equal(page.items[0].senderUsername, 'deniz2');
+  assert.equal(page.items[0].senderRole, 'psychologist');
   assert.equal(page.items[0].mine, false);
 });
 

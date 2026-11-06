@@ -50,7 +50,9 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   const [filter,setFilter]=useState<FilterSettings>({...ORIGINAL}),[filtersOpen,setFiltersOpen]=useState(false);
   const [filterThumbnail,setFilterThumbnail]=useState<string>();
   const filterRef=useRef(filter);useLayoutEffect(()=>{filterRef.current=filter;},[filter]);
-  const { width, height } = useWindowDimensions();
+  const window = useWindowDimensions();
+  const [viewport, setViewport] = useState({ width: window.width, height: window.height });
+  const { width, height } = viewport;
   const [captureMode, setCaptureMode] = useState<CaptureMode>('normal'), [speed, setSpeed] = useState<CaptureSpeed>(1);
   const [capabilities, setCapabilities] = useState<CameraCapabilities | null>(null);
   const [timerSeconds, setTimerSeconds] = useState<3 | 10>(3), [countdown, setCountdown] = useState<number | null>(null);
@@ -63,6 +65,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   const createLock = useRef(false);
   const [creating, setCreating] = useState(false);
   const [layoutSaving, setLayoutSaving] = useState(false), [layoutGesture, setLayoutGesture] = useState(false);
+  const [layoutChoicesOpen, setLayoutChoicesOpen] = useState(false);
   const [cameraCell, setCameraCell] = useState<number | null>(null);
   const layoutRef = useRef<LayoutDraft | null>(null);
   useLayoutEffect(()=>{ layoutRef.current=layout; },[layout]);
@@ -254,9 +257,9 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   };
   const toggleLayout = async()=>{
     if(busy||controller.current?.hasPendingMedia)return;
-    if(layout){setLayout(null);setCameraCell(null);return;}
+    if(layout){setLayout(null);setCameraCell(null);setLayoutChoicesOpen(false);return;}
     setLayoutSaving(true);
-    try{const draft=await readLayoutDraft(draftOwner);setCaptureMode('normal');setFiltersOpen(false);setLayout(draft);setCameraCell(draft.slots[draft.selected]?null:draft.selected);}
+    try{const draft=await readLayoutDraft(draftOwner);setCaptureMode('normal');setFiltersOpen(false);setLayout(draft);setLayoutChoicesOpen(true);setCameraCell(draft.slots[draft.selected]?null:draft.selected);}
     catch{setCameraError('Layout taslağı açılamadı.');}finally{setLayoutSaving(false);}
   };
   const cellOptions=(index:number)=>{
@@ -289,17 +292,26 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
     }
   }
   const previewFrame=layout&&cameraCell!==null?layoutTemplate(layout).frames[cameraCell]:null;
-  const previewStyle = layout ? {
+  // Use the same 9:16 story frame in normal and grid modes.
+  const frameTop = Math.max(insets.top, 12) + 48;
+  const captureBottom = Math.max(insets.bottom, 12) + 146;
+  const availableHeight = Math.max(0, height - frameTop - captureBottom);
+  const captureHeight = Math.min((width - 16) * 16 / 9, availableHeight);
+  const captureTop = frameTop + (availableHeight - captureHeight) / 2;
+  const captureWidth = captureHeight * 9 / 16;
+  const captureLeft = (width - captureWidth) / 2;
+  const captureStyle = { position: 'absolute' as const, left: captureLeft, top: captureTop, width: captureWidth, height: captureHeight, borderRadius: 24, overflow: 'hidden' as const, backgroundColor: '#151518' };
+  const previewStyle = {
     position: 'absolute' as const,
-    left: (previewFrame?.x ?? 0) * width,
-    top: (previewFrame?.y ?? 0) * height,
-    width: (previewFrame?.width ?? 1) * width,
-    height: (previewFrame?.height ?? 1) * height,
-  } : StyleSheet.absoluteFill;
+    left: (previewFrame?.x ?? 0) * captureWidth,
+    top: (previewFrame?.y ?? 0) * captureHeight,
+    width: (previewFrame?.width ?? 1) * captureWidth,
+    height: (previewFrame?.height ?? 1) * captureHeight,
+  };
   function focusAt(x: number, y: number) {
     const tag = findNodeHandle(camera.current);
     if (tag !== null && photoControls?.focus && !busy && !filtersOpen) {
-      void exportNative().focusStoryCameraAsync?.(tag, x / width, y / height).catch(() => setCameraError('Odak ayarlanamadı.'));
+      void exportNative().focusStoryCameraAsync?.(tag, x / captureWidth, y / captureHeight).catch(() => setCameraError('Odak ayarlanamadı.'));
     }
   }
 
@@ -315,15 +327,20 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   }
 
   const message = capture.error || cameraError;
-  return <View style={styles.root}>
+  return <View style={styles.root} onLayout={event=>{
+    const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
+    if(nextWidth>0&&nextHeight>0&&(nextWidth!==width||nextHeight!==height))setViewport({width:nextWidth,height:nextHeight});
+  }}>
     <StatusBar hidden />
+    <View testID="story-camera-frame" style={captureStyle}>
     {(active || capture.status === 'recording') && permission?.granted && <CameraView key={`${facing}-${mountKey}`} ref={camera} style={previewStyle} facing={facing} mode={mode} autofocus="on" mute={!microphone?.granted || captureMode === 'boomerang'} mirror={facing === 'front'} flash={flash} enableTorch={facing === 'back' && flash === 'on' && capture.status === 'recording'} zoom={zoom} videoQuality="1080p" videoBitrate={8_000_000} onCameraReady={() => { modeWait.current?.resolve(); setReady(true); setCameraError(null); }} onMountError={() => { modeWait.current?.reject(new Error('Kamera başlatılamadı.')); setReady(false); setCameraError('Kamera başlatılamadı. Yeniden dene.'); }} />}
     {!layout && <View style={StyleSheet.absoluteFill} {...zoomResponder.panHandlers}>
       {photoControls?.focus && <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={event => focusAt(event.nativeEvent.locationX, event.nativeEvent.locationY)} />}
     </View>}
     {active && ready && filtersAvailable() && (filtersOpen || !originalFilter(filter)) && <NativePreview key={`filter-${facing}-${mountKey}`} pointerEvents="none" camera filterJSON={JSON.stringify(filterParameters(filter))} style={previewStyle} onState={event=>{if(event.nativeEvent.thumbnailUri)setFilterThumbnail(event.nativeEvent.thumbnailUri);if(event.nativeEvent.error){setFilter({...ORIGINAL});setCameraError('Canlı filtre başlatılamadı. Orijinal görüntüye dönüldü.');}}}/>}
-    {layout&&<View style={StyleSheet.absoluteFill}><LayoutOverlay draft={layout} width={width} height={height} cameraCell={cameraCell} disabled={busy} onCell={cellOptions} onTransform={commitCell} onBusy={setLayoutGesture}/></View>}
-    {layout&&<View style={{position:'absolute',bottom:Math.max(insets.bottom+6,12),left:0,right:0}}><LayoutChoices draft={layout} disabled={busy} onChoose={id=>void changeLayout(d=>chooseLayout(d,id))}/></View>}
+    {layout&&<View style={StyleSheet.absoluteFill}><LayoutOverlay draft={layout} width={captureWidth} height={captureHeight} cameraCell={cameraCell} disabled={busy} onCell={cellOptions} onTransform={commitCell} onBusy={setLayoutGesture}/></View>}
+    </View>
+    {layout&&layoutChoicesOpen&&<LayoutChoices draft={layout} disabled={busy} onClose={()=>setLayoutChoicesOpen(false)} onChoose={id=>{void changeLayout(d=>chooseLayout(d,id)).then(next=>{if(next)setLayoutChoicesOpen(false);});}}/>}
     {(!permission || active && permission.granted && !ready && !cameraError) && <View pointerEvents="none" style={styles.permission}><ActivityIndicator color="white" accessibilityLabel="Kamera hazırlanıyor" /></View>}
     {permission && !permission.granted && <View style={styles.permission}>
       <Ionicons name="camera-outline" color="white" size={36} />
@@ -342,6 +359,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
       </Pressable>
       {!layout && <Pressable accessibilityRole="button" accessibilityLabel="Fotoğrafsız Story oluştur" disabled={busy} onPress={() => void openCreate()} style={styles.icon}><Text style={styles.white}>Aa</Text></Pressable>}
       <Pressable accessibilityRole="button" accessibilityLabel="Layout modu" accessibilityState={{selected:!!layout}} disabled={busy} onPress={()=>void toggleLayout()} style={styles.icon}><Ionicons name="grid-outline" size={23} color={layout?STORY_BRAND_COLOR:'white'}/></Pressable>
+      {layout && <Pressable accessibilityRole="button" accessibilityLabel="Grid şablonunu değiştir" accessibilityState={{expanded:layoutChoicesOpen}} disabled={busy} onPress={()=>setLayoutChoicesOpen(open=>!open)} style={styles.icon}><Ionicons name="options-outline" size={22} color="white"/></Pressable>}
       {!layout && captureMode !== 'boomerang' && capabilities && <Pressable accessibilityRole="button" accessibilityLabel={`Çekim hızı ${speed}x`} disabled={busy} onPress={() => setSpeed(v => v === .5 ? 1 : v === 1 ? 2 : .5)} style={styles.icon}><Text style={[styles.white, speed !== 1 && { color: STORY_BRAND_COLOR }]}>{speed}x</Text></Pressable>}
       {!layout && captureMode === 'timer' && <Pressable accessibilityRole="button" accessibilityLabel={`Zamanlayıcı ${timerSeconds} saniye`} disabled={busy} onPress={() => setTimerSeconds(v => v === 3 ? 10 : 3)} style={styles.icon}><Ionicons name="timer-outline" size={23} color="white" /><Text style={styles.auto}>{timerSeconds}</Text></Pressable>}
       {filtersAvailable() && <Pressable accessibilityRole="button" accessibilityLabel="Kamera filtreleri" disabled={busy} onPress={()=>setFiltersOpen(v=>!v)} style={styles.icon}><Ionicons name="color-filter-outline" color="white" size={24}/></Pressable>}
@@ -380,7 +398,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   </View>;
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
+  root: { flex: 1, backgroundColor: '#08080a' },
   top: { position: 'absolute', zIndex: 30, elevation: 30, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rail: { position: 'absolute', right: 12, gap: 10 },
   icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#00000025' },

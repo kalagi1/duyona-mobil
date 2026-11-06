@@ -1,5 +1,6 @@
-import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
 import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
+import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
+import RepostPermissionMenuItem from "./RepostPermissionMenuItem";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import ProfileShortcuts from "./ProfileShortcuts";
 import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
@@ -20,8 +21,8 @@ import { ActivityIndicator, FlatList, Image, Linking, Platform, RefreshControl, 
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { profilePostsLocked } from "../src/lib/profilePrivacy";
 import AppButton from "./AppButton";
-import CommentsSheet from "./comments/CommentsSheet";
 import FeedPostCard from "./FeedPostCard";
 import PostLikersSheet from "./PostLikersSheet";
 import ProfileActionMenu from "./ProfileActionMenu";
@@ -71,6 +72,7 @@ export default function UserProfileScreen({
   const [tabsPinned, setTabsPinned] = useState(false);
   const coverHeight = 138 + insets.top;
   const [followState, setFollowState] = useState(profile?.follow_status || "none");
+  const privatePostsLocked = profilePostsLocked(profile, isOwnProfile, postsLocked);
   const [followBusy, setFollowBusy] = useState(false);
   const [relationsOpen, setRelationsOpen] = useState(false);
   const [relationsType, setRelationsType] = useState("followers");
@@ -80,8 +82,6 @@ export default function UserProfileScreen({
   const [profilePosts, setProfilePosts] = useState(Array.isArray(posts) ? posts : []);
   const [relationActionBusyId, setRelationActionBusyId] = useState(null);
   const [activePostTab, setActivePostTab] = useState("all");
-  const [commentsOpen, setCommentsOpen] = useState(false);
-  const [activeCommentsPost, setActiveCommentsPost] = useState(null);
   const [likesOpen, setLikesOpen] = useState(false);
   const [likesPostId, setLikesPostId] = useState(null);
   const [postMenuOpen, setPostMenuOpen] = useState(false);
@@ -326,12 +326,7 @@ export default function UserProfileScreen({
   };
   const openPostComments = useCallback(post => {
     if (!post?.id) return;
-    setActiveCommentsPost(post);
-    setCommentsOpen(true);
-  }, []);
-  const closePostComments = useCallback(() => {
-    setCommentsOpen(false);
-    setActiveCommentsPost(null);
+    router.push({ pathname: "/post/detail", params: { id: String(post.id) } });
   }, []);
   const openPostLikers = useCallback(post => {
     if (!post?.id) return;
@@ -344,10 +339,6 @@ export default function UserProfileScreen({
       ...item,
       comments_count: Math.max(0, Number(item?.comments_count || 0) + delta)
     } : item));
-    setActiveCommentsPost(prev => prev && Number(prev?.id || 0) === Number(postId) ? {
-      ...prev,
-      comments_count: Math.max(0, Number(prev?.comments_count || 0) + delta)
-    } : prev);
   }, []);
   const blockProfile = async () => {
     if (!profile?.id) return false;
@@ -398,11 +389,7 @@ export default function UserProfileScreen({
   const removePostLocally = useCallback(postId => {
     if (!postId) return;
     setProfilePosts(prev => prev.filter(item => Number(item?.id) !== Number(postId)));
-    if (Number(activeCommentsPost?.id || 0) === Number(postId)) {
-      setCommentsOpen(false);
-      setActiveCommentsPost(null);
-    }
-  }, [activeCommentsPost?.id]);
+  }, []);
   const updateProfilePostLocally = useCallback((postId, patch) => {
     if (!postId) return;
     setProfilePosts(prev => prev.map(item => Number(item?.id) === Number(postId) ? {
@@ -434,7 +421,9 @@ export default function UserProfileScreen({
       } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
       updateProfilePostLocally(post.id, {
         hide_likes: !!data?.hide_likes,
-        comments_closed: !!data?.comments_closed
+        comments_closed: !!data?.comments_closed,
+        reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
+        can_repost: data?.can_repost ?? post.can_repost
       });
       closePostMenu();
     } catch {
@@ -679,7 +668,7 @@ export default function UserProfileScreen({
       }]}>
           <ProfilePostTabs activeTab={activePostTab} onChange={switchOwnTab} />
         </View>
-        {!isOwnProfile && postsLocked ? <View style={styles.privateProfileWrap}>
+        {privatePostsLocked ? <View style={styles.privateProfileWrap}>
             <View style={styles.lockedCard}>
               <Ionicons name="lock-closed" size={24} color={PRIMARY} />
               <Text style={styles.lockedTitle}>Gizli Profil</Text>
@@ -694,20 +683,6 @@ export default function UserProfileScreen({
 
       <ProfilePhotoViewer uri={previewPhotoUri} onClose={() => setPreviewPhotoUri(null)} />
 
-      <CommentsSheet visible={commentsOpen} postId={activeCommentsPost?.id} onClose={closePostComments} currentUser={currentUserProfile} onCommentCountChange={(delta, createdComment) => handleProfilePostCommentCountChange(Number(createdComment?.post_id || activeCommentsPost?.id || 0), delta)} onOpenUserProfile={profileUser => {
-      closePostComments();
-      if (!profileUser?.id) return;
-      router.push({
-        pathname: "/appointment/detail",
-        params: {
-          id: String(profileUser.id),
-          role: String(profileUser.role || "user"),
-          name: String(profileUser.name || ""),
-          profile_image: String(profileUser.profile_image || profileUser.avatar || ""),
-          avatar_url: String(profileUser.avatar_url || profileUser.avatar || "")
-        }
-      });
-    }} />
       <PostLikersSheet visible={likesOpen} postId={likesPostId} onClose={() => {
       setLikesOpen(false);
       setLikesPostId(null);
@@ -730,6 +705,7 @@ export default function UserProfileScreen({
                         {postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}
                       </Text>
                     </TouchableOpacity>
+                    <RepostPermissionMenuItem post={postMenuPost} ownerId={currentUserProfile?.id || profile?.id} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
             comments_closed: !postMenuPost?.comments_closed
           })}>

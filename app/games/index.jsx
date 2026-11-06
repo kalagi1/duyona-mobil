@@ -60,73 +60,46 @@ const GAME_CARDS = [
   },
 ];
 
+const PLAY_HINTS = {
+  "son-yaprak": "Dokunarak başla · Mikrofon gerekmez",
+  sudoku: "Bir hücre seç, ardından sayıya dokun",
+  snake: "Yön tuşlarıyla veya kaydırarak oyna",
+  "2048": "Aynı sayıları kaydırarak birleştir",
+  memory: "İki kart aç, aynı sembolleri eşleştir",
+  stroop: "Kelimeye değil, yazının rengine dokun",
+};
 export default function GamesHubScreen() {
   const { width } = useWindowDimensions();
-  const columns = width >= 760 ? 3 : width >= 350 ? 2 : 1;
-  return (
-    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
-
-      <View style={styles.headerShell}>
-        <AppHeader title="Oyunlar" showBack onBackPress={() => router.back()} />
-      </View>
-
-      <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.heroBlock}>
-          <Text style={styles.heroTitle}>Kısa bir mola için iyi hissettiren oyunlar</Text>
-          <Text style={styles.heroText}>
-            Zihnini meşgul etmeden toparlayan, küçük ama keyifli deneyimleri buradan hızlıca açabilirsin.
-          </Text>
-        </View>
-
-        <View style={styles.cardGroup}>
-          {GAME_CARDS.map((game, index) => (
-            <View key={game.key} style={{ width: `${100 / columns}%`, padding: 6 }}>
-              <TouchableOpacity
-                accessibilityRole="button" accessibilityLabel={`${game.title}, ${game.badge}`}
-                style={styles.card} activeOpacity={0.75} onPress={() => router.push(game.route)}
-              >
-                <View style={styles.cardTopRow}>
-                  <Text style={styles.badgeText}>{game.badge}</Text>
-                  <Text style={styles.cardNumber}>{String(index + 1).padStart(2, "0")}</Text>
-                </View>
-                <View style={styles.gamePreview}>
-                  {game.key === "2048" ? <Text style={styles.numberPreview}>2048</Text> : game.key === "sudoku" ? (
-                    <View style={styles.sudokuPreview}>{[1, "", 3, "", 5, "", 7, "", 9].map((number, i) => <View key={i} style={styles.sudokuCell}><Text style={styles.sudokuNumber}>{number}</Text></View>)}</View>
-                  ) : game.iconSet === "mci" ? <MaterialCommunityIcons name={game.icon} size={48} color={PRIMARY} /> : <Ionicons name={game.icon} size={46} color={PRIMARY} />}
-                </View>
-                <View style={styles.cardTitleRow}>
-                  <Text style={styles.cardTitle}>{game.title}</Text>
-                  <Ionicons name="arrow-forward" size={17} color={PRIMARY} />
-                </View>
-                <Text style={styles.cardDesc}>{game.description}</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+  const columns = width >= 700 ? 2 : 1;
+  return <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
+    <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
+    <AppHeader title="Oyunlar" showBack onBackPress={() => router.back()} />
+    <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.content}>
+      <View style={styles.intro}><Text style={styles.heading}>Küçük bir oyun molası</Text><Text style={styles.description}>6 oyun · Birini seç, hemen oynamaya başla.</Text></View>
+      <View style={styles.grid}>{GAME_CARDS.map(game => <View key={game.key} style={{ width: `${100 / columns}%`, padding: 5 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${game.title}, ${game.badge}`} accessibilityHint={PLAY_HINTS[game.key]} onPress={() => router.push(game.route)} activeOpacity={0.75} style={styles.card}>
+          <View style={styles.icon}>{game.key === "2048" ? <Text style={styles.number}>2048</Text> : game.iconSet === "mci" ? <MaterialCommunityIcons name={game.icon} size={27} color={PRIMARY} /> : <Ionicons name={game.icon} size={27} color={PRIMARY} />}</View>
+          <View style={styles.copy}><Text style={styles.badge}>{game.badge}</Text><Text style={styles.title}>{game.title}</Text><Text style={styles.hint}>{PLAY_HINTS[game.key]}</Text></View>
+          <View style={styles.play}><Ionicons name="play" size={15} color={PRIMARY} /><Text style={styles.playText}>Oyna</Text></View>
+        </TouchableOpacity>
+      </View>)}</View>
+    </ScrollView>
+  </SafeAreaView>;
 }
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FFFFFF" },
-  headerShell: { backgroundColor: "#FFFFFF" },
-  content: { width: "100%", maxWidth: 900, alignSelf: "center", paddingHorizontal: 18, paddingTop: 18, paddingBottom: 0 },
-  heroBlock: { paddingHorizontal: 6, paddingBottom: 24, gap: 10 },
-  heroTitle: { maxWidth: 400, fontSize: 27, lineHeight: 34, fontWeight: "600", letterSpacing: -0.7, color: "#242321" },
-  heroText: { maxWidth: 490, fontSize: 14, lineHeight: 21, color: "#797772" },
-  cardGroup: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 },
-  card: { flex: 1, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: "#EAE7E2", backgroundColor: "#FBFAF8" },
-  cardTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
-  badgeText: { fontSize: 11, fontWeight: "500", color: "#797772" },
-  cardNumber: { fontSize: 10, color: "#A8A19A", fontVariant: ["tabular-nums"] },
-  gamePreview: { height: 98, alignItems: "center", justifyContent: "center" },
-  numberPreview: { fontSize: 34, fontWeight: "600", color: PRIMARY, letterSpacing: -1.5 },
-  sudokuPreview: { width: 63, height: 63, flexDirection: "row", flexWrap: "wrap" },
-  sudokuCell: { width: 21, height: 21, borderWidth: 0.5, borderColor: "#D8C8BD", justifyContent: "center", alignItems: "center" },
-  sudokuNumber: { fontSize: 12, color: PRIMARY },
-  cardTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 7 },
-  cardTitle: { flex: 1, fontSize: 17, fontWeight: "600", letterSpacing: -0.3, color: "#242321" },
-  cardDesc: { fontSize: 12, lineHeight: 18, color: "#797772" },
+  content: { padding: 11, paddingBottom: 24, width: "100%", maxWidth: 900, alignSelf: "center" },
+  intro: { paddingHorizontal: 5, paddingTop: 8, paddingBottom: 14, gap: 5 },
+  heading: { color: "#1F2937", fontSize: 19, lineHeight: 27, fontWeight: "700" },
+  description: { color: "#6B7280", fontSize: 13, lineHeight: 20 },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
+  card: { minHeight: 110, flexDirection: "row", alignItems: "center", padding: 12, gap: 11, borderRadius: 18, backgroundColor: "#FAF8F6", borderWidth: 1, borderColor: "#EFE7E2" },
+  icon: { width: 48, height: 48, borderRadius: 15, backgroundColor: "#F7E7E0", justifyContent: "center", alignItems: "center" },
+  number: { color: PRIMARY, fontSize: 16, fontWeight: "800" },
+  copy: { flex: 1, minWidth: 0, gap: 3 },
+  badge: { fontSize: 10, lineHeight: 14, color: PRIMARY, fontWeight: "600" },
+  title: { fontSize: 16, lineHeight: 22, color: "#1F2937", fontWeight: "700" },
+  hint: { fontSize: 12, lineHeight: 18, color: "#6B7280" },
+  play: { minWidth: 38, minHeight: 44, alignItems: "center", justifyContent: "center", gap: 4 },
+  playText: { color: PRIMARY, fontSize: 10, fontWeight: "600" },
 });

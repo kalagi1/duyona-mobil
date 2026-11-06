@@ -10,7 +10,7 @@ import useQuotedPostPreview from "../src/hooks/useQuotedPostPreview";
 export default function QuotedPostCard({ post: preview, disabled = false }) {
   const { post, pending, failed, retry } = useQuotedPostPreview(preview);
   const styles = useFeedStyles(baseStyles);
-  const caption = parseTextPostCaption(post?.caption).text?.trim();
+  const caption = parseTextPostCaption(post?.caption).text;
   const avatar = post?.user?.profile_image || post?.user?.avatar_url;
   const isQuote = Boolean(post?.is_quote || post?.quoted_post_id);
   const source = post?.quoted_post;

@@ -5,7 +5,8 @@ import {
   createBottomTabNavigator,
 } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
-import React, { useEffect, useMemo, useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   StatusBar,
@@ -130,7 +131,17 @@ const TAB_LABELS: Record<string, string> = {
   Messages: "Mesaj",
 };
 
-function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
+  const { main_tab: requestedTab, main_tab_request: requestId } = useLocalSearchParams();
+  const handledRequest = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof requestedTab === "string" && TAB_ORDER.includes(requestedTab as typeof TAB_ORDER[number])) {
+      const request = `${requestedTab}:${requestId || ""}`;
+      if (handledRequest.current === request) return;
+      handledRequest.current = request;
+      navigation.navigate(requestedTab);
+    }
+  }, [requestedTab, requestId, navigation]);
   const { data: profile, isPending, isError } = useQuery(profileQueryOptions());
   const [storedProfile, setStoredProfile] = useState<any>(null);
   const [storageReady, setStorageReady] = useState(false);
@@ -152,18 +163,6 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const resolvedProfile = profile === undefined ? storedProfile : profile;
   const photoUri = resolveProfilePhotoUrl(resolvedProfile);
   const profilePending = !resolvedProfile && (!storageReady || (isPending && !isError));
-  const currentRoute = state.routes[state.index];
-  const currentOptions = descriptors[currentRoute.key]?.options;
-  const tabBarStyle = currentOptions?.tabBarStyle;
-
-  if (
-    tabBarStyle &&
-    !Array.isArray(tabBarStyle) &&
-    tabBarStyle.display === "none"
-  ) {
-    return null;
-  }
-
   const tabs = state.routes.map((route) => ({
     key: route.key,
     label: TAB_LABELS[route.name] || route.name,
@@ -199,6 +198,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 }
 
 export default function Tabs() {
+  const { main_tab: requestedTab } = useLocalSearchParams();
   const [activeRouteName, setActiveRouteName] = useState("Grid");
   const rootBg = "#FFFFFF";
   const isProfile = activeRouteName === "Profile";
@@ -206,7 +206,7 @@ export default function Tabs() {
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: rootBg }}
-      edges={["Grid", "Compass"].includes(activeRouteName) ? ["top", "left", "right"] : ["left", "right"]}
+      edges={["left", "right"]}
     >
       <StatusBar
         barStyle="dark-content"
@@ -216,6 +216,7 @@ export default function Tabs() {
       />
 
       <Tab.Navigator
+        initialRouteName={typeof requestedTab === "string" && TAB_ORDER.includes(requestedTab as typeof TAB_ORDER[number]) ? requestedTab : "Grid"}
         tabBar={(props) => <CustomTabBar {...props} />}
         screenListeners={{
           state: (event) => {
@@ -228,13 +229,13 @@ export default function Tabs() {
         }}
         screenOptions={{
           headerShown: false,
-          tabBarHideOnKeyboard: true,
+          tabBarHideOnKeyboard: false,
         }}
       >
         <Tab.Screen name="Grid">
           {() => (
             <SwipeableTabScreen routeName="Grid">
-              <HomeTasksScreen />
+              <HomeTasksScreen embedded />
             </SwipeableTabScreen>
           )}
         </Tab.Screen>
@@ -242,7 +243,9 @@ export default function Tabs() {
         <Tab.Screen name="Compass">
           {() => (
             <SwipeableTabScreen routeName="Compass">
-              <CallRooms embedded />
+              <SafeAreaView edges={["top"]} style={styles.swipeScreen}>
+                <CallRooms embedded />
+              </SafeAreaView>
             </SwipeableTabScreen>
           )}
         </Tab.Screen>

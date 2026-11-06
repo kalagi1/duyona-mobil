@@ -54,6 +54,14 @@ class LoginCompatibilityTest extends TestCase
         $this->user(['is_banned'=>true]);
         $this->postJson('/api/login',['email'=>'login@example.test','password'=>'test-only-password'])->assertForbidden();
     }
+    public function test_username_login_and_wrong_password(): void
+    {
+        $user = $this->user(['username' => 'DenizTest']);
+        $this->postJson('/api/login', ['identifier' => 'DenizTest', 'password' => 'test-only-password'])
+            ->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonStructure(['access_token']);
+        $this->postJson('/api/login', ['identifier' => 'DenizTest', 'password' => 'incorrect'])
+            ->assertUnauthorized();
+    }
     public function test_price_changes_are_recorded(): void
     {
         $user=$this->user(['role'=>'psychologist','session_price'=>1000]);
@@ -77,15 +85,15 @@ class LoginCompatibilityTest extends TestCase
         Http::fake(['*'=>Http::response(['message'=>'not authenticated'],200)]);
         $this->assertNull((new SmsService)->getToken());
     }
-    public function test_password_change_requires_current_password(): void
+    public function test_legacy_password_payload_cannot_bypass_email_code(): void
     {
         $user=$this->user();
         $this->actingAs($user, 'sanctum');
         $payload=['current_password'=>'wrong','password'=>'new-test-password','password_confirmation'=>'new-test-password'];
         $this->postJson('/api/profile/change-password',$payload)->assertUnprocessable();
         $payload['current_password']='test-only-password';
-        $this->postJson('/api/profile/change-password',$payload)->assertOk();
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('new-test-password',$user->fresh()->password));
+        $this->postJson('/api/profile/change-password',$payload)->assertUnprocessable()->assertJsonValidationErrors(['code', 'new_password']);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('test-only-password',$user->fresh()->password));
     }
     public function test_destructive_reset_requires_opt_in(): void
     {

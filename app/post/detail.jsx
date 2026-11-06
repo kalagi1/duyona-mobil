@@ -28,7 +28,6 @@ export default function PostDetailScreen() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const pendingActions = useRef(new Set());
   const [likesOpen, setLikesOpen] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentsFocus, setCommentsFocus] = useState(0);
 
   const postId = useMemo(() => (id ? String(id) : ""), [id]);
@@ -45,14 +44,12 @@ export default function PostDetailScreen() {
       setLoading(true);
       setPost(null);
       setLoadError("");
-      setCommentsOpen(false);
       try {
         const { data } = await apiClient.get(`/posts/${postId}`);
         const found = unwrapPostResponse(data, postId);
         if (!found) throw new Error("Invalid post response");
         if (active) {
           setPost(found);
-          setCommentsOpen(open_comments === "1" || Boolean(comment_id));
         }
       } catch (error) {
         if (active) {
@@ -97,7 +94,7 @@ export default function PostDetailScreen() {
     setLikesOpen(true);
   };
 
-  const openCommentsSheet = () => {
+  const scrollToComments = () => {
     if (!post?.id || commentsClosed) return;
     setCommentsFocus(value => value + 1);
   };
@@ -113,7 +110,6 @@ export default function PostDetailScreen() {
 
   const openCommentUserProfile = (profileUser) => {
     if (!profileUser?.id) return;
-    setCommentsOpen(false);
     router.push({
       pathname: "/appointment/detail",
       params: {
@@ -150,7 +146,7 @@ export default function PostDetailScreen() {
           visible
           postId={postId}
           targetCommentId={comment_id ? String(comment_id) : null}
-          focusComments={commentsFocus + (commentsOpen ? 1 : 0)}
+          focusComments={commentsFocus + (open_comments === "1" || comment_id ? 1 : 0)}
           commentsClosed={commentsClosed}
           onClose={() => {}}
           onCommentCountChange={handleCommentCountChange}
@@ -166,7 +162,7 @@ export default function PostDetailScreen() {
               onLikePress={() => togglePostAction("like")}
               onSavePress={() => togglePostAction("save")}
               onOpenLikers={openLikesSheet}
-              onCommentsPress={openCommentsSheet}
+              onCommentsPress={scrollToComments}
             />
           }
         />

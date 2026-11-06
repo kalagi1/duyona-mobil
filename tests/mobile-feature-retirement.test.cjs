@@ -63,21 +63,44 @@ test('share menu preserves all six remaining creation actions and hides itself o
   assert.equal(render('/story/editor'), '');
   assert.equal(render('/story/gallery'), '');
 });
-test('photo picker still sends selected photos and agenda context to the post composer', async () => {
-  const interactions = [], routes = [], selections = [];
-  const Touchable = p => { interactions.push(p); return React.createElement(RN.TouchableOpacity, p); };
+function mountPhotoGrid(result, { strict = false, canGoBack = true } = {}) {
+  const effects = [], routes = [], selections = [], states = [];
+  let back = 0;
   const Screen = load('app/post/select.jsx', {
     ...baseMocks,
-    'react-native': { ...RN, TouchableOpacity: Touchable },
-    'expo-router': { useLocalSearchParams: () => ({ agenda_id: '7', agenda_title: 'Gündem' }), router: { replace: r => routes.push(r), back() {} } },
+    react: { ...React, useRef: current => ({ current }), useState: initial => [initial, value => states.push(value)], useCallback: fn => fn, useEffect: fn => effects.push(fn) },
+    'expo-router': { useLocalSearchParams: () => ({ agenda_id: '7', agenda_title: 'Gündem' }), router: { replace: r => routes.push(r), canGoBack: () => canGoBack, back: () => back++ } },
     '../components/AppHeader': header,
-    '../src/lib/feedback/store': { Alert: { alert() {} } },
-    'expo-image-picker': { UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' }, launchImageLibraryAsync: async opts => { selections.push(opts); return { canceled: false, assets: [{ uri: 'file:///photo.jpg', assetId: 'photo' }] }; } },
+    'expo-image-picker': { UIImagePickerPresentationStyle: { FULL_SCREEN: 'fullScreen' }, UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' }, launchImageLibraryAsync: async opts => { selections.push(opts); return await result; } },
   }).default;
-  renderToStaticMarkup(React.createElement(Screen));
-  await interactions.find(p => p.accessibilityLabel === 'Galeriden fotoğraf seç').onPress();
-  assert.equal(selections[0].allowsMultipleSelection, true);
-  assert.equal(routes[0].pathname, '/post/create');
-  assert.equal(routes[0].params.agenda_id, '7');
-  assert.equal(JSON.parse(routes[0].params.selected_assets)[0].uri, 'file:///photo.jpg');
+  const tree = Screen();
+  let cleanups = effects.map(fn => fn());
+  if (strict) { cleanups.forEach(fn => fn()); cleanups = effects.map(fn => fn()); }
+  return { tree, routes, selections, states, back: () => back, unmount: () => cleanups.forEach(fn => fn()), settle: () => new Promise(resolve => setTimeout(resolve, 15)) };
+}
+test('photo grid opens automatically once and forwards a single photo and agenda context', async () => {
+  const app = mountPhotoGrid({ canceled: false, assets: [{ uri: 'file:///photo.jpg', assetId: 'photo' }] }, { strict: true });
+  await app.settle();
+  assert.equal(app.selections.length, 1);
+  assert.equal(app.selections[0].presentationStyle, 'fullScreen');
+  assert.equal(app.selections[0].allowsMultipleSelection, true);
+  assert.equal(app.routes[0].pathname, '/post/create');
+  assert.equal(app.routes[0].params.agenda_id, '7');
+  assert.equal(JSON.parse(app.routes[0].params.selected_assets)[0].uri, 'file:///photo.jpg');
+  app.unmount();
+});
+test('multiple grid selections retain user order in the editor', async () => {
+  const app = mountPhotoGrid({ canceled: false, assets: ['c','a','b'].map(id => ({ assetId: id, uri: `file:///${id}.jpg` })) });
+  await app.settle();assert.equal(app.selections[0].orderedSelection, true);
+  assert.deepEqual(JSON.parse(app.routes[0].params.selected_assets).map(a => a.id), ['c','a','b']);app.unmount();
+});
+test('canceling the photo grid returns instead of reopening or entering an empty editor', async () => {
+  const app = mountPhotoGrid({ canceled: true });await app.settle();
+  assert.equal(app.back(), 1);assert.deepEqual(app.routes, []);assert.equal(app.selections.length, 1);app.unmount();
+  const direct = mountPhotoGrid({ canceled: true }, { canGoBack: false });await direct.settle();assert.deepEqual(direct.routes, ['/home']);direct.unmount();
+});
+test('leaving while native selection is pending never redirects from the new screen', async () => {
+  let finish;const app=mountPhotoGrid(new Promise(resolve=>{finish=resolve;}));await app.settle();app.unmount();
+  const updates=app.states.length;finish({canceled:false,assets:[{uri:'file:///a.jpg'}]});await app.settle();
+  assert.deepEqual(app.routes,[]);assert.equal(app.states.length,updates);
 });

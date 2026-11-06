@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Post;
+use App\Support\Base64Media;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use App\Models\PostComment;
 use App\Models\PostCommentLike;
 use App\Models\PostCommentReport;
@@ -15,7 +18,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use App\Support\Base64Media;
 
 class PostCommentController extends Controller
 {
@@ -36,6 +38,7 @@ class PostCommentController extends Controller
 
     public function index(Request $request, Post $post)
     {
+        abort_unless(Post::whereKey($post->id)->visibleTo((int) $request->user()->id)->exists(), 404);
         $comments = PostComment::query()
             ->where('post_id', $post->id)
             ->whereNull('parent_id')
@@ -56,27 +59,21 @@ class PostCommentController extends Controller
 
     public function store(Request $request, Post $post)
     {
+        abort_unless(Post::whereKey($post->id)->visibleTo((int) $request->user()->id)->exists(), 404);
         if ((bool) $post->comments_closed) {
             return response()->json(['message' => 'Bu gönderide yorumlar kapatılmış.'], 422);
         }
 
-        if (!$request->hasFile('image')) {
-            $image = Base64Media::toUploadedFile($request->input('image_base64'), 'comment', 'image_base64');
-            if ($image) {
-                $request->files->set('image', $image);
-                $request = Request::createFrom($request);
-            }
-        }
-
         $data = $request->validate([
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+            'image_base64' => 'nullable|string|max:7340032',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
             'body' => 'nullable|string|max:2000',
             'comment' => 'nullable|string|max:2000',
             'parent_id' => 'nullable|integer|exists:post_comments,id',
         ]);
 
         $body = trim((string) ($data['body'] ?? $data['comment'] ?? ''));
-        if ($body === '' && !$request->hasFile('image')) {
+        if ($body === '' && !$request->hasFile('image') && !$request->filled('image_base64')) {
             return response()->json(['message' => 'Yorum bos olamaz.'], 422);
         }
 
@@ -92,15 +89,32 @@ class PostCommentController extends Controller
             }
         }
 
-        $imagePath = $request->hasFile('image') ? $request->file('image')->store('comment-images', 'public') : null;
+        $image = $request->file('image');
+        $temporaryImage = null;
         try {
-            $comment = PostComment::create([
-                'post_id' => $post->id,
-                'user_id' => $request->user()->id,
-                'parent_id' => $data['parent_id'] ?? null,
-                'body' => $body,
-                'image_path' => $imagePath,
-            ]);
+            if (!$image && $request->filled('image_base64')) {
+                $temporaryImage = Base64Media::toUploadedFile($data['image_base64'], 'comment');
+                $image = $temporaryImage;
+                if (!$image) {
+                    throw ValidationException::withMessages(['image_base64' => 'Fotoğraf okunamadı.']);
+                }
+            }
+            Validator::make(['image' => $image], [
+                'image' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
+            ])->validate();
+            $imagePath = $image ? $image->store('comment-images', 'public') : null;
+        } finally {
+            if ($temporaryImage) @unlink($temporaryImage->getPathname());
+        }
+
+        try {
+        $comment = PostComment::create([
+            'post_id' => $post->id,
+            'user_id' => $request->user()->id,
+            'parent_id' => $data['parent_id'] ?? null,
+            'body' => $body,
+            'image_path' => $imagePath,
+        ]);
         } catch (\Throwable $error) {
             if ($imagePath) Storage::disk('public')->delete($imagePath);
             throw $error;
@@ -195,6 +209,28 @@ class PostCommentController extends Controller
         ]), 201);
     }
 
+    public function update(Request $request, PostComment $comment)
+    {
+        if ((int) $comment->user_id !== (int) $request->user()->id) {
+            return response()->json(['message' => 'Bu yorumu düzenleme yetkiniz yok.'], 403);
+        }
+        $data = $request->validate(['body' => 'present|nullable|string|max:2000']);
+        $body = trim((string) ($data['body'] ?? ''));
+        if ($body === '' && !$comment->image_path) {
+            return response()->json(['message' => 'Yorum boş olamaz.'], 422);
+        }
+        $moderation = app(ContentModerationService::class)->moderate($body);
+        if ($moderation['blocked']) {
+            return response()->json(['message' => $moderation['reason']], 422);
+        }
+        $comment->update(['body' => $body]);
+        $comment->load('user', 'likes')->loadCount(['likes', 'replies']);
+        $this->publishAbly("posts:{$comment->post_id}:comments", 'comment.updated', [
+            'id' => $comment->id, 'post_id' => $comment->post_id,
+        ]);
+        return response()->json($this->serializeComment($comment, $request));
+    }
+
     public function destroy(Request $request, PostComment $comment)
     {
         if ((int) $comment->user_id !== (int) $request->user()->id) {
@@ -222,6 +258,7 @@ class PostCommentController extends Controller
 
     public function toggleLike(Request $request, PostComment $comment)
     {
+        abort_unless(Post::whereKey($comment->post_id)->visibleTo((int) $request->user()->id)->exists(), 404);
         $userId = (int) $request->user()->id;
         $existing = PostCommentLike::query()
             ->where('post_comment_id', $comment->id)
@@ -248,6 +285,7 @@ class PostCommentController extends Controller
 
     public function report(Request $request, PostComment $comment)
     {
+        abort_unless(Post::whereKey($comment->post_id)->visibleTo((int) $request->user()->id)->exists(), 404);
         if ((int) $comment->user_id === (int) $request->user()->id) {
             return response()->json(['message' => 'Kendi yorumunuzu şikayet edemezsiniz.'], 422);
         }
@@ -282,9 +320,10 @@ class PostCommentController extends Controller
             'post_id' => (int) $comment->post_id,
             'user_id' => (int) $comment->user_id,
             'parent_id' => $comment->parent_id ? (int) $comment->parent_id : null,
-            'image_url' => $comment->image_path ? Storage::disk('public')->url($comment->image_path) : null,
             'body' => (string) $comment->body,
             'comment' => (string) $comment->body,
+            'image_path' => $comment->image_path,
+            'image_url' => $comment->image_path ? 'storage/' . ltrim($comment->image_path, '/') : null,
             'created_at' => optional($comment->created_at)?->toISOString(),
             'updated_at' => optional($comment->updated_at)?->toISOString(),
             'likes_count' => (int) ($comment->likes_count ?? ($comment->relationLoaded('likes') ? $comment->likes->count() : $comment->likes()->count())),
@@ -335,9 +374,10 @@ class PostCommentController extends Controller
                 'post_id' => (int) $reply->post_id,
                 'user_id' => (int) $reply->user_id,
                 'parent_id' => $comment->id,
-                'image_url' => $reply->image_path ? Storage::disk('public')->url($reply->image_path) : null,
                 'body' => (string) $reply->body,
                 'comment' => (string) $reply->body,
+                'image_path' => $reply->image_path,
+                'image_url' => $reply->image_path ? 'storage/' . ltrim($reply->image_path, '/') : null,
                 'created_at' => optional($reply->created_at)?->toISOString(),
                 'updated_at' => optional($reply->updated_at)?->toISOString(),
                 'likes_count' => (int) ($reply->likes_count ?? ($reply->relationLoaded('likes') ? $reply->likes->count() : $reply->likes()->count())),

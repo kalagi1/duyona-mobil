@@ -1,258 +1,112 @@
-import { EMPTY_LAYOUT } from "../src/theme/emptyState";
-import { MaterialIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
-import { useFocusEffect } from "../src/lib/safeNavigation";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
-import { EmptyState, PRIMARY, SectionCard } from "./_settingsShared";
-
-const FAVORITE_MANAGERS_KEY = "@duyona_favorite_managers";
-
-const getInitials = (name = "") => {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "MY";
-  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase("tr-TR");
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toLocaleUpperCase("tr-TR");
-};
-
-const AVATAR_COLORS = ["#8B5CF6", "#0EA5E9", "#F59E0B", "#EC4899", "#22C55E"];
+import SearchInput from "../components/SearchInput";
+import AvatarWithFallback from "../components/AvatarWithFallback";
+import { resolveMediaUrl } from "../src/lib/mediaUrl";
+import { COLORS } from "../src/theme/colors";
+import { useFocusEffect } from "../src/lib/safeNavigation";
+import { Alert } from "../src/lib/feedback/store";
+import { fetchRoomManagers, setManagerFavorite, subscribeFavoriteManagers } from "../src/services/favoriteManagers";
 
 export default function FavoriteManagersScreen() {
-  const [favorites, setFavorites] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-
-  const load = useCallback(async () => {
+  const insets = useSafeAreaInsets();
+  const [items, setItems] = useState([]);
+  const [query, setQuery] = useState("");
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const busy = useRef(false);
+  const revision = useRef(0);
+  const load = useCallback(async (refresh = false) => {
+    const ticket = ++revision.current;
+    if (refresh) setRefreshing(true); else setLoading(true);
+    setError("");
     try {
-      const raw = await AsyncStorage.getItem(FAVORITE_MANAGERS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setFavorites(
-        Array.isArray(parsed)
-          ? parsed.map((x) => String(x || "").trim()).filter(Boolean)
-          : [],
-      );
+      const data = await fetchRoomManagers();
+      if (ticket === revision.current) setItems(data);
     } catch {
-      setFavorites([]);
+      if (ticket === revision.current) setError("Masa yöneticileri yüklenemedi. Tekrar deneyebilirsin.");
     } finally {
-      setLoaded(true);
+      if (ticket === revision.current) { setLoading(false); setRefreshing(false); }
     }
   }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
-
-  const removeFavorite = useCallback(async (name) => {
-    setFavorites((prev) => {
-      const next = prev.filter((entry) => entry !== name);
-      AsyncStorage.setItem(FAVORITE_MANAGERS_KEY, JSON.stringify(next)).catch(
-        () => {},
-      );
-      return next;
-    });
-  }, []);
-
-  return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <View style={styles.headerShell}>
-        <AppHeader
-          title="Favori Masa Yöneticileri"
-          subtitle="Sık takip ettiklerin"
-          showBack
-          onBackPress={() => router.back()}
-          centerTitle={false}
-          bordered
-          backgroundColor="#FFFFFF"
-          iconButtonStyle={styles.headerIconButton}
-          titleStyle={styles.headerTitle}
-          subtitleStyle={styles.headerSubtitle}
-        />
+  useFocusEffect(useCallback(() => { void load(); return () => { revision.current++; }; }, [load]));
+  useEffect(() => subscribeFavoriteManagers(event => setItems(previous => previous.map(user => String(user.id) === String(event.manager_id) ? { ...user, is_favorite: event.is_favorite } : user))), []);
+  const favoritesCount = items.filter(user => user.is_favorite).length;
+  const filtered = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase("tr-TR");
+    return items.filter(user => (!onlyFavorites || user.is_favorite) && `${user.name || ""} ${user.username || ""}`.toLocaleLowerCase("tr-TR").includes(term));
+  }, [items, query, onlyFavorites]);
+  const toggle = async user => {
+    if (busy.current || loading || refreshing) return;
+    busy.current = true; setBusyId(String(user.id));
+    try {
+      const result = await setManagerFavorite(user.id, !user.is_favorite);
+      setItems(previous => previous.map(item => String(item.id) === String(user.id) ? { ...item, is_favorite: result.is_favorite } : item));
+    } catch { Alert.alert("Kaydedilemedi", "Favori tercihin güncellenemedi. Tekrar dene."); }
+    finally { busy.current = false; setBusyId(null); }
+  };
+  return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+    <AppHeader title="Favori Masa Yöneticileri" showBack onBackPress={() => router.back()} />
+    <View style={styles.controls}>
+      <Text style={styles.description}>Masa yöneticilerini keşfet, takip etmek istediklerini favorilerine ekle.</Text>
+      <SearchInput value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara" />
+      <View style={styles.tabs}>
+        {[[false, `Tümü (${items.length})`], [true, `Favoriler (${favoritesCount})`]].map(([selected, label]) => <TouchableOpacity key={String(selected)} accessibilityRole="tab" accessibilityState={{ selected: onlyFavorites === selected }} onPress={() => setOnlyFavorites(selected)} style={[styles.tab, onlyFavorites === selected && styles.tabActive]}>
+          {selected && <Ionicons name="star" size={14} color={onlyFavorites ? COLORS.primary : COLORS.textSoft} />}
+          <Text style={[styles.tabLabel, onlyFavorites === selected && styles.tabLabelActive]}>{label}</Text>
+        </TouchableOpacity>)}
       </View>
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.summaryRow}>
-          <SectionCard style={styles.summaryCard}>
-            <Text style={styles.summaryValue}>{favorites.length}</Text>
-            <Text style={styles.summaryLabel}>Favori yönetici</Text>
-          </SectionCard>
-          <SectionCard style={styles.summaryCard}>
-            <MaterialIcons name="favorite" size={22} color={PRIMARY} />
-            <Text style={styles.summaryLabel}>Hızlı erişim</Text>
-          </SectionCard>
-        </View>
-
-        {loaded && favorites.length === 0 ? (
-          <SectionCard style={styles.emptyCard}>
-            <EmptyState
-              icon="star-border"
-              title="Henüz favori masa yöneticin yok"
-              text="Bir odada masa yöneticisinin profil kartından kalp simgesine dokunarak favorilerine ekleyebilirsin."
-              containerStyle={styles.emptyState}
-              iconWrapStyle={styles.emptyStateIcon}
-            />
-          </SectionCard>
-        ) : (
-          <View style={styles.list}>
-            {favorites.map((name, index) => (
-              <View key={`${name}-${index}`} style={styles.row}>
-                <View
-                  style={[
-                    styles.avatar,
-                    {
-                      backgroundColor: `${AVATAR_COLORS[index % AVATAR_COLORS.length]}22`,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.avatarText,
-                      { color: AVATAR_COLORS[index % AVATAR_COLORS.length] },
-                    ]}
-                  >
-                    {getInitials(name)}
-                  </Text>
-                </View>
-                <View style={styles.rowBody}>
-                  <Text style={styles.rowName} numberOfLines={1}>
-                    {name}
-                  </Text>
-                  <Text style={styles.rowMeta}>Masa Yöneticisi</Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.removeBtn}
-                  onPress={() => removeFavorite(name)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <MaterialIcons name="favorite" size={20} color={PRIMARY} />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
-  );
+    </View>
+    {loading ? <ActivityIndicator style={styles.loading} color={COLORS.primary} accessibilityLabel="Masa yöneticileri yükleniyor" /> : <FlatList
+      data={filtered} keyExtractor={item => String(item.id)}
+      refreshing={refreshing} onRefresh={() => load(true)}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+      ListHeaderComponent={error ? <View style={styles.empty}><Text style={styles.description}>{error}</Text><TouchableOpacity onPress={() => load(true)} style={styles.retry} accessibilityRole="button"><Text style={styles.link}>Tekrar dene</Text></TouchableOpacity></View> : null}
+      ListEmptyComponent={!error ? <View style={styles.empty}>
+        <Ionicons name={onlyFavorites ? "star-outline" : "people-outline"} size={28} color={COLORS.muted} />
+        <Text style={styles.emptyTitle}>{query.trim() ? "Sonuç bulunamadı" : onlyFavorites ? "Henüz favori yöneticin yok" : "Aktif masa yöneticisi bulunamadı"}</Text>
+        <Text style={styles.description}>{query.trim() ? "Farklı bir isimle arayabilirsin." : onlyFavorites ? "Tümü bölümünden yöneticileri favorilerine ekleyebilirsin." : "Yöneticiler burada fotoğraf ve isimleriyle listelenir."}</Text>
+      </View> : null}
+      renderItem={({ item }) => <View style={styles.row}>
+        <TouchableOpacity style={styles.person} accessibilityRole="button" accessibilityLabel={`${item.name} profilini aç`} onPress={() => router.push({ pathname: "/appointment/detail", params: { id: String(item.id), name: item.name || "", role: item.role || "user", profile_image: item.profile_image || "", avatar_url: item.avatar_url || "" } })}>
+          <AvatarWithFallback uri={resolveMediaUrl(item.profile_image || item.avatar_url)} label={item.name} style={styles.avatar} />
+          <View style={styles.copy}><Text style={styles.name}>{item.name}</Text><Text style={styles.meta}>{item.username ? `@${item.username}` : "Masa Yöneticisi"}</Text></View>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: item.is_favorite, disabled: Boolean(busyId) || refreshing }} accessibilityLabel={`${item.name} ${item.is_favorite ? "favorilerden çıkar" : "favorilere ekle"}`} disabled={Boolean(busyId) || refreshing} onPress={() => toggle(item)} style={[styles.favorite, item.is_favorite && styles.favoriteActive]}>
+          {busyId === String(item.id) ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name={item.is_favorite ? "star" : "add"} size={21} color={item.is_favorite ? COLORS.primary : COLORS.textSoft} />}
+        </TouchableOpacity>
+      </View>}
+    />}
+  </SafeAreaView>;
 }
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  headerIconButton: {
-    borderColor: "#DCE2EA",
-    backgroundColor: "#FFFFFF",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#121826",
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 14,
-  },
-  summaryCard: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-    gap: 4,
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#111827",
-  },
-  summaryLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#7C8798",
-    textAlign: "center",
-  },
-  list: {
-    gap: 10,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#EEF1F5",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  rowBody: {
-    flex: 1,
-  },
-  rowName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1F2430",
-  },
-  rowMeta: {
-    fontSize: 11,
-    color: "#8A94A6",
-    marginTop: 2,
-  },
-  removeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: `${PRIMARY}12`,
-  },
-  emptyCard: {
-    padding: 10,
-   ...EMPTY_LAYOUT },
-  emptyState: {
-    paddingVertical: 28,
-    paddingHorizontal: 14,
-   ...EMPTY_LAYOUT },
-  emptyStateIcon: {
-    backgroundColor: `${PRIMARY}12`,
-   ...EMPTY_LAYOUT },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  controls: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 14 },
+  description: { color: COLORS.textSoft, fontSize: 13, lineHeight: 20 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tab: { minHeight: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: COLORS.surface, flexDirection: "row", alignItems: "center", gap: 6 },
+  tabActive: { backgroundColor: COLORS.primarySoft },
+  tabLabel: { color: COLORS.textSoft, fontSize: 13, fontWeight: "600" },
+  tabLabelActive: { color: COLORS.primary },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: COLORS.border },
+  person: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
+  avatar: { width: 44, height: 44, borderRadius: 22 },
+  copy: { flex: 1, minWidth: 0, gap: 3 },
+  name: { color: COLORS.text, fontSize: 15, lineHeight: 21, fontWeight: "600" },
+  meta: { color: COLORS.textSoft, fontSize: 12, lineHeight: 18 },
+  favorite: { width: 44, height: 44, borderRadius: 14, backgroundColor: COLORS.surface, alignItems: "center", justifyContent: "center" },
+  favoriteActive: { backgroundColor: COLORS.primarySoft },
+  loading: { marginTop: 36 },
+  empty: { paddingVertical: 28, gap: 10, alignItems: "center" },
+  emptyTitle: { color: COLORS.text, fontSize: 15, lineHeight: 22, fontWeight: "600", textAlign: "center" },
+  retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
+  link: { color: COLORS.primary, fontWeight: "600" },
 });

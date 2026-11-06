@@ -64,6 +64,28 @@ Route::get('/psikolog/{any?}', function () {
 })->where('any', '.*');
 
 
+Route::get('/run-migrations', function () {
+    try {
+        Artisan::call('migrate', ['--force' => true]);
 
-// Admin toplu push bildirim ekranı.
+        $output = trim(Artisan::output());
+
+        return response()->make(
+            '<h1>Migration basarili</h1><pre>' . e($output ?: 'Migration tamamlandi.') . '</pre>',
+            200,
+            ['Content-Type' => 'text/html; charset=UTF-8']
+        );
+    } catch (\Throwable $exception) {
+        return response()->make(
+            '<h1>Migration basarisiz</h1><pre>' . e($exception->getMessage()) . '</pre>',
+            500,
+            ['Content-Type' => 'text/html; charset=UTF-8']
+        );
+    }
+});
+
+
 require __DIR__.'/push-panel.php';
+
+// Temporary live-room seed tool (admin only).
+require __DIR__.'/demo-live-room.php';

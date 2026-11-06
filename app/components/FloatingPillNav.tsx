@@ -19,20 +19,19 @@
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
-  Dimensions,
   Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { floatingNavigationLayout } from '../src/lib/floatingNavigationLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ─── Responsive ölçek (referans genişlik 375 = iPhone 13 mini) ───
-const { width: SCREEN_W } = Dimensions.get('window');
 const BASE_W = 375;
-const rs = (size: number) => Math.round(size * Math.min(SCREEN_W / BASE_W, 1.05));
+const scaleSize = (size: number, width: number) => Math.round(size * Math.min(width / BASE_W, 1.05));
 
 export type PillNavTab = {
   key: string;
@@ -88,18 +87,22 @@ function PillNavItem({
   duration: number;
   labelMaxWidth: number;
 }) {
+  const { width } = useWindowDimensions();
+  const rs = (size: number) => scaleSize(size, width);
   const [p] = useState(() => new Animated.Value(active ? 1 : 0));
 
   useEffect(() => {
-    Animated.timing(p, {
+    const animation = Animated.timing(p, {
       toValue: active ? 1 : 0,
       duration,
       useNativeDriver: false,
-    }).start();
+    });
+    animation.start();
+    return () => animation.stop();
   }, [active, duration, p]);
 
   return (
-    <TouchableOpacity style={styles.item} onPress={onPress} activeOpacity={0.7} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}>
+    <TouchableOpacity style={[styles.item, { minWidth: rs(40), height: Math.max(44, rs(40)), paddingHorizontal: rs(8) }]} onPress={onPress} activeOpacity={0.7} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}>
       {tab.renderIcon({ active, color: active ? activeColor : inactiveColor, size: iconSize })}
 
       <Animated.View
@@ -110,7 +113,7 @@ function PillNavItem({
           overflow: 'hidden',
         }}
       >
-        <Text style={[styles.label, { color: activeColor }]} numberOfLines={1}>
+        <Text style={[styles.label, { color: activeColor, fontSize: rs(13) }]} numberOfLines={1}>
           {tab.label}
         </Text>
       </Animated.View>
@@ -133,10 +136,13 @@ export function FloatingPillNav({
   labelMaxWidth = DEFAULTS.labelMaxWidth,
 }: FloatingPillNavProps) {
   const insets = useSafeAreaInsets();
-  const { barBottom } = floatingNavigationLayout({ width: SCREEN_W, bottomInset: insets.bottom, platform: Platform.OS, bottomGap });
+  const { width } = useWindowDimensions();
+  const rs = (size: number) => scaleSize(size, width);
+  const { barBottom } = floatingNavigationLayout({ width, bottomInset: insets.bottom, platform: Platform.OS, bottomGap });
 
   return (
     <LinearGradient
+      testID="main-bottom-navigation"
       colors={gradientColors}
       locations={gradientLocations}
       start={{ x: 0, y: 0 }}
@@ -144,9 +150,11 @@ export function FloatingPillNav({
       style={[
         styles.bar,
         {
-          left: rs(sideMargin),
-          right: rs(sideMargin),
+          left: insets.left + rs(sideMargin),
+          right: insets.right + rs(sideMargin),
           bottom: barBottom,
+          paddingVertical: rs(8),
+          paddingHorizontal: rs(9),
         },
       ]}
     >
@@ -170,25 +178,21 @@ export function FloatingPillNav({
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
+    zIndex: 100,
+    elevation: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 999,
-    paddingVertical: rs(8),
-    paddingHorizontal: rs(9),
     overflow: 'hidden',
   },
   item: {
-    minWidth: rs(40),
-    height: rs(40),
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: rs(8),
   },
   label: {
-    fontSize: rs(13),
     fontWeight: '700',
   },
 });

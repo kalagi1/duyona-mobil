@@ -1,3 +1,4 @@
+import { storyReplyPreview } from "../src/lib/storyReply";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatMessageTime } from "../src/services/directMessages";
@@ -80,7 +81,7 @@ export default function MessageRow({ item, index, pinned, onPress, onLongPress, 
             <MaterialIcons name="done-all" size={14} color="#9CA3AF" style={{ marginRight: 4 }} />
           ) : null}
           <Text style={[styles.rowPreview, unread && styles.rowPreviewUnread]} numberOfLines={1}>
-            {item?.lastMessage || "Sohbet başlatmak için dokun."}
+            {storyReplyPreview(item?.lastMessage) || "Sohbet başlatmak için dokun."}
           </Text>
           {unread ? (
             <View style={styles.rowUnreadBadge}>

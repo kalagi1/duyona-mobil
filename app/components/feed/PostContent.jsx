@@ -57,9 +57,11 @@ export default function PostContent({
   hashtags
 }) {
   const styles = useFeedStyles(baseStyles);
+  const { fontFamily, fontSize, lineHeight, fontStyle, fontWeight, letterSpacing, textAlign } = textPostLayoutAppearance?.textStyle || {};
+  const textTypography = { fontFamily, fontSize, lineHeight, fontStyle, fontWeight, letterSpacing, textAlign };
   if (post?.is_quote || post?.quoted_post_id) {
     return <View>
-      {post.caption?.trim() ? <HashtagText text={post.caption.trim()} style={styles.postText} hashtagStyle={styles.postHashtagInline} onHashtagPress={handleHashtagPress} /> : null}
+      {post.caption?.trim() ? <HashtagText text={post.caption} style={styles.postText} hashtagStyle={styles.postHashtagInline} onHashtagPress={handleHashtagPress} /> : null}
       <QuotedPostCard post={post.quoted_post} />
     </View>;
   }
@@ -206,7 +208,8 @@ export default function PostContent({
                         style={[
                           styles.postText,
                           styles.poemPlainBody,
-                          { textAlign: poemTextAlign, fontFamily: textPostLayoutAppearance?.layout?.fontFamily, fontStyle: textPostLayoutAppearance?.layout?.fontStyle, fontWeight: textPostLayoutAppearance?.layout?.fontWeight },
+                          textTypography,
+                          { textAlign: poemTextAlign },
                         ]}
                         hashtagStyle={styles.postHashtagInline}
                         onHashtagPress={handleHashtagPress}
@@ -247,7 +250,7 @@ export default function PostContent({
                     title={specialPostParts.title}
                     author={specialPostParts.source || bookMeta?.author}
                     body={specialPostParts.body}
-                    textStyle={textPostLayoutAppearance?.textStyle}
+                    textStyle={textTypography}
                     expanded={expanded}
                     truncated={shouldShowReadMore}
                     spoilerRevealed={spoilerRevealed}

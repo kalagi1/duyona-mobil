@@ -1,5 +1,6 @@
+import { createDeviceNetworkMonitor } from "./src/lib/deviceNetwork";
 import { Ionicons } from "@expo/vector-icons";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack, usePathname } from "expo-router";
 import { Animated, AppState, BackHandler, NativeModules, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import { Alert } from "./src/lib/feedback/store";
@@ -105,6 +106,7 @@ function RootLayoutContent() {
   } = useRoomSession();
   const [forcedLogoutNotice, setForcedLogoutNotice] = useState(null);
   const [isOffline, setIsOffline] = useState(false);
+  const networkMonitorRef = useRef(null);
   const lastBackPressRef = useRef(0);
 
   useEffect(() => {
@@ -130,31 +132,27 @@ function RootLayoutContent() {
   }, [pathname]);
 
   useEffect(() => {
-    // NetInfo native modulu bu build'e dahil degilse hic dokunma. require()
-    // etmeye calismak bile DEV'de LogBox'a "uncaught" hatasi dusuruyordu.
-    // Yeni bir EAS build alininca NativeModules.RNCNetInfo dolacak ve
-    // offline banner otomatik devreye girecek.
+    // Older native builds may not include NetInfo; do not infer offline then.
     if (!NativeModules?.RNCNetInfo) return undefined;
-
-    let unsubscribeNetInfo = null;
     try {
-      const NetInfo = require("@react-native-community/netinfo").default;
-      unsubscribeNetInfo = NetInfo.addEventListener((state) => {
-        const offline =
-          state.isConnected === false || state.isInternetReachable === false;
-        setIsOffline(offline);
+      const netInfo = require("@react-native-community/netinfo").default;
+      const monitor = createDeviceNetworkMonitor({
+        netInfo,
+        appState: AppState,
+        onStatus: status => {
+          setIsOffline(status === "offline");
+          if (status !== "unknown") onlineManager.setOnline(status !== "offline");
+        },
       });
+      networkMonitorRef.current = monitor;
+      return () => {
+        monitor.stop();
+        networkMonitorRef.current = null;
+        onlineManager.setOnline(true);
+      };
     } catch {
-      unsubscribeNetInfo = null;
+      return undefined;
     }
-
-    return () => {
-      try {
-        unsubscribeNetInfo?.();
-      } catch {
-        // ignore
-      }
-    };
   }, []);
 
   useEffect(() => {
@@ -781,7 +779,11 @@ function RootLayoutContent() {
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="register" options={{ headerShown: false }} />
           <Stack.Screen name="psychologist" options={{ headerShown: false }} />
-          <Stack.Screen name="profile" options={{ headerShown: false }} />
+          <Stack.Screen name="profile" options={{
+            headerShown: false,
+            gestureEnabled: pathname !== "/profile/game-2048",
+            fullScreenGestureEnabled: pathname !== "/profile/game-2048",
+          }} />
           <Stack.Screen name="story" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="post" options={{ headerShown: false }} />
           <Stack.Screen name="messages" options={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }} />
@@ -797,7 +799,7 @@ function RootLayoutContent() {
         ) : null}
         {isOffline ? (
           <View
-            pointerEvents="none"
+            pointerEvents="box-none"
             style={[
               styles.offlineBannerWrap,
               { top: Math.max(insets.top, 10) },
@@ -806,8 +808,11 @@ function RootLayoutContent() {
             <View style={styles.offlineBanner}>
               <Ionicons name="cloud-offline-outline" size={16} color="#fff" />
               <Text style={styles.offlineBannerText}>
-                İnternet bağlantınız yok
+                Cihaz ağ bağlantısı yok
               </Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Ağ bağlantısını tekrar kontrol et" onPress={() => networkMonitorRef.current?.refresh()} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }}>
+                <Text style={styles.offlineBannerText}>Tekrar dene</Text>
+              </TouchableOpacity>
             </View>
           </View>
         ) : null}
@@ -1184,6 +1189,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   offlineBanner: {
+    maxWidth: "100%",
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
     gap: 8,

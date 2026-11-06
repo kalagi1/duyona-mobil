@@ -20,7 +20,7 @@ class PasswordResetCode extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Şifre Sıfırlama Kodu — Duyona',
+            subject: "Duyona şifre sıfırlama kodun: {$this->code}",
         );
     }
 

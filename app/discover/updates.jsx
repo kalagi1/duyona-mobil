@@ -1,8 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
+import TeamMemberCard from "../components/TeamMemberCard";
+import { mergeStoryTeam } from "../src/lib/teamPresentation";
+import { fetchPublicTeam } from "../src/services/siteContentService";
+import { FEED } from "../src/theme/feed";
 import AppHeader from "../components/AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Image, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 const PRIMARY = "#A34A38";
 const INK = "#242725";
@@ -74,44 +79,6 @@ const GOALS = [
   },
 ];
 
-const TEAM = [
-  {
-    name: "Umut Berk Doğru",
-    role: "Kurucu",
-    text: "Ürün vizyonu, topluluk tasarımı ve strateji",
-    color: PRIMARY,
-    initials: "UB",
-  },
-  {
-    name: "Jungle Software",
-    role: "Yazılım",
-    text: "Yazılım mimarisi, uygulama geliştirme ve altyapı",
-    color: "#7C3AED",
-    initials: "JS",
-  },
-  {
-    name: "Psk. Sezer Düşgün",
-    role: "Masa Yöneticisi Eğitmeni",
-    text: "Operasyon, eğitim süreçleri ve topluluk yönetimi",
-    color: "#0891B2",
-    initials: "SD",
-  },
-  {
-    name: "Sedanur Doğru",
-    role: "Sosyal Medya ve Çekim",
-    text: "İçerik üretimi, sosyal medya yönetimi ve görsel çekim",
-    color: "#EC4899",
-    initials: "SD",
-  },
-  {
-    name: "Furkan Tosun",
-    role: "Sosyal Medya ve Çekim",
-    text: "Video prodüksiyon, kurgu ve dijital içerik stratejisi",
-    color: "#F59E0B",
-    initials: "FT",
-  },
-];
-
 const PLANNED_EVENTS = [
   {
     year: "2027",
@@ -128,7 +95,7 @@ function SectionTitle({ children }) {
 
 function Story() {
   const opening = STORY_CARDS[0];
-  return <>
+  return (
     <View style={styles.intro}>
       <View style={styles.brand}>
         <Image source={require("../../image.png")} style={styles.brandMark} resizeMode="contain" />
@@ -139,15 +106,18 @@ function Story() {
       <SectionTitle>{opening.title}</SectionTitle>
       <Text style={styles.body}>{opening.body}</Text>
     </View>
-    {STORY_CARDS.slice(1).map(card => <View key={card.key} style={styles.section}>
-      <SectionTitle>{card.title}</SectionTitle>
-      {card.body && <Text style={styles.body}>{card.body}</Text>}
-      {card.items?.map((item, index) => <View key={item} style={[styles.principle, index > 0 && styles.rule]}>
-        <View style={styles.smallDash} />
-        <Text style={styles.principleText}>{item}</Text>
-      </View>)}
+  );
+}
+
+function StoryDetails() {
+  return STORY_CARDS.slice(1).map(card => <View key={card.key} style={styles.section}>
+    <SectionTitle>{card.title}</SectionTitle>
+    {card.body && <Text style={styles.body}>{card.body}</Text>}
+    {card.items?.map((item, index) => <View key={item} style={[styles.principle, index > 0 && styles.rule]}>
+      <View style={styles.smallDash} />
+      <Text style={styles.principleText}>{item}</Text>
     </View>)}
-  </>;
+  </View>);
 }
 
 function Goals() {
@@ -205,16 +175,13 @@ function Investment() {
 }
 
 function Team() {
+  const { data } = useQuery({ queryKey: ["public-story-team"], queryFn: fetchPublicTeam, staleTime: 15 * 60 * 1000, retry: 1 });
+  const members = mergeStoryTeam(data);
   return <View style={styles.section}>
-    <SectionTitle>Kurucu Ekip</SectionTitle>
-    {TEAM.map((member, index) => <View key={member.name} style={[styles.teamRow, index > 0 && styles.rule]}>
-      <View style={styles.avatar}><Text style={styles.initials}>{member.initials}</Text></View>
-      <View style={styles.flex}>
-        <Text style={styles.rowTitle}>{member.name}</Text>
-        <Text style={styles.role}>{member.role}</Text>
-        <Text style={styles.description}>{member.text}</Text>
-      </View>
-    </View>)}
+    <SectionTitle>Ekibimiz</SectionTitle>
+    <View style={styles.teamList}>
+      {members.map(member => <TeamMemberCard key={member.id} member={member} />)}
+    </View>
   </View>;
 }
 
@@ -236,6 +203,7 @@ function Events() {
 }
 
 export default function DiscoverUpdatesScreen() {
+  const insets = useSafeAreaInsets();
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <AppHeader
       title="Hikâyemiz"
@@ -244,11 +212,12 @@ export default function DiscoverUpdatesScreen() {
       onBackPress={() => router.back()}
     />
     <ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}
-      contentContainerStyle={styles.content}>
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
       <Story />
+      <Team />
+      <StoryDetails />
       <Goals />
       <Investment />
-      <Team />
       <Events />
     </ScrollView>
   </SafeAreaView>;
@@ -256,35 +225,35 @@ export default function DiscoverUpdatesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FFFFFF" },
-  content: { width: "100%", maxWidth: 660, alignSelf: "center", paddingHorizontal: 24 },
-  intro: { paddingTop: 28, paddingBottom: 30 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 26 },
-  brandMark: { width: 36, height: 36 },
-  brandName: { fontFamily: "TanPearl", fontSize: 22, color: PRIMARY, paddingRight: 5, paddingVertical: 3 },
-  statement: { fontFamily: SERIF, fontSize: 29, lineHeight: 39, letterSpacing: -0.8, color: INK },
-  accentRule: { width: 34, height: 2, backgroundColor: PRIMARY, marginTop: 26, marginBottom: 28 },
-  section: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE, paddingVertical: 28 },
-  sectionTitle: { fontSize: 19, lineHeight: 26, fontWeight: "600", letterSpacing: -0.4, color: INK, marginBottom: 14 },
+  content: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingHorizontal: FEED.space.lg },
+  intro: { paddingTop: 20, paddingBottom: 24 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 18 },
+  brandMark: { width: 32, height: 32 },
+  brandName: { fontFamily: "TanPearl", fontSize: 20, color: PRIMARY, paddingRight: 5, paddingVertical: 3 },
+  statement: { fontFamily: SERIF, fontSize: 23, lineHeight: 32, letterSpacing: -0.5, color: INK },
+  accentRule: { width: 34, height: 2, backgroundColor: PRIMARY, marginTop: 18, marginBottom: 20 },
+  section: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE, paddingVertical: 22 },
+  sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: "600", letterSpacing: -0.3, color: INK, marginBottom: 14 },
   sectionSubtitle: { fontSize: 13, lineHeight: 20, color: MUTED, marginTop: -7, marginBottom: 22 },
-  body: { fontSize: 15, lineHeight: 25, color: "#565B56" },
-  principle: { flexDirection: "row", alignItems: "flex-start", gap: 13, paddingVertical: 13 },
-  smallDash: { width: 12, height: 1, backgroundColor: PRIMARY, marginTop: 12 },
-  principleText: { flex: 1, fontSize: 15, lineHeight: 24, color: "#444A45" },
+  body: { fontSize: 14, lineHeight: 23, color: "#565B56" },
+  principle: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 11 },
+  smallDash: { width: 8, height: 1, backgroundColor: PRIMARY, marginTop: 11 },
+  principleText: { flex: 1, fontSize: 14, lineHeight: 22, color: "#444A45" },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE },
   flex: { flex: 1, minWidth: 0 },
-  goalRow: { flexDirection: "row", gap: 18, paddingVertical: 14 },
-  goalNumber: { width: 30, fontFamily: SERIF, fontSize: 25, color: PRIMARY, lineHeight: 28 },
+  goalRow: { flexDirection: "row", gap: 14, paddingVertical: 12 },
+  goalNumber: { width: 25, fontFamily: SERIF, fontSize: 21, color: PRIMARY, lineHeight: 28 },
   rowTitle: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: INK },
   description: { fontSize: 13, lineHeight: 21, color: MUTED, marginTop: 5 },
   completed: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 8 },
   completedText: { fontSize: 10, letterSpacing: 0.6, fontWeight: "600", color: PRIMARY },
-  investment: { padding: 22, marginHorizontal: -8, marginTop: 4, marginBottom: 28, backgroundColor: "#F6F3EF", borderRadius: 4 },
+  investment: { padding: 16, marginTop: 4, marginBottom: 22, backgroundColor: "#F8F3EE", borderWidth: StyleSheet.hairlineWidth, borderColor: "#E8DED5", borderRadius: 16 },
   eyebrow: { fontSize: 10, fontWeight: "600", letterSpacing: 1.5, color: PRIMARY, marginBottom: 18 },
-  investmentTitle: { fontFamily: SERIF, fontSize: 25, lineHeight: 34, letterSpacing: -0.5, color: INK, marginBottom: 16 },
+  investmentTitle: { fontFamily: SERIF, fontSize: 21, lineHeight: 29, letterSpacing: -0.3, color: INK, marginBottom: 16 },
   metrics: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#DCD8D1", marginTop: 25, paddingTop: 22 },
   metric: { flex: 1, paddingHorizontal: 8 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: "#DCD8D1" },
-  metricValue: { fontFamily: SERIF, fontSize: 26, color: PRIMARY, marginBottom: 7 },
+  metricValue: { fontFamily: SERIF, fontSize: 22, color: PRIMARY, marginBottom: 7 },
   metricLabel: { fontSize: 11, lineHeight: 17, color: "#666A63" },
   projection: { marginBottom: 20 },
   projectionRow: { flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 10 },
@@ -293,11 +262,8 @@ const styles = StyleSheet.create({
   income: { fontSize: 13, fontWeight: "600", color: PRIMARY, fontVariant: ["tabular-nums"] },
   track: { height: 3, backgroundColor: "#EEECE8", overflow: "hidden" },
   bar: { height: "100%", backgroundColor: PRIMARY },
-  teamRow: { flexDirection: "row", alignItems: "flex-start", gap: 14, paddingVertical: 18 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#F4F1ED", alignItems: "center", justifyContent: "center" },
-  initials: { fontFamily: SERIF, fontSize: 15, color: PRIMARY },
-  role: { fontSize: 12, lineHeight: 19, color: PRIMARY, marginTop: 2 },
-  event: { flexDirection: "row", gap: 18, paddingTop: 8 },
+  teamList: { gap: 10 },
+  event: { flexDirection: "row", gap: 14, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: LINE, backgroundColor: "#FFFEFC" },
   eventDate: { width: 64, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: LINE, paddingRight: 12 },
   eventYear: { fontFamily: SERIF, fontSize: 24, color: PRIMARY },
   eventDay: { fontSize: 18, marginTop: 8 },

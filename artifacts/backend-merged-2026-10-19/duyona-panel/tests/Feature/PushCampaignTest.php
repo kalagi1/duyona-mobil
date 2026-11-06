@@ -15,6 +15,8 @@ class PushCampaignTest extends TestCase
         config(['app.key'=>'base64:'.base64_encode(str_repeat('t',32))]);
         $this->assertSame(':memory:',config('database.connections.sqlite.database'));
         Schema::create('user_device_tokens',function(Blueprint $t){$t->id();$t->unsignedBigInteger('user_id');$t->string('expo_push_token');$t->string('app_state')->nullable();$t->timestamps();});
+        Schema::create('users',function(Blueprint $t){$t->id();$t->string('name');$t->string('email');$t->string('password');$t->string('role');$t->boolean('is_banned')->default(false);$t->boolean('is_suspended')->default(false);$t->softDeletes();$t->timestamps();});
+        (require database_path('migrations/2026_10_29_180000_create_notification_preferences_and_dispatches.php'))->up();
         $this->directory=sys_get_temp_dir().'/push-test-'.Str::uuid();
         $this->service=new PushCampaignService($this->directory);
         $this->app->instance(PushCampaignService::class,$this->service);
@@ -23,10 +25,12 @@ class PushCampaignTest extends TestCase
     }
     protected function tearDown(): void {File::deleteDirectory($this->directory);parent::tearDown();}
     private function user(int $id=1,string $role='admin'): User { $u=new User();$u->forceFill(['id'=>$id,'role'=>$role,'is_banned'=>false,'is_suspended'=>false]);return $u; }
-    private function device(int $id,string $token): void {UserDeviceToken::create(['user_id'=>$id,'expo_push_token'=>'ExpoPushToken['.$token.']','app_state'=>'active']);}
+    private function device(int $id,string $token): void {
+        if (!User::find($id)) User::forceCreate(['id'=>$id,'name'=>'Test '.$id,'email'=>'device'.$id.'@example.test','password'=>'test-password','role'=>'user']);
+        \App\Models\UserNotificationPreference::firstOrCreate(['user_id'=>$id],['marketing_enabled'=>true]);
+        UserDeviceToken::create(['user_id'=>$id,'expo_push_token'=>'ExpoPushToken['.$token.']','app_state'=>'active']);}
     private function campaign(bool $test=false): array {return $this->service->create(1,(string)Str::uuid(),'Yeni sürüm','Güncelleyin',$test);}
     public function test_admin_can_log_in_and_logout_using_existing_account(): void {
-        Schema::create('users',function(Blueprint $t){$t->id();$t->string('name');$t->string('email');$t->string('password');$t->string('role');$t->boolean('is_banned')->default(false);$t->boolean('is_suspended')->default(false);$t->softDeletes();$t->timestamps();});
         $u=User::create(['name'=>'Admin','email'=>'admin@example.test','password'=>bcrypt('test-password'),'role'=>'admin']);
         $this->post('/cms/push/login',['email'=>$u->email,'password'=>'wrong'])->assertSessionHasErrors('email');
         $this->post('/cms/push/login',['email'=>$u->email,'password'=>'test-password'])->assertRedirect(route('push-panel'));
@@ -41,6 +45,7 @@ class PushCampaignTest extends TestCase
     }
     public function test_test_audience_does_not_require_all_consent_and_page_renders(): void {
         $this->device(1,'mine');$this->device(2,'other');
+        \App\Models\UserNotificationPreference::where('user_id',1)->update(['marketing_enabled'=>false]);
         $this->actingAs($this->user())->get('/cms/push')->assertOk()->assertSee('Önizleme');
         $data=['id'=>(string)Str::uuid(),'title'=>'Başlık','body'=>'Metin','audience'=>'test'];
         $this->postJson('/cms/push/campaigns',$data)->assertOk()->assertJsonPath('total',1);

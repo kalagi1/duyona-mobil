@@ -23,6 +23,7 @@ class CommentPhotoTest extends TestCase {
             $table->string('music_path')->nullable();
             $table->unsignedInteger('music_duration_seconds')->nullable();
         });
+        foreach (['2026_10_12_150000_add_reply_and_delete_to_direct_messages_table', '2026_10_12_160000_add_video_to_posts_table', '2026_11_01_220000_add_quoted_post_id_to_posts', '2026_11_05_180000_add_user_tags_to_posts_table', '2026_11_05_190000_add_reposts_allowed_to_posts_table'] as $name) (require database_path('migrations/'.$name.'.php'))->up();
         Storage::fake('public');
         Http::fake();
         $this->mock(\App\Services\ContentModerationService::class, fn ($mock) => $mock->shouldReceive('moderate')->andReturn(['blocked'=>false]));

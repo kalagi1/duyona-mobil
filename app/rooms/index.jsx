@@ -1,3 +1,5 @@
-import CallRooms from "../components/Rooms";
+import MainTabRedirect from "../components/MainTabRedirect";
 
-export default CallRooms;
+export default function RoomsIndexScreen() {
+  return <MainTabRedirect tab="Compass" />;
+}

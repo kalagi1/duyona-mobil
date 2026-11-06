@@ -20,6 +20,7 @@ function render({ live = [], upcoming = [], loading = false, error = false, sear
  let index = 0;
  const overrides = { 24: sheet, 0: search, 4: loading, 5: error, 6: live, 7: upcoming, 8: Date.parse('2026-11-01T10:00:00Z') };
  const mocks = {
+  '../src/services/favoriteManagers': { fetchFavoriteManagerIds: async () => [], subscribeFavoriteManagers: () => () => {} },
   react: { ...React, useState: initial => { const i = index++; return [i in overrides ? overrides[i] : typeof initial === 'function' ? initial() : initial, () => {}]; } },
   'react-native': { ...RN, Modal: props => props.visible ? React.createElement(RN.View, null, props.children) : null },
   '@expo/vector-icons': { Ionicons: () => null, MaterialIcons: () => null },

@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     public function up(): void {
+        if (Schema::hasColumn('post_comments', 'image_path')) return;
         Schema::table('post_comments', function (Blueprint $table) {
             $table->string('image_path')->nullable();
         });

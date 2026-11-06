@@ -1,8 +1,8 @@
 import StoryReplyCard from "../../modules/stories/viewer/StoryReplyCard";
 import { parseStoryReply, storyReplyBody } from "../src/lib/storyReply";
-import { formContainerStyle } from "../src/theme/formInput";
-import AvatarWithFallback from "../components/AvatarWithFallback";
-import { messageSenderAvatar } from "../src/lib/messageAvatar";
+import MessageComposerInput from "../components/MessageComposerInput";
+import GroupMessageRow from "../components/GroupMessageRow";
+import { messageSenderIdentity, messageSenderProfileRoute, sameMessageSender } from "../src/lib/messageAvatar";
 import { replyFields, replyPreview } from "../src/lib/messageReply";
 import MenuBottomSheet from "../components/MenuBottomSheet";
 import { openReportPage } from "../src/lib/reportNavigation";
@@ -15,7 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, ActivityIndicator, Linking } from "react-native";
+import { AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, Image, ActivityIndicator, Linking } from "react-native";
 import Modal from "../components/AppModal";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,25 +36,19 @@ import {
   formatLastSeenLabel,
   formatMessageTime,
   markConversationRead,
+  isConversationMuted,
   openOrCreateConversation,
   sendMessage,
   toAbsoluteMedia,
   updateMessagePresence,
 } from "../src/services/directMessages";
 
-const PRIMARY = "#A34A38";
+const PRIMARY = "#B55239";
 const SELF_MESSAGE_DEDUPE_WINDOW_MS = 12000;
 const PINNED_KEY = "dm_pinned_conversations";
 const ARCHIVED_KEY = "dm_archived_conversations";
+const EMPTY_MESSAGE_IDS = [];
 const URL_REGEX = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
-const REPORT_REASONS = [
-  "Taciz veya zorbalık",
-  "Spam veya reklam",
-  "Uygunsuz içerik",
-  "Sahte hesap",
-  "Diğer",
-];
-
 const startOfDay = (value) => {
   const d = new Date(value);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -141,7 +135,7 @@ export default function MessageChatScreen() {
   const otherTypingClearRef = useRef({});
 
   const [messages, setMessages] = useState([]);
-  const [hiddenMessageIds, setHiddenMessageIds] = useState([]);
+  const [hiddenMessages, setHiddenMessages] = useState({ key: "", ids: [] });
   const [swipedMessageId, setSwipedMessageId] = useState(null);
   const [input, setInput] = useState("");
   const [showMenu, setShowMenu] = useState(false);
@@ -150,6 +144,8 @@ export default function MessageChatScreen() {
   const [longPressMessageId, setLongPressMessageId] = useState(null);
   const [conversationId, setConversationId] = useState(initialConversationId);
   const [myUserId, setMyUserId] = useState(initialMyUserId);
+  const hiddenMessagesKey = `dm_hidden_messages:${myUserId}:${conversationId}`;
+  const hiddenMessageIds = hiddenMessages.key === hiddenMessagesKey ? hiddenMessages.ids : EMPTY_MESSAGE_IDS;
   const [conversationReady, setConversationReady] = useState(Boolean(initialConversationId));
   const [presence, setPresence] = useState({
     isOnline: targetOnline === "1",
@@ -161,6 +157,7 @@ export default function MessageChatScreen() {
   const [isPinned, setIsPinned] = useState(false);
   const [isArchived, setIsArchived] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [muteSaving, setMuteSaving] = useState(false);
   const muteSavingRef = useRef(false);
   const muteRevisionRef = useRef(0);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -432,11 +429,9 @@ export default function MessageChatScreen() {
             const incoming = {
               id: String(data?.id || ""),
               text: String(data?.message || ""),
-              senderId: String(data?.user_id || ""),
+              ...messageSenderIdentity(data),
               mine: String(data?.user_id || "") === myUserId,
               createdAt: data?.created_at || new Date().toISOString(),
-              senderName: String(data?.user?.name || data?.sender_name || "Kullanıcı"),
-              senderAvatar: messageSenderAvatar(data),
               attachmentType: data?.attachment_type || null,
               attachmentUrl: toAbsoluteMedia(data?.attachment_url || data?.attachment_path) || null,
               attachmentName: data?.attachment_name || null,
@@ -639,11 +634,16 @@ export default function MessageChatScreen() {
 
   useEffect(() => {
     let active = true;
-    setHiddenMessageIds([]);
-    AsyncStorage.getItem(`dm_hidden_messages:${myUserId}:${conversationId}`)
-      .then((raw) => { const ids = JSON.parse(raw || "[]"); if (active) setHiddenMessageIds(Array.isArray(ids) ? ids.map(String) : []); }).catch(() => {});
+    AsyncStorage.getItem(hiddenMessagesKey)
+      .then((raw) => {
+        const ids = JSON.parse(raw || "[]");
+        if (active) setHiddenMessages({ key: hiddenMessagesKey, ids: Array.isArray(ids) ? ids.map(String) : [] });
+      })
+      .catch(() => {
+        if (active) setHiddenMessages({ key: hiddenMessagesKey, ids: [] });
+      });
     return () => { active = false; };
-  }, [myUserId, conversationId]);
+  }, [hiddenMessagesKey]);
 
   const sortedMessages = useMemo(() => {
     const list = messages.filter((item) => !hiddenMessageIds.includes(String(item.id)));
@@ -809,7 +809,7 @@ export default function MessageChatScreen() {
     ]);
   };
 
-  const replyToMessage = (message) => {
+  const replyToMessage = useCallback((message) => {
     if (!message || message.isDeleted || message.status === "sending" || message.status === "failed") return;
     setReplyTo({
       ...message,
@@ -819,18 +819,18 @@ export default function MessageChatScreen() {
     });
     setLongPressMessageId(null);
     setTimeout(() => inputRef.current?.focus?.(), 80);
-  };
+  }, [myUserId]);
 
   const deleteLocalMessage = (id) => {
     const next = [...new Set([...hiddenMessageIds, String(id)])];
-    setHiddenMessageIds(next);
-    AsyncStorage.setItem(`dm_hidden_messages:${myUserId}:${conversationId}`, JSON.stringify(next)).catch(() => {
+    setHiddenMessages({ key: hiddenMessagesKey, ids: next });
+    AsyncStorage.setItem(hiddenMessagesKey, JSON.stringify(next)).catch(() => {
       Alert.alert("Hata", "Mesaj gizleme tercihi kaydedilemedi.");
     });
     setLongPressMessageId(null);
   };
 
-  const changeGroupPhoto = async () => {
+  const changeGroupPhoto = useCallback(async () => {
     if (!isGroup || groupPhotoLock.current) return;
     groupPhotoLock.current = true;
     setShowMenu(false);
@@ -847,7 +847,7 @@ export default function MessageChatScreen() {
       setTargetAvatar(toAbsoluteMedia(data?.participant?.avatar_url) || "");
     } catch (error) { Alert.alert("Fotoğraf değiştirilemedi", error?.response?.data?.message || "Lütfen tekrar dene."); }
     finally { groupPhotoLock.current = false; setGroupPhotoBusy(false); }
-  };
+  }, [isGroup, conversationId]);
 
   const openTargetProfile = useCallback(() => {
     if (isGroup) return;
@@ -883,16 +883,19 @@ export default function MessageChatScreen() {
   const toggleConversationMuted = useCallback(async () => {
     if (!conversationId || muteSavingRef.current) return;
     muteSavingRef.current = true;
+    setMuteSaving(true);
     muteRevisionRef.current += 1;
     try {
       const { data } = await apiClient.put(`/messages/conversations/${conversationId}/notifications`, { is_muted: !isMuted });
-      setIsMuted(Boolean(data.is_muted));
+      const muted = isConversationMuted(data.is_muted);
+      setIsMuted(muted);
       setShowMenu(false);
-      Alert.alert("Mesajlar", data.is_muted ? "Bu sohbetten mesaj bildirimi gelmeyecek." : "Bu sohbetin mesaj bildirimleri açıldı.");
+      Alert.alert("Mesajlar", muted ? "Bu sohbetten mesaj bildirimi gelmeyecek." : "Bu sohbetin mesaj bildirimleri açıldı.");
     } catch (error) {
       Alert.alert("Hata", error?.response?.data?.message || "Bildirim tercihi kaydedilemedi. Lütfen tekrar dene.");
     } finally {
       muteSavingRef.current = false;
+      setMuteSaving(false);
       muteRevisionRef.current += 1;
     }
   }, [conversationId, isMuted]);
@@ -935,7 +938,7 @@ export default function MessageChatScreen() {
         },
       },
     ]);
-  }, [targetUserId, isGroup]);
+  }, [targetUserId, isGroup, targetName, targetAvatar]);
 
   const copyMessage = async (message) => {
     const text = String(storyReplyBody(message?.text) || "");
@@ -969,6 +972,8 @@ export default function MessageChatScreen() {
               centerContent={
                 <TouchableOpacity
                   activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={isGroup ? "Grup bilgilerini aç" : `${targetName} profilini aç`}
                   onPress={isGroup ? () => router.push({ pathname: "/messages/group-detail", params: { conversationId: String(conversationId) } }) : openTargetProfile}
                   style={styles.headerProfile}
                 >
@@ -980,7 +985,7 @@ export default function MessageChatScreen() {
                         <Text style={styles.avatarInitials}>{getInitials(targetName)}</Text>
                       </View>
                     )}
-                    {targetOnline === "1" ? <View style={styles.onlineDot} /> : null}
+                    {!isGroup && presence.isOnline ? <View style={styles.onlineDot} /> : null}
                   </View>
 
                   <View style={styles.headerMeta}>
@@ -989,8 +994,8 @@ export default function MessageChatScreen() {
                         {targetName}
                       </Text>
                     </View>
-                    {isGroup ? <Text style={styles.headerStatus}>{groupPhotoBusy ? "Fotoğraf yükleniyor..." : "Grup fotoğrafını değiştirmek için dokun"}</Text> : formatLastSeenLabel(presence.lastSeenAt, presence.isOnline) ? (
-                      <Text style={[styles.headerStatus, presence.isOnline ? styles.headerStatusOnline : null]}>
+                    {isGroup ? <Text style={styles.headerStatus} numberOfLines={1}>{groupPhotoBusy ? "Fotoğraf yükleniyor…" : "Grup bilgileri"}</Text> : formatLastSeenLabel(presence.lastSeenAt, presence.isOnline) ? (
+                      <Text numberOfLines={1} style={[styles.headerStatus, presence.isOnline ? styles.headerStatusOnline : null]}>
                         {formatLastSeenLabel(presence.lastSeenAt, presence.isOnline)}
                       </Text>
                     ) : null}
@@ -1000,26 +1005,47 @@ export default function MessageChatScreen() {
               rightContent={
                 <AppHeader.IconButton
                   icon="ellipsis-horizontal"
+                  accessibilityLabel="Sohbet seçenekleri"
                   onPress={() => setShowMenu((prev) => !prev)}
                   color="#6B7280"
                   chromeless
                 />
               }
+              rightContentPill={false}
               backgroundColor="#FFFFFF"
             />
 
             <MenuBottomSheet visible={showMenu} onClose={() => setShowMenu(false)} title="Sohbet Seçenekleri" showCancel>
               {[
-                ...(isGroup ? [{ icon: "photo-camera", label: "Grup fotoğrafını değiştir", onPress: changeGroupPhoto }] : [{ icon: "person", label: "Profili Görüntüle", onPress: openTargetProfile }]),
-                { icon: isMuted ? "notifications-active" : "notifications-off", label: isMuted ? "Bildirimleri Aç" : "Bildirimleri Kapat", onPress: toggleConversationMuted },
-                { icon: "push-pin", label: isPinned ? "Sabitlemeyi Kaldır" : "Sohbeti Sabitle", onPress: toggleConversationPinned },
-                { icon: "archive", label: isArchived ? "Zaten Arşivde" : "Arşivle", onPress: archiveCurrentConversation },
+                ...(isGroup ? [{ key: "photo", icon: "photo-camera", label: "Grup fotoğrafını değiştir" }] : [{ key: "profile", icon: "person", label: "Profili Görüntüle" }]),
+                { key: "notifications", icon: isMuted ? "notifications-active" : "notifications-off", label: isMuted ? "Bildirimleri Aç" : "Bildirimleri Kapat" },
+                { key: "pin", icon: "push-pin", label: isPinned ? "Sabitlemeyi Kaldır" : "Sohbeti Sabitle" },
+                { key: "archive", icon: "archive", label: isArchived ? "Zaten Arşivde" : "Arşivle" },
                 ...(!isGroup ? [
-                  { icon: "flag", label: "Bildir", color: "#EF4444", onPress: () => openReportPage("user", targetUserId) },
-                  { icon: "block", label: "Engelle", color: "#EF4444", onPress: blockCurrentUser },
+                  { key: "report", icon: "flag", label: "Bildir", color: "#EF4444" },
+                  { key: "block", icon: "block", label: "Engelle", color: "#EF4444" },
                 ] : []),
               ].map(item => (
-                <TouchableOpacity key={item.label} style={styles.headerMenuItem} onPress={() => { setShowMenu(false); item.onPress(); }}>
+                <TouchableOpacity
+                  key={item.key || item.label}
+                  style={styles.headerMenuItem}
+                  accessibilityRole={item.key === "notifications" ? "switch" : "button"}
+                  accessibilityLabel={item.label}
+                  accessibilityState={item.key === "notifications" ? { checked: !isMuted, disabled: muteSaving || isInitialLoading } : undefined}
+                  disabled={item.key === "notifications" && (muteSaving || isInitialLoading)}
+                  onPress={() => {
+                    setShowMenu(false);
+                    switch (item.key) {
+                      case "photo": return changeGroupPhoto();
+                      case "profile": return openTargetProfile();
+                      case "notifications": return toggleConversationMuted();
+                      case "pin": return toggleConversationPinned();
+                      case "archive": return archiveCurrentConversation();
+                      case "report": return openReportPage("user", targetUserId);
+                      case "block": return blockCurrentUser();
+                    }
+                  }}
+                >
                   <MaterialIcons name={item.icon} size={20} color={item.color || "#6B7280"} />
                   <Text style={[styles.headerMenuText, item.color ? { color: item.color } : null]}>{item.label}</Text>
                 </TouchableOpacity>
@@ -1030,6 +1056,7 @@ export default function MessageChatScreen() {
           <ScrollView
             ref={scrollRef}
             style={styles.messagesScroll}
+            showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.messagesContent}
             onContentSizeChange={() => {
               if (notificationMessageId && !notificationJump.current.scrolled && messagesById.has(notificationMessageId)) return;
@@ -1077,11 +1104,11 @@ export default function MessageChatScreen() {
                   const previous = index > 0 ? sortedMessages[index - 1] : null;
                   const mine = Boolean(message?.mine || String(message?.senderId || "") === myUserId);
                   const storyReply = !isGroup && !message?.isDeleted ? parseStoryReply(message?.text) : null;
-                  const sameSenderAsPrevious =
-                    previous &&
-                    Boolean(previous?.mine || String(previous?.senderId || "") === myUserId) === mine;
+                  const sameSenderAsPrevious = sameMessageSender(previous, message);
+                  const showGroupSender = isGroup && !mine && !message?.isDeleted;
                   const showDay =
                     !previous || startOfDay(previous?.createdAt) !== startOfDay(message?.createdAt);
+                  const messageMarginTop = sameSenderAsPrevious && !showDay ? 3 : 12;
                   const showUnreadDivider =
                     !mine &&
                     myPrevReadAt &&
@@ -1132,6 +1159,15 @@ export default function MessageChatScreen() {
                           else deleteLocalMessage(message.id);
                         }}
                       >
+                      <GroupMessageRow
+                        enabled={showGroupSender}
+                        message={message}
+                        marginTop={messageMarginTop}
+                        onOpenProfile={() => {
+                          const route = messageSenderProfileRoute(message);
+                          if (route) { Keyboard.dismiss(); router.push(route); }
+                        }}
+                      >
                       <TouchableOpacity
                         activeOpacity={0.8}
                         delayLongPress={400}
@@ -1140,24 +1176,16 @@ export default function MessageChatScreen() {
                         style={[
                           styles.messageWrap,
                           mine ? styles.messageWrapMine : styles.messageWrapOther,
-                          { marginTop: sameSenderAsPrevious && !showDay ? 3 : 12 },
+                          showGroupSender && styles.groupMessageContent,
+                          { marginTop: showGroupSender ? 0 : messageMarginTop },
                         ]}
                       >
-                        {isGroup && !mine && !message?.isDeleted ? (
-                          <View style={styles.groupSender}>
-                            <AvatarWithFallback uri={message.senderAvatar} label={message.senderName} style={styles.groupSenderAvatar} />
-                            <Text style={styles.groupSenderName}>{message.senderName || "Kullanıcı"}</Text>
-                          </View>
-                        ) : null}
-
-
                         {message?.isDeleted ? (
                           <View style={[styles.bubble, styles.bubbleDeleted]}>
                             <Text style={styles.bubbleDeletedText}>Bu mesaj silindi</Text>
                           </View>
                         ) : (
                           <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther, hasImage && styles.bubbleImage]}>
-                            {storyReply ? <StoryReplyCard storyId={storyReply.storyId} storyOwnerId={Number(mine ? targetUserId : myUserId)} viewerId={Number(myUserId)} mine={mine} /> : null}
                             {quoted ? (
                               <View style={[styles.replyPreview, mine ? styles.replyPreviewMine : styles.replyPreviewOther]}>
                                 <View style={styles.replyPreviewCopy}>
@@ -1167,6 +1195,7 @@ export default function MessageChatScreen() {
                                 {quoted.image ? <Image source={{ uri: quoted.image }} style={styles.replyPreviewImage} resizeMode="cover" /> : null}
                               </View>
                             ) : null}
+                            {storyReply ? <StoryReplyCard storyId={storyReply.storyId} storyOwnerId={Number(mine ? targetUserId : myUserId)} viewerId={Number(myUserId)} mine={mine} /> : null}
                             {hasAudio ? <VoiceMessage uri={message.attachmentUrl} mine={mine} /> : null}
                             {hasImage ? (
                               <TouchableOpacity activeOpacity={0.9} onPress={() => setViewerImage(message.attachmentUrl)}>
@@ -1209,6 +1238,7 @@ export default function MessageChatScreen() {
                           ) : null}
                         </Text>
                       </TouchableOpacity>
+                      </GroupMessageRow>
                       </SwipeDeleteMessage>
                     </View>
                   );
@@ -1248,29 +1278,36 @@ export default function MessageChatScreen() {
               const lpFailedOrSending = lp?.status === "failed" || lp?.status === "sending";
               const items = [];
               if (lp && !lp.isDeleted && !lpFailedOrSending) {
-                items.push({ icon: "reply", label: "Yanıtla", action: () => replyToMessage(lp) });
+                items.push({ icon: "reply", label: "Yanıtla", action: "reply" });
               }
               if (lp?.text) {
-                items.push({ icon: "content-copy", label: "Kopyala", action: () => copyMessage(lp) });
+                items.push({ icon: "content-copy", label: "Kopyala", action: "copy" });
               }
               if (lpFailedOrSending) {
                 items.push({
                   icon: "delete-outline",
                   label: "Mesajı Sil",
                   color: "#EF4444",
-                  action: () => deleteLocalMessage(lp?.id),
+                  action: "delete-local",
                 });
               } else if (lpMine && lp && !lp.isDeleted) {
                 items.push({
                   icon: "delete-outline",
                   label: "Herkesten Sil",
                   color: "#EF4444",
-                  action: () => confirmDeleteForEveryone(lp),
+                  action: "delete-everyone",
                 });
               }
               return items;
             })().map((item) => (
-              <TouchableOpacity key={item.label} onPress={item.action} style={styles.longPressAction}>
+              <TouchableOpacity key={item.label} onPress={() => {
+                switch (item.action) {
+                  case "reply": return replyToMessage(longPressMessage);
+                  case "copy": return copyMessage(longPressMessage);
+                  case "delete-local": return deleteLocalMessage(longPressMessage?.id);
+                  case "delete-everyone": return confirmDeleteForEveryone(longPressMessage);
+                }
+              }} style={styles.longPressAction}>
                 <MaterialIcons name={item.icon} size={20} color={item.color || "#6B7280"} />
                 <Text style={[styles.longPressActionText, item.color ? { color: item.color } : null]}>
                   {item.label}
@@ -1279,7 +1316,7 @@ export default function MessageChatScreen() {
             ))}
           </MenuBottomSheet>
 
-          <View style={[styles.inputSection, { paddingBottom: keyboardVisible ? 6 : Math.max(insets.bottom, 8) }]}>
+          <View testID="chat-composer-section" style={[styles.inputSection, { paddingBottom: keyboardVisible ? 6 : Math.max(insets.bottom, 8) }]}>
             {otherUserTyping ? (
               <View style={styles.composerTypingRow}>
                 <View style={styles.composerTypingDots}>
@@ -1290,7 +1327,7 @@ export default function MessageChatScreen() {
                 <Text numberOfLines={1} style={styles.composerTypingText}>{isGroup ? typingNames : targetName.split(" ")[0]} yazıyor...</Text>
               </View>
             ) : null}
-            <View style={[formContainerStyle(styles.composerCard), composerFocused && styles.composerCardFocused]}>
+            <View style={[styles.composerCard, composerFocused && styles.composerCardFocused]}>
               {replyTo ? (
                 <View style={styles.replyBar}>
                   <View style={styles.replyBarIndicator} />
@@ -1343,7 +1380,7 @@ export default function MessageChatScreen() {
                       >
                         <Ionicons name="image-outline" size={20} color="#8C8580" />
                       </TouchableOpacity>
-                  <TextInput
+                  <MessageComposerInput
                     ref={inputRef}
                     value={input}
                     onChangeText={setInput}
@@ -1352,12 +1389,8 @@ export default function MessageChatScreen() {
                     editable={conversationReady}
                     accessibilityLabel="Mesaj"
                     placeholder={conversationReady ? "Mesaj yaz…" : "Hazırlanıyor…"}
-                    placeholderTextColor="#9A9DA7"
-                    multiline={false}
-                    returnKeyType="send"
-                    blurOnSubmit={false}
-                    onSubmitEditing={() => onSend()}
-                    style={styles.input}
+                    placeholderTextColor="#92908E"
+                    style={styles.composerInput}
                   />
                       {recordButton}
                     <TouchableOpacity
@@ -1367,10 +1400,9 @@ export default function MessageChatScreen() {
                       accessibilityState={{ disabled: !conversationReady || (!input.trim() && !pendingAttachment) }}
                       disabled={!conversationReady || (!input.trim() && !pendingAttachment)}
                       activeOpacity={0.8}
-                      hitSlop={6}
                       style={[styles.sendBtn, (!conversationReady || (!input.trim() && !pendingAttachment)) && styles.sendBtnDisabled]}
                     >
-                      <Ionicons name="arrow-up" size={18} color={!conversationReady || (!input.trim() && !pendingAttachment) ? "#9A9DA7" : "#FFFFFF"} />
+                      <Ionicons name="arrow-up" size={22} color={!conversationReady || (!input.trim() && !pendingAttachment) ? "#9A9DA7" : "#FFFFFF"} />
                     </TouchableOpacity>
                   </View>
                 </>}
@@ -1384,47 +1416,39 @@ export default function MessageChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  groupSender: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 6 },
-  groupSenderAvatar: { width: 24, height: 24, borderRadius: 12, flexShrink: 0 },
-  groupSenderName: { flexShrink: 1, color: PRIMARY, fontSize: 12, fontWeight: "700" },
-  composerCard: { backgroundColor: "#F6F5F4", borderRadius: 22 },
-  composerCardFocused: { backgroundColor: "#F4F1EF" },
-  composerToolbar: { flexDirection: "row", alignItems: "center", height: 52, paddingLeft: 2, paddingRight: 6, gap: 0 },
+  groupMessageContent: { maxWidth: "100%", minWidth: 0 },
+  composerCard: { backgroundColor: "#FFFFFF", borderRadius: 28, borderWidth: 1, borderColor: "#E5E1DE", overflow: "hidden" },
+  composerCardFocused: { borderColor: "#C99483" },
+  composerInput: { fontSize: 16, color: "#292624", paddingHorizontal: 6 },
+  composerToolbar: { flexDirection: "row", alignItems: "flex-end", minHeight: 54, paddingVertical: 5, paddingLeft: 4, paddingRight: 5, gap: 0 },
   composerMic: { backgroundColor: "transparent", borderWidth: 0 },
   composerToolDisabled: { opacity: 0.4 },
   composerPreviewCopy: { flex: 1, minWidth: 0 },
   previewClose: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   attachPreviewTitle: { fontSize: 12, fontWeight: "600", color: "#505563", marginBottom: 2 },
   safe: { flex: 1, backgroundColor: "#FFFFFF" },
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: "#F8F7F5" },
   headerShell: {
     backgroundColor: "#fff",
     zIndex: 30,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E9E5E1",
   },
   headerProfile: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
     minWidth: 0,
+    minHeight: 44,
   },
   avatarWrap: { position: "relative" },
   avatarFallback: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E7ECF2",
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    width: 44, height: 44, borderRadius: 22,
+    justifyContent: "center", alignItems: "center", backgroundColor: "#F4E8E2",
   },
-  avatarImage: { width: 40, height: 40, borderRadius: 20 },
-  avatarInitials: { color: PRIMARY, fontSize: 14, fontWeight: "800" },
+  avatarImage: { width: 44, height: 44, borderRadius: 22 },
+  avatarInitials: { color: PRIMARY, fontSize: 15, fontWeight: "600" },
   onlineDot: {
     position: "absolute",
     bottom: -1,
@@ -1432,15 +1456,15 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: "#22C55E",
+    backgroundColor: "#438362",
     borderWidth: 2,
     borderColor: "#fff",
   },
-  headerMeta: { marginLeft: 10, flex: 1 },
+  headerMeta: { marginLeft: 11, flex: 1, minWidth: 0 },
   headerNameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  headerName: { fontSize: 16, fontWeight: "700", color: "#1F2937", flexShrink: 1 },
-  headerStatus: { fontSize: 12, fontWeight: "500", color: "#9CA3AF", marginTop: 1 },
-  headerStatusOnline: { color: "#22C55E" },
+  headerName: { fontSize: 16, lineHeight: 21, fontWeight: "600", color: "#282523", flexShrink: 1 },
+  headerStatus: { fontSize: 12, lineHeight: 17, fontWeight: "400", color: "#827C77", marginTop: 1 },
+  headerStatusOnline: { color: "#438362" },
   headerMenuBackdrop: {
     position: "absolute",
     top: 0,
@@ -1467,7 +1491,7 @@ const styles = StyleSheet.create({
   headerMenuItem: { minHeight: 48, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },
   headerMenuText: { fontSize: 15, fontWeight: "600", color: "#111827" },
   messagesScroll: { flex: 1 },
-  messagesContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10 },
+  messagesContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20 },
   skeletonList: { gap: 12, paddingTop: 4 },
   skeletonRow: { maxWidth: "78%" },
   skeletonRowMine: { alignSelf: "flex-end", alignItems: "flex-end" },
@@ -1489,24 +1513,19 @@ const styles = StyleSheet.create({
   },
   loadOlderBtn: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: "#F3F4F6", marginBottom: 6 },
   loadOlderText: { fontSize: 12, fontWeight: "700", color: PRIMARY },
-  dayChipWrap: { alignItems: "center", marginTop: 14, marginBottom: 2 },
+  dayChipWrap: { alignItems: "center", marginTop: 16, marginBottom: 12 },
   dayChip: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#6B7280",
-    backgroundColor: "#F3F4F6",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 10,
-    overflow: "hidden",
+    fontSize: 11, lineHeight: 16, fontWeight: "500", color: "#827B75",
+    backgroundColor: "#EEECE8", paddingHorizontal: 12, paddingVertical: 5,
+    borderRadius: 13, overflow: "hidden",
   },
   unreadDivider: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14 },
   unreadDividerLine: { flex: 1, height: 1, backgroundColor: "#F0CFC6" },
-  unreadDividerText: { fontSize: 11, fontWeight: "800", color: PRIMARY },
+  unreadDividerText: { fontSize: 11, fontWeight: "600", color: PRIMARY },
   bubbleDeleted: { backgroundColor: "#F3F4F6", borderWidth: 1, borderColor: "#E5E7EB", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   bubbleDeletedText: { fontSize: 13, fontStyle: "italic", color: "#9CA3AF" },
   bubbleImage: { padding: 4, overflow: "hidden" },
-  messageImage: { width: 220, height: 220, borderRadius: 14, backgroundColor: "#E5E7EB" },
+  messageImage: { width: 220, maxWidth: "100%", height: 220, borderRadius: 18, backgroundColor: "#EAE6E1" },
   bubbleImageCaption: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 4 },
   linkText: { color: "#2563EB", textDecorationLine: "underline" },
   linkTextMine: { color: "#FFFFFF", textDecorationLine: "underline" },
@@ -1521,7 +1540,7 @@ const styles = StyleSheet.create({
   viewerOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.94)", alignItems: "center", justifyContent: "center" },
   viewerImage: { width: "100%", height: "80%" },
   viewerClose: { position: "absolute", top: 48, right: 20, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
-  messageWrap: { maxWidth: "78%" },
+  messageWrap: { maxWidth: "82%", minWidth: 0 },
   messageWrapMine: { alignSelf: "flex-end" },
   messageWrapOther: { alignSelf: "flex-start" },
   replyPreviewCopy: { flex: 1, minWidth: 0, gap: 3 },
@@ -1532,11 +1551,11 @@ const styles = StyleSheet.create({
     gap: 10,
     minWidth: 150,
     maxWidth: "100%",
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginBottom: 8,
-    borderLeftWidth: 3,
+    borderLeftWidth: 2,
   },
   replyPreviewMine: {
     backgroundColor: "rgba(255,255,255,0.15)",
@@ -1546,38 +1565,23 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
     borderLeftColor: PRIMARY,
   },
-  replyPreviewTitle: { fontSize: 10.5, fontWeight: "600" },
+  replyPreviewTitle: { fontSize: 12, lineHeight: 16, fontWeight: "600" },
   replyPreviewTitleMine: { color: "#FFF0E9" },
   replyPreviewTitleOther: { color: PRIMARY },
   replyPreviewText: { fontSize: 12, lineHeight: 17 },
   replyPreviewTextMine: { color: "#FFFFFF" },
   replyPreviewTextOther: { color: "#6B7280" },
   bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 1,
+    borderRadius: 22, paddingHorizontal: 15, paddingVertical: 11,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: "transparent",
   },
-  bubbleMine: {
-    backgroundColor: PRIMARY,
-    borderTopRightRadius: 4,
-  },
-  bubbleOther: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 4,
-  },
-  bubbleText: { fontSize: 14.5, color: "#1F2937", lineHeight: 20 },
-  bubbleTextMine: { color: "#fff" },
+  bubbleMine: { backgroundColor: PRIMARY, borderBottomRightRadius: 7 },
+  bubbleOther: { backgroundColor: "#FFFFFF", borderColor: "#E7E2DD", borderBottomLeftRadius: 7 },
+  bubbleText: { fontSize: 16, color: "#2D2926", lineHeight: 23 },
+  bubbleTextMine: { color: "#FFFFFF" },
   messageTime: {
-    fontSize: 10.5,
-    color: "#9CA3AF",
-    marginTop: 3,
-    alignSelf: "flex-start",
-    marginHorizontal: 4,
+    fontSize: 10, lineHeight: 15, color: "#938B84", marginTop: 4,
+    alignSelf: "flex-start", marginHorizontal: 5, fontVariant: ["tabular-nums"],
   },
   messageTimeMine: { alignSelf: "flex-end" },
   typingWrap: {
@@ -1641,7 +1645,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  inputSection: { backgroundColor: "#FFFFFF", paddingHorizontal: 12, paddingTop: 5 },
+  inputSection: { flexShrink: 0, backgroundColor: "#F8F7F5", paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#E9E5E1" },
   composerTypingRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1669,7 +1673,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#9A6B60",
   },
-  input: { flex: 1, minWidth: 0, height: 44, fontSize: 14, color: "#3D342F", paddingHorizontal: 4, paddingVertical: 0, textAlignVertical: "center", includeFontPadding: false },
-  sendBtn: { width: 32, height: 32, borderRadius: 16, marginLeft: 2, marginRight: 0, backgroundColor: PRIMARY, justifyContent: "center", alignItems: "center" },
-  sendBtnDisabled: { backgroundColor: "#EDE5DF" },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, marginLeft: 2, backgroundColor: PRIMARY, justifyContent: "center", alignItems: "center" },
+  sendBtnDisabled: { backgroundColor: "#F0EEEB" },
 });

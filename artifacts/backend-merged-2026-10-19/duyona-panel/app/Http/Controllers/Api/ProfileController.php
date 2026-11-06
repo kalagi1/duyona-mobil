@@ -7,6 +7,7 @@ use App\Models\AllowedDepartment;
 use App\Models\Appointment;
 use App\Models\Certificate;
 use App\Models\Post;
+use App\Models\User;
 use App\Models\UserEducation;
 use App\Models\UserFollow;
 use Illuminate\Support\Arr;
@@ -16,23 +17,6 @@ use Illuminate\Support\Str;
 
 class ProfileController extends Controller
 {
-    public function changePassword(Request $request)
-    {
-        $data = $request->validate([
-            'current_password' => 'required|string',
-            'password' => 'required|string|min:8|confirmed',
-        ]);
-        $user = $request->user();
-        if (!\Illuminate\Support\Facades\Hash::check($data['current_password'], $user->password)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'current_password' => ['Mevcut şifre hatalı.'],
-            ]);
-        }
-        $user->password = $data['password'];
-        $user->save();
-        return response()->json(['message' => 'Şifreniz güncellendi.']);
-    }
-
     private const DEFAULT_AVAILABLE_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
     private function extractBlockedTimeRanges(?array $schedule): array
@@ -116,7 +100,7 @@ class ProfileController extends Controller
             'criminal_record' => $user->criminal_record ? 'storage/' . $user->criminal_record : null,
             'intro_video' => $user->intro_video_path ? 'storage/' . $user->intro_video_path : null,
             'is_private_account' => (bool) $user->is_private_account,
-            'is_premium' => (bool) $user->is_premium,
+            'is_premium' => (bool) $user->is_premium && (!$user->premium_until || $user->premium_until->isFuture()),
             'premium_until' => optional($user->premium_until)?->toISOString(),
             'is_own_profile' => true,
             'follow_status' => 'self',
@@ -182,7 +166,22 @@ class ProfileController extends Controller
 
     public function update(Request $request)
     {
+        if ($request->filled('email') && strtolower(trim($request->email)) !== strtolower((string) $request->user()->email)) {
+            return response()->json(['message' => 'E-posta değişikliği için kayıtlı adresine gönderilen kodla doğrulama yap.'], 422);
+        }
         $user = $request->user();
+        // A privacy toggle must not depend on education/media tables or clear
+        // unrelated profile fields through the general profile editor.
+        if (array_keys($request->except('_method')) === ['is_private_account']) {
+            $data = $request->validate(['is_private_account' => 'required|boolean']);
+            $user->update(['is_private_account' => (bool) $data['is_private_account']]);
+            $user->refresh();
+
+            return response()->json([
+                'id' => $user->id,
+                'is_private_account' => (bool) $user->is_private_account,
+            ]);
+        }
         $isPsychologist = $user->role === 'psychologist';
         $request->merge([
             'name' => $this->emptyToNull($request->input('name')),
@@ -200,6 +199,22 @@ class ProfileController extends Controller
             ->where('is_approved', false)
             ->count();
         $educationAllApproved = $educationTotal > 0 && $educationPending === 0;
+        // Multipart calismayan sunucularda istemci "<alan>_base64" gonderir.
+        foreach ([
+            'avatar', 'profile_image', 'cover_image',
+            'identity_image', 'criminal_record', 'intro_video',
+        ] as $mediaField) {
+            if (!$request->hasFile($mediaField)) {
+                $b64 = \App\Support\Base64Media::toUploadedFile(
+                    $request->input($mediaField . '_base64'),
+                    $mediaField
+                );
+                if ($b64) {
+                    $request->files->set($mediaField, $b64);
+                }
+            }
+        }
+
         $data = $request->validate([
             'name' => 'nullable|string|max:255',
             'full_name' => 'nullable|string|max:255',
@@ -335,7 +350,7 @@ class ProfileController extends Controller
             'email' => $data['email'] ?? $user->email,
             'phone' => $data['phone'] ?? $user->phone,
             'title' => array_key_exists('title', $data) ? $data['title'] : $user->title,
-            'session_price' => array_key_exists('session_price', $data) ? $data['session_price'] : $user->session_price,
+            'session_price' => array_key_exists('session_price', $data) ? (int) User::effectiveSessionPrice($data['session_price']) : $user->session_price,
             'experience_years' => array_key_exists('experience_years', $data) ? $data['experience_years'] : $user->experience_years,
             'gender' => $data['gender'] ?? $user->gender,
             'birth_date' => $data['birth_date'] ?? $user->birth_date,
@@ -352,9 +367,11 @@ class ProfileController extends Controller
             'identity_image' => $identityImagePath,
             'criminal_record' => $criminalRecordPath,
             'intro_video_path' => $introVideoPath,
-            'is_private_account' => array_key_exists('is_private_account', $data)
-                ? (bool) $data['is_private_account']
-                : (bool) $user->is_private_account,
+            // An unrelated profile edit must not overwrite a concurrent
+            // privacy change using this request's older User snapshot.
+            ...(array_key_exists('is_private_account', $data)
+                ? ['is_private_account' => (bool) $data['is_private_account']]
+                : []),
         ]);
 
         if ($isPsychologist && $request->has('service_area_ids')) {
@@ -396,7 +413,7 @@ class ProfileController extends Controller
             'criminal_record' => $user->criminal_record ? 'storage/' . $user->criminal_record : null,
             'intro_video' => $user->intro_video_path ? 'storage/' . $user->intro_video_path : null,
             'is_private_account' => (bool) $user->is_private_account,
-            'is_premium' => (bool) $user->is_premium,
+            'is_premium' => (bool) $user->is_premium && (!$user->premium_until || $user->premium_until->isFuture()),
             'premium_until' => optional($user->premium_until)?->toISOString(),
             'is_own_profile' => true,
             'follow_status' => 'self',

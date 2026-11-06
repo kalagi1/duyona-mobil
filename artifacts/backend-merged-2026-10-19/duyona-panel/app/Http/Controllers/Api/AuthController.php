@@ -39,6 +39,19 @@ class AuthController extends Controller
         }
         $request->merge(['role' => $normalizedRole]);
 
+        // Multipart calismayan sunucularda istemci "<alan>_base64" gonderir.
+        foreach (['document', 'criminal_record'] as $docField) {
+            if (!$request->hasFile($docField)) {
+                $b64 = \App\Support\Base64Media::toUploadedFile(
+                    $request->input($docField . '_base64'),
+                    $docField
+                );
+                if ($b64) {
+                    $request->files->set($docField, $b64);
+                }
+            }
+        }
+
         $rules = [
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:users,username',
@@ -368,15 +381,24 @@ class AuthController extends Controller
 
             $code = (string) random_int(100000, 999999);
 
+            $mailer = (string) config('mail.password_reset_mailer', 'smtp');
+            try {
+                $transport = config("mail.mailers.{$mailer}.transport");
+                if (!$transport || in_array($transport, ['log', 'array', 'failover', 'roundrobin'], true)) {
+                    throw new \RuntimeException('Password reset requires a direct delivery mailer.');
+                }
+                Mail::mailer($mailer)->to($user->email)->send(new PasswordResetCode($user->name, $code));
+            } catch (\Throwable $e) {
+                \Log::warning('Şifre sıfırlama e-postası gönderilemedi.', [
+                    'mailer' => $mailer,
+                    'exception' => get_class($e),
+                ]);
+                return response()->json(['message' => 'E-posta gönderilemedi. Lütfen daha sonra tekrar deneyin.'], 503);
+            }
+
+            // Failed resends must not invalidate a code the user already received.
             Cache::put($this->forgotPasswordCodeCacheKey($user), $code, now()->addMinutes(10));
             Cache::forget($this->forgotPasswordVerifiedCacheKey($user));
-
-            try {
-                Mail::to($user->email)->send(new PasswordResetCode($user->name, $code));
-            } catch (\Exception $e) {
-                \Log::warning('Şifre sıfırlama e-postası gönderilemedi: ' . $e->getMessage());
-                return response()->json(['message' => 'E-posta gönderilemedi. Lütfen daha sonra tekrar deneyin.'], 422);
-            }
 
             return response()->json([
                 'message' => 'Şifre sıfırlama kodu e-posta adresinize gönderildi.',

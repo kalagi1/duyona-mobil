@@ -1,3 +1,5 @@
+import MainTabRedirect from "../components/MainTabRedirect";
+import { requestFailureMessage } from "../src/lib/requestFailure";
 import { EMPTY_LAYOUT, EMPTY_DESCRIPTION, EMPTY_TITLE } from "../src/theme/emptyState";
 import MenuBottomSheet from "../components/MenuBottomSheet";
 import CreateGroupButton from "../components/CreateGroupButton";
@@ -60,7 +62,11 @@ const avatarColorFor = (type, index) => {
 };
 
 
-export default function MessagesListScreen({ embedded = false }) {
+export default function MessagesListScreen({ embedded = false } = {}) {
+  return embedded ? <MessagesListScreenContent embedded /> : <MainTabRedirect tab="Messages" />;
+}
+
+function MessagesListScreenContent({ embedded = false }) {
   const insets = useSafeAreaInsets();
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -120,9 +126,9 @@ export default function MessagesListScreen({ embedded = false }) {
       setConversations(Array.isArray(conversationList) ? conversationList : []);
       setRequests(Array.isArray(requestList) ? requestList : []);
       setLoadError(false);
-    } catch {
-      // Hata durumunda eldeki liste korunur; bos "Mesaj yok" ekrani gosterilmez.
-      if (!silent) setLoadError(true);
+    } catch (error) {
+      // Preserve loaded conversations when refreshing fails.
+      if (!silent) setLoadError(requestFailureMessage(error));
     } finally {
       loadingRef.current = false;
       if (!silent) setLoading(false);
@@ -371,15 +377,6 @@ export default function MessagesListScreen({ embedded = false }) {
                   onPress: markAllRead,
                 },
                 {
-                  icon: "archive",
-                  label: "Sohbet Arşivi",
-                  active: false,
-                  onPress: () => {
-                    setMenuOpen(false);
-                    router.push("/messages/archive");
-                  },
-                },
-                {
                   icon: "mail",
                   label: `İstekler${newRequestCount > 0 ? ` (${newRequestCount} yeni)` : ""}`,
                   active: false,
@@ -489,7 +486,7 @@ export default function MessagesListScreen({ embedded = false }) {
                   <MaterialIcons name="cloud-off" size={32} color={PRIMARY} />
                 </View>
                 <Text style={styles.emptyTitle}>Mesajlar yüklenemedi</Text>
-                <Text style={styles.emptySub}>İnternet bağlantını kontrol edip tekrar dene.</Text>
+                <Text style={styles.emptySub}>{loadError}</Text>
                 <TouchableOpacity style={styles.retryBtn} onPress={() => loadData(false)}>
                   <Text style={styles.retryBtnText}>Tekrar Dene</Text>
                 </TouchableOpacity>

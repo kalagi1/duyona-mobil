@@ -15,6 +15,7 @@ export default function BookNoteCard({
   title,
   author,
   body,
+  textStyle,
   expanded,
   truncated,
   spoilerRevealed: spoilerRevealedProp,
@@ -140,6 +141,7 @@ export default function BookNoteCard({
               postTextStyle,
               styles.bodyText,
               isQuote && styles.bodyQuote,
+              textStyle,
             ]}
             hashtagStyle={hashtagStyle}
             onHashtagPress={onHashtagPress}

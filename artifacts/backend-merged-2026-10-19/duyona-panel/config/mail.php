@@ -16,6 +16,9 @@ return [
 
     'default' => env('MAIL_MAILER', 'log'),
 
+    // Password recovery must use a delivery transport even when other mail is logged.
+    'password_reset_mailer' => env('PASSWORD_RESET_MAILER', 'smtp'),
+
     /*
     |--------------------------------------------------------------------------
     | Mailer Configurations

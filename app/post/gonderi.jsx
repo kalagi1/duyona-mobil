@@ -1,5 +1,4 @@
-import { Redirect } from "expo-router";
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 export default function PostShareEntry() {
   const params = useLocalSearchParams();

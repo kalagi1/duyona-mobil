@@ -30,11 +30,15 @@ class AblyTokenController extends Controller
         }
 
         $clientId = 'user-' . $userId;
-        $capability = json_encode([
+        $channels=[];
+        foreach(\App\Models\DirectConversationParticipant::where('user_id',$userId)->pluck('conversation_id') as$id)$channels['dm:conversation:'.$id]=['publish','subscribe','presence'];
+        $channels['dm:user:'.$userId]=['subscribe'];
+        $capability = json_encode([...$channels,
             'appointment:*' => ['publish', 'subscribe', 'history', 'presence'],
             'shadow:*' => ['publish', 'subscribe', 'history', 'presence'],
             'games:*' => ['publish', 'subscribe', 'history', 'presence'],
-            'dm:*' => ['publish', 'subscribe', 'history', 'presence'],
+            // Story invalidations contain no content and are recipient-scoped.
+            'notifications:user:'.$userId => ['subscribe'],
             'room:*' => ['publish', 'subscribe', 'history', 'presence'],
             'complaints:*' => ['subscribe', 'history'],
             'posts:*' => ['subscribe', 'history'],

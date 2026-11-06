@@ -1,582 +1,190 @@
+import GameDirections from "./GameDirections";
 import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Dimensions,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { fetchGameBestScore, syncGameBestScore } from "../../src/services/gameScores";
+import { continueGame, createGame, moveGame } from "../../src/lib/game2048";
 
 const BEST_KEY = "@duyona_2048_best";
 const PRIMARY = "#A34A38";
-const { width } = Dimensions.get("window");
-const GRID_SIZE = 4;
-const CELL_GAP = 8;
-const BOARD_SIZE = Math.min(width - 32, 380);
-const CELL_SIZE = (BOARD_SIZE - (GRID_SIZE + 1) * CELL_GAP) / GRID_SIZE;
-const ANIM_MS = 110;
-
-let nextTileId = 1;
-const uid = () => nextTileId++;
-
-const tx = (col) => col * (CELL_SIZE + CELL_GAP) + CELL_GAP;
-const ty = (row) => row * (CELL_SIZE + CELL_GAP) + CELL_GAP;
-
+const randomTile = () => ({ position: Math.random(), value: Math.random() });
+const newGame = (best = 0) => createGame(randomTile(), randomTile(), best);
 const TILE_COLORS = {
-  2: { bg: "#eee4da", fg: "#776e65" },
-  4: { bg: "#ede0c8", fg: "#776e65" },
-  8: { bg: "#f2b179", fg: "#f9f6f2" },
-  16: { bg: "#f59563", fg: "#f9f6f2" },
-  32: { bg: "#f67c5f", fg: "#f9f6f2" },
-  64: { bg: "#f65e3b", fg: "#f9f6f2" },
-  128: { bg: "#edcf72", fg: "#f9f6f2" },
-  256: { bg: "#edcc61", fg: "#f9f6f2" },
-  512: { bg: "#edc850", fg: "#f9f6f2" },
-  1024: { bg: "#edc53f", fg: "#f9f6f2" },
-  2048: { bg: "#edc22e", fg: "#f9f6f2" },
+  2: ["#F1E6DA", "#58493F"], 4: ["#E8CDB4", "#49382D"],
+  8: ["#B95F43", "#FFFFFF"], 16: ["#A34A38", "#FFFFFF"],
+  32: ["#8B3F37", "#FFFFFF"], 64: ["#72322F", "#FFFFFF"],
+  128: ["#674745", "#FFFFFF"], 256: ["#735230", "#FFFFFF"],
+  512: ["#85612E", "#FFFFFF"], 1024: ["#665237", "#FFFFFF"],
+  2048: ["#376551", "#FFFFFF"],
 };
 
-function slideRow(row) {
-  const tiles = row.filter(Boolean);
-  const result = [];
-  const merges = [];
-  let score = 0;
-  let index = 0;
-
-  while (index < tiles.length) {
-    if (index + 1 < tiles.length && tiles[index].value === tiles[index + 1].value) {
-      const value = tiles[index].value * 2;
-      score += value;
-      merges.push({ into: tiles[index].id, from: tiles[index + 1].id, value });
-      result.push({ ...tiles[index], value });
-      index += 2;
-    } else {
-      result.push({ ...tiles[index] });
-      index += 1;
-    }
-  }
-
-  const out = [...result];
-  while (out.length < GRID_SIZE) out.push(null);
-  return { result: out, merges, score };
-}
-
-function applyMove(tiles, dir) {
-  let rotated = tiles.map((tile) => {
-    if (dir === "right") return { ...tile, col: GRID_SIZE - 1 - tile.col };
-    if (dir === "up") return { ...tile, row: tile.col, col: tile.row };
-    if (dir === "down") {
-      return { ...tile, row: GRID_SIZE - 1 - tile.col, col: GRID_SIZE - 1 - tile.row };
-    }
-    return { ...tile };
-  });
-
-  const grid = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
-  rotated.forEach((tile) => {
-    grid[tile.row][tile.col] = tile;
-  });
-
-  const allMerges = [];
-  let totalScore = 0;
-  let moved = false;
-  const newGrid = [];
-
-  for (let rowIndex = 0; rowIndex < GRID_SIZE; rowIndex += 1) {
-    const { result, merges, score } = slideRow(grid[rowIndex]);
-    allMerges.push(...merges);
-    totalScore += score;
-    const row = result.map((tile, colIndex) => (tile ? { ...tile, row: rowIndex, col: colIndex } : null));
-    grid[rowIndex].forEach((tile, colIndex) => {
-      if ((tile === null) !== (row[colIndex] === null)) moved = true;
-      else if (tile && row[colIndex] && tile.id !== row[colIndex].id) moved = true;
-      else if (tile && row[colIndex] && tile.col !== row[colIndex].col) moved = true;
-    });
-    newGrid.push(row);
-  }
-
-  let next = newGrid.flat().filter(Boolean);
-  next = next.map((tile) => {
-    if (dir === "right") return { ...tile, col: GRID_SIZE - 1 - tile.col };
-    if (dir === "up") return { ...tile, row: tile.col, col: tile.row };
-    if (dir === "down") {
-      return { ...tile, row: GRID_SIZE - 1 - tile.col, col: GRID_SIZE - 1 - tile.row };
-    }
-    return tile;
-  });
-
-  return { next, merges: allMerges, score: totalScore, moved };
-}
-
-function spawnTile(tiles) {
-  const occupied = new Set(tiles.map((tile) => `${tile.row},${tile.col}`));
-  const empty = [];
-  for (let row = 0; row < GRID_SIZE; row += 1) {
-    for (let col = 0; col < GRID_SIZE; col += 1) {
-      if (!occupied.has(`${row},${col}`)) empty.push([row, col]);
-    }
-  }
-  const [row, col] = empty[Math.floor(Math.random() * empty.length)];
-  return { id: uid(), value: Math.random() < 0.9 ? 2 : 4, row, col };
-}
-
-function initTiles() {
-  const first = {
-    id: uid(),
-    value: 2,
-    row: Math.floor(Math.random() * GRID_SIZE),
-    col: Math.floor(Math.random() * GRID_SIZE),
-  };
-  return [first, spawnTile([first])];
-}
-
-function isOver(tiles) {
-  if (tiles.length < GRID_SIZE * GRID_SIZE) return false;
-  const grid = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(0));
-  tiles.forEach((tile) => {
-    grid[tile.row][tile.col] = tile.value;
-  });
-  for (let row = 0; row < GRID_SIZE; row += 1) {
-    for (let col = 0; col < GRID_SIZE; col += 1) {
-      if (col + 1 < GRID_SIZE && grid[row][col] === grid[row][col + 1]) return false;
-      if (row + 1 < GRID_SIZE && grid[row][col] === grid[row + 1][col]) return false;
-    }
-  }
-  return true;
-}
-
-function AnimTile({ tile, posMap, scaleMap }) {
-  const pos = posMap.current.get(tile.id);
-  const scale = scaleMap.current.get(tile.id);
-  if (!pos || !scale) return null;
-  const colors = TILE_COLORS[tile.value] || { bg: "#3c3a32", fg: "#f9f6f2" };
-  const fontSize = tile.value >= 1024 ? 20 : tile.value >= 128 ? 25 : 32;
-  return (
-    <Animated.View
-      style={[
-        styles2048.tile,
-        { width: CELL_SIZE, height: CELL_SIZE, backgroundColor: colors.bg },
-        { transform: [{ translateX: pos.x }, { translateY: pos.y }, { scale }] },
-      ]}
-    >
-      <Text style={[styles2048.tileText, { color: colors.fg, fontSize }]}>{tile.value}</Text>
-    </Animated.View>
-  );
+function Tile({ value, row, col, fontSize, highlight, turn }) {
+  // Tile visibility never depends on an animation callback or a shared ref map.
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    scale.setValue(1);
+    if (!value || !highlight) return;
+    const animation = Animated.sequence([
+      Animated.timing(scale, { toValue: 1.06, duration: 85, useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 85, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => { animation.stop(); };
+  }, [scale, value, highlight, turn]);
+  const [backgroundColor, color] = TILE_COLORS[value] || ["#263C35", "#FFFFFF"];
+  const digits = String(value).length;
+  return <View accessible accessibilityLabel={`${row + 1}. satır, ${col + 1}. sütun, ${value || "boş"}`} style={styles.cell}>
+    {!!value && <Animated.View style={[styles.tile, { backgroundColor, transform: [{ scale }] }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}
+        style={[styles.tileText, { color, fontSize: fontSize * (digits >= 5 ? 0.65 : digits === 4 ? 0.75 : digits === 3 ? 0.9 : 1) }]}>{value}</Text>
+    </Animated.View>}
+  </View>;
 }
 
 export default function Game2048({ onBack }) {
-  const [tiles, setTiles] = useState(() => initTiles());
-  const [dyingTiles, setDyingTiles] = useState([]);
-  const [score, setScore] = useState(0);
-  const [best, setBest] = useState(0);
-  const [gameOver, setGameOver] = useState(false);
-
-  const posMap = useRef(new Map());
-  const scaleMap = useRef(new Map());
-  const isAnimating = useRef(false);
-  const touchStart = useRef(null);
-
-  const ensureAnim = (tile, scaleInit = 1) => {
-    if (!posMap.current.has(tile.id)) {
-      posMap.current.set(tile.id, new Animated.ValueXY({ x: tx(tile.col), y: ty(tile.row) }));
-      scaleMap.current.set(tile.id, new Animated.Value(scaleInit));
-    }
+  const window = useWindowDimensions();
+  const [game, setGame] = useState(() => newGame());
+  const [boardSpace, setBoardSpace] = useState({ width: window.width - 32, height: window.height - 300 });
+  const [contentSpace, setContentSpace] = useState({ width: window.width, height: window.height - 52 });
+  const landscape = contentSpace.width > contentSpace.height;
+  const boardSize = Math.max(0, Math.min(boardSpace.width, boardSpace.height, 440));
+  const fontSize = Math.min(34, Math.max(14, (boardSize - 40) / 4 * 0.5));
+  const highest = Math.max(...game.board.flat());
+  const measure = setter => ({ nativeEvent: { layout: { width, height } } }) => {
+    setter(prev => prev.width === width && prev.height === height ? prev : { width, height });
   };
 
   useEffect(() => {
-    StatusBar.setBackgroundColor("#ffffff");
+    StatusBar.setBackgroundColor("#FFFFFF");
     StatusBar.setBarStyle("dark-content");
-    return () => {
-      StatusBar.setBackgroundColor("#f8f6f6");
-      StatusBar.setBarStyle("dark-content");
-    };
   }, []);
 
   useEffect(() => {
     let active = true;
-
     const loadBest = async () => {
-      const localBest = parseInt((await AsyncStorage.getItem(BEST_KEY)) || "0", 10) || 0;
-      const remoteBest = await fetchGameBestScore("2048");
-      const mergedBest = Math.max(localBest, remoteBest);
-
-      if (!active) return;
-      setBest(mergedBest);
-
-      if (mergedBest > localBest) {
-        AsyncStorage.setItem(BEST_KEY, String(mergedBest));
-      }
-
-      if (localBest > remoteBest) {
-        syncGameBestScore("2048", localBest, { source: "mobile" });
-      }
+      let local = 0;
+      try { local = Number(await AsyncStorage.getItem(BEST_KEY)) || 0; } catch { /* Continue offline. */ }
+      const remote = await fetchGameBestScore("2048").catch(() => 0);
+      if (active) setGame(prev => ({ ...prev, bestScore: Math.max(prev.bestScore, local, remote) }));
     };
-
     loadBest();
-
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    tiles.forEach((tile) => {
-      ensureAnim(tile, 0);
-      Animated.spring(scaleMap.current.get(tile.id), {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 14,
-      }).start();
-    });
-    // Initial tile animation only runs once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (game.bestScore <= 0) return;
+    AsyncStorage.setItem(BEST_KEY, String(game.bestScore)).catch(() => {});
+    syncGameBestScore("2048", game.bestScore, { source: "mobile" });
+  }, [game.bestScore]);
 
   const restart = useCallback(() => {
-    posMap.current.clear();
-    scaleMap.current.clear();
-    isAnimating.current = false;
-    const fresh = initTiles();
-    fresh.forEach((tile) => {
-      ensureAnim(tile, 0);
-      Animated.spring(scaleMap.current.get(tile.id), {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 14,
-      }).start();
-    });
-    setTiles(fresh);
-    setDyingTiles([]);
-    setScore(0);
-    setGameOver(false);
+    const fresh = newGame();
+    setGame(prev => ({ ...fresh, bestScore: prev.bestScore }));
   }, []);
+  const handleMove = useCallback(direction => {
+    // Capture randomness once, outside the pure updater (also safe in Strict Mode).
+    const random = randomTile();
+    setGame(prev => moveGame(prev, direction, random));
+  }, []);
+  const onSwipeEnd = useCallback(({ translationX: dx, translationY: dy }, success) => {
+    if (!success || Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    handleMove(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up");
+  }, [handleMove]);
+  const swipe = Gesture.Pan().runOnJS(true).enabled(game.status === "playing")
+    .minDistance(20).maxPointers(1).shouldCancelWhenOutside(false).onEnd(onSwipeEnd);
 
-  const handleMove = useCallback((dir) => {
-    if (gameOver || isAnimating.current) return;
-    const { next, merges, score: gained, moved } = applyMove(tiles, dir);
-    if (!moved) return;
-
-    isAnimating.current = true;
-    const newTile = spawnTile(next);
-    ensureAnim(newTile, 0);
-
-    const dyingIds = new Set(merges.map((merge) => merge.from));
-    const dying = tiles.filter((tile) => dyingIds.has(tile.id));
-    next.forEach((tile) => ensureAnim(tile));
-
-    const slideAnims = next.map((tile) => {
-      const pos = posMap.current.get(tile.id);
-      return Animated.parallel([
-        Animated.timing(pos.x, { toValue: tx(tile.col), duration: ANIM_MS, useNativeDriver: true }),
-        Animated.timing(pos.y, { toValue: ty(tile.row), duration: ANIM_MS, useNativeDriver: true }),
-      ]);
-    });
-
-    const dyingAnims = dying.map((tile) => {
-      const merge = merges.find((item) => item.from === tile.id);
-      const target = next.find((item) => item.id === merge.into);
-      const pos = posMap.current.get(tile.id);
-      return Animated.parallel([
-        Animated.timing(pos.x, { toValue: tx(target.col), duration: ANIM_MS, useNativeDriver: true }),
-        Animated.timing(pos.y, { toValue: ty(target.row), duration: ANIM_MS, useNativeDriver: true }),
-      ]);
-    });
-
-    const allNext = [...next, newTile];
-    setDyingTiles(dying);
-    setTiles(allNext);
-    setScore((current) => {
-      const nextScore = current + gained;
-      setBest((currentBest) => {
-        const nextBest = Math.max(currentBest, nextScore);
-        if (nextBest > currentBest) {
-          AsyncStorage.setItem(BEST_KEY, String(nextBest));
-          syncGameBestScore("2048", nextBest, { source: "mobile", last_score: nextScore });
-        }
-        return nextBest;
-      });
-      return nextScore;
-    });
-
-    Animated.parallel([...slideAnims, ...dyingAnims]).start(() => {
-      dying.forEach((tile) => {
-        posMap.current.delete(tile.id);
-        scaleMap.current.delete(tile.id);
-      });
-      setDyingTiles([]);
-
-      merges.forEach((merge) => {
-        const scale = scaleMap.current.get(merge.into);
-        if (scale) {
-          Animated.sequence([
-            Animated.timing(scale, { toValue: 1.15, duration: 70, useNativeDriver: true }),
-            Animated.timing(scale, { toValue: 1, duration: 70, useNativeDriver: true }),
-          ]).start();
-        }
-      });
-
-      Animated.spring(scaleMap.current.get(newTile.id), {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 14,
-      }).start();
-
-      isAnimating.current = false;
-      if (isOver(allNext)) {
-        setGameOver(true);
-      }
-    });
-  }, [tiles, gameOver]);
-
-  const onTouchStart = (event) => {
-    touchStart.current = {
-      x: event.nativeEvent.pageX,
-      y: event.nativeEvent.pageY,
-    };
-  };
-
-  const onTouchEnd = (event) => {
-    if (!touchStart.current) return;
-    const dx = event.nativeEvent.pageX - touchStart.current.x;
-    const dy = event.nativeEvent.pageY - touchStart.current.y;
-    touchStart.current = null;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
-    if (Math.abs(dx) > Math.abs(dy)) handleMove(dx > 0 ? "right" : "left");
-    else handleMove(dy > 0 ? "down" : "up");
-  };
-
-  const renderTiles = [...tiles, ...dyingTiles];
-
-  return (
-    <SafeAreaView style={styles2048.safeArea} edges={["top"]}>
-      <View style={styles2048.container}>
-        <View >
-          <AppHeader title="2048" subtitle="Sayıları birleştir, ritmi koru" showBack onBackPress={onBack} rightContent={<><TouchableOpacity style={styles2048.restartGhostBtn} onPress={restart}>
-              <MaterialIcons name="refresh" size={18} color={PRIMARY} />
-            </TouchableOpacity></>} />
-        </View>
-
-        <View style={styles2048.content}>
-          <View style={styles2048.scoreRow}>
-            <View style={styles2048.scoreBoxPrimary}>
-              <Text style={styles2048.scoreLabelPrimary}>PUAN</Text>
-              <Text style={styles2048.scoreValPrimary}>{score}</Text>
-            </View>
-            <View style={styles2048.scoreBoxMuted}>
-              <Text style={styles2048.scoreLabelMuted}>EN İYİ</Text>
-              <Text style={styles2048.scoreValMuted}>{best}</Text>
-            </View>
+  const dashboard = <View style={styles.dashboard}>
+    <View style={styles.goalRow}>
+      <View><Text style={styles.eyebrow}>HER HAMLEDE BİR ADIM</Text><Text style={styles.goalTitle}>Hedefin 2048</Text></View>
+      <View style={styles.goalBadge}><MaterialIcons name="emoji-events" size={22} color={PRIMARY} /></View>
+    </View>
+    <View style={styles.scoreRow}>
+      <View style={[styles.scoreBox, styles.scorePrimary]}><Text style={styles.scoreLabelLight}>PUAN</Text><Text testID="game-2048-score" style={styles.scoreValueLight}>{game.score}</Text></View>
+      <View style={styles.scoreBox}><Text style={styles.scoreLabel}>EN İYİ</Text><Text style={styles.scoreValue}>{game.bestScore}</Text></View>
+      <View style={styles.scoreBox}><Text style={styles.scoreLabel}>EN BÜYÜK</Text><Text style={styles.scoreValue}>{highest}</Text></View>
+    </View>
+    <View style={styles.moveRow}><Text style={styles.moveText}>{game.moves} hamle</Text><Text accessibilityLiveRegion="polite" style={styles.gain}>{game.lastGain ? `+${game.lastGain} puan` : "İlk birleşme seni bekliyor"}</Text></View>
+  </View>;
+  const help = <View style={styles.help}>
+    <View style={styles.helpRow}><MaterialIcons name="swipe" size={20} color={PRIMARY} /><Text style={styles.helpTitle}>Kaydır veya yön düğmelerine dokun.</Text></View>
+    {!landscape && contentSpace.height >= 560 && <Text style={styles.helpText}>Aynı sayıları birleştir. Yön düğmeleriyle de oynayabilirsin.</Text>}
+    <GameDirections onDirection={handleMove} disabled={game.status !== "playing"} />
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yeni Oyun" style={styles.newGameButton} onPress={restart}>
+      <MaterialIcons name="refresh" size={18} color={PRIMARY} /><Text style={styles.newGameText}>Yeni Oyun</Text>
+    </TouchableOpacity>
+  </View>;
+  const board = <View testID="game-2048-board-area" style={styles.boardArea} onLayout={measure(setBoardSpace)}>
+    <GestureDetector gesture={swipe}>
+      <View testID="game-2048-board" style={[styles.board, { width: boardSize, height: boardSize }]}>
+        {game.board.map((row, r) => <View key={r} style={styles.boardRow}>
+          {row.map((value, c) => <Tile key={c} value={value} row={r} col={c} fontSize={fontSize} turn={game.moves}
+            highlight={(game.spawnedCell?.row === r && game.spawnedCell?.col === c) || game.mergedCells.some(cell => cell.row === r && cell.col === c)} />)}
+        </View>)}
+        {game.status !== "playing" && <View style={styles.overlay}>
+          <View style={styles.resultCard}>
+            <Text accessibilityRole="header" style={styles.resultTitle}>{game.status === "won" ? "2048'e ulaştın!" : "Hamle kalmadı"}</Text>
+            <Text style={styles.resultText}>{game.status === "won" ? "Harika bir birleşme. İstersen daha da büyüt." : "Yeni bir oyunla yeniden deneyebilirsin."}</Text>
+            <Text style={styles.resultScore}>{game.score} puan</Text>
+            {game.status === "won" && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Devam Et" style={styles.primaryButton} onPress={() => setGame(continueGame)}><Text style={styles.primaryButtonText}>Devam Et</Text></TouchableOpacity>}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tekrar Oyna" style={game.status === "lost" ? styles.primaryButton : styles.resultSecondary} onPress={restart}>
+              <Text style={game.status === "lost" ? styles.primaryButtonText : styles.newGameText}>Yeni Oyun</Text>
+            </TouchableOpacity>
           </View>
-
-          <View style={styles2048.infoPill}>
-            <MaterialIcons name="swipe" size={15} color={PRIMARY} />
-            <Text style={styles2048.infoText}>Hamle yapmak için tahtada kaydır</Text>
-          </View>
-
-          <View style={styles2048.boardCard}>
-            <View style={styles2048.board} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-              {Array.from({ length: GRID_SIZE }).map((_, row) =>
-                Array.from({ length: GRID_SIZE }).map((_, col) => (
-                  <View
-                    key={`bg-${row}-${col}`}
-                    style={[
-                      styles2048.bgCell,
-                      { top: ty(row), left: tx(col), width: CELL_SIZE, height: CELL_SIZE },
-                    ]}
-                  />
-                ))
-              )}
-
-              {renderTiles.map((tile) => (
-                <AnimTile key={tile.id} tile={tile} posMap={posMap} scaleMap={scaleMap} />
-              ))}
-
-              {gameOver ? (
-                <View style={styles2048.overlay}>
-                  <View style={styles2048.overlayCard}>
-                    <Text style={styles2048.overTitle}>Oyun Bitti</Text>
-                    <Text style={styles2048.overScore}>Puan: {score}</Text>
-                    <TouchableOpacity style={styles2048.restartBtn} onPress={restart}>
-                      <Text style={styles2048.restartBtnText}>Tekrar Oyna</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          <TouchableOpacity style={styles2048.restartBtnSecondary} onPress={restart}>
-            <Text style={styles2048.restartBtnSecondaryText}>Yeniden Başlat</Text>
-          </TouchableOpacity>
-        </View>
+        </View>}
       </View>
-    </SafeAreaView>
-  );
+    </GestureDetector>
+  </View>;
+
+  return <SafeAreaView style={styles.safeArea} edges={["top", "bottom", "left", "right"]}>
+    <AppHeader title="2048" subtitle="Zihnine küçük bir mola" showBack onBackPress={onBack} />
+    <View testID="game-2048-content" onLayout={measure(setContentSpace)} style={[styles.content, landscape && styles.landscape]}>
+      {landscape ? <>{board}<View style={[styles.sidePanel, { width: Math.min(300, contentSpace.width * 0.42) }]}>{dashboard}{help}</View></> : <>{dashboard}{board}{help}</>}
+    </View>
+  </SafeAreaView>;
 }
 
-const styles2048 = StyleSheet.create({
+const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  headerShell: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#ECEFF3",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#DCE2EA",
-  },
-  titleWrap: {
-    flex: 1,
-    paddingHorizontal: 12,
-  },
-  title: { fontSize: 22, fontWeight: "900", color: "#111827" },
-  subtitle: { fontSize: 12, fontWeight: "600", color: "#8A94A6", marginTop: 2 },
-  restartGhostBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#FFF4ED",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#F5DDCF",
-  },
-  content: {
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 20,
-  },
-  scoreRow: { flexDirection: "row", gap: 12, marginBottom: 12 },
-  scoreBoxPrimary: {
-    backgroundColor: PRIMARY,
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    alignItems: "center",
-    minWidth: 104,
-  },
-  scoreBoxMuted: {
-    backgroundColor: "#F6F7F9",
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    alignItems: "center",
-    minWidth: 104,
-    borderWidth: 1,
-    borderColor: "#ECEFF3",
-  },
-  scoreLabelPrimary: { fontSize: 10, fontWeight: "700", color: "rgba(255,255,255,0.72)", letterSpacing: 1 },
-  scoreValPrimary: { fontSize: 20, fontWeight: "800", color: "#fff", marginTop: 2 },
-  scoreLabelMuted: { fontSize: 10, fontWeight: "700", color: "#8A94A6", letterSpacing: 1 },
-  scoreValMuted: { fontSize: 20, fontWeight: "800", color: "#111827", marginTop: 2 },
-  infoPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#FFF4ED",
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: "#F5DDCF",
-    marginBottom: 14,
-  },
-  infoText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#A95B35",
-  },
-  boardCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: "#ECEFF3",
-    padding: 10,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 24,
-    elevation: 3,
-  },
-  board: {
-    width: BOARD_SIZE,
-    height: BOARD_SIZE,
-    backgroundColor: "#bbada0",
-    borderRadius: 20,
-    position: "relative",
-    overflow: "hidden",
-  },
-  bgCell: { position: "absolute", backgroundColor: "#CDC1B4", borderRadius: 12 },
-  tile: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tileText: { fontWeight: "800" },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(17,24,39,0.74)",
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  overlayCard: {
-    width: "100%",
-    maxWidth: 300,
-    backgroundColor: "rgba(255,255,255,0.96)",
-    borderRadius: 24,
-    alignItems: "center",
-    paddingVertical: 24,
-    paddingHorizontal: 20,
-  },
-  overTitle: { fontSize: 28, fontWeight: "900", color: "#111827" },
-  overScore: { fontSize: 18, fontWeight: "700", color: "#6B7280", marginTop: 8 },
-  restartBtn: {
-    marginTop: 16,
-    backgroundColor: PRIMARY,
-    paddingHorizontal: 26,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  restartBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
-  restartBtnSecondary: {
-    marginTop: 16,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#F5DDCF",
-  },
-  restartBtnSecondaryText: {
-    color: PRIMARY,
-    fontWeight: "800",
-    fontSize: 14,
-  },
+  content: { flex: 1, minHeight: 0, padding: 12, gap: 12, backgroundColor: "#FFFFFF" },
+  landscape: { flexDirection: "row" },
+  sidePanel: { justifyContent: "space-between", gap: 8 },
+  dashboard: { width: "100%", maxWidth: 440, alignSelf: "center", gap: 8 },
+  goalRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  eyebrow: { fontSize: 9, fontWeight: "700", letterSpacing: 1, color: "#8C776A" },
+  goalTitle: { fontSize: 20, fontWeight: "700", color: "#1F2937", marginTop: 3 },
+  goalBadge: { width: 40, height: 40, borderRadius: 14, backgroundColor: "#F5E5DD", alignItems: "center", justifyContent: "center" },
+  scoreRow: { flexDirection: "row", gap: 8 },
+  scoreBox: { flex: 1, minWidth: 0, borderRadius: 14, backgroundColor: "#F7F3EF", paddingHorizontal: 10, paddingVertical: 8 },
+  scorePrimary: { backgroundColor: PRIMARY },
+  scoreLabel: { color: "#6D584C", fontSize: 9, fontWeight: "700", letterSpacing: 0.6 },
+  scoreLabelLight: { color: "#FFE6DB", fontSize: 9, fontWeight: "700", letterSpacing: 0.6 },
+  scoreValue: { color: "#3F302A", fontSize: 21, fontWeight: "700", marginTop: 2 },
+  scoreValueLight: { color: "#FFFFFF", fontSize: 21, fontWeight: "700", marginTop: 2 },
+  moveRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  moveText: { fontSize: 11, color: "#77665D" },
+  gain: { fontSize: 11, color: PRIMARY, fontWeight: "700" },
+  boardArea: { flex: 1, minWidth: 0, minHeight: 0, alignItems: "center", justifyContent: "center" },
+  board: { padding: 8, gap: 8, backgroundColor: "#D8C6B9", borderRadius: 18 },
+  boardRow: { flex: 1, flexDirection: "row", gap: 8 },
+  cell: { flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: "#C7B4A6" },
+  tile: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+  tileText: { fontWeight: "800", fontVariant: ["tabular-nums"] },
+  help: { width: "100%", maxWidth: 440, alignSelf: "center", gap: 6 },
+  helpRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  helpTitle: { fontSize: 13, color: "#4C3D34", fontWeight: "700" },
+  helpText: { fontSize: 11, lineHeight: 16, color: "#77665D" },
+  newGameButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 12, borderWidth: 1, borderColor: "#DFCEC2", marginTop: 4, backgroundColor: "#FFFFFF" },
+  newGameText: { color: PRIMARY, fontWeight: "700", fontSize: 13 },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(251,248,245,0.94)", borderRadius: 18, alignItems: "center", justifyContent: "center", padding: 12 },
+  resultCard: { width: "100%", maxWidth: 300, alignItems: "center", gap: 6 },
+  resultTitle: { fontSize: 20, fontWeight: "800", color: "#3F302A", textAlign: "center" },
+  resultText: { fontSize: 11, color: "#6D584C", textAlign: "center" },
+  resultScore: { fontSize: 16, fontWeight: "700", color: PRIMARY },
+  primaryButton: { minHeight: 44, width: "100%", alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: PRIMARY },
+  primaryButtonText: { fontWeight: "700", color: "#FFFFFF", fontSize: 14 },
+  resultSecondary: { minHeight: 32, justifyContent: "center" },
 });

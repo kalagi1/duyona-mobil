@@ -18,9 +18,10 @@ function setup() {
   const calls = [];
   const activeInfo = { entitlements: { active: { premium: { isActive: true } } } };
   let info = activeInfo;
+  let customerInfoListener;
   const Purchases = {
     setLogLevel() {}, configure: async options => calls.push(['configure', options.appUserID]),
-    addCustomerInfoUpdateListener() {}, getCustomerInfo: async () => { calls.push(['info']); return info; },
+    addCustomerInfoUpdateListener(listener) { customerInfoListener = listener; }, getCustomerInfo: async () => { calls.push(['info']); return info; },
     invalidateCustomerInfoCache: async () => calls.push(['invalidate']),
     logIn: async id => { calls.push(['login', id]); return { customerInfo: info }; },
     logOut: async () => { calls.push(['logout']); return { entitlements: { active: {} } }; },
@@ -38,7 +39,7 @@ function setup() {
     'react-native': { Platform: { OS: 'ios' } },
     'react-native-purchases': { __esModule: true, default: Purchases, LOG_LEVEL: { DEBUG: 1, WARN: 2 } },
   });
-  return { service, storage, calls, api, setInfo: value => { info = value; }, profileModule };
+  return { service, storage, calls, api, setInfo: value => { info = value; }, profileModule, customerInfoUpdated: value => customerInfoListener(value) };
 }
 
 test('restore identifies the signed-in user even before bootstrap runs', async () => {
@@ -112,4 +113,29 @@ test('Android restore accepts the fresh active purchase and platform token field
   assert.equal(purchase.productId,yearly); assert.equal(purchase.purchaseToken,'valid-token');
   assert.equal(service.findRestorablePremiumSubscription([]),null);
   assert.equal(service.findRestorablePremiumSubscription([{productId:monthly,isActive:true}]),null);
+});
+
+
+test('store renewal and expiration refresh the server-verified profile badge state', async () => {
+  const r = setup(); await r.service.initializeRevenueCat('42');
+  r.api.post = async () => ({ data: { is_premium: true, premium_until: '2099-06-01T00:00:00Z' } });
+  await r.customerInfoUpdated({ entitlements: { active: { premium: {} } } });
+  assert.equal(JSON.parse(r.storage.get('user')).premium_until, '2099-06-01T00:00:00Z');
+  r.api.post = async () => ({ data: { is_premium: false, premium_until: '2000-01-01T00:00:00Z' } });
+  await r.customerInfoUpdated({ entitlements: { active: {} } });
+  assert.equal(JSON.parse(r.storage.get('user')).is_premium, false);
+  assert.equal(r.calls.filter(call => call[0] === 'profile').at(-1)[1].is_premium, false);
+});
+
+test('store callbacks never grant an unverified badge or overwrite another signed-in account', async () => {
+  const r = setup(); await r.service.initializeRevenueCat('42');
+  r.api.post = async () => { throw Error('offline'); };
+  await r.customerInfoUpdated({ entitlements: { active: { premium: {} } } });
+  assert.equal(JSON.parse(r.storage.get('user')).is_premium, false);
+  r.storage.set('user', JSON.stringify({ id: 91, is_premium: false }));
+  await r.customerInfoUpdated({ entitlements: { active: { premium: {} } } });
+  assert.equal(JSON.parse(r.storage.get('user')).id, 91);
+  assert.equal(JSON.parse(r.storage.get('user')).is_premium, false);
+  await assert.rejects(r.profileModule.refreshPremiumProfile({ is_premium: true }, '42'), /hesabı değişti/);
+  assert.equal(JSON.parse(r.storage.get('user')).id, 91);
 });

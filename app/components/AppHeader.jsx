@@ -166,6 +166,7 @@ export default function AppHeader({
         style,
         standard && styles.standardWrapper,
         standard && { paddingTop: topPadding },
+        transparent && styles.transparentWrapper,
       ]}
     >
       <View style={[styles.content, contentStyle, standard && styles.standardContent]}>
@@ -241,6 +242,12 @@ export default function AppHeader({
 AppHeader.IconButton = AppHeaderIconButton;
 
 const styles = StyleSheet.create({
+  transparentWrapper: {
+    backgroundColor: "transparent",
+    borderBottomWidth: 0,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
   standardWrapper: { backgroundColor: DEFAULT_BACKGROUND, borderBottomWidth: 0, paddingHorizontal: 0, paddingBottom: 0, shadowOpacity: 0, elevation: 0 },
   standardContent: { height: APP_HEADER_HEIGHT, minHeight: APP_HEADER_HEIGHT, paddingHorizontal: APP_HEADER_HORIZONTAL_PADDING, paddingVertical: 0 },
   standardSlot: { minHeight: APP_HEADER_HEIGHT },

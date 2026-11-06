@@ -133,8 +133,8 @@ export const getPostCategoryLabel = (post) => {
 };
 
 export const formatQuotedThoughtText = (text, postOrType) => {
-  const raw = String(text || "").trim();
-  if (!raw) return "";
+  const raw = String(text || "");
+  if (!raw.trim()) return "";
 
   const resolvedType =
     typeof postOrType === "string" ? postOrType : resolvePostContentType(postOrType);

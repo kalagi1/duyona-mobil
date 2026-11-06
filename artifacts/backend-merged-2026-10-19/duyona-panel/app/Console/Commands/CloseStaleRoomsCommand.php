@@ -17,6 +17,7 @@ class CloseStaleRoomsCommand extends Command
 
     public function handle(): int
     {
+        app(\App\Services\DemoLiveRoomService::class)->closeExpired();
         $grace = max(1, (int) $this->option('grace'));
         $chunk = max(10, (int) $this->option('chunk'));
         $now = now();
@@ -33,9 +34,17 @@ class CloseStaleRoomsCommand extends Command
             ->orderBy('id')
             ->chunkById($chunk, function ($rooms) use (&$checked, &$closed, &$markedAbsent, &$restored, $client, $grace, $now) {
                 foreach ($rooms as $room) {
+                    if ($room->isAwaitingScheduledStart() || $room->isOpenDemoRoom()) {
+                        continue;
+                    }
                     $checked++;
 
                     $ownerPresent = $this->resolveOwnerPresence($room, $client);
+
+                    // A failed presence lookup is not evidence that the owner left.
+                    if ($ownerPresent === null) {
+                        continue;
+                    }
 
                     if ($ownerPresent === true) {
                         if ($room->owner_left_at !== null) {

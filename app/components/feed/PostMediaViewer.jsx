@@ -16,7 +16,6 @@ import MediaVideoPlayer, { MediaVideoControls } from './MediaVideoPlayer';
 import SheetOverlayHost, { dismissSheetOverlay } from '../SheetOverlayHost';
 import MediaActionRail from './MediaActionRail';
 import { MediaButton } from './MediaControls';
-import CommentsSheet from '../comments/CommentsSheet';
 import AvatarQuickActionsModal from '../AvatarQuickActionsModal';
 import AvatarWithFallback from '../AvatarWithFallback';
 
@@ -71,7 +70,7 @@ function MediaDetails({ post, onProfile, onFollow, onNavigate, expanded, onExpan
   </View>;
 }
 
-export default function PostMediaViewer({ posts, selection, onClose, onLoadMore, hasMore, onLike, onSave, onMore, onCommentCountChange, currentUserId }) {
+export default function PostMediaViewer({ posts, selection, onClose, onLoadMore, hasMore, onLike, onSave, onMore, currentUserId }) {
   const window = useWindowDimensions();
   const pathname = usePathname();
   const [openedPath] = useState(pathname);
@@ -90,7 +89,6 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
   const footerSafeBottom = Math.max(insets.bottom, 8);
   const detailsHeight = Math.max(38, 36 * window.fontScale) + 4 + 40 * window.fontScale;
   const [revision, setRevision] = useState(0);
-  const [commentsOpen, setCommentsOpen] = useState(window.width >= 900);
   const [followOpen, setFollowOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -102,7 +100,7 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
   const footerHeight = 12 + detailsHeight + 46 + (current?.kind === 'video' ? 76 : 0) + footerSafeBottom;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [playback, setPlayback] = useState(null);
-  const commentsBlocked = (!desktop && commentsOpen) || followOpen || sheetOpen;
+  const commentsBlocked = followOpen || sheetOpen;
   const [dimensions, setDimensions] = useState({});
   const [heldKey, setHeldKey] = useState(null);
   const [zoomKey, setZoomKey] = useState(null);
@@ -169,13 +167,13 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const keydown = event => {
-      if (event.key === 'Escape') { event.preventDefault(); if (sheetOpen) dismissSheetOverlay(); else if (followOpen) setFollowOpen(false); else if (commentsOpen) setCommentsOpen(false); else onClose(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); if (sheetOpen) dismissSheetOverlay(); else if (followOpen) setFollowOpen(false); else onClose(); return; }
       if (commentsBlocked || event.target?.matches?.('input,textarea,[contenteditable="true"]')) return;
       if (['ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); move(['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 1); }
     };
     document.addEventListener('keydown', keydown);
     return () => document.removeEventListener('keydown', keydown);
-  }, [commentsBlocked, commentsOpen, followOpen, sheetOpen, move, onClose]);
+  }, [commentsBlocked, followOpen, sheetOpen, move, onClose]);
 
   // Only adjacent photos are prefetched; no background video decoders or full-file downloads.
   useEffect(() => {
@@ -202,14 +200,10 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
     else { const node = findNodeHandle(closeRef.current); if (node) AccessibilityInfo.setAccessibilityFocus(node); }
   };
   const rail = post && <MediaActionRail key={post.id} post={post} currentUserId={currentUserId} onLike={onLike} onSave={onSave}
-    onNavigate={navigate} onComments={() => setCommentsOpen(value => desktop ? !value : true)} onProfile={openProfile} onFollow={() => setFollowOpen(true)}
+    onNavigate={navigate} onComments={() => navigate({ pathname: '/post/detail', params: { id: String(post.id) } })} onProfile={openProfile} onFollow={() => setFollowOpen(true)}
     media={{ kind: current.kind, index: getPostMediaEntries([post]).findIndex(item => item.key === current.key) }} horizontal />;
   const details = post && <MediaDetails key={currentKey} expanded={captionExpanded} onExpandChange={value => setExpandedCaptionKey(value ? currentKey : null)} maxCaptionHeight={Math.max(40 * window.fontScale, Math.min(pageHeight * 0.45, pageHeight - footerHeight - Math.max(insets.top, 12) - 64))} post={post} onProfile={openProfile} onFollow={() => setFollowOpen(true)} onNavigate={navigate} />;
-  const commentProps = { visible: true, postId: post?.id, commentsClosed: [true, 1, '1'].includes(post?.comments_closed),
-    onClose: () => setCommentsOpen(false), onCommentCountChange: delta => onCommentCountChange?.(post.id, delta),
-    onOpenUserProfile: user => navigate({ pathname: '/appointment/detail', params: { id: String(user.id) } }) };
-
-  return <Modal visible animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { if (sheetOpen) dismissSheetOverlay(); else if (followOpen) setFollowOpen(false); else if (commentsOpen && !desktop) setCommentsOpen(false); else onClose(); }} onShow={focusClose}>
+  return <Modal visible animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { if (sheetOpen) dismissSheetOverlay(); else if (followOpen) setFollowOpen(false); else onClose(); }} onShow={focusClose}>
     <StatusBar hidden />
     <GestureHandlerRootView style={styles.screen}>
       <View accessibilityViewIsModal style={styles.shell} onLayout={({ nativeEvent: { layout } }) => {
@@ -278,9 +272,7 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
             {loadingMore ? <ActivityIndicator color="#FFFFFF" /> : loadFailed && hasMore && index === entries.length - 1 && <TouchableOpacity accessibilityRole="button" onPress={loadMore} style={styles.link}><Text style={styles.linkText}>Tekrar dene</Text></TouchableOpacity>}
           </View>
           {[true, 1, '1'].includes(post.comments_closed) && <Text style={[styles.message, styles.surfaceMessage]}>Bu gönderi yorumlara kapalı.</Text>}
-          {![true, 1, '1'].includes(post.comments_closed) && commentsOpen && <CommentsSheet key={post.id} {...commentProps} inline />}
         </View>}
-        {!desktop && commentsOpen && post && <CommentsSheet key={post.id} {...commentProps} resizable />}
         <SheetOverlayHost onOpenChange={setSheetOpen} />
         {followOpen && post && <AvatarQuickActionsModal visible profile={post.user || { id: post.user_id }} currentUserId={currentUserId} onClose={() => setFollowOpen(false)} onOpenProfile={openProfile} />}
       </View>

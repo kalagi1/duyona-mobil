@@ -83,8 +83,6 @@ class UserFollowController extends Controller
         $canViewPosts = $this->canViewPosts($viewer, $user);
         $blockedUserIds = $this->blockedUserIdsForViewer((int) $viewer->id);
 
-        if ($blockedUserIds->contains($user->id)) { return response()->json(['items'=>[], 'locked'=>true], 403); }
-
         if (!$canViewPosts) {
             return response()->json([
                 'items' => [],
@@ -93,9 +91,12 @@ class UserFollowController extends Controller
             ]);
         }
 
-        $query = Post::query()
+        $postsQuery = Post::query()
+            ->visibleTo((int) $viewer->id)
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)->orWhere(fn ($p) => $p->repostable()->whereHas('reposts', fn ($r) => $r->where('user_id', $user->id)));
+            })
             ->where('is_archived', false)
-            ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere(fn ($r) => $r->repostable()->whereHas('reposts', fn ($rp) => $rp->where('user_id', $user->id))))
             ->when($blockedUserIds->isNotEmpty(), function ($query) use ($blockedUserIds) {
                 $query->whereNotIn('user_id', $blockedUserIds);
             })
@@ -113,7 +114,8 @@ class UserFollowController extends Controller
             ->with(['user:id,name,username,profile_image,avatar_url,role,is_private_account,is_premium,premium_until', 'media'])
             ->withCount(['likes', 'comments', 'saves'])
             ;
-        $posts = app(\App\Services\PostRepostService::class)->enrich($query, (int) $viewer->id, [$user->id])->get();
+        app(\App\Services\PostRepostService::class)->enrich($postsQuery, (int) $viewer->id, collect([$user->id]));
+        $posts = $postsQuery->latest()->get();
 
         $savedIds = PostSave::query()
             ->where('user_id', $viewer->id)
@@ -129,11 +131,11 @@ class UserFollowController extends Controller
             'items' => $posts->map(function ($post) use ($savedIds, $likedIds) {
                 $postArr = array_merge($post->toArray(), app(\App\Services\PostRepostService::class)->metadata($post));
                 unset($postArr['reposts']);
+                $postArr['saves_count'] = (int) $post->saves_count;
                 $postArr['saved_by_me'] = isset($savedIds[$post->id]);
                 $postArr['liked_by_me'] = isset($likedIds[$post->id]);
                 $postArr['likes_count'] = $post->likes_count ?? 0;
                 $postArr['comments_count'] = $post->comments_count ?? 0;
-                $postArr['saves_count'] = $post->saves_count ?? 0;
                 if ((bool) ($postArr['is_anonymous'] ?? false)) {
                     $postArr['anonymous'] = true;
                     $postArr['user'] = array_merge($postArr['user'] ?? [], [
@@ -467,6 +469,8 @@ class UserFollowController extends Controller
             'profile_image' => $this->normalizeStoredPath($target->profile_image),
             'cover_image' => $this->normalizeStoredPath($target->cover_image),
             'is_private_account' => (bool) $target->is_private_account,
+            'is_premium' => (bool) $target->is_premium && (!$target->premium_until || $target->premium_until->isFuture()),
+            'premium_until' => $target->premium_until?->toISOString(),
             'is_own_profile' => $viewer->id === $target->id,
             'follow_status' => $followStatus,
             'can_view_posts' => $this->canViewPosts($viewer, $target),

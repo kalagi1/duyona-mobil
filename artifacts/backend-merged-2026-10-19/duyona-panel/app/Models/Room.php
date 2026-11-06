@@ -45,6 +45,27 @@ class Room extends Model
         'owner_left_at' => 'datetime',
     ];
 
+    public function isDemoRoom(): bool
+    {
+        return str_starts_with((string) $this->room_id, 'demo-live-');
+    }
+
+    public function demoExpiresAt(): ?\Illuminate\Support\Carbon
+    {
+        return $this->isDemoRoom() && $this->created_at ? $this->created_at->copy()->addMinutes(20) : null;
+    }
+
+    public function isOpenDemoRoom(): bool
+    {
+        return $this->isDemoRoom() && !$this->is_ended && $this->demoExpiresAt()?->isFuture();
+    }
+
+    public function isAwaitingScheduledStart(): bool
+    {
+        return $this->room_mode === 'planned'
+            && (!$this->join_window_opened_at || ($this->scheduled_at && $this->scheduled_at->isFuture()));
+    }
+
     public function category()
     {
         return $this->belongsTo(RoomCategory::class, 'category_id');

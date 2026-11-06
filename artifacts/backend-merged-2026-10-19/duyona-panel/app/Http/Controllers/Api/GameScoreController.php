@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 
 class GameScoreController extends Controller
 {
-    private const ALLOWED_GAMES = ['2048', 'snake', 'color_therapy'];
+    private const ALLOWED_GAMES = ['2048', 'snake', 'color_therapy', 'memory', 'stroop'];
 
     public function index(Request $request)
     {

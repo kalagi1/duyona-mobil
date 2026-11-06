@@ -33,7 +33,11 @@ class DailyQuoteController extends Controller
             'user_id' => $user->id,
             'quote' => trim($data['quote']),
             'author' => trim((string) ($data['author'] ?? $user->name)),
-            'status' => 'pending',
+            // Admin onayı bekletmek yerine doğrudan yayınla: psikolog paylaşınca
+            // "Günün Sözü" ekranında anında görünsün. Admin panelindeki
+            // yayından kaldır/sil butonları moderasyon için hâlâ çalışıyor.
+            'status' => 'published',
+            'published_at' => now(),
         ]);
 
         return response()->json($item, 201);

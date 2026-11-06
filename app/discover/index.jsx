@@ -1,3 +1,4 @@
+import MainTabRedirect from "../components/MainTabRedirect";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,7 +25,11 @@ const DISCOVER_CARDS = [
   },
 ];
 
-export default function DiscoverScreen({ embedded = false }) {
+export default function DiscoverScreen({ embedded = false } = {}) {
+  return embedded ? <DiscoverScreenContent embedded /> : <MainTabRedirect tab="Discover" />;
+}
+
+function DiscoverScreenContent({ embedded = false }) {
   const params = useLocalSearchParams();
   const { data: profile } = useQuery(profileQueryOptions());
   if (params.hashtag) return <Redirect href={{ pathname: "/discover/search", params: { hashtag: params.hashtag } }} />;

@@ -12,6 +12,7 @@ let configurePromise = null;
 let configuredUserId = null;
 let listenerAttached = false;
 let identityQueue = Promise.resolve();
+const premiumProfileSyncs = new Map();
 
 const normalizeString = (value) => String(value || "").trim();
 
@@ -61,8 +62,21 @@ const attachCustomerInfoListener = () => {
   if (listenerAttached || !isRevenueCatSupported()) return;
   listenerAttached = true;
 
-  Purchases.addCustomerInfoUpdateListener((customerInfo) => {
-    syncPremiumStateFromCustomerInfo(customerInfo).catch(() => {});
+  Purchases.addCustomerInfoUpdateListener(async (customerInfo) => {
+    const userId = configuredUserId;
+    await syncPremiumStateFromCustomerInfo(customerInfo).catch(() => {});
+    if (!userId || premiumProfileSyncs.has(userId)) return;
+    const sync = (async () => {
+      const stored = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      if (String(stored?.id || "") !== userId || configuredUserId !== userId) return;
+      // The store callback triggers server verification; it never grants a badge locally.
+      const { data } = await apiClient.post("/premium/revenuecat/sync");
+      if (configuredUserId !== userId || typeof data?.is_premium !== "boolean") return;
+      await refreshPremiumProfile(data, userId);
+    })();
+    premiumProfileSyncs.set(userId, sync);
+    try { await sync; } catch { /* Focus/foreground profile refresh can retry later. */ }
+    finally { premiumProfileSyncs.delete(userId); }
   });
 };
 

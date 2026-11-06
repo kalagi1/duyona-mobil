@@ -33,6 +33,17 @@ class AppointmentMessageController extends Controller
             return response()->json(['message' => 'Bu randevuya erişim yok.'], 403);
         }
 
+        // Multipart calismayan sunucularda istemci "attachment_base64" gonderir.
+        if (!$request->hasFile('attachment')) {
+            $b64 = \App\Support\Base64Media::toUploadedFile(
+                $request->input('attachment_base64'),
+                'appointment-attachment'
+            );
+            if ($b64) {
+                $request->files->set('attachment', $b64);
+            }
+        }
+
         $validated = $request->validate([
             'message' => ['nullable', 'string', 'max:2000', 'required_without:attachment'],
             'attachment' => ['nullable', 'file', 'max:10240', 'required_without:message'],

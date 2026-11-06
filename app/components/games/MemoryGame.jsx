@@ -4,22 +4,20 @@ import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-ic
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fetchGameBestScore, syncGameBestScore } from "../../src/services/gameScores";
 
 const PRIMARY = "#A34A38";
-const CARD_LOGO = require("../../../image.png");
-const MEDALLION_GRADIENT = ["#C56A52", "#7A3226"];
 const SYMBOLS = [
-  { icon: "leaf-outline", set: "ion" },
-  { icon: "moon-outline", set: "ion" },
-  { icon: "star-outline", set: "ion" },
-  { icon: "water-outline", set: "ion" },
-  { icon: "flower-outline", set: "ion" },
-  { icon: "feather", set: "mci" },
-  { icon: "sunny-outline", set: "ion" },
-  { icon: "heart-outline", set: "ion" },
+  { icon: "leaf-outline", label: "Yaprak", set: "ion" },
+  { icon: "moon-outline", label: "Ay", set: "ion" },
+  { icon: "star-outline", label: "Yıldız", set: "ion" },
+  { icon: "water-outline", label: "Damla", set: "ion" },
+  { icon: "flower-outline", label: "Çiçek", set: "ion" },
+  { icon: "feather", label: "Tüy", set: "mci" },
+  { icon: "sunny-outline", label: "Güneş", set: "ion" },
+  { icon: "heart-outline", label: "Kalp", set: "ion" },
 ];
 const COLS = 4;
 const GAP = 10;
@@ -60,7 +58,7 @@ const formatTime = (totalSeconds) => {
   return `${m}:${String(s).padStart(2, "0")}`;
 };
 
-function MemoryCard({ symbol, matched, cellSize, flipAnim, scaleAnim, glowAnim, onPress, disabled }) {
+function MemoryCard({ symbol, matched, revealed, position, cellSize, flipAnim, scaleAnim, glowAnim, onPress, disabled }) {
   const backRotate = flipAnim.interpolate({ inputRange: [0, 180], outputRange: ["0deg", "180deg"] });
   const frontRotate = flipAnim.interpolate({ inputRange: [0, 180], outputRange: ["180deg", "360deg"] });
   const glowOpacity = glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] });
@@ -69,6 +67,11 @@ function MemoryCard({ symbol, matched, cellSize, flipAnim, scaleAnim, glowAnim, 
   return (
     <TouchableOpacity
       activeOpacity={0.85}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={`${position}. kart, ${matched ? `eşleşti, ${symbol.label}` : revealed ? `açık, ${symbol.label}` : "kapalı"}`}
+      accessibilityHint={matched ? "Bu çift bulundu." : revealed ? "Eşini bulmak için başka bir kart seç." : "Kartı çevirerek sembolü gör."}
+      accessibilityState={{ disabled: !!disabled, selected: !!revealed && !matched }}
       onPress={onPress}
       disabled={disabled}
       style={{ width: cellSize, height: cellSize }}
@@ -87,6 +90,9 @@ function MemoryCard({ symbol, matched, cellSize, flipAnim, scaleAnim, glowAnim, 
       />
 
       <Animated.View
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         style={[
           styles.cardFace,
           {
@@ -97,38 +103,22 @@ function MemoryCard({ symbol, matched, cellSize, flipAnim, scaleAnim, glowAnim, 
         ]}
       >
         <LinearGradient
-          colors={["#FFFBF8", "#FDE7DC"]}
+          colors={["#F4EFFA", "#E9E1F2"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.cardFaceInner}
+          style={[styles.cardFaceInner, styles.cardBack]}
         >
-          <LinearGradient
-            colors={MEDALLION_GRADIENT}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.logoMedallion,
-              {
-                width: cellSize * 0.64,
-                height: cellSize * 0.64,
-                borderRadius: cellSize * 0.32,
-              },
-            ]}
-          >
-            <Image
-              source={CARD_LOGO}
-              style={{
-                width: cellSize * 0.36,
-                height: cellSize * 0.36,
-                tintColor: "#FFFFFF",
-              }}
-              resizeMode="contain"
-            />
-          </LinearGradient>
+          <View style={[styles.backMark, { width: cellSize * 0.46, height: cellSize * 0.46, borderRadius: cellSize * 0.23 }]}>
+            <Text style={[styles.questionMark, { fontSize: Math.round(cellSize * 0.32) }]}>?</Text>
+          </View>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.cardStateLabel, styles.cardBackLabel, { fontSize: Math.max(7, Math.min(10, cellSize * 0.12)) }]}>KAPALI</Text>
         </LinearGradient>
       </Animated.View>
 
       <Animated.View
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         style={[
           styles.cardFace,
           {
@@ -139,30 +129,26 @@ function MemoryCard({ symbol, matched, cellSize, flipAnim, scaleAnim, glowAnim, 
         ]}
       >
         <LinearGradient
-          colors={matched ? ["#FFF4EE", "#FBD9C8"] : ["#FFFFFF", "#FBEFE9"]}
+          colors={matched ? ["#EDF8F1", "#D8EDE1"] : ["#FFFFFF", "#FFF1E7"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[styles.cardFaceInner, matched && styles.cardFaceInnerMatched]}
+          style={[styles.cardFaceInner, styles.cardFront, matched && styles.cardFaceInnerMatched]}
         >
-          <LinearGradient
-            colors={MEDALLION_GRADIENT}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.logoMedallion,
-              {
-                width: cellSize * 0.58,
-                height: cellSize * 0.58,
-                borderRadius: cellSize * 0.29,
-              },
-            ]}
-          >
+          <View style={[
+            styles.symbolFrame,
+            matched && styles.symbolFrameMatched,
+            { width: cellSize * 0.52, height: cellSize * 0.52, borderRadius: cellSize * 0.15 },
+          ]}>
             {symbol.set === "mci" ? (
-              <MaterialCommunityIcons name={symbol.icon} size={Math.round(cellSize * 0.32)} color="#FFFFFF" />
+              <MaterialCommunityIcons name={symbol.icon} size={Math.round(cellSize * 0.36)} color={matched ? "#35634F" : PRIMARY} />
             ) : (
-              <Ionicons name={symbol.icon} size={Math.round(cellSize * 0.32)} color="#FFFFFF" />
+              <Ionicons name={symbol.icon} size={Math.round(cellSize * 0.36)} color={matched ? "#35634F" : PRIMARY} />
             )}
-          </LinearGradient>
+          </View>
+          {matched && <View style={[styles.matchBadge, { width: Math.max(16, cellSize * 0.23), height: Math.max(16, cellSize * 0.23) }]}>
+            <Ionicons name="checkmark" size={Math.max(12, Math.round(cellSize * 0.17))} color="#FFFFFF" />
+          </View>}
+          <Text maxFontSizeMultiplier={1.2} style={[styles.cardStateLabel, matched && styles.cardMatchedLabel, { fontSize: Math.max(7, Math.min(10, cellSize * 0.12)) }]}>{matched ? "EŞLEŞTİ" : "AÇIK"}</Text>
         </LinearGradient>
       </Animated.View>
     </TouchableOpacity>
@@ -422,15 +408,20 @@ export default function MemoryGame({ onBack }) {
   const onBoardLayout = (event) => {
     const width = event.nativeEvent.layout.width;
     const usable = width - BOARD_PADDING * 2 - GAP * (COLS - 1);
-    const size = Math.min(Math.floor(usable / COLS), MAX_CELL);
+    const availableHeight = event.nativeEvent.layout.height - BOARD_PADDING * 2 - GAP * (COLS - 1);
+    const size = Math.min(Math.floor(usable / COLS), Math.floor(availableHeight / COLS), MAX_CELL);
     if (size > 0) setCellSize(size);
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.screen}>
         <View >
-          <AppHeader title="Hafıza Oyunu" subtitle="Kartları çevir, eşini bul, aklını dinlendir" showBack onBackPress={onBack} rightContent={<><View style={styles.scoreRow}>
+          <AppHeader title="Hafıza Oyunu" subtitle="İki kart aç, aynı sembolleri bul" showBack onBackPress={onBack} />
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.scoreRow}>
               <View style={styles.scoreBadge}>
                 <Text style={styles.scoreLbl}>HAMLE</Text>
                 <Text style={styles.scoreText}>{movesDisplay}</Text>
@@ -439,10 +430,7 @@ export default function MemoryGame({ onBack }) {
                 <Text style={styles.scoreLblMuted}>EN İYİ</Text>
                 <Text style={styles.scoreTextMuted}>{bestMoves ?? "–"}</Text>
               </View>
-            </View></>} />
-        </View>
-
-        <View style={styles.content}>
+            </View>
           <View style={styles.infoStrip}>
             <View style={styles.infoPill}>
               <MaterialIcons
@@ -451,7 +439,7 @@ export default function MemoryGame({ onBack }) {
                 color={PRIMARY}
               />
               <Text style={styles.infoText}>
-                {hasStarted ? `Süre ${formatTime(elapsedDisplay)}` : "Başlamak için bir kart çevir"}
+                {hasStarted ? `Süre ${formatTime(elapsedDisplay)}` : "Bir kart seç, sonra eşini bul"}
               </Text>
             </View>
 
@@ -467,12 +455,14 @@ export default function MemoryGame({ onBack }) {
 
           <View style={styles.gameCard}>
             <View style={styles.boardWrap} onLayout={onBoardLayout}>
-              <View style={styles.board}>
+              <View style={[styles.board, { width: cellSize * COLS + GAP * (COLS - 1) }]}>
                 {deck.map((card, index) => (
                   <MemoryCard
                     key={index}
                     symbol={card.symbol}
                     matched={card.matched}
+                    revealed={card.matched || activeIndices.includes(index)}
+                    position={index + 1}
                     cellSize={cellSize}
                     flipAnim={flipAnims[index]}
                     scaleAnim={scaleAnims[index]}
@@ -540,6 +530,7 @@ export default function MemoryGame({ onBack }) {
               ) : null}
             </View>
           </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Yeni hafıza oyunu" onPress={resetGame} style={styles.restart}><Text style={styles.restartText}>Yeni oyun</Text></TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>
@@ -547,6 +538,8 @@ export default function MemoryGame({ onBack }) {
 }
 
 const styles = StyleSheet.create({
+  restart: { minHeight: 44, borderRadius: 12, backgroundColor: "#F7E7E0", alignItems: "center", justifyContent: "center" },
+  restartText: { color: PRIMARY, fontSize: 13, fontWeight: "600" },
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
   screen: { flex: 1, backgroundColor: "#FFFFFF" },
   headerShell: {
@@ -575,7 +568,8 @@ const styles = StyleSheet.create({
   titleWrap: { flex: 1, paddingHorizontal: 12 },
   topTitle: { color: "#111827", fontSize: 17, fontWeight: "800" },
   topSubtitle: { color: "#8A94A6", fontSize: 12, marginTop: 2, fontWeight: "600" },
-  scoreRow: { flexDirection: "row", gap: 8 },
+  scoreRow: {
+    justifyContent: "flex-end", flexDirection: "row", gap: 8 },
   scoreBadge: {
     backgroundColor: PRIMARY,
     borderRadius: 14,
@@ -596,6 +590,7 @@ const styles = StyleSheet.create({
   scoreTextMuted: { color: "#111827", fontWeight: "800", fontSize: 15 },
   content: { flex: 1, padding: 16, paddingTop: 14, gap: 12 },
   infoStrip: {
+    flexWrap: "wrap", gap: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -604,8 +599,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FFF4ED",
-    borderRadius: 999,
+    backgroundColor: "#F7E7E0",
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
@@ -617,11 +612,11 @@ const styles = StyleSheet.create({
   progressDotActive: { backgroundColor: PRIMARY },
   gameCard: {
     flex: 1,
-    backgroundColor: "#111827",
-    borderRadius: 28,
+    backgroundColor: "#F8F8F8",
+    borderRadius: 18,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#1F2937",
+    borderColor: "#E5E7EB",
   },
   boardWrap: {
     flex: 1,
@@ -663,21 +658,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#F5DDCF",
   },
-  cardFaceInnerMatched: {
-    borderWidth: 2,
-    borderColor: PRIMARY,
-  },
-  logoMedallion: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.35)",
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
+  cardBack: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#9D91B0" },
+  backMark: { alignItems: "center", justifyContent: "center", backgroundColor: "#F9F5FD", borderWidth: 1, borderColor: "#C8BBD9", marginBottom: 8 },
+  questionMark: { fontWeight: "800", color: "#685A87" },
+  cardFront: { borderWidth: 1.5, borderColor: "#D6A48C" },
+  symbolFrame: { alignItems: "center", justifyContent: "center", backgroundColor: "#FFF8F2", borderWidth: 1, borderColor: "#E5C1AC", marginBottom: 8 },
+  symbolFrameMatched: { backgroundColor: "#F4FBF6", borderColor: "#91B7A2" },
+  cardFaceInnerMatched: { borderWidth: 2, borderColor: "#4E816B" },
+  cardStateLabel: { position: "absolute", bottom: 5, color: "#854A35", fontWeight: "800", letterSpacing: 0.4 },
+  cardBackLabel: { color: "#685A87" },
+  cardMatchedLabel: { color: "#35634F" },
+  matchBadge: { position: "absolute", top: 4, right: 4, borderRadius: 999, backgroundColor: "#4E816B", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#FFFFFF" },
   confettiPiece: {
     position: "absolute",
     top: -20,

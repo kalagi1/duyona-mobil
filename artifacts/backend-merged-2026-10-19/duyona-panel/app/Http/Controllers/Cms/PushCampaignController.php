@@ -51,8 +51,8 @@ class PushCampaignController extends Controller
     public function create(Request $request, PushCampaignService $service)
     {
         $adminId = $this->admin($request);
-        $data = $request->validate(['id'=>'required|uuid', 'title'=>'required|string|max:100', 'body'=>'required|string|max:500', 'audience'=>'required|in:test,all', 'confirm_all'=>'exclude_unless:audience,all|required|accepted']);
-        return $service->create($adminId, $data['id'], $data['title'], $data['body'], $data['audience'] === 'test');
+        $data = $request->validate(['id'=>'required|uuid', 'title'=>'required|string|max:100', 'body'=>'required|string|max:500', 'audience'=>'required|in:test,all,psychologists,room_managers,users', 'confirm_all'=>'exclude_if:audience,test|required|accepted']);
+        return $service->create($adminId, $data['id'], $data['title'], $data['body'], $data['audience'] === 'test', $data['audience']);
     }
     public function status(Request $request, string $id, PushCampaignService $service) { return $service->status($this->admin($request), $id); }
     public function batch(Request $request, string $id, PushCampaignService $service) { return $service->sendBatch($this->admin($request), $id); }
@@ -104,7 +104,7 @@ class PushCampaignController extends Controller
         $data = $request->validate([
             'title'=>'required|string|max:100', 'body'=>'required|string|max:500',
             'category'=>'required|in:marketing,psychology,room,web_info',
-            'audience'=>'required|in:test,all', 'target_type'=>'required|in:screen,web,none',
+            'audience'=>'required|in:test,all,psychologists,room_managers,users', 'target_type'=>'required|in:screen,web,none',
             'target_value'=>'nullable|string|max:500', 'scheduled_at'=>'nullable|date',
             'legal_approval'=>'required_if:category,web_info|accepted',
         ]);

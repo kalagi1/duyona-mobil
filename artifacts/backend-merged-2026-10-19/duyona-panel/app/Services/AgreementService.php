@@ -130,7 +130,7 @@ class AgreementService
         $appointmentDate = $this->value($data, 'date');
         $appointmentHour = isset($data['hour']) ? sprintf('%02d:00', (int) $data['hour']) : '-';
         $serviceArea = $this->value($data, 'service_area', 'Online Psikolojik Danışmanlık');
-        $resolvedAmount = (float) ($data['amount'] ?? ($psychologist->session_price ?: 850));
+        $resolvedAmount = (float) ($data['amount'] ?? \App\Models\User::effectiveSessionPrice($psychologist->session_price));
         $amount = number_format($resolvedAmount, 2, ',', '.');
         $fallbackTitle = 'Mesafeli Hizmet Sözleşmesi';
         $fallbackContent = implode("\n", [

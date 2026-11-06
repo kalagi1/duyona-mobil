@@ -12,7 +12,7 @@ test('create button clears the real bar on iOS and Android across screen widths'
   for (const platform of ['ios','android']) for (const width of [320,375,430]) for (const bottomInset of [0,34,48]) {
     const scale = x => Math.round(x * Math.min(width / 375,1.05));
     const result = floatingNavigationLayout({width,bottomInset,platform,hasBottomBar:true});
-    assert.equal(result.buttonBottom - result.barBottom - scale(40) - 2*scale(8), 12);
-    if (platform === 'android') assert.ok(result.barBottom >= bottomInset);
+    assert.equal(result.buttonBottom - result.barBottom - Math.max(44, scale(40)) - 2*scale(8), 12);
+    assert.ok(result.barBottom >= bottomInset);
   }
 });

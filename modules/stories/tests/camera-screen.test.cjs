@@ -94,29 +94,37 @@ test('Create Mode opens an owned editor draft without camera permission', async 
  assert.equal(f.navigations[0].params.sessionId,'create-session');f.dispose();
 });
 
-test('grid templates fill the normal camera area and keep live cells aligned on different screens', async () => {
+test('grid uses the normal story frame and template picker opens on demand', async () => {
  for (const [width,height] of [[390,844],[360,640],[430,932]]) {
   const f=fixture({width,height});await f.flush();
-  const normalBottom=f.find('Fotoğraf çek; video için basılı tut');
-  const parentOf=node=>f.render().find(n=>[n.props?.children].flat().some(child=>child?.type===node.type&&child?.props?.accessibilityLabel===node.props.accessibilityLabel));
-  const bottom=parentOf(normalBottom).props.style[1].bottom;
+  const normal=f.render().find(n=>n.props?.testID==='story-camera-frame').props.style;
+  assert.ok(normal.top>0);assert.ok(normal.height<height);
+  assert.ok(Math.abs(normal.width/normal.height-9/16)<0.001);
   f.tap('Layout modu');await f.flush();
+  assert.ok(f.render().some(n=>n.type==='LayoutChoices'));
+  f.render().find(n=>n.type==='LayoutChoices').props.onClose();
   for (const template of load('collage/draft.ts').cameraTemplates()) {
-   const choices=f.render().find(n=>n.type==='LayoutChoices');
-   choices.props.onChoose(template.id);await f.flush();
+   f.tap('Grid şablonunu değiştir');
+   assert.equal(f.find('Grid şablonunu değiştir').props.accessibilityState.expanded,true);
+   f.render().find(n=>n.type==='LayoutChoices').props.onChoose(template.id);await f.flush();
+   assert.ok(!f.render().some(n=>n.type==='LayoutChoices'));
    const overlay=f.render().find(n=>n.type==='LayoutOverlay');
-   assert.equal(overlay.props.width,width);assert.equal(overlay.props.height,height);
-   assert.deepEqual(JSON.parse(JSON.stringify(parentOf(overlay).props.style)),{});
+   assert.equal(overlay.props.width,normal.width);assert.equal(overlay.props.height,normal.height);
    const frame=template.frames[overlay.props.cameraCell];
    const preview=f.render().find(n=>n.type==='CameraView').props.style;
-   assert.equal(preview.left,frame.x*width);assert.equal(preview.top,frame.y*height);
-   assert.equal(preview.width,frame.width*width);assert.equal(preview.height,frame.height*height);
-   const choicesParent=parentOf(f.render().find(n=>n.type==='LayoutChoices'));
-   assert.ok(choicesParent.props.style.bottom>=30);
-   assert.ok(bottom-choicesParent.props.style.bottom>=44);
-   assert.equal(parentOf(f.find('Seçili karoya fotoğraf çek')).props.style[1].bottom,bottom);
+   assert.equal(preview.left,frame.x*normal.width);
+   assert.equal(preview.top,frame.y*normal.height);
+   assert.equal(preview.width,frame.width*normal.width);
+   assert.equal(preview.height,frame.height*normal.height);
   }
   f.tap('Layout modu');await f.flush();
-  assert.ok(!f.render().some(n=>n.type==='LayoutOverlay'));f.dispose();
+  assert.ok(!f.render().some(n=>n.type==='LayoutOverlay'));
+  assert.deepEqual(f.render().find(n=>n.props?.testID==='story-camera-frame').props.style,normal);
+  assert.equal(normal.borderRadius,24);assert.equal(normal.overflow,'hidden');
+  assert.ok(normal.top+normal.height<=height-176);
+  const root=f.render()[0];root.props.onLayout({nativeEvent:{layout:{width:width-20,height:height-40}}});
+  const resized=f.render().find(n=>n.props?.testID==='story-camera-frame').props.style;
+  assert.ok(resized.left+resized.width<=width-20);assert.ok(resized.top+resized.height<=height-40-176);
+  f.dispose();
  }
 });

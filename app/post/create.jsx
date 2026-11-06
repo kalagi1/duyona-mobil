@@ -18,20 +18,19 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { DEFAULT_TEXT_PRESET, TEXT_PRESETS } from "../src/theme/textPresets";
 import apiClient from "../src/lib/apiClient";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
 import { getAvatarInitials } from "../src/lib/avatar";
-import { appendTextPostLayoutMeta, buildTextPostLayoutAppearance, DEFAULT_TEXT_POST_LAYOUT } from "../src/lib/textPostLayout";
+import { buildTextPostCaption, buildTextPostLayoutAppearance, DEFAULT_TEXT_POST_LAYOUT } from "../src/lib/textPostLayout";
 const PRIMARY = "#A34A38";
 const SCREEN = Dimensions.get("window");
 const TEXT_CAPTION_MAX_LENGTH = 4000;
 const POST_CAPTION_MAX_LENGTH = 500;
-const BOOK_EDITOR_COLORS = ["#111827", "#1F2937", "#334155", "#475569", "#64748B", "#94A3B8", "#A34A38", "#F97316", "#F59E0B", "#FACC15", "#DC2626", "#BE123C", "#EC4899", "#DB2777", "#7C3AED", "#8B5CF6", "#4F46E5", "#2563EB", "#0EA5E9", "#14B8A6", "#059669", "#16A34A", "#65A30D", "#A16207"];
 const BOOK_EDITOR_FONT_PRESET_LABELS = {
   marker: "Signature",
   neo: "Editor",
@@ -234,8 +233,44 @@ const formatPostApiErrorMessage = (error, fallbackMessage = "Gönderi paylaşıl
   }
   return translatePostApiMessage(responseData?.message) || translatePostApiMessage(error?.message) || fallbackMessage;
 };
+const normalizeAudioMimeType = (nameOrUri = "", provided = "") => {
+  const normalizedProvided = String(provided || "").toLowerCase();
+  if (normalizedProvided.startsWith("audio/")) {
+    if (normalizedProvided === "audio/x-m4a") return "audio/m4a";
+    if (normalizedProvided === "audio/mp4") return "audio/m4a";
+    return normalizedProvided;
+  }
+  const lower = String(nameOrUri || "").toLowerCase();
+  if (lower.endsWith(".m4a")) return "audio/m4a";
+  if (lower.endsWith(".aac")) return "audio/aac";
+  if (lower.endsWith(".wav")) return "audio/wav";
+  if (lower.endsWith(".ogg")) return "audio/ogg";
+  if (lower.endsWith(".webm")) return "audio/webm";
+  return "audio/mpeg";
+};
+const inferAllowedAudioExt = (nameOrUri = "") => {
+  const lower = String(nameOrUri || "").toLowerCase();
+  if (lower.endsWith(".mp3")) return "mp3";
+  if (lower.endsWith(".m4a")) return "m4a";
+  if (lower.endsWith(".wav")) return "wav";
+  if (lower.endsWith(".aac")) return "aac";
+  if (lower.endsWith(".ogg")) return "ogg";
+  if (lower.endsWith(".webm")) return "webm";
+  return Platform.OS === "android" ? "aac" : "m4a";
+};
+const buildAudioUploadFile = audio => {
+  const ext = inferAllowedAudioExt(audio?.name || audio?.uri);
+  const safeName = audio?.name?.toLowerCase?.().endsWith(`.${ext}`) ? audio.name : `voice-${Date.now()}.${ext}`;
+  return {
+    uri: audio?.uri,
+    name: safeName,
+    type: normalizeAudioMimeType(safeName, audio?.mimeType)
+  };
+};
+const canPostAnonymously = (user) => Boolean(user?.is_premium) &&
+  (!user?.premium_until || new Date(user.premium_until).getTime() > Date.now());
+
 export default function PostCreateScreen() {
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const shareType = String(params?.share_type || "post");
   const isTextOnlyMode = String(params?.text_only || "0") === "1";
@@ -245,21 +280,23 @@ export default function PostCreateScreen() {
   const cameraUri = params?.camera_uri ? String(params.camera_uri) : null;
   const agendaIdParam = params?.agenda_id ? String(params.agenda_id) : "";
   const agendaTitleParam = params?.agenda_title ? String(params.agenda_title) : "";
+  const idsParam = params?.ids;
+  const selectedAssetsRaw = params?.selected_assets;
   const ids = useMemo(() => {
     try {
-      return JSON.parse(String(params?.ids || "[]"));
+      return JSON.parse(String(idsParam || "[]"));
     } catch {
       return [];
     }
-  }, [params?.ids]);
+  }, [idsParam]);
   const selectedAssetsParam = useMemo(() => {
     try {
-      const parsed = JSON.parse(String(params?.selected_assets || "[]"));
+      const parsed = JSON.parse(String(selectedAssetsRaw || "[]"));
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
-  }, [params?.selected_assets]);
+  }, [selectedAssetsRaw]);
   const [assets, setAssets] = useState([]);
   const [caption, setCaption] = useState("");
   const [currentUser, setCurrentUser] = useState(null);
@@ -296,13 +333,15 @@ export default function PostCreateScreen() {
   const [bookEditorAlign, setBookEditorAlign] = useState("left");
   const [bookEditorFontSize, setBookEditorFontSize] = useState(17);
   const [bookEditorStyle, setBookEditorStyle] = useState("normal");
-  const [bookEditorColor, setBookEditorColor] = useState("#111827");
   const [bookEditorFont, setBookEditorFont] = useState(DEFAULT_TEXT_PRESET?.key || "neo");
   const [bookThemeKey, setBookThemeKey] = useState(BOOK_THEMES[0].key);
   const [poemFontKey, setPoemFontKey] = useState(POEM_FONT_PRESETS[0].key);
   const [poemThemeKey, setPoemThemeKey] = useState(POEM_THEMES[0].key);
   const [poemAlign, setPoemAlign] = useState("center");
-  const [textCategory, setTextCategory] = useState(normalizedRequestedTextCategory);
+  const [categorySelection, setCategorySelection] = useState(null);
+  const textCategory = categorySelection?.requested === normalizedRequestedTextCategory
+    ? String(categorySelection.value) : normalizedRequestedTextCategory;
+  const selectTextCategory = (value) => setCategorySelection({ requested: normalizedRequestedTextCategory, value });
   const [textPostLayout] = useState(DEFAULT_TEXT_POST_LAYOUT);
   const [title, setTitle] = useState("");
   const [source, setSource] = useState("");
@@ -344,13 +383,10 @@ export default function PostCreateScreen() {
   const [recordingDurationMillis, setRecordingDurationMillis] = useState(0);
   const [audioPreviewSound, setAudioPreviewSound] = useState(null);
   const [audioPreviewPlaying, setAudioPreviewPlaying] = useState(false);
-  const [waveLevels, setWaveLevels] = useState([18, 26, 34, 24, 32, 22, 28, 36, 20]);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [pickingPhotos, setPickingPhotos] = useState(false);
   const pickingPhotosRef = useRef(false);
-  const waveTickRef = useRef(0);
-  const audioPulse = useRef(new Animated.Value(0)).current;
-  const recordingActiveRef = useRef(false);
+  const [audioPulse] = useState(() => new Animated.Value(0));
   const tagEditorScrollRef = useRef(null);
   const fileCacheDirectory = Reflect.get(FileSystem, "cacheDirectory") || Reflect.get(FileSystem, "documentDirectory") || null;
   const normalizeImageUpload = useCallback(async (asset, fallbackPrefix = "image") => {
@@ -479,6 +515,7 @@ export default function PostCreateScreen() {
       mode: "plain",
       align: bookEditorAlign,
       fontSize: bookEditorFontSize,
+      lineHeight: Math.round(bookEditorFontSize * 1.65),
       preset: bookEditorFont,
       fontFamily: textPresetStyle.fontFamily || undefined,
       fontWeight: bookEditorStyle === "bold" ? "800" : textPresetStyle.fontWeight || "400",
@@ -541,6 +578,7 @@ export default function PostCreateScreen() {
     mode: "plain",
     align: poemAlign,
     fontSize: 21,
+    lineHeight: 32,
     preset: `poem-${poemFontKey}`,
     fontFamily: poemFontStyle.fontFamily || undefined,
     fontWeight: "400",
@@ -558,35 +596,20 @@ export default function PostCreateScreen() {
   const shouldShowTitleField = isTextOnlyMode && (textCategory === "poem" || textCategory === "book");
   const shouldShowSourceField = isTextOnlyMode && (textCategory === "poem" || textCategory === "book");
   const buildTextOnlyCaption = () => {
-    const typeLabel = {
-      thought: "Düşünce",
-      poem: "Şiir",
-      book: "Kitap Notu",
-      audio: "Ses Kaydı"
-    }[textCategory];
-    const parts = [];
-    if (textCategory !== "book") {
-      parts.push(`[${typeLabel}]`);
-    }
-    if ((textCategory === "poem" || textCategory === "book") && title.trim()) {
-      parts.push(title.trim());
-    }
-    if (source.trim() && (textCategory === "poem" || textCategory === "book")) {
-      parts.push(`Kaynak: ${source.trim()}`);
-    }
-    if (caption.trim()) parts.push(caption.trim());
-    if (isAudioNoteMode && !caption.trim() && selectedMusic?.uri) {
-      parts.push("Ses kaydı paylaşıldı.");
-    }
-    const visibleText = parts.join("\n\n").trim();
-    if (!visibleText || isAudioNoteMode) return visibleText;
-    return appendTextPostLayoutMeta(visibleText, textCategory === "book" ? bookTextPostLayout : textCategory === "poem" ? poemTextPostLayout : textPostLayout);
+    if (isAudioNoteMode) return `[Ses Kaydı]\n\n${caption.trim() ? caption : "Ses kaydı paylaşıldı."}`;
+    return buildTextPostCaption({
+      category: textCategory,
+      title,
+      source,
+      body: caption,
+      layout: textCategory === "book" ? bookTextPostLayout : textCategory === "poem" ? poemTextPostLayout : textPostLayout,
+    });
   };
-  const textPostPreviewAppearance = useMemo(() => buildTextPostLayoutAppearance(textCategory === "poem" ? poemTextPostLayout : textPostLayout), [poemTextPostLayout, textCategory, textPostLayout]);
+  const textPostPreviewAppearance = buildTextPostLayoutAppearance(textCategory === "poem" ? poemTextPostLayout : textPostLayout);
   const trimmedTitle = title.trim();
   const trimmedSource = source.trim();
   const trimmedCaption = caption.trim();
-  const textOnlyFieldsValid = useMemo(() => {
+  const textOnlyFieldsValid = (() => {
     if (!isTextOnlyMode) return true;
     if (textCategory === "audio") {
       return Boolean(selectedMusic?.uri);
@@ -595,9 +618,8 @@ export default function PostCreateScreen() {
       return trimmedTitle.length > 0 && trimmedSource.length > 0 && trimmedCaption.length > 0;
     }
     return trimmedCaption.length > 0;
-  }, [isTextOnlyMode, selectedMusic?.uri, textCategory, trimmedCaption, trimmedSource, trimmedTitle]);
+  })();
   const canSubmit = isTextOnlyMode ? textOnlyFieldsValid : caption.trim().length > 0 || assets.length > 0 || Boolean(selectedMusic?.uri);
-  const hasAnonymousPostAccess = Boolean(currentUser?.is_premium) && (!currentUser?.premium_until || new Date(currentUser.premium_until).getTime() > Date.now());
   const selectedOrderById = useMemo(() => {
     const m = {};
     assets.forEach((a, idx) => {
@@ -633,18 +655,20 @@ export default function PostCreateScreen() {
       active = false;
     };
   }, []);
-  useEffect(() => {
-    const validKeys = new Set(assets.map((asset, index) => getAssetTagKey(asset, index)));
-    setPostUserTags(prev => prev.filter(item => validKeys.has(item.assetKey)));
-    if (!assets.length) {
+  const replaceAssets = useCallback((nextAssets) => {
+    setAssets(nextAssets);
+    const assetIndexes = new Map(nextAssets.map((asset, index) => [getAssetTagKey(asset, index), index]));
+    setPostUserTags(prev => prev.filter(item => assetIndexes.has(item.assetKey)).map(item => ({
+      ...item,
+      assetIndex: assetIndexes.get(item.assetKey)
+    })));
+    setTagEditorIndex(prev => Math.min(prev, Math.max(0, nextAssets.length - 1)));
+    if (!nextAssets.length) {
       setTagEditorOpen(false);
       setTagPickerOpen(false);
       setTagPickerAnchor(null);
-      setTagEditorIndex(0);
-    } else if (tagEditorIndex > assets.length - 1) {
-      setTagEditorIndex(Math.max(0, assets.length - 1));
     }
-  }, [assets, getAssetTagKey, tagEditorIndex]);
+  }, [getAssetTagKey, setTagEditorIndex, setTagPickerOpen, setTagPickerAnchor]);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -680,14 +704,14 @@ export default function PostCreateScreen() {
           collected.unshift(cameraAsset);
         }
       }
-      if (!cancelled) setAssets(collected);
+      if (!cancelled) replaceAssets(collected);
     })().catch(() => {
       if (!cancelled) Alert.alert("Fotoğraf açılamadı", "Fotoğrafı galeriden yeniden seçebilirsin.");
     });
     return () => {
       cancelled = true;
     };
-  }, [cameraUri, ids, resolveImageAsset, selectedAssetsParam]);
+  }, [cameraUri, ids, resolveImageAsset, selectedAssetsParam, replaceAssets]);
   const loadMutualUsers = useCallback(async () => {
     if (mutualUsersLoaded || mutualUsersLoading || !currentUser?.id) return;
     setMutualUsersLoading(true);
@@ -708,7 +732,7 @@ export default function PostCreateScreen() {
     } finally {
       setMutualUsersLoading(false);
     }
-  }, [currentUser?.id, mutualUsersLoaded, mutualUsersLoading]);
+  }, [currentUser, mutualUsersLoaded, mutualUsersLoading]);
   const openTagEditor = useCallback(async () => {
     if (!assets.length) {
       Alert.alert("Görsel seç", "Önce etiketlemek istediğin görselleri eklemelisin.");
@@ -717,14 +741,14 @@ export default function PostCreateScreen() {
     setTagEditorIndex(0);
     setTagEditorOpen(true);
     await loadMutualUsers();
-  }, [assets.length, loadMutualUsers]);
+  }, [assets.length, loadMutualUsers, setTagEditorIndex]);
   const closeTagEditor = useCallback(() => {
     setTagEditorOpen(false);
     setTagPickerOpen(false);
     setTagPickerAnchor(null);
     setMutualUsersQuery("");
     setMutualUsersVisibleCount(10);
-  }, []);
+  }, [setTagPickerOpen, setTagPickerAnchor, setMutualUsersQuery, setMutualUsersVisibleCount]);
   const handleTagMediaPress = useCallback(async (assetKey, event) => {
     if (!assetKey) return;
     const {
@@ -741,7 +765,7 @@ export default function PostCreateScreen() {
     setMutualUsersVisibleCount(10);
     setTagPickerOpen(true);
     await loadMutualUsers();
-  }, [loadMutualUsers]);
+  }, [loadMutualUsers, setTagPickerAnchor, setMutualUsersVisibleCount, setTagPickerOpen]);
   const assignUserTag = useCallback(user => {
     if (!tagPickerAnchor?.assetKey || !user?.id) return;
     const assetIndex = assets.findIndex((asset, index) => getAssetTagKey(asset, index) === tagPickerAnchor.assetKey);
@@ -764,7 +788,7 @@ export default function PostCreateScreen() {
     setTagPickerAnchor(null);
     setMutualUsersQuery("");
     setMutualUsersVisibleCount(10);
-  }, [assets, getAssetTagKey, tagPickerAnchor]);
+  }, [assets, getAssetTagKey, tagPickerAnchor, setTagPickerOpen, setTagPickerAnchor, setMutualUsersQuery, setMutualUsersVisibleCount]);
   const removeUserTag = useCallback(tagId => {
     setPostUserTags(prev => prev.filter(item => item.id !== tagId));
   }, []);
@@ -862,64 +886,6 @@ export default function PostCreateScreen() {
     const sec = total % 60;
     return `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
   };
-  const normalizeAudioMimeType = (nameOrUri = "", provided = "") => {
-    const normalizedProvided = String(provided || "").toLowerCase();
-    if (normalizedProvided.startsWith("audio/")) {
-      if (normalizedProvided === "audio/x-m4a") return "audio/m4a";
-      if (normalizedProvided === "audio/mp4") return "audio/m4a";
-      return normalizedProvided;
-    }
-    const lower = String(nameOrUri || "").toLowerCase();
-    if (lower.endsWith(".m4a")) return "audio/m4a";
-    if (lower.endsWith(".aac")) return "audio/aac";
-    if (lower.endsWith(".wav")) return "audio/wav";
-    if (lower.endsWith(".ogg")) return "audio/ogg";
-    if (lower.endsWith(".webm")) return "audio/webm";
-    return "audio/mpeg";
-  };
-  const inferAllowedAudioExt = (nameOrUri = "") => {
-    const lower = String(nameOrUri || "").toLowerCase();
-    if (lower.endsWith(".mp3")) return "mp3";
-    if (lower.endsWith(".m4a")) return "m4a";
-    if (lower.endsWith(".wav")) return "wav";
-    if (lower.endsWith(".aac")) return "aac";
-    if (lower.endsWith(".ogg")) return "ogg";
-    if (lower.endsWith(".webm")) return "webm";
-    return Platform.OS === "android" ? "aac" : "m4a";
-  };
-  const buildAudioUploadFile = audio => {
-    const ext = inferAllowedAudioExt(audio?.name || audio?.uri);
-    const safeName = audio?.name?.toLowerCase?.().endsWith(`.${ext}`) ? audio.name : `voice-${Date.now()}.${ext}`;
-    return {
-      uri: audio?.uri,
-      name: safeName,
-      type: normalizeAudioMimeType(safeName, audio?.mimeType)
-    };
-  };
-  const updateWaveFromMeter = meteringValue => {
-    const tick = waveTickRef.current + 1;
-    waveTickRef.current = tick;
-    const hasMeter = Number.isFinite(meteringValue);
-    const normalized = hasMeter ? Math.max(0, Math.min(1, (Number(meteringValue) + 60) / 60)) : null;
-    setWaveLevels(prev => prev.map((base, idx) => {
-      if (!recordingActiveRef.current) return 10 + idx % 3 * 4;
-      if (hasMeter) {
-        const phase = Math.sin((tick + idx * 1.7) * 0.48) * 0.18;
-        const amp = Math.max(0.12, (normalized || 0) + phase);
-        return Math.round(10 + amp * 44);
-      }
-      const pulse = (Math.sin((tick + idx * 2) * 0.55) + 1) / 2;
-      return Math.round(12 + pulse * 28);
-    }));
-  };
-  useEffect(() => {
-    recordingActiveRef.current = recordingActive;
-  }, [recordingActive]);
-  useEffect(() => {
-    if (!recordingActive) {
-      setWaveLevels([18, 26, 34, 24, 32, 22, 28, 36, 20]);
-    }
-  }, [recordingActive]);
   useEffect(() => {
     return () => {
       if (audioPreviewSound) {
@@ -961,10 +927,6 @@ export default function PostCreateScreen() {
       hideSub.remove();
     };
   }, []);
-  useEffect(() => {
-    if (!isTextOnlyMode) return;
-    setTextCategory(normalizedRequestedTextCategory);
-  }, [isTextOnlyMode, normalizedRequestedTextCategory]);
   const startRecording = async () => {
     try {
       const existingPerm = await getRecordingPermissionsAsync();
@@ -997,7 +959,6 @@ export default function PostCreateScreen() {
         const status = recorder.getStatus();
         if (!status?.isRecording) return;
         setRecordingDurationMillis(Number(status?.durationMillis || 0));
-        updateWaveFromMeter(status?.metering);
       }, 100);
       if (audioPreviewSound) {
         try {
@@ -1091,8 +1052,9 @@ export default function PostCreateScreen() {
     } catch {
       Alert.alert("Hata", "Ses kaydı oynatılamadı.");
     }
-  }, [audioPreviewPlaying, audioPreviewSound, selectedMusic?.uri]);
+  }, [audioPreviewPlaying, audioPreviewSound, selectedMusic]);
   const submitPost = async (anonymousOverride = null) => {
+    const hasAnonymousPostAccess = canPostAnonymously(currentUser);
     if (!canSubmit || sending) return;
     if (hasAnonymousPostAccess && anonymousOverride === null) {
       setAnonymousPromptVisible(true);
@@ -1321,15 +1283,14 @@ export default function PostCreateScreen() {
   const currentUserLabel = currentUser?.full_name || currentUser?.name || currentUser?.username || "Kullanıcı";
   return <RootWrapper style={[styles.container]} {...rootWrapperProps} onLayout={undefined}>
       {null}
-      {<AppHeader title={isTextOnlyMode ? activeTextCategoryUi.screenTitle : "Yeni Gönderi"} showBack onBackPress={() => router.back()} rightContent={<>{isTextOnlyMode ? textCategory === "book" ? <View style={styles.topBarSpacer} /> : <TouchableOpacity onPress={() => setOptionsOpen(true)}>
+      {<AppHeader title={isTextOnlyMode ? activeTextCategoryUi.screenTitle : "Yeni Gönderi"} showBack backDisabled={!isTextOnlyMode && sending} onBackPress={() => router.back()} rightSlotWidth={isTextOnlyMode ? undefined : 94} rightContentPill={isTextOnlyMode} rightContent={<>{isTextOnlyMode ? textCategory === "book" ? <View style={styles.topBarSpacer} /> : <TouchableOpacity onPress={() => setOptionsOpen(true)}>
                 <Ionicons name="ellipsis-vertical" size={22} color="#1f2937" />
-              </TouchableOpacity> : <TouchableOpacity onPress={submitPost} disabled={!canSubmit || sending}>
-              <Text style={[styles.postTopShareText, (!canSubmit || sending) && styles.postTopShareTextDisabled]}>
-                {sending ? "Paylaşılıyor" : "Paylaş"}
-              </Text>
+              </TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Gönderiyi paylaş" accessibilityState={{ disabled: !canSubmit || sending, busy: sending }} activeOpacity={0.8} style={[styles.postSendButton, (!canSubmit || sending) && styles.postSendDisabled]} onPress={() => submitPost()} disabled={!canSubmit || sending}>
+              {sending ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.postSendLabel}>Gönder</Text>}
             </TouchableOpacity>}</>} />}
 
-      <ScrollView contentContainerStyle={[styles.content]} contentInsetAdjustmentBehavior={"automatic"} scrollEnabled={true}>
+      <KeyboardAvoidingView style={{ flex: 1 }} enabled={!isTextOnlyMode} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={[styles.content, !isTextOnlyMode && styles.postContent]} contentInsetAdjustmentBehavior={"automatic"} keyboardShouldPersistTaps={isTextOnlyMode ? undefined : "handled"} keyboardDismissMode={isTextOnlyMode ? undefined : "interactive"} scrollEnabled={true}>
         {null}
 
         {isTextOnlyMode ? <>
@@ -1346,7 +1307,7 @@ export default function PostCreateScreen() {
           }, {
             key: "audio",
             label: "Ses Kaydı"
-          }].map(tab => <TouchableOpacity key={tab.key} style={[styles.textTabBtn, textCategory === tab.key && styles.textTabBtnActive]} onPress={() => setTextCategory(tab.key)}>
+          }].map(tab => <TouchableOpacity key={tab.key} style={[styles.textTabBtn, textCategory === tab.key && styles.textTabBtnActive]} onPress={() => selectTextCategory(tab.key)}>
                     <Ionicons name={tab.key === "thought" ? "bulb-outline" : tab.key === "poem" ? "rose-outline" : tab.key === "book" ? "book-outline" : "mic-outline"} size={15} color={textCategory === tab.key ? PRIMARY : "#64748b"} />
                     <Text style={[styles.textTabText, textCategory === tab.key && styles.textTabTextActive]}>
                       {tab.label}
@@ -1884,83 +1845,52 @@ export default function PostCreateScreen() {
 
         {!isTextOnlyMode ? <View style={styles.postComposeWrap}>
             <View style={styles.postPromptRow}>
-              {currentUserAvatar ? <Image source={{
-            uri: currentUserAvatar
-          }} style={styles.postPromptAvatar} /> : <View style={styles.postPromptAvatarFallback}>
-                  <Text style={styles.postPromptAvatarFallbackText}>{getAvatarInitials(currentUserLabel, "?")}</Text>
-                </View>}
+              {currentUserAvatar ? <Image source={{ uri: currentUserAvatar }} style={styles.postPromptAvatar} /> : <View style={styles.postPromptAvatarFallback}>
+                <Text style={styles.postPromptAvatarFallbackText}>{getAvatarInitials(currentUserLabel, "?")}</Text>
+              </View>}
               <View style={styles.postPromptBody}>
-                <Text style={styles.postPromptName}>{currentUserLabel}</Text>
-                <TextInput placeholder="Bugün ne paylaşmak istiyorsun?" placeholderTextColor="#94a3b8" value={caption} onChangeText={value => setCaption(value.slice(0, POST_CAPTION_MAX_LENGTH))} style={styles.postPromptInput} multiline maxLength={POST_CAPTION_MAX_LENGTH} />
+                <Text numberOfLines={1} style={styles.postPromptName}>{currentUserLabel}</Text>
+                <TextInput accessibilityLabel="Gönderi metni" placeholder="Neler oluyor?" placeholderTextColor="#9A9DA5" value={caption} onChangeText={value => setCaption(value.slice(0, POST_CAPTION_MAX_LENGTH))} style={styles.postPromptInput} editable={!sending} multiline textAlignVertical="top" returnKeyType="default" blurOnSubmit={false} maxLength={POST_CAPTION_MAX_LENGTH} />
               </View>
             </View>
 
-            <View style={styles.postQuickActionsRow}>
-              <TouchableOpacity style={styles.postQuickActionCard} onPress={pickPostPhotos} disabled={pickingPhotos}>
-                <View style={styles.postQuickActionIcon}>
-                  <Ionicons name="images-outline" size={20} color={PRIMARY} />
-                </View>
-                <View style={styles.postQuickActionCopy}>
-                  <Text style={styles.postQuickActionTitle}>Medya ekle</Text>
-                  <Text style={styles.postQuickActionSub}>
-                    {assets.length ? `${assets.length} seçili` : "Galeriden fotoğraf seç"}
-                  </Text>
-                </View>
-              </TouchableOpacity>
+            {assets.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.postSelectedRow} contentContainerStyle={styles.postSelectedContent} keyboardShouldPersistTaps="handled">
+              {assets.map((a, idx) => {
+                const order = selectedOrderById[String(a?.id || a?.uri || idx)] || idx + 1;
+                return <View key={String(a?.id || a?.uri || idx)} style={styles.postSelectedCard}>
+                  <Image source={{ uri: a.uri }} style={styles.postSelectedImg} accessibilityLabel={`Seçili fotoğraf ${idx + 1}`} />
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Seçili fotoğraf ${idx + 1}, kaldır`} disabled={sending} hitSlop={4} onPress={() => replaceAssets(assets.filter((_, index) => index !== idx))} style={styles.postMediaRemove}>
+                    <Ionicons name="close" size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  {assets.length > 1 && <View style={styles.postSelectedBadge}><Text style={styles.postSelectedBadgeText}>{order}</Text></View>}
+                </View>;
+              })}
+            </ScrollView> : null}
 
-              <TouchableOpacity style={styles.postQuickActionCard} onPress={openTagEditor}>
-                <View style={styles.postQuickActionIcon}>
-                  <Ionicons name="person-add-outline" size={18} color={PRIMARY} />
-                </View>
-                <View style={styles.postQuickActionCopy}>
-                  <Text style={styles.postQuickActionTitle}>Etiketle</Text>
-                  <Text style={styles.postQuickActionSub}>
-                    {postUserTags.length ? `${postUserTags.length} kisi eklendi` : "Kisileri ekle"}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            {assets.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.postSelectedRow} contentContainerStyle={styles.postSelectedContent}>
-                {assets.map((a, idx) => {
-            const order = selectedOrderById[String(a?.id || a?.uri || idx)] || idx + 1;
-            return <TouchableOpacity key={String(a?.id || a?.uri || idx)} style={styles.postSelectedCard} accessibilityLabel={`Seçili fotoğraf ${idx + 1}, kaldır`} onPress={() => setAssets(prev => prev.filter((_, index) => index !== idx))}>
-                      <Image source={{
-                uri: a.uri
-              }} style={styles.postSelectedImg} />
-                      <View style={{
-                position: "absolute",
-                bottom: 5,
-                right: 5,
-                borderRadius: 12,
-                padding: 3,
-                backgroundColor: "rgba(0,0,0,0.6)"
-              }}>
-                        <Ionicons name="close" size={16} color="#fff" />
-                      </View>
-                      <View style={styles.postSelectedBadge}>
-                        <Text style={styles.postSelectedBadgeText}>{order}</Text>
-                      </View>
-                    </TouchableOpacity>;
-          })}
-              </ScrollView> : null}
-
-            <TouchableOpacity style={styles.postTagRow} onPress={pickPostPhotos} disabled={pickingPhotos}>
-              <View style={styles.postTagLeft}>
-                <Ionicons name="images-outline" size={20} color={PRIMARY} />
-                <Text style={styles.postTagText}>Galeriden fotoğraf seç</Text>
+            <View style={styles.postToolbar}>
+              <View style={styles.postTools}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Galeriden fotoğraf seç" accessibilityState={{ disabled: pickingPhotos || sending, busy: pickingPhotos }} style={styles.postTool} onPress={pickPostPhotos} disabled={pickingPhotos || sending}>
+                  {pickingPhotos ? <ActivityIndicator size="small" color={PRIMARY} /> : <Ionicons name="images-outline" size={21} color={PRIMARY} />}
+                  <Text style={styles.postToolLabel}>Fotoğraf</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fotoğraflarda kişileri etiketle" style={styles.postTool} onPress={openTagEditor} disabled={sending}>
+                  <Ionicons name="person-add-outline" size={20} color={PRIMARY} />
+                  <Text style={styles.postToolLabel}>Etiketle</Text>
+                  {postUserTags.length > 0 && <View style={styles.postTagBadge}><Text style={styles.postTagBadgeText}>{postUserTags.length} kişi</Text></View>}
+                </TouchableOpacity>
               </View>
-              {pickingPhotos ? <ActivityIndicator color={PRIMARY} /> : <Ionicons name="chevron-forward" size={20} color={PRIMARY} />}
-            </TouchableOpacity>
+              {caption.length > 0 && <Text accessibilityLabel={`${caption.length} / ${POST_CAPTION_MAX_LENGTH} karakter`} style={[styles.postCounter, caption.length >= POST_CAPTION_MAX_LENGTH - 50 && styles.postCounterNearLimit]}>{caption.length}/{POST_CAPTION_MAX_LENGTH}</Text>}
+            </View>
           </View> : null}
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {isTextOnlyMode ? <View style={[styles.bottomPublishWrap, {
       marginBottom: 12 + keyboardHeight
     }]}>
           <TouchableOpacity style={[styles.bottomPublishBtn, (!canSubmit || sending) && {
         opacity: 0.6
-      }]} onPress={submitPost} disabled={!canSubmit || sending}>
+      }]} onPress={() => submitPost()} disabled={!canSubmit || sending}>
             <Ionicons name="paper-plane-outline" size={18} color="#fff" />
             <Text style={styles.bottomPublishText}>
               {sending ? "Gönderiliyor..." : "Gönder"}
@@ -2023,20 +1953,18 @@ export default function PostCreateScreen() {
         <SafeAreaView style={styles.tagEditorScreen} edges={["top", "right", "bottom", "left"]}>
           <View style={styles.tagEditorSafeArea}>
             <View style={styles.tagEditorHeader}>
-              <TouchableOpacity style={styles.tagEditorHeaderBtn} onPress={closeTagEditor}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Etiketleri koruyarak gönderiye dön" style={styles.tagEditorHeaderBtn} onPress={closeTagEditor}>
                 <Ionicons name="close" size={24} color="#fff" />
               </TouchableOpacity>
               <View style={styles.tagEditorHeaderCopy}>
                 <Text style={styles.tagEditorTitle}>Kişileri Etiketle</Text>
                 <Text style={styles.tagEditorSub}>
-                  Görselin bir yerine dokun, sonra kişiyi seç.
+                  {assets.length ? `${tagEditorIndex + 1}/${assets.length} · ` : ""}Görsele dokun, kişiyi seç.
                 </Text>
               </View>
-              <View style={styles.tagEditorCounter}>
-                <Text style={styles.tagEditorCounterText}>
-                  {assets.length ? `${tagEditorIndex + 1}/${assets.length}` : "0/0"}
-                </Text>
-              </View>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Etiketlemeyi bitir" accessibilityHint="Etiketlerin korunarak gönderi düzenlemeye dönülür" style={styles.tagEditorDoneButton} onPress={closeTagEditor}>
+                <Text style={styles.tagEditorDoneText}>Bitti</Text>
+              </TouchableOpacity>
             </View>
 
             <ScrollView ref={tagEditorScrollRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => {
@@ -2215,189 +2143,33 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "700"
   },
-  postTopShareText: {
-    color: PRIMARY,
-    fontSize: 16,
-    fontWeight: "700"
-  },
-  postTopShareTextDisabled: {
-    opacity: 0.45
-  },
-  postComposeWrap: {
-    marginHorizontal: -18,
-    backgroundColor: "#fff"
-  },
-  postPromptRow: {
-    flexDirection: "row",
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 14,
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#f2e7e3",
-    borderBottomWidth: 1,
-    borderBottomColor: "#f2e7e3"
-  },
-  postPromptAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    marginTop: 2
-  },
-  postPromptAvatarFallback: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: `${PRIMARY}18`,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 2
-  },
-  postPromptAvatarFallbackText: {
-    color: PRIMARY,
-    fontSize: 15,
-    fontWeight: "800"
-  },
-  postPromptBody: {
-    flex: 1,
-    minWidth: 0
-  },
-  postPromptName: {
-    color: "#111827",
-    fontSize: 14,
-    fontWeight: "800",
-    marginBottom: 6
-  },
-  postPromptInput: {
-    minHeight: 82,
-    color: "#1f2937",
-    fontSize: 15,
-    lineHeight: 24,
-    paddingTop: 0
-  },
-  postQuickActionsRow: {
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 18,
-    paddingTop: 12
-  },
-  postQuickActionCard: {
-    flex: 1,
-    minHeight: 64,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#f1e7e3",
-    backgroundColor: "#fffaf8",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10
-  },
-  postQuickActionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: `${PRIMARY}14`,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  postQuickActionCopy: {
-    flex: 1
-  },
-  postQuickActionTitle: {
-    color: "#111827",
-    fontSize: 13,
-    fontWeight: "800"
-  },
-  postQuickActionSub: {
-    marginTop: 2,
-    color: "#8A94A6",
-    fontSize: 11,
-    fontWeight: "600"
-  },
-  postSelectedRow: {
-    marginTop: 12
-  },
-  postSelectedContent: {
-    paddingHorizontal: 18,
-    gap: 10,
-    paddingBottom: 12
-  },
-  postSelectedCard: {
-    width: 116,
-    height: 116,
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#edd9d3",
-    backgroundColor: "#fff"
-  },
-  postSelectedImg: {
-    width: "100%",
-    height: "100%"
-  },
-  postSelectedBadge: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  postSelectedBadgeText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "700"
-  },
-  postAddCard: {
-    width: 116,
-    height: 116,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: "#e9c9c1",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#fff",
-    gap: 6
-  },
-  postAddText: {
-    color: "#cc8d80",
-    fontSize: 17,
-    fontWeight: "700",
-    lineHeight: 20
-  },
-  postTagRow: {
-    marginTop: 4,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 18,
-    minHeight: 54,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: "#f2e7e3"
-  },
-  postTagLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10
-  },
-  postTagText: {
-    color: "#1f2937",
-    fontSize: 14,
-    fontWeight: "700",
-    lineHeight: 20
-  },
-  postTagCount: {
-    color: "#94A3B8",
-    fontSize: 12,
-    fontWeight: "700"
-  },
+  postContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
+  postSendButton: { minWidth: 84, minHeight: 36, paddingHorizontal: 18, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: PRIMARY },
+  postSendDisabled: { opacity: 0.4 },
+  postSendLabel: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  postComposeWrap: { backgroundColor: "#FFFFFF" },
+  postPromptRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  postPromptAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#F6F1ED" },
+  postPromptAvatarFallback: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#F6F1ED", alignItems: "center", justifyContent: "center" },
+  postPromptAvatarFallbackText: { color: PRIMARY, fontSize: 14, fontWeight: "700" },
+  postPromptBody: { flex: 1, minWidth: 0 },
+  postPromptName: { color: "#202531", fontSize: 14, fontWeight: "700", marginBottom: 3 },
+  postPromptInput: { minHeight: 88, maxHeight: 180, color: "#202531", fontSize: 16, lineHeight: 24, fontWeight: "400", includeFontPadding: false, paddingHorizontal: 0, paddingVertical: 4, margin: 0 },
+  postSelectedRow: { marginLeft: 52, marginTop: 12 },
+  postSelectedContent: { gap: 10, paddingRight: 2 },
+  postSelectedCard: { width: Math.min(280, SCREEN.width - 84), height: 280, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "#E8E8EB", backgroundColor: "#F6F7F8" },
+  postSelectedImg: { width: "100%", height: "100%" },
+  postMediaRemove: { position: "absolute", top: 8, right: 8, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(15,23,42,0.72)", alignItems: "center", justifyContent: "center" },
+  postSelectedBadge: { position: "absolute", top: 10, left: 10, minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, backgroundColor: "rgba(15,23,42,0.65)", alignItems: "center", justifyContent: "center" },
+  postSelectedBadgeText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  postToolbar: { marginTop: 18, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#E8E8EB", flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12 },
+  postTools: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 16 },
+  postTool: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
+  postToolLabel: { color: PRIMARY, fontSize: 12, fontWeight: "600" },
+  postTagBadge: { borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: "#F6F1ED" },
+  postTagBadgeText: { color: PRIMARY, fontSize: 10, fontWeight: "600" },
+  postCounter: { marginLeft: "auto", color: "#9A9DA5", fontSize: 11, paddingVertical: 10 },
+  postCounterNearLimit: { color: PRIMARY },
   postGalleryWrap: {
     marginTop: 10,
     paddingHorizontal: 18,
@@ -2516,17 +2288,17 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.72)",
     fontSize: 12
   },
-  tagEditorCounter: {
-    paddingHorizontal: 10,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(255,255,255,0.1)",
+  tagEditorDoneButton: {
+    paddingHorizontal: 18,
+    minHeight: 44,
+    borderRadius: 22,
+    backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center"
   },
-  tagEditorCounterText: {
+  tagEditorDoneText: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: "700"
   },
   tagEditorSlide: {

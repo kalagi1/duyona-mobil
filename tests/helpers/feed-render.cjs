@@ -6,7 +6,7 @@ const React = require('react');
 const RN = require('react-native-web');
 const babel = require('@babel/core');
 const root = path.resolve(__dirname, '../..');
-function createRenderer(width = 390, mode = 'Açık') {
+function createRenderer(width = 390, mode = 'Açık', mocks = {}) {
   const cache = new Map();
   const calls = [];
   const interactions = [];
@@ -21,6 +21,7 @@ function createRenderer(width = 390, mode = 'Açık') {
     const source = fs.readFileSync(file, 'utf8');
     const { code } = babel.transformSync(source, { filename: file, babelrc: false, configFile: false, plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'] });
     const req = name => {
+      if (Object.hasOwn(mocks, name)) return mocks[name];
       if (/\.(png|jpg)$/.test(name)) return { uri: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="20" height="20"%3E%3Ctext y="18"%3E%E2%80%9C%3C/text%3E%3C/svg%3E' };
       if (name === 'react') return { ...React, useSyncExternalStore: (subscribe, snapshot) => React.useSyncExternalStore(subscribe, snapshot, () => mode) };
       if (name === 'react-native') return { ...RN, StyleSheet: nativeStyleSheet, TouchableOpacity: Touchable, useWindowDimensions: () => ({ width, height: 844, scale: 1, fontScale: 1 }) };

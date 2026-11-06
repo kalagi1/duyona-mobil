@@ -48,3 +48,15 @@ test('profile keeps its custom header geometry and safe top remains separate',()
 test('tab root header has a title without a fake back control',()=>{
  const r=render({title:'Grup Sohbetleri',showBack:false});assert.equal(r.buttons.length,0);assert.ok(r.html.includes('Grup Sohbetleri'));
 });
+
+test('transparent headers override white screen styling without changing safe-area or back geometry',()=>{
+ for(const variant of ['standard','profile']) {
+  let calls=0;
+  const r=render({variant,transparent:true,safeTop:true,bordered:true,elevated:true,onBackPress:()=>calls++,style:{position:'absolute',top:0,backgroundColor:'#FFFFFF'}});
+  const wrapper=RN.StyleSheet.flatten(r.views[0].style);
+  assert.equal(wrapper.backgroundColor,'transparent');assert.equal(wrapper.borderBottomWidth,0);
+  assert.equal(wrapper.shadowOpacity,0);assert.equal(wrapper.elevation,0);
+  assert.equal(wrapper.paddingTop,24);assert.equal(wrapper.position,'absolute');
+  r.buttons.find(b=>b.accessibilityLabel==='Geri').onPress();assert.equal(calls,1);
+ }
+});

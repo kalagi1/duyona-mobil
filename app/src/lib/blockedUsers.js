@@ -14,6 +14,7 @@ const resolveCandidateId = (...values) => {
   return "";
 };
 
+/** @param {any[]} blockedUsers */
 export const getBlockedUserIdSet = (blockedUsers = []) =>
   new Set(
     asArray(blockedUsers)

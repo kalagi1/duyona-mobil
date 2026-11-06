@@ -14,6 +14,16 @@ class User extends Authenticatable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable , HasApiTokens, SoftDeletes;
 
+    /** Fiyatı boş ya da 0 olan psikologlar için varsayılan seans ücreti (TL). */
+    public const DEFAULT_SESSION_PRICE = 1000;
+
+    public static function effectiveSessionPrice($value): float
+    {
+        $price = (float) $value;
+
+        return $price > 0 ? $price : (float) self::DEFAULT_SESSION_PRICE;
+    }
+
     /**
      * Seans ücreti hangi yoldan değişirse değişsin (profil, admin, vb.) fiyat geçmişine kayıt düşer.
      */
@@ -87,6 +97,8 @@ class User extends Authenticatable
         'room_manager_rejection_reason',
         'is_psychologist_approved',
         'psychologist_approved_at',
+        'show_on_web',
+        'web_consent_at',
         'is_premium',
         'premium_until',
         'is_banned',
@@ -171,6 +183,8 @@ class User extends Authenticatable
             'is_room_manager_candidate' => 'boolean',
             'room_manager_application_note' => 'array',
             'is_psychologist_approved' => 'boolean',
+            'show_on_web' => 'boolean',
+            'web_consent_at' => 'datetime',
             'psychologist_approved_at' => 'datetime',
             'is_premium' => 'boolean',
             'premium_until' => 'datetime',
@@ -201,15 +215,18 @@ class User extends Authenticatable
             if (!is_array($day)) {
                 continue;
             }
-            if (!empty($day['saatler']) && is_array($day['saatler'])) {
+            // Saat saat seçim: boş dizi "bu gün kapalı" demektir, varsayılan aralığa düşülmez.
+            if (array_key_exists('saatler', $day) && is_array($day['saatler'])) {
                 return collect($day['saatler'])->map(fn ($h) => (int) $h)->filter(fn ($h) => $h >= 0 && $h <= 23)->unique()->sort()->values()->all();
             }
-            if (!empty($day['aktif']) && !empty($day['bas']) && !empty($day['bit'])) {
-                $bas = (int) explode(':', $day['bas'])[0];
-                $bit = (int) explode(':', $day['bit'])[0];
-                if ($bit > $bas) {
-                    return range($bas, $bit - 1);
+            // Eski biçim (başlangıç/bitiş): günün tanımı varsa kapalı gün de kapalı sayılır.
+            if (array_key_exists('aktif', $day)) {
+                if (empty($day['aktif']) || empty($day['bas']) || empty($day['bit'])) {
+                    return [];
                 }
+                $bas = (int) explode(':', $day['bas'])[0];
+                $bit = str_starts_with((string) $day['bit'], '23:59') ? 24 : (int) explode(':', $day['bit'])[0];
+                return $bit > $bas ? range($bas, min($bit, 24) - 1) : [];
             }
         }
 
