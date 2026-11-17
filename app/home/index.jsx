@@ -1,14 +1,15 @@
+import { floatingNavigationLayout } from "../src/lib/floatingNavigationLayout";
 import MainTabRedirect from "../components/MainTabRedirect";
-import RepostPermissionMenuItem from "../components/RepostPermissionMenuItem";
+import PostOwnerMenuItems from "../components/PostOwnerMenuItems";
 import { requestFailureMessage } from "../src/lib/requestFailure";
 import { agendaCategoryLabel } from "../src/lib/agendaPresentation";
+import HomeRoomHighlight from "../components/HomeRoomHighlight";
 import StoryEntryButton from "../../modules/stories/navigation/StoryEntryButton";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { applyRepostFeedEvent } from "../src/lib/repostFeedUpdate";
 import { AgendaNewspaper, AgendaListSkeleton, AgendaMasthead } from "../components/feed/AgendaListItem";
 import FeedSkeleton from "../components/feed/FeedSkeleton";
 import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
-import { useFeedHeaderScroll } from "../src/hooks/useFeedHeaderScroll";
 import MenuBottomSheet from "../components/MenuBottomSheet";
 import { openReportPage } from "../src/lib/reportNavigation";
 import FeedPostCard from "../components/FeedPostCard";
@@ -20,10 +21,10 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useNavigation } from "../src/lib/safeNavigation";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
-import { onPlaybackStatus } from "../src/lib/audioCompat";
+import { activatePostAudio, onPlaybackStatus, stopAndRemoveAudioPlayer } from "../src/lib/audioCompat";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { State as GestureState, PinchGestureHandler } from "react-native-gesture-handler";
@@ -32,6 +33,7 @@ import AppAlert from "../components/AppAlert";
 import ProfilePostTabs from "../components/ProfilePostTabs";
 import AvatarQuickActionsModal from "../components/AvatarQuickActionsModal";
 import PostLikersSheet from "../components/PostLikersSheet";
+import CommentsSheet from "../components/comments/CommentsSheet";
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
@@ -107,84 +109,6 @@ const HOME_ACTIONS = [{
   onPress: () => router.push("/messages")
 }];
 const HEADER_LOGO = require("../../image.png");
-function getTimeGreeting() {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 12) return "Günaydın";
-  if (h >= 12 && h < 17) return "İyi günler";
-  if (h >= 17 && h < 21) return "İyi akşamlar";
-  return "İyi geceler";
-}
-
-// Ust bar: cogu zaman logo + "Duyona", belli araliklarla kisa sureligine
-// "Gunaydin, Berk" gibi kisisel bir selamlamaya doner.
-function CyclingBrandGreeting({
-  firstName,
-  logoStyle,
-  brandTextStyle,
-  rowStyle
-}) {
-  const [showGreeting, setShowGreeting] = useState(false);
-  const fade = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    setShowGreeting(false);
-    fade.setValue(1);
-    if (!firstName) return undefined;
-    let cancelled = false;
-    let timer = null;
-    const swap = toGreeting => new Promise(resolve => {
-      Animated.timing(fade, {
-        toValue: 0,
-        duration: 350,
-        useNativeDriver: true
-      }).start(() => {
-        if (cancelled) return;
-        setShowGreeting(toGreeting);
-        Animated.timing(fade, {
-          toValue: 1,
-          duration: 350,
-          useNativeDriver: true
-        }).start(resolve);
-      });
-    });
-    const loop = async () => {
-      timer = setTimeout(async () => {
-        if (cancelled) return;
-        await swap(true);
-        if (cancelled) return;
-        timer = setTimeout(async () => {
-          if (cancelled) return;
-          await swap(false);
-          if (!cancelled) loop();
-        }, 3800);
-      }, 12000);
-    };
-    loop();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      fade.stopAnimation();
-    };
-  }, [fade, firstName]);
-  return <Animated.View style={[rowStyle, {
-    opacity: fade,
-    flexShrink: 1
-  }]}>
-      {showGreeting && firstName ? <Text style={[brandTextStyle, {
-      color: "#1F2937",
-      fontSize: 16,
-      flexShrink: 1
-    }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-          {getTimeGreeting()}, <Text style={{
-        color: PRIMARY
-      }}>{firstName}</Text>
-        </Text> : <>
-          <Image source={HEADER_LOGO} style={logoStyle} resizeMode="contain" />
-          <Text style={brandTextStyle} allowFontScaling={false}>
-            Duyona
-          </Text>
-        </>}
-    </Animated.View>;
-}
 function AvatarFallback({
   uri,
   label,
@@ -220,9 +144,61 @@ export default function HomeTasksScreen({ embedded = false } = {}) {
   return embedded ? <HomeTasksScreenContent embedded /> : <MainTabRedirect tab="Grid" />;
 }
 
+function HomeHeaderGreeting({ user }) {
+  const firstName = String(user?.full_name || user?.name || "").trim().split(/\s+/, 1)[0]
+    || String(user?.username || "").trim();
+  const [showGreeting, setShowGreeting] = useState(false);
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useFocusEffect(useCallback(() => {
+    let interval = null;
+    let reduceMotion = false;
+    const animate = (toValue, duration) => Animated.timing(opacity, {
+      toValue, duration, useNativeDriver: Platform.OS !== "web", isInteraction: false,
+    });
+    const changeLabel = () => {
+      if (reduceMotion) {
+        setShowGreeting(value => !value);
+        return;
+      }
+      animate(0, 120).start(({ finished }) => {
+        if (!finished) return;
+        setShowGreeting(value => !value);
+        animate(1, 180).start();
+      });
+    };
+    const syncAppState = state => {
+      clearInterval(interval);
+      opacity.stopAnimation();
+      opacity.setValue(1);
+      setShowGreeting(false);
+      if (state === "active") interval = setInterval(changeLabel, 3000);
+    };
+    const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", value => { reduceMotion = value; });
+    AccessibilityInfo.isReduceMotionEnabled().then(value => { reduceMotion = value; }).catch(() => {});
+    const appState = AppState.addEventListener("change", syncAppState);
+    syncAppState(AppState.currentState || "active");
+    return () => {
+      clearInterval(interval);
+      opacity.stopAnimation();
+      appState.remove();
+      motion.remove();
+    };
+  }, [opacity]));
+
+  return (
+    <Animated.View style={[styles.heroBrandSlot, { opacity }]}>
+      <Text style={[styles.heroBrandText, showGreeting && styles.heroGreetingText]} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit>
+        {showGreeting ? (firstName ? `İyi geceler, ${firstName}` : "İyi geceler") : "Duyona"}
+      </Text>
+    </Animated.View>
+  );
+}
+
 function HomeTasksScreenContent() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
+  const floatingActions = floatingNavigationLayout({width:SCREEN.width,bottomInset:insets.bottom,platform:Platform.OS,hasBottomBar:true});
   const navigation = useNavigation();
   const [activeTab, setActiveTab] = useState("daily");
   const [homeTab, setHomeTab] = useState("discover");
@@ -248,7 +224,7 @@ function HomeTasksScreenContent() {
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const [agendas, setAgendas] = useState([]);
   const [agendasLoading, setAgendasLoading] = useState(false);
-  const [notificationHasUnread, setNotificationHasUnread] = useState(false);
+  const [notificationHasUnread, setNotificationHasUnread] = useState(() => notificationSnapshot().unreadCount > 0);
   const [messageHasUnread, setMessageHasUnread] = useState(false);
   const [upcomingAppointment, setUpcomingAppointment] = useState(null);
   const [offerForms, setOfferForms] = useState({});
@@ -262,8 +238,7 @@ function HomeTasksScreenContent() {
   const [postMenuOpen, setPostMenuOpen] = useState(false);
   const [postMenuPost, setPostMenuPost] = useState(null);
   const [postMenuBusy, setPostMenuBusy] = useState(false);
-  const [feedFilter, setFeedFilter] = useState("for_you");
-  const feedHeader = useFeedHeaderScroll(`${homeTab}:${feedFilter}`);
+  const [feedFilter, setFeedFilter] = useState("discover");
   const {
     data: blockedUsersQueryData
   } = useUserBlocksQuery();
@@ -272,6 +247,8 @@ function HomeTasksScreenContent() {
     setPosts(prev => filterBlockedPosts(prev, blockedUsers));
   }, [blockedUsers]);
   const [likesOpen, setLikesOpen] = useState(false);
+  const [commentPostId, setCommentPostId] = useState(null);
+  const closeComments = useCallback(() => setCommentPostId(null), []);
   const [likesPostId, setLikesPostId] = useState(null);
   const [heartModalOpen, setHeartModalOpen] = useState(false);
   const [heartModalPhase, setHeartModalPhase] = useState("loading");
@@ -305,7 +282,7 @@ function HomeTasksScreenContent() {
     elapsedSec: 0
   });
   const audioPostLayoutsRef = useRef({});
-  const postsViewportHeightRef = useRef(0);
+  const playingPostIdRef = useRef(null);
   const currentUserIdRef = useRef(null);
   const lastHeartMessageTextRef = useRef(DEFAULT_HEART_MESSAGES[0]?.text || "");
   const discoverScrollRef = useRef(null);
@@ -730,18 +707,22 @@ function HomeTasksScreenContent() {
     });
     return `${format(monday)} - ${format(sunday)}`;
   }, [activeTab, selectedDate]);
+  const stopPlayingPostAudio = useCallback(() => {
+    const player = soundRef.current;
+    if (!player) return;
+    soundRef.current = null;
+    playingPostIdRef.current = null;
+    stopAndRemoveAudioPlayer(player);
+    setPlayingPostId(null);
+    setPlayingPostElapsedSec(0);
+    setPlayingPostDurationSec(0);
+    setAudioSeekPreview({ postId: null, elapsedSec: 0 });
+  }, []);
+
   useEffect(() => {
     const sub = AppState.addEventListener("change", nextState => {
       appStateRef.current = nextState;
-      if (nextState !== "active" && soundRef.current) {
-        try {
-          soundRef.current.remove();
-        } catch {}
-        soundRef.current = null;
-        setPlayingPostId(null);
-        setPlayingPostElapsedSec(0);
-        setPlayingPostDurationSec(0);
-      }
+      if (nextState !== "active") stopPlayingPostAudio();
     });
     setAudioModeAsync({
       playsInSilentMode: true,
@@ -750,15 +731,10 @@ function HomeTasksScreenContent() {
       shouldRouteThroughEarpiece: false
     }).catch(() => {});
     return () => {
-      if (soundRef.current) {
-        try {
-          soundRef.current.remove();
-        } catch {}
-        soundRef.current = null;
-      }
+      stopPlayingPostAudio();
       sub.remove();
     };
-  }, []);
+  }, [stopPlayingPostAudio]);
   useEffect(() => {
     if (!imageViewer.visible) return;
     const timer = setTimeout(() => {
@@ -916,13 +892,7 @@ function HomeTasksScreenContent() {
       contentSize
     } = event?.nativeEvent || {};
     if (!layoutMeasurement || !contentOffset || !contentSize) return;
-    feedHeader.onScroll({
-      layoutMeasurement,
-      contentOffset,
-      contentSize
-    });
-    postsViewportHeightRef.current = Number(layoutMeasurement.height || 0);
-    maybeStopHiddenPostAudio(contentOffset.y, layoutMeasurement.height).catch(() => {});
+    maybeStopHiddenPostAudio(contentOffset.y, layoutMeasurement.height);
     const reachedBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 320;
     if (reachedBottom) {
       loadMorePosts();
@@ -1073,71 +1043,45 @@ function HomeTasksScreenContent() {
     }
   };
   const mediaUrl = resolveMediaUrl;
-  const stopPlayingPostAudio = useCallback(async () => {
-    if (!soundRef.current) return;
-    try {
-      soundRef.current.remove();
-    } catch {
-      // ignore unload errors
-    } finally {
-      soundRef.current = null;
-      setPlayingPostId(null);
-      setPlayingPostElapsedSec(0);
-      setPlayingPostDurationSec(0);
-      setAudioSeekPreview({
-        postId: null,
-        elapsedSec: 0
-      });
-    }
-  }, []);
-
-  // Sesli gonderi calarken baska ekrana gidince (expo-router push ile /post/detail,
-  // /profile vb.) veya baska sekmeye gecince ses arka planda calmaya devam
-  // ediyordu. Asagidaki iki efekt bunu durduruyor.
   const routerPathname = usePathname();
+  useEffect(() => () => stopPlayingPostAudio(), [routerPathname, stopPlayingPostAudio]);
+  useFocusEffect(useCallback(() => stopPlayingPostAudio, [stopPlayingPostAudio]));
   useEffect(() => {
-    if (routerPathname && routerPathname !== "/" && soundRef.current) {
+    const currentPostId = playingPostIdRef.current;
+    if (currentPostId != null && !posts.some(post => post.id === currentPostId)) {
       stopPlayingPostAudio();
     }
-  }, [routerPathname, stopPlayingPostAudio]);
+  }, [posts, stopPlayingPostAudio]);
   useEffect(() => {
-    if (!navigation?.addListener) return undefined;
-    const unsub = navigation.addListener("blur", () => {
-      if (soundRef.current) stopPlayingPostAudio();
-    });
-    return unsub;
-  }, [navigation, stopPlayingPostAudio]);
-  const maybeStopHiddenPostAudio = useCallback(async (scrollY, viewportHeight) => {
-    const currentPostId = Number(playingPostId || 0);
-    if (!currentPostId || viewportHeight <= 0) return;
-    const layout = audioPostLayoutsRef.current[currentPostId];
-    if (!layout) return;
-    const top = Number(layout.y || 0);
-    const height = Number(layout.height || 0);
-    const bottom = top + height;
-    const viewportTop = Math.max(0, Number(scrollY || 0));
-    const viewportBottom = viewportTop + Number(viewportHeight || 0);
-    const isVisible = bottom > viewportTop + 24 && top < viewportBottom - 24;
-    if (!isVisible) {
-      await stopPlayingPostAudio();
+    stopPlayingPostAudio();
+  }, [homeTab, feedFilter, stopPlayingPostAudio]);
+
+  const maybeStopHiddenPostAudio = (scrollY, viewportHeight) => {
+    const layout = audioPostLayoutsRef.current[playingPostIdRef.current];
+    if (!layout || viewportHeight <= 0) return;
+    const viewportTop = Math.max(0, scrollY);
+    if (layout.y + layout.height <= viewportTop || layout.y >= viewportTop + viewportHeight) {
+      stopPlayingPostAudio();
     }
-  }, [playingPostId, stopPlayingPostAudio]);
-  const togglePostSound = async post => {
+  };
+  const togglePostSound = post => {
     const postId = post?.id;
     const rawUrl = resolvePostAudioUrl(post);
     const musicUrl = rawUrl ? encodeURI(rawUrl) : null;
     if (!postId || !musicUrl) return;
     try {
-      if (playingPostId === postId && soundRef.current) {
-        await stopPlayingPostAudio();
+      if (playingPostIdRef.current === postId && soundRef.current) {
+        stopPlayingPostAudio();
         return;
       }
       if (soundRef.current) {
-        await stopPlayingPostAudio();
+        stopPlayingPostAudio();
       }
       const player = createAudioPlayer({
         uri: musicUrl
       });
+      soundRef.current = player;
+      playingPostIdRef.current = postId;
       player.loop = false;
       player.volume = 1;
       player.muted = false;
@@ -1145,45 +1089,26 @@ function HomeTasksScreenContent() {
       setPlayingPostElapsedSec(0);
       setPlayingPostDurationSec(fallbackDuration);
       onPlaybackStatus(player, playbackStatus => {
-        if (!playbackStatus?.isLoaded) return;
+        if (soundRef.current !== player || !playbackStatus?.isLoaded) return;
         const nextElapsed = Math.floor(playbackStatus.currentTime || 0);
         const nextDuration = Math.floor(playbackStatus.duration || 0);
         setPlayingPostElapsedSec(nextElapsed);
         if (nextDuration > 0) setPlayingPostDurationSec(nextDuration);
-        if (playbackStatus.didJustFinish) {
-          setPlayingPostId(null);
-          setPlayingPostElapsedSec(0);
-          setPlayingPostDurationSec(0);
-          setAudioSeekPreview({
-            postId: null,
-            elapsedSec: 0
-          });
-          if (soundRef.current === player) {
-            try {
-              player.remove();
-            } catch {}
-            soundRef.current = null;
-          }
-        }
+        if (playbackStatus.didJustFinish) stopPlayingPostAudio();
       });
-      soundRef.current = player;
+      activatePostAudio(player, stopPlayingPostAudio);
       player.play();
       setPlayingPostId(postId);
     } catch (err) {
       const rawMsg = err?.message || err?.toString?.() || "";
       const msg = String(rawMsg).toLowerCase().includes("audiofocusnotacquired") ? appStateRef.current === "active" ? "Ses odağı alınamadı. Tekrar dener misin?" : "Uygulama arka plandayken ses açılamaz." : rawMsg || "Müzik çalınamadı.";
       showAlert("Hata", msg);
-      setPlayingPostId(null);
-      setPlayingPostElapsedSec(0);
-      setPlayingPostDurationSec(0);
-      setAudioSeekPreview({
-        postId: null,
-        elapsedSec: 0
-      });
+      stopPlayingPostAudio();
     }
   };
   const seekPostAudio = useCallback(async (post, ratio) => {
-    if (!soundRef.current || playingPostId !== post?.id) return;
+    const player = soundRef.current;
+    if (!player || playingPostIdRef.current !== post?.id) return;
     const total = Math.max(resolvePostAudioDurationSec(post), playingPostDurationSec);
     if (total <= 0) return;
     const nextElapsed = Math.max(0, Math.min(total, Math.round(total * ratio)));
@@ -1193,18 +1118,18 @@ function HomeTasksScreenContent() {
       elapsedSec: nextElapsed
     });
     try {
-      soundRef.current.pause();
-      await soundRef.current.seekTo(nextElapsed);
-      soundRef.current.play();
+      player.pause();
+      await player.seekTo(nextElapsed);
+      if (soundRef.current === player) player.play();
     } catch {
       // ignore seek errors
     } finally {
-      setAudioSeekPreview(prev => prev.postId === post?.id ? {
+      setAudioSeekPreview(prev => soundRef.current === player && prev.postId === post?.id ? {
         postId: null,
         elapsedSec: 0
       } : prev);
     }
-  }, [playingPostDurationSec, playingPostId]);
+  }, [playingPostDurationSec]);
   const resolvePostAudioUrl = post => {
     if (!post) return null;
     const directCandidates = [post?.music_path, post?.music_url, post?.audio_path, post?.audio_url, post?.voice_path, post?.voice_url, post?.sound_path, post?.sound_url, post?.voice_note_path, post?.voice_note_url, post?.music?.path, post?.music?.url, post?.audio?.path, post?.audio?.url];
@@ -1255,7 +1180,8 @@ function HomeTasksScreenContent() {
     if (!profileId) return;
     const activeUserId = Number(user?.id || currentUserIdRef.current || 0);
     if (activeUserId > 0 && Number(profileId) === activeUserId) {
-      navigation.navigate("Profile");
+      if (navigation) navigation.navigate("Profile");
+      else router.push("/profile");
       return;
     }
     router.push({
@@ -1374,12 +1300,7 @@ function HomeTasksScreenContent() {
     }
   };
   const openComments = post => {
-    if (post?.id) router.push({
-      pathname: "/post/detail",
-      params: {
-        id: String(post.id)
-      }
-    });
+    if (post?.id) setCommentPostId(post.id);
   };
   const handlePostCommentCountChange = useCallback((postId, delta = 1) => {
     if (!postId || !delta) return;
@@ -1688,7 +1609,10 @@ function HomeTasksScreenContent() {
     showQuickActions = false
   } = {}) => <View style={styles.heroCard}>
       <View style={styles.heroTopRow}>
-        <CyclingBrandGreeting firstName={firstName} rowStyle={styles.heroIdentityRow} logoStyle={styles.heroLogo} brandTextStyle={styles.heroBrandText} />
+        <View style={styles.heroIdentityRow}>
+          <Image source={HEADER_LOGO} style={styles.heroLogo} resizeMode="contain" />
+          <HomeHeaderGreeting user={user} />
+        </View>
         <TouchableOpacity onPress={() => router.push("/notifications")} accessibilityRole="button" accessibilityLabel={notificationHasUnread ? "Bildirimler, okunmamış bildirim var" : "Bildirimler"} style={styles.headerNotificationButton}>
           <Ionicons name="notifications-outline" size={24} color={PRIMARY} />
           {notificationHasUnread && <View style={styles.headerNotificationDot} />}
@@ -1751,14 +1675,15 @@ function HomeTasksScreenContent() {
   return <SafeAreaView edges={["top"]} style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} animated />
       {homeTab === "discover" || user?.role === "psychologist" ? <View style={styles.heroStickyWrap}>
-          <Animated.View style={feedHeader.style}>
-            {renderHeaderHero()}
-          </Animated.View>
+          {renderHeaderHero()}
           <View style={styles.primaryFeedTabs}>{renderFeedTabs()}</View>
         </View> : null}
       {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={discoverScrollRef} contentContainerStyle={styles.discoverWrap} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
-          {feedFilter !== "agenda" && <StoryEntryButton />}
+          {feedFilter !== "agenda" && <>
+            <StoryEntryButton />
+            <HomeRoomHighlight />
+          </>}
           {renderUpcomingAppointmentCard()}
 
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
@@ -1837,7 +1762,10 @@ function HomeTasksScreenContent() {
           {homeTab === "offers" ? renderOfferSkeleton() : renderTaskSkeleton()}
         </ScrollView> : user?.role === "psychologist" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
-          {feedFilter !== "agenda" && <StoryEntryButton />}
+          {feedFilter !== "agenda" && <>
+            <StoryEntryButton />
+            <HomeRoomHighlight />
+          </>}
           {renderUpcomingAppointmentCard()}
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
           {postsLoadingMore ? <ActivityIndicator style={{
@@ -1938,29 +1866,17 @@ function HomeTasksScreenContent() {
             {postMenuPost ? <>
                 <Text style={styles.postMenuTitle}>Gönderi Seçenekleri</Text>
                 {Number(postMenuPost?.user?.id || postMenuPost?.user_id || 0) === Number(user?.id || currentUserIdRef.current || 0) ? <>
-                    <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => confirmDeletePost(postMenuPost)}>
-                      <Text style={[styles.postMenuItemText, styles.postMenuDangerText]}>
-                        Sil
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => archivePost(postMenuPost)}>
-                      <Text style={styles.postMenuItemText}>Arşive Al</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
-            hide_likes: !postMenuPost?.hide_likes
-          })}>
-                      <Text style={styles.postMenuItemText}>
-                        {postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}
-                      </Text>
-                    </TouchableOpacity>
-                    <RepostPermissionMenuItem post={postMenuPost} ownerId={user?.id} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
-                    <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
-            comments_closed: !postMenuPost?.comments_closed
-          })}>
-                      <Text style={styles.postMenuItemText}>
-                        {postMenuPost?.comments_closed ? "Yorumları Aç" : "Yorum Yapmayı Engelle"}
-                      </Text>
-                    </TouchableOpacity>
+                    <PostOwnerMenuItems
+                      post={postMenuPost}
+                      ownerId={user?.id}
+                      busy={postMenuBusy}
+                      onDelete={confirmDeletePost}
+                      onArchive={archivePost}
+                      onUpdate={updatePostSettings}
+                      itemStyle={styles.postMenuItem}
+                      textStyle={styles.postMenuItemText}
+                      dangerTextStyle={styles.postMenuDangerText}
+                    />
                   </> : <>
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => openReportForPost(postMenuPost)}>
                       <Text style={styles.postMenuItemText}>Şikayet Et</Text>
@@ -1978,6 +1894,18 @@ function HomeTasksScreenContent() {
           </MenuBottomSheet>
 
       <PostLikersSheet visible={likesOpen} postId={likesPostId} onClose={() => setLikesOpen(false)} />
+      {commentPostId != null && <CommentsSheet
+        key={commentPostId}
+        visible
+        postId={commentPostId}
+        currentUser={user}
+        onClose={closeComments}
+        onCommentCountChange={delta => handlePostCommentCountChange(commentPostId, delta)}
+        onOpenUserProfile={profile => {
+          closeComments();
+          openUserProfile(profile);
+        }}
+      />}
       <AvatarQuickActionsModal visible={!!avatarQuickActionsProfile} onClose={() => setAvatarQuickActionsProfile(null)} profile={avatarQuickActionsProfile} currentUserId={user?.id || currentUserIdRef.current} onOpenProfile={() => {
       const target = avatarQuickActionsProfile;
       setAvatarQuickActionsProfile(null);
@@ -1985,11 +1913,11 @@ function HomeTasksScreenContent() {
       openUserProfile(target);
     }} />
 
-      <Modal visible={heartModalOpen} transparent animationType="slide" onRequestClose={closeHeartModal}>
+      <Modal visible={heartModalOpen} transparent animationType="fade" onRequestClose={closeHeartModal}>
         <View style={styles.heartOverlay}>
-          <Pressable style={styles.heartOverlayBackdrop} onPress={closeHeartModal} />
-          <View style={styles.heartOverlayContent}>
-            <Animated.View style={[styles.heartAura, {
+          <Pressable accessibilityRole="button" accessibilityLabel="Kalp mesajını kapat" style={styles.heartOverlayBackdrop} onPress={closeHeartModal} />
+          <View pointerEvents="box-none" style={styles.heartOverlayContent}>
+            <Animated.View pointerEvents="none" style={[styles.heartAura, {
             opacity: heartAuraOpacity,
             transform: [{
               scale: heartAuraScale
@@ -2000,14 +1928,6 @@ function HomeTasksScreenContent() {
               translateY: heartCardFloat
             }]
           }]}>
-          <View accessible={false} style={{
-              alignSelf: "center",
-              width: 36,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: "#DADDE3",
-              marginBottom: 16
-            }} />
               <View style={styles.heartModalIconWrap}>
                 <Ionicons name="heart" size={24} color="#FFFFFF" />
               </View>
@@ -2042,10 +1962,10 @@ function HomeTasksScreenContent() {
       </Modal>
 
       <View style={[styles.fabHeartWrap, {
-      bottom: Math.max(insets.bottom, 20) + 134
+      bottom: floatingActions.heartBottom, right:floatingActions.heartRight
     }]}>
-        <TouchableOpacity activeOpacity={0.88} style={styles.fabHeartButton} onPress={openHeartModal}>
-          <Ionicons name="heart" size={22} color={PRIMARY} />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Kalbine iyi gelecek bir mesaj" hitSlop={4} activeOpacity={0.88} style={styles.fabHeartButton} onPress={openHeartModal}>
+          <Ionicons name="heart" size={19} color={PRIMARY} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>;
@@ -2094,7 +2014,8 @@ const styles = StyleSheet.create({
     borderTopColor: "#E8E8EB"
   },
   headerNotificationButton: {
-    ...HEADER_BUTTON_SHAPE
+    ...HEADER_BUTTON_SHAPE,
+    flexShrink: 0
   },
   headerNotificationDot: {
     position: "absolute",
@@ -2117,6 +2038,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0
   },
   heroIdentityRow: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -2126,16 +2048,25 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56
   },
+  heroBrandSlot: {
+    flex: 1,
+    minWidth: 0
+  },
   heroBrandText: {
     fontSize: 17,
-    lineHeight: 30,
+    lineHeight: 34,
     includeFontPadding: false,
     color: PRIMARY,
     fontFamily: "TanPearl",
-    // Dekoratif fontta (TanPearl) son harfin tasan kismi iOS'ta metin kutusunda kesilebiliyor
-    paddingHorizontal: 4,
+    // Leave room for the TanPearl wordmark's glyph overhang.
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    flexShrink: 0
+    flexShrink: 1
+  },
+  heroGreetingText: {
+    fontFamily: "Roboto",
+    fontSize: 16,
+    fontWeight: "600"
   },
   heroActionPill: {
     flexDirection: "row",
@@ -3088,9 +3019,9 @@ const styles = StyleSheet.create({
     gap: 10
   },
   postAudioPlayBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center",
@@ -3480,9 +3411,9 @@ const styles = StyleSheet.create({
     zIndex: 1001
   },
   fabHeartButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#F3DED3",
@@ -3506,11 +3437,9 @@ const styles = StyleSheet.create({
   },
   heartOverlayContent: {
     flex: 1,
-    alignItems: "stretch",
-    justifyContent: "flex-end",
-    paddingHorizontal: 0,
-    padding: 0,
-    paddingBottom: 0
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28
   },
   heartAura: {
     position: "absolute",
@@ -3521,29 +3450,22 @@ const styles = StyleSheet.create({
   },
   heartModalCard: {
     width: "100%",
-    maxWidth: 560,
-    borderRadius: 0,
+    maxWidth: 320,
+    borderRadius: 28,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#F4E2D8",
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingVertical: 28,
     alignItems: "center",
     shadowColor: PRIMARY,
-    shadowOpacity: 0,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
     shadowOffset: {
       width: 0,
       height: 10
     },
-    elevation: 0,
-    maxHeight: "88%",
-    alignSelf: "center",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 10,
-    paddingBottom: 36,
-    marginBottom: 0
+    elevation: 8
   },
   heartModalIconWrap: {
     width: 58,

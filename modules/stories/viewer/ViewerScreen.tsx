@@ -131,6 +131,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
   const softCaptions = item.captions && !item.captions.burnIn && item.captions.cues.length ? item.captions : null;
   const [progress] = useState(() => new Animated.Value(0));
   const videoEnded = useRef(false);
+  const profileOpening = useRef(false);
   const [muted, setMuted] = useState(false);
   const [text, setText] = useState(''), [inputFocused, setInputFocused] = useState(false), [viewersOpen, setViewersOpen] = useState(false);
   const [liked, setLiked] = useState(item.liked_by_me), [liking, setLiking] = useState(false), [likeUncertain, setLikeUncertain] = useState(false);
@@ -150,7 +151,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
   useEffect(() => { state.current = { ready, paused, onMove, stageWidth, left: (width - stageWidth) / 2 }; }, [ready, paused, onMove, width, stageWidth]);
   useEffect(() => { Animated.timing(opacity, { toValue: 1, duration: 170, useNativeDriver: true }).start(); }, [opacity]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useFocusEffect(useCallback(() => { setFocused(true); return () => { setFocused(false); setHeld(false); }; }, []));
+  useFocusEffect(useCallback(() => { setFocused(true);if(profileOpening.current){profileOpening.current=false;advance.current=false;videoEnded.current=false;elapsed.current=0;frameClock.current=0;progress.setValue(0);setInteractionBusy(false);} return () => { setFocused(false); setHeld(false); }; }, [progress]));
   useEffect(() => { const sub = AppState.addEventListener('change', next => { setForeground(next === 'active'); setHeld(false); }); return () => sub.remove(); }, []);
   useEffect(() => {
     const abort = new AbortController();
@@ -187,37 +188,46 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
       const delta = frameClock.current ? time - frameClock.current : 0; frameClock.current = time;
       elapsed.current = photoProgress(elapsed.current, delta, state.current.ready && !state.current.paused);
       progress.setValue(elapsed.current / PHOTO_DURATION_MS);
-      if (elapsed.current >= PHOTO_DURATION_MS && state.current.ready && !state.current.paused && !advance.current) { advance.current = true; void visit.event('forward'); state.current.onMove(1); return; }
+      if (!profileOpening.current && elapsed.current >= PHOTO_DURATION_MS && state.current.ready && !state.current.paused && !advance.current) { advance.current = true; void visit.event('forward'); state.current.onMove(1); return; }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
   }, [item.media_type, ready, paused, progress, visit]);
   useEffect(() => {
-    if (item.media_type === 'video' && videoEnded.current && !paused && !advance.current) { advance.current = true; void visit.event('forward'); onMove(1); }
+    if (!profileOpening.current && item.media_type === 'video' && videoEnded.current && !paused && !advance.current) { advance.current = true; void visit.event('forward'); onMove(1); }
   }, [item.media_type, paused, onMove, visit]);
+  function openProfile(userId:string) {
+    if(profileOpening.current||suspended)return;
+    if(!/^[1-9]\d{0,14}$/.test(userId)){setNotice('Profil açılamadı.');return;}
+    // Lock synchronously: releasing a mention touch can also finish the story timer.
+    profileOpening.current=true;advance.current=true;state.current.paused=true;
+    setInteractionBusy(true);setHeld(false);
+    try {router.push({pathname:'/appointment/detail',params:{id:userId}});}
+    catch {profileOpening.current=false;advance.current=false;setInteractionBusy(false);setNotice('Profil açılamadı.');}
+  }
   async function openInteraction(interaction: Pick<StickerInteraction, 'content'> & {id?:string}) {
-    if (suspended || menuOpen) return;
+    if (suspended || menuOpen || profileOpening.current) return;
     storyHaptic();
     setInteractionBusy(true);
     try {
       if(interaction.id)void visit.event(interaction.content.kind==='link'?'link':interaction.content.kind==='mention'?'mention':'sticker',interaction.id);
       if (interaction.content.kind === 'chain') { setChainOpen(true); return; }
       const target = interactionTarget(interaction);
-      if (target.kind === 'profile') router.push({ pathname: '/appointment/detail', params: { id: target.id } });
+      if (target.kind === 'profile') openProfile(String(target.id));
       else await openBrowserAsync(target.url, { toolbarColor: '#B55239', controlsColor: '#ffffff' });
     } catch { if (alive.current) setNotice('Sticker hedefi açılamadı.'); }
-    finally { if (alive.current) { setInteractionBusy(false); setHeld(false); } }
+    finally { if (alive.current && !profileOpening.current) { setInteractionBusy(false); setHeld(false); } }
   }
-  const trackedMove = (direction: -1 | 1) => { void visit.event(direction===1?'forward':'back'); onMove(direction); };
-  const trackedClose = () => { storyHaptic(); void visit.event('exit'); onClose(); };
-  const next = () => { if (advance.current || paused) return; advance.current = true; trackedMove(1); };
+  const trackedMove = (direction: -1 | 1) => { if(profileOpening.current)return;void visit.event(direction===1?'forward':'back'); onMove(direction); };
+  const trackedClose = () => { if(profileOpening.current)return;storyHaptic(); void visit.event('exit'); onClose(); };
+  const next = () => { if (profileOpening.current || advance.current || paused) return; advance.current = true; trackedMove(1); };
   // PanResponder retains these callbacks; ref reads happen only on gestures.
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => PanResponder.create(viewerGestures({
     now: () => Date.now(), width: () => state.current.stageWidth, left: () => state.current.left, hold: setHeld,
     translate: value => translate.setValue(value),
     reset: () => { Animated.spring(translate, { toValue: 0, useNativeDriver: true }).start(); },
-    close: trackedClose, move: direction => { storyHaptic(); void visit.event(direction===1?'forward':'back'); state.current.onMove(direction); },
+    close: trackedClose, move: direction => { if(profileOpening.current)return;storyHaptic(); void visit.event(direction===1?'forward':'back'); state.current.onMove(direction); },
   })));
   // Capture deliberate vertical drags from sticker/header children without
   // claiming their short taps. Pressable cancels its activation on termination.
@@ -264,7 +274,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
       <View style={[styles.header, { opacity: chromeVisible ? 1 : 0 }]} pointerEvents={chromeVisible ? 'box-none' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}>
         <View style={styles.bars}>{group.items.map((story, i) => <View key={story.id} style={styles.track}>{i <= index && <Animated.View style={[styles.fill, { width: '100%', transformOrigin: 'left center', transform: [{ scaleX: i < index ? 1 : progress }] }]} />}</View>)}</View>
         <View style={styles.identity}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Profili gör" style={styles.profileLink} onPress={() => router.push({ pathname: '/appointment/detail', params: { id: String(group.user.id) } })}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Profili gör" style={styles.profileLink} onPress={() => openProfile(String(group.user.id))}>
             <StoryUserAvatar user={group.user} size={32}/>
             <Text numberOfLines={1} style={styles.profileName}>{group.user.username || group.user.name}</Text>
             {item.close_friends_only && <Ionicons name="star" color="#63bf82" size={16} />}

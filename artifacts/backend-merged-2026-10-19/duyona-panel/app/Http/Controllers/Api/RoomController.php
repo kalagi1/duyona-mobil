@@ -9,12 +9,14 @@ use App\Models\Room;
 use App\Models\RoomCategory;
 use App\Models\RoomCategoryReminderPreference;
 use App\Models\RoomJoinRequest;
+use App\Models\RoomQuestion;
 use App\Models\RoomReminder;
 use App\Models\RoomTag;
 use App\Models\User;
 use App\Models\UserDeviceToken;
 use App\Models\UserFollow;
 use App\Models\UserNotification;
+use App\Support\Base64Media;
 use App\Support\RoomTagCatalog;
 use App\Services\ExpoPushService;
 use Agence104\LiveKit\RoomServiceClient;
@@ -24,6 +26,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Livekit\TrackType;
 
 class RoomController extends Controller
@@ -149,6 +153,7 @@ class RoomController extends Controller
         }
         $request->merge(['tags' => $tagsInput]);
 
+        $coverFileRules = 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240';
         $data = $request->validate([
             'room_title' => 'required|string|max:255',
             'description' => 'required|string',
@@ -164,10 +169,12 @@ class RoomController extends Controller
             'allow_mic' => 'required|boolean',
             'allow_questions' => 'required|boolean',
             'allow_donation' => 'required|boolean',
-            'room_cover' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
-            'cover_image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
-            'cover' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
-            'image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'cover_preset' => 'nullable|string|in:sahil,safak,gece,tepeler,yagmur,nefes',
+            'room_cover' => $coverFileRules,
+            'room_cover_base64' => 'nullable|string|max:13981120',
+            'cover_image' => $coverFileRules,
+            'cover' => $coverFileRules,
+            'image' => $coverFileRules,
         ]);
 
         $coverFile =
@@ -176,10 +183,28 @@ class RoomController extends Controller
             ?? $request->file('cover')
             ?? $request->file('image');
 
-        $coverPath = null;
-        if ($coverFile) {
-            $stored = $coverFile->store('room_covers', 'public');
-            $coverPath = $stored ? ('storage/' . ltrim($stored, '/')) : null;
+        $coverPath = isset($data['cover_preset']) ? 'preset:' . $data['cover_preset'] : null;
+        $temporaryCover = null;
+        try {
+            if (!$coverFile && $request->filled('room_cover_base64')) {
+                $temporaryCover = Base64Media::toUploadedFile($data['room_cover_base64'], 'room-cover');
+                if (!$temporaryCover) {
+                    throw ValidationException::withMessages(['room_cover' => 'Kapak fotoğrafı okunamadı.']);
+                }
+                Validator::make(['room_cover' => $temporaryCover], ['room_cover' => $coverFileRules])->validate();
+                $coverFile = $temporaryCover;
+            }
+            if ($coverFile) {
+                $stored = $coverFile->store('room_covers', 'public');
+                if (!$stored) {
+                    throw ValidationException::withMessages(['room_cover' => 'Kapak fotoğrafı kaydedilemedi.']);
+                }
+                $coverPath = 'storage/' . ltrim($stored, '/');
+            }
+        } finally {
+            if ($temporaryCover) {
+                @unlink($temporaryCover->getPathname());
+            }
         }
 
         $maxParticipants =
@@ -533,7 +558,7 @@ class RoomController extends Controller
                 if ($includeCounts && !(bool) $room->is_ended) {
                     $cachedCount = Cache::get('room_count:' . $room->room_id);
                     $participantCount = (int) ($liveParticipantCounts[$room->room_id] ?? $cachedCount ?? 0);
-                    $participantAvatars = Cache::get('room_avatars:' . $room->room_id, []);
+                    $participantAvatars = Cache::get('room_avatars:v2:' . $room->room_id, []);
                 }
 
                 $presence = [
@@ -673,7 +698,7 @@ class RoomController extends Controller
 
     public function show(Request $request, $roomId)
     {
-        $room = Room::with(['category:id,title', 'user:id,name,username,avatar_url,profile_image'])
+        $room = Room::with(['category:id,title', 'user:id,name,username,avatar_url,profile_image,role'])
             ->where('room_id', $roomId)
             ->firstOrFail();
 
@@ -706,6 +731,7 @@ class RoomController extends Controller
                 'id' => $room->user->id,
                 'name' => $room->user->name,
                 'username' => $room->user->username,
+                'role' => $room->user->role,
                 'profile_image' => $room->user->profile_image ? 'storage/' . $room->user->profile_image : null,
                 'avatar_url' => $room->user->avatar_url,
             ] : null,
@@ -780,7 +806,6 @@ class RoomController extends Controller
             return response()->json(['message' => 'Yetkiniz yok.'], 403);
         }
 
-        $this->notifyRoomUsers($room, 'room_completed', 'Sohbet tamamlandı', 'Sohbet deneyimini değerlendirmek ister misin?');
         $room->update(['is_ended' => true, 'ended_reason' => 'ended_by_owner', 'owner_left_at' => null]);
 
         $settings = LivekitSetting::first();
@@ -943,36 +968,35 @@ public function requestJoin(Request $request, string $roomId)
 
     $title = 'Yeni katılım isteği';
     $body = $requester->name . ' "' . $room->room_title . '" odasına katılmak istiyor.';
-
-    UserNotification::create([
-        'user_id' => $room->user_id,
-        'title' => $title,
-        'body' => $body,
-        'data' => [
-            'type' => 'room_join_request',
-            'room_id' => $room->room_id,
-            'room_title' => $room->room_title,
-            'request_id' => $joinRequest->id,
-            'requester_id' => $requester->id,
-            'requester_name' => $requester->name,
-        ],
-        'is_read' => false,
-    ]);
-
-    $this->sendPushToUser($room->user_id, $title, $body, [
+    $notificationData = [
         'type' => 'room_join_request',
         'room_id' => $room->room_id,
         'room_title' => $room->room_title,
         'request_id' => $joinRequest->id,
         'requester_id' => $requester->id,
         'requester_name' => $requester->name,
-    ], true);
+    ];
 
-    $this->publishAbly(
-        'room:join:' . $room->room_id,
-        'join_request.created',
-        $this->formatJoinRequestPayload($joinRequest->fresh(['requester:id,name,username,profile_image,avatar_url']))
-    );
+    UserNotification::create([
+        'user_id' => $room->user_id,
+        'title' => $title,
+        'body' => $body,
+        'data' => [...$notificationData, 'is_anonymous' => $joinRequest->is_anonymous],
+        'is_read' => false,
+    ]);
+
+    defer(function () use ($room, $joinRequest) {
+        $pendingRequest = $joinRequest->fresh(['requester:id,name,username,profile_image,avatar_url']);
+        if (!$pendingRequest || $pendingRequest->status !== 'pending') {
+            return;
+        }
+        $this->publishAbly(
+            'room:join:' . $room->room_id,
+            'join_request.created',
+            $this->formatJoinRequestPayload($pendingRequest)
+        );
+    });
+    defer(fn () => $this->sendPushToUser($room->user_id, $title, $body, $notificationData, true));
 
     return response()->json([
         'status' => $joinRequest->status,
@@ -997,7 +1021,10 @@ public function joinRequests(Request $request, string $roomId)
         ->map(fn (RoomJoinRequest $joinRequest) => $this->formatJoinRequestPayload($joinRequest))
         ->values();
 
-    return response()->json(['data' => $requests]);
+    return response()->json([
+        'data' => $requests,
+        'anonymous_participant_ids' => $this->approvedAnonymousParticipantIds($room),
+    ]);
 }
 
 public function joinRequestStatus(Request $request, string $roomId)
@@ -1024,6 +1051,8 @@ public function joinRequestStatus(Request $request, string $roomId)
         'id' => $joinRequest->id,
         'status' => $joinRequest->status,
         'room_id' => $room->room_id,
+        'room_is_ended' => (bool) $room->is_ended,
+        'is_anonymous' => (bool) $joinRequest->is_anonymous,
         'requested_at' => optional($joinRequest->created_at)->toIso8601String(),
         'approved_at' => optional($joinRequest->approved_at)->toIso8601String(),
         'rejected_at' => optional($joinRequest->rejected_at)->toIso8601String(),
@@ -1045,6 +1074,7 @@ public function approveJoinRequest(Request $request, string $roomId, RoomJoinReq
         'approved_at' => now(),
         'rejected_at' => null,
     ]);
+    Cache::forget('room_avatars:v2:' . $room->room_id);
 
     if ($room->max_participants) {
         $approvedCount=RoomJoinRequest::query()->where('room_id',$room->id)->where('status','approved')->count();
@@ -1053,29 +1083,6 @@ public function approveJoinRequest(Request $request, string $roomId, RoomJoinReq
         }
     }
 
-    $title = 'Katılım isteğin onaylandı';
-    $body = '"' . $room->room_title . '" odasına artık katılabilirsin.';
-
-    UserNotification::create([
-        'user_id' => $joinRequest->requester_id,
-        'title' => $title,
-        'body' => $body,
-        'data' => [
-            'type' => 'room_join_request_approved',
-            'room_id' => $room->room_id,
-            'room_title' => $room->room_title,
-            'request_id' => $joinRequest->id,
-        ],
-        'is_read' => false,
-    ]);
-
-    $this->sendPushToUser($joinRequest->requester_id, $title, $body, [
-        'type' => 'room_join_request_approved',
-        'room_id' => $room->room_id,
-        'room_title' => $room->room_title,
-        'request_id' => $joinRequest->id,
-    ], true);
-
     $approvedPayload = $this->formatJoinRequestPayload($joinRequest->fresh(['requester:id,name,username,profile_image,avatar_url']));
     $this->publishAbly('room:join:' . $room->room_id, 'join_request.approved', $approvedPayload);
     $this->publishAbly('room:user:' . $joinRequest->requester_id, 'join_request.approved', [
@@ -1083,10 +1090,12 @@ public function approveJoinRequest(Request $request, string $roomId, RoomJoinReq
         'room_title' => $room->room_title,
         'request_id' => $joinRequest->id,
         'status' => 'approved',
+        'is_anonymous' => (bool) $joinRequest->is_anonymous,
     ]);
 
     return response()->json([
         'status' => 'approved',
+        'is_anonymous' => (bool) $joinRequest->is_anonymous,
         'request' => $this->formatJoinRequestPayload($joinRequest->fresh(['requester:id,name,username,profile_image,avatar_url'])),
     ]);
 }
@@ -1219,7 +1228,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
     private function refreshRoomOwnerPresence(Room $room, ?RoomServiceClient $client): array
     {
         $countKey = 'room_count:' . $room->room_id;
-        $avatarsKey = 'room_avatars:' . $room->room_id;
+        $avatarsKey = 'room_avatars:v2:' . $room->room_id;
 
         if (!$client || (bool) $room->is_ended) {
             return [
@@ -1237,7 +1246,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
                 return $identity !== null && $identity === (string) $room->user_id;
             });
 
-            $avatars = $this->extractParticipantAvatars($participants);
+            $avatars = $this->extractParticipantAvatars($participants, $this->approvedAnonymousParticipantIds($room));
 
             Cache::put($countKey, $participantCount, now()->addSeconds(20));
             Cache::put($avatarsKey, $avatars, now()->addSeconds(20));
@@ -1294,7 +1303,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         }
 
         Cache::forget('room_count:' . $room->room_id);
-        Cache::forget('room_avatars:' . $room->room_id);
+        Cache::forget('room_avatars:v2:' . $room->room_id);
     }
 
     private function endRoomBecauseEmpty(Room $room, ?RoomServiceClient $client): void
@@ -1317,7 +1326,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         }
 
         Cache::forget('room_count:' . $room->room_id);
-        Cache::forget('room_avatars:' . $room->room_id);
+        Cache::forget('room_avatars:v2:' . $room->room_id);
     }
 
     private function buildRoomPresencePayload(Room $room, ?RoomServiceClient $client, ?array $snapshot = null): array
@@ -1361,10 +1370,21 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
     }
 
 
-    private function extractParticipantAvatars(array $participants): array
+    private function approvedAnonymousParticipantIds(Room $room): array
+    {
+        return RoomJoinRequest::query()
+            ->where('room_id', $room->id)
+            ->where('status', 'approved')
+            ->where('is_anonymous', true)
+            ->pluck('requester_id')
+            ->all();
+    }
+
+    private function extractParticipantAvatars(array $participants, array $anonymousParticipantIds = []): array
     {
         $avatars = [];
         $missingUserIds = [];
+        $anonymousIdentities = array_fill_keys($anonymousParticipantIds, true);
 
         foreach ($participants as $participant) {
             $identity = method_exists($participant, 'getIdentity') ? (string) $participant->getIdentity() : null;
@@ -1376,6 +1396,20 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
                 if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
                     $metadata = $decoded;
                 }
+            }
+
+            $name = method_exists($participant, 'getName') ? $participant->getName() : '';
+            if (($identity !== null && isset($anonymousIdentities[$identity]))
+                || in_array($metadata['is_anonymous'] ?? false, [true, 1, '1'], true)
+                || strcasecmp(trim((string) $name), 'Rumuz') === 0) {
+                $avatars[] = [
+                    'id' => ctype_digit((string) $identity) ? (int) $identity : null,
+                    'name' => 'Rumuz',
+                    'is_anonymous' => true,
+                    'profile_image' => null,
+                    'avatar_url' => null,
+                ];
+                continue;
             }
 
             $profileImage = $metadata['profile_image'] ?? null;
@@ -1581,6 +1615,69 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
             ->all();
     }
 
+    public function questions(Request $request, string $roomId)
+    {
+        $room = Room::query()->where('room_id', $roomId)->firstOrFail();
+        abort_unless((int) $room->user_id === (int) $request->user()->id, 403);
+        $data = $request->validate(['after_id' => ['nullable', 'integer', 'min:0']]);
+        $questions = RoomQuestion::query()->where('room_id', $room->id)
+            ->where('id', '>', $data['after_id'] ?? 0)
+            ->orderBy('id')
+            ->limit(100)
+            ->get()
+            ->map(fn (RoomQuestion $question) => $this->questionPayload($question));
+
+        return response()->json(['questions' => $questions])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function sendQuestion(Request $request, string $roomId)
+    {
+        $data = $request->validate([
+            'question' => ['required', 'string', 'max:1000'],
+            'client_question_id' => ['required', 'string', 'max:80', 'regex:/^[a-zA-Z0-9_-]+$/'],
+        ]);
+        $room = Room::query()->where('room_id', $roomId)->firstOrFail();
+        if ($room->is_ended || $room->isAwaitingScheduledStart()) {
+            return response()->json(['message' => 'Bu sohbet odası soru almıyor.'], 422);
+        }
+
+        $user = $request->user();
+        abort_if($user->is_banned || $user->is_suspended, 403);
+        $join = RoomJoinRequest::query()
+            ->where('room_id', $room->id)
+            ->where('requester_id', $user->id)
+            ->where('status', 'approved')
+            ->first();
+        if (!$join) {
+            return response()->json(['message' => 'Soru göndermek için odaya katılmalısın.'], 403);
+        }
+
+        $question = RoomQuestion::query()->firstOrCreate([
+            'room_id' => $room->id,
+            'user_id' => $user->id,
+            'client_question_id' => $data['client_question_id'],
+        ], [
+            'question' => trim($data['question']),
+            'sender_name' => $join->is_anonymous ? 'Rumuz' : ($user->name ?: $user->username ?: 'Katılımcı'),
+        ]);
+
+        return response()->json(
+            [...$this->questionPayload($question), 'userId' => $user->id],
+            $question->wasRecentlyCreated ? 201 : 200,
+        );
+    }
+
+    private function questionPayload(RoomQuestion $question): array
+    {
+        return [
+            'id' => $question->id,
+            'question' => $question->question,
+            'sender' => $question->sender_name,
+            'created_at' => $question->created_at->toIso8601String(),
+        ];
+    }
+
     private function publishAbly(string $channel, string $name, array $data): void
     {
         $key = env('ABLY_API_KEY');
@@ -1703,7 +1800,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         $coverFile = $request->file('cover_image');
         if ($coverFile) {
             // Delete old cover if exists
-            if ($room->room_cover) {
+            if ($room->room_cover && !str_starts_with($room->room_cover, 'preset:')) {
                 $oldPath = str_replace('storage/', '', $room->room_cover);
                 Storage::disk('public')->delete($oldPath);
             }
@@ -1737,7 +1834,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         }
 
         // Delete cover image from storage
-        if ($room->room_cover) {
+        if ($room->room_cover && !str_starts_with($room->room_cover, 'preset:')) {
             $coverPath = str_replace('storage/', '', $room->room_cover);
             Storage::disk('public')->delete($coverPath);
         }
@@ -1792,9 +1889,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         ], fn ($value) => $value !== null), $tokens);
 
         try {
-            Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])->post('https://exp.host/--/api/v2/push/send', $messages);
+            app(\App\Services\ExpoPushService::class)->dispatchMessages($messages);
         } catch (\Throwable $e) {
             // Bildirim DB'de kayıtlı, push hatasını sessiz geç.
         }

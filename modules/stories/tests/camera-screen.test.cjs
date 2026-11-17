@@ -21,7 +21,7 @@ function fixture({supported=true,cameraGranted=true,micGranted=true,width=390,he
  const AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return{remove:()=>listeners.delete(fn)};}};
  const camera={takePictureAsync:async()=>{photos++;return{uri:'file:///photo.jpg',width:1080,height:1920};},recordAsync:options=>{recordings.push({...options,at:now});return new Promise(resolve=>{recordResolve=resolve;});},stopRecording:()=>{stops++;recordResolve?.({uri:'file:///video.mov'});recordResolve=null;}};
  const native={cameraEffectsVersion:supported?1:undefined,cameraCapabilitiesAsync:async()=>({version:1,boomerang:true,speeds:[.5,1,2],fps:30})};
- const deps={'../ui/GridIcon':{__esModule:true,default:'GridIcon'},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'./StoryIcon':{__esModule:true,default:'Icon'}, '../feedback/haptics': { storyHaptic:kind=>haptics.push(kind||'selection') },'../ui/StoryActionSheet':{__esModule:true,default:'StoryActionSheet'},
+ const deps={'../ui/StoryProgress':{__esModule:true,default:'StoryProgress'},'../ui/GridIcon':{__esModule:true,default:'GridIcon'},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'./StoryIcon':{__esModule:true,default:'Icon'}, '../feedback/haptics': { storyHaptic:kind=>haptics.push(kind||'selection') },'../ui/StoryActionSheet':{__esModule:true,default:'StoryActionSheet'},
 
 
   'expo-file-system/legacy': { deleteAsync: async () => {} },
@@ -218,4 +218,17 @@ test('scroll selects hands-free and timer; repeated taps and programmatic scroll
  s().onScrollBeginDrag();s().onScroll({nativeEvent:{contentOffset:{x:248}}});s().onMomentumScrollEnd({nativeEvent:{contentOffset:{x:248}}});
  assert.equal(t.find('Zamanlayıcı çekim modu').props.accessibilityState.selected,true);
  t.tap('Zamanlayıcı çekimini başlat');t.advance(3000);await t.flush();assert.equal(t.photos,1);t.dispose();
+});
+
+test('Boomerang stops automatically at two seconds even when native maxDuration does not resolve',async()=>{
+ const f=fixture();await f.flush();f.tap('Boomerang çekim modu');f.tap('Boomerang çekimini başlat');await f.flush();
+ assert.equal(f.recordings.length,1);f.advance(1999);assert.equal(f.stops,0);
+ f.advance(1);await f.flush();assert.equal(f.stops,1);assert.equal(f.processed.length,1);assert.equal(f.processed[0].recipe.mode,'boomerang');
+ f.advance(5000);await f.flush();assert.equal(f.stops,1);assert.equal(f.processed.length,1);f.dispose();
+});
+test('recording timer sits below the flash row and cannot intercept its touches',async()=>{
+ const f=fixture();await f.flush();f.tap('Eller Serbest çekim modu');f.tap('Eller Serbest çekimini başlat');await f.flush();
+ const nodes=f.render();const timer=nodes.find(n=>n.props?.pointerEvents==='none'&&Array.isArray(n.props.style)&&n.props.style[1]?.top===52);
+ assert.ok(timer);assert.equal(timer.props.style[1].position,'absolute');
+ f.advance(500);f.tap('Kaydı durdur');f.advance(1);await f.flush();f.dispose();
 });

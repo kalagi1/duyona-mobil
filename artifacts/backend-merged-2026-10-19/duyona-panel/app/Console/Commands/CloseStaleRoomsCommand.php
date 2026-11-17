@@ -115,7 +115,7 @@ class CloseStaleRoomsCommand extends Command
     private function cleanupRoomCaches(string $roomId): void
     {
         Cache::forget('room_count:' . $roomId);
-        Cache::forget('room_avatars:' . $roomId);
+        Cache::forget('room_avatars:v2:' . $roomId);
     }
 
     private function makeLivekitClient(): ?RoomServiceClient

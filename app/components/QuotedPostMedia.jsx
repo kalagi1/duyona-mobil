@@ -33,7 +33,7 @@ function QuotePhoto({ item, width, onOpen, disabled, index }) {
   );
 }
 
-export default function QuotedPostMedia({ post, disabled, onOpen, style }) {
+export default function QuotedPostMedia({ post, disabled, onOpen, style, fullWidthVideo = false }) {
   const { width } = useWindowDimensions();
   const [availableWidth, setAvailableWidth] = useState(width - 56);
   const items = Array.isArray(post?.media) ? post.media : [];
@@ -49,7 +49,8 @@ export default function QuotedPostMedia({ post, disabled, onOpen, style }) {
         <PostVideo uri={videoUri} width={post?.video_width || videoItem?.width}
           height={post?.video_height || videoItem?.height}
           durationSeconds={post?.video_duration_seconds || videoItem?.duration}
-          style={{ width: previewWidth, marginTop: 0, borderRadius: 8 }} />
+          inlineOnly={fullWidthVideo}
+          style={{ width: fullWidthVideo ? "100%" : previewWidth, marginTop: 0, borderRadius: 8 }} />
       </View> : null}
       {photos.length ? <ScrollView horizontal style={styles.photoScroll} showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.photos} nestedScrollEnabled>

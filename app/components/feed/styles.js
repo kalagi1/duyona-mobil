@@ -259,8 +259,8 @@ export const styles = StyleSheet.create({
     marginTop: 2,
     tintColor: PRIMARY,
   },
+  thoughtTextWrap: { flex: 1, minWidth: 0 },
   thoughtCardText: {
-    flex: 1,
     marginBottom: 0,
     fontSize: 15,
     lineHeight: FEED.text.thoughtLine,
@@ -297,6 +297,10 @@ export const styles = StyleSheet.create({
 
   poemPlain: {
     marginBottom: 4,
+  },
+  styledPoem: {
+    borderRadius: 18,
+    padding: 18,
   },
   poemPlainTitle: {
     fontSize: 13,

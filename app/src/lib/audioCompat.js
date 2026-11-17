@@ -9,3 +9,21 @@
 export function onPlaybackStatus(player, cb) {
   return player.addListener('playbackStatusUpdate', cb);
 }
+
+let activePostAudio = null;
+
+export function activatePostAudio(player, stop) {
+  activePostAudio?.stop();
+  activePostAudio = { player, stop };
+}
+
+export function stopAndRemoveAudioPlayer(player) {
+  if (!player) return;
+  if (activePostAudio?.player === player) activePostAudio = null;
+
+  // On iOS, remove() only unregisters the player. release() tears down AVPlayer.
+  try { player.muted = true; } catch {}
+  try { player.pause(); } catch {}
+  try { player.remove(); } catch {}
+  try { player.release(); } catch {}
+}

@@ -46,3 +46,19 @@ test('game content does not use a scrolling container and respects the bottom sa
   assert.equal(h.find(n => n.type === h.RN.ScrollView).length, 0);
   assert.equal(h.find(n => n.type === h.RN.Pressable && n.props.accessibilityLabel?.includes('satır')).length, 81);
 });
+
+test('filled cells have a positive font size before Android measures the board', () => {
+  const grid = Array.from({ length: 9 }, () => Array(9).fill(0));
+  grid[0][0] = 1;
+  const h = createSudokuRenderer({ grid, fixed: grid.map(row => row.map(Boolean)) });
+  const fontSize = () => {
+    const clue = h.find(node => node.props?.accessibilityLabel === '1. satır, 1. sütun, 1')[0];
+    return h.RN.StyleSheet.flatten(clue.props.children.props.style).fontSize;
+  };
+
+  assert.ok(fontSize() > 0);
+  h.measure('sudoku-board-area', 360, 420);
+  assert.equal(fontSize(), 22);
+  h.measure('sudoku-board-area', 0, 0);
+  assert.ok(fontSize() > 0);
+});

@@ -41,7 +41,9 @@ export default function ProfileLayout() {
       headerShown: false
     }} />
       <Stack.Screen name="snake" options={{
-      headerShown: false
+      headerShown: false,
+      gestureEnabled: false,
+      fullScreenGestureEnabled: false
     }} />
       <Stack.Screen name="game-2048" options={{
       headerShown: false,
@@ -123,6 +125,10 @@ export default function ProfileLayout() {
       headerShown: false
     }} />
       <Stack.Screen name="session-history" options={{
+      headerShown: false
+    }} />
+      <Stack.Screen name="donation-history" options={{
+      ...SETTINGS_BACK_GESTURE,
       headerShown: false
     }} />
       <Stack.Screen name="earnings" options={{

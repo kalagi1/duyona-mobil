@@ -4,6 +4,7 @@ namespace App\Services;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\{DB, Http};
+use OpenSSLAsymmetricKey;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -12,8 +13,21 @@ class ApplePremiumService
     public function __construct(private AppleSignedDataVerifier $verifier) {}
     public function configured(): bool
     {
-        return filled(config('apple-premium.issuer_id')) && filled(config('apple-premium.key_id'))
-            && is_readable((string) config('apple-premium.private_key_path'));
+        return $this->signingKey() !== null;
+    }
+    private function signingKey(): ?OpenSSLAsymmetricKey
+    {
+        if (blank(config('apple-premium.issuer_id')) || blank(config('apple-premium.key_id'))) return null;
+
+        $path = (string) config('apple-premium.private_key_path');
+        if (!is_file($path) || !is_readable($path)) return null;
+
+        $pem = @file_get_contents($path);
+        $key = $pem !== false ? openssl_pkey_get_private($pem) : false;
+        if (!$key) return null;
+
+        $details = openssl_pkey_get_details($key);
+        return ($details['ec']['curve_name'] ?? '') === 'prime256v1' ? $key : null;
     }
     public function accountToken(int $userId): string
     {
@@ -22,12 +36,11 @@ class ApplePremiumService
     }
     private function jwt(): string
     {
-        if (!$this->configured()) throw new HttpException(503, 'Apple sunucu dogrulamasi yapilandirilmamis.');
+        $key = $this->signingKey();
+        if (!$key) throw new HttpException(503, 'Apple sunucu dogrulamasi yapilandirilmamis.');
         $header = AppleSignedDataVerifier::base64url(json_encode(['alg'=>'ES256','kid'=>config('apple-premium.key_id'),'typ'=>'JWT']));
         $body = AppleSignedDataVerifier::base64url(json_encode(['iss'=>config('apple-premium.issuer_id'),'iat'=>time()-30,'exp'=>time()+300,'aud'=>'appstoreconnect-v1','bid'=>config('apple-premium.bundle_id')]));
-        $key = openssl_pkey_get_private(file_get_contents(config('apple-premium.private_key_path')));
-        $details = $key ? openssl_pkey_get_details($key) : false;
-        if (!$details || ($details['ec']['curve_name'] ?? '') !== 'prime256v1' || !openssl_sign($header.'.'.$body, $signature, $key, OPENSSL_ALGO_SHA256)) throw new HttpException(503, 'Apple sunucu anahtari gecersiz.');
+        if (!openssl_sign($header.'.'.$body, $signature, $key, OPENSSL_ALGO_SHA256)) throw new HttpException(503, 'Apple sunucu anahtari gecersiz.');
         return $header.'.'.$body.'.'.AppleSignedDataVerifier::base64url(AppleSignedDataVerifier::rawSignature($signature));
     }
     private function transaction(array $data, string $environment): array

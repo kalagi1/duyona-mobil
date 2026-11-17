@@ -15,3 +15,5 @@ Route::put('/cms/push/managed-campaigns/{campaign}', [PushCampaignController::cl
 Route::delete('/cms/push/managed-campaigns/{campaign}', [PushCampaignController::class, 'cancelCampaign'])->whereUuid('campaign');
 Route::post('/cms/push/content-pool', [PushCampaignController::class, 'createContent'])->name('push-panel.content.create');
 Route::delete('/cms/push/content-pool/{content}', [PushCampaignController::class, 'deleteContent'])->whereNumber('content');
+
+Route::post('/cms/push/firebase', [PushCampaignController::class, 'saveFirebase'])->middleware('throttle:5,1')->name('push-panel.firebase');

@@ -3,6 +3,7 @@ export function applyRepostFeedEvent(items, event, viewerId, profileOwnerId = nu
   if (!event.data) return items;
   return items.flatMap(item => {
     if (String(item.id) !== String(event.postId)) return [item];
+    if (event.unavailable) return [];
     const reposterId = item.reposted_by?.id;
     const authorId = item.user?.id || item.user_id;
     const ownRepost = viewerId && reposterId && String(reposterId) === String(viewerId);

@@ -105,6 +105,7 @@ export const confirmRoomDonationPurchase = async ({
   amount,
   productId,
   purchase,
+  isAnonymous = false,
   platform = Platform.OS,
 }) => {
   const resolvedProductId = productId || getDonationProductId(amount, platform);
@@ -126,6 +127,7 @@ export const confirmRoomDonationPurchase = async ({
     package_name: purchase?.packageNameAndroid || extra.googlePlayPackageName || null,
     purchase_state: purchase?.purchaseStateAndroid ?? purchase?.purchaseState ?? null,
     purchase_payload: sanitizePurchasePayload(purchase),
+    is_anonymous: isAnonymous,
     platform,
   });
 

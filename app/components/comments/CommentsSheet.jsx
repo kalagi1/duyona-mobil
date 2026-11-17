@@ -8,17 +8,16 @@ import { optimizeImageForUpload } from "../../src/lib/optimizeImageUpload";
 import { findCommentTarget } from "../../src/lib/postNotification";
 import { withReplyMention } from "../../src/lib/replyMention";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, TextInput, Platform, Pressable, PanResponder, useWindowDimensions, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, TextInput, Platform, Pressable, PanResponder, useWindowDimensions, StyleSheet, Text, View } from "react-native";
 import Modal from "../AppModal";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
 import apiClient from "../../src/lib/apiClient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../AppAlert";
 import AppHeader from "../AppHeader";
 import CommentInput from "./CommentInput";
 import CommentItem from "./CommentItem";
-import usePostComments, { postCommentsQueryOptions } from "../../src/hooks/comments/usePostComments";
+import usePostComments from "../../src/hooks/comments/usePostComments";
 import useCommentMenuActions from "../../src/hooks/comments/useCommentMenuActions";
 import useCreateComment from "../../src/hooks/comments/useCreateComment";
 import useToggleCommentLike from "../../src/hooks/comments/useToggleCommentLike";
@@ -55,26 +54,49 @@ export default function CommentsSheet({
   title = "Yorumlar",
 }) {
   const listRef = useRef(null);
+  const scrollOffsetRef = useRef(0);
+  const listDragStartedAtTop = useRef(false);
+  const dragOffset = useRef(new Animated.Value(0)).current;
   const { height: windowHeight } = useWindowDimensions();
   const [sheetExpanded, setSheetExpanded] = useState(false);
-  const resizeGesture = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => resizable && Math.abs(gesture.dy) > 6,
-    onPanResponderRelease: (_, gesture) => {
-      if (gesture.dy < -30) setSheetExpanded(true);
-      else if (gesture.dy > 80 && !sheetExpanded) onClose?.();
-      else if (gesture.dy > 30) setSheetExpanded(false);
-    },
-  }), [resizable, sheetExpanded, onClose]);
+  const { headerGesture, listGesture } = useMemo(() => {
+    const resetDrag = () => Animated.timing(dragOffset, { toValue: 0, duration: 170, useNativeDriver: true }).start();
+    const dragHandlers = {
+      onPanResponderGrant: () => dragOffset.stopAnimation(),
+      onPanResponderMove: (_, { dy }) => dragOffset.setValue(Math.max(0, dy)),
+      onPanResponderRelease: (_, { dx, dy, vy }) => {
+        if (dy > Math.abs(dx) * 1.4 && (dy >= 64 || (dy >= 24 && vy > 0.55))) {
+          Keyboard.dismiss();
+          onClose?.();
+          return;
+        }
+        if (resizable && Math.abs(dy) > Math.max(30, Math.abs(dx) * 1.4)) setSheetExpanded(dy < 0);
+        resetDrag();
+      },
+      onPanResponderTerminate: resetDrag,
+    };
+    return {
+      headerGesture: PanResponder.create({
+        ...dragHandlers,
+        onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+          Boolean(onClose) && (resizable ? Math.abs(dy) : dy) > Math.max(8, Math.abs(dx) * 1.4),
+      }),
+      listGesture: PanResponder.create({
+        ...dragHandlers,
+        onStartShouldSetPanResponderCapture: () => {
+          listDragStartedAtTop.current = scrollOffsetRef.current <= 0;
+          return false;
+        },
+        onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+          Boolean(onClose) && listDragStartedAtTop.current && dy > Math.max(10, Math.abs(dx) * 1.4),
+      }),
+    };
+  }, [dragOffset, resizable, onClose]);
   const [headerHeight, setHeaderHeight] = useState(0);
-  useEffect(() => {
-    if (!inline || !focusComments || !headerHeight || targetCommentId) return;
-    listRef.current?.scrollToOffset({ offset: headerHeight, animated: true });
-  }, [inline, focusComments, headerHeight, targetCommentId]);
+  const lastCommentsFocus = useRef(null);
   const targetNodeRef = useRef(null);
-  const scrollOffsetRef = useRef(0);
   const registerTarget = useCallback((node) => { targetNodeRef.current = node; }, []);
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const [editingComment, setEditingComment] = useState(null);
   const [editText, setEditText] = useState("");
   const [editError, setEditError] = useState("");
@@ -123,8 +145,21 @@ export default function CommentsSheet({
   const commentsQuery = usePostComments(postId, {
     enabled: visible && Boolean(postId),
     placeholderData: undefined,
-    ...(targetCommentId ? { staleTime: 0, refetchOnMount: "always" } : {}),
   });
+  const commentsPending = commentsQuery.isPending;
+  useEffect(() => {
+    if (!visible || !inline || !focusComments || !headerHeight || !listRef.current) return;
+    const focus = JSON.stringify([postId, focusComments, targetCommentId, commentsPending]);
+    if (lastCommentsFocus.current === focus) return;
+    lastCommentsFocus.current = focus;
+    listRef.current.scrollToOffset({ offset: headerHeight, animated: !targetCommentId });
+  }, [visible, inline, focusComments, headerHeight, postId, targetCommentId, commentsPending]);
+  const refetchComments = commentsQuery.refetch;
+  useEffect(() => {
+    if (visible && postId && focusComments) {
+      void refetchComments({ cancelRefetch: false });
+    }
+  }, [visible, postId, focusComments, targetCommentId, refetchComments]);
 
   const createComment = useCreateComment(postId, {
     onCommentCountChange,
@@ -164,11 +199,6 @@ export default function CommentsSheet({
       openFeedbackAlert("Hata", error?.response?.data?.message || "Kullanıcı engellenemedi.");
     },
   });
-
-  useEffect(() => {
-    if (!visible || !postId) return;
-    queryClient.prefetchQuery(postCommentsQueryOptions(postId)).catch(() => {});
-  }, [postId, queryClient, visible]);
 
   useEffect(() => {
     if (visible) return;
@@ -212,12 +242,21 @@ export default function CommentsSheet({
     const focusTarget = () => {
       if (cancelled || finished || attempts++ >= 24) return;
       const node = targetNodeRef.current;
-      const scroll = listRef.current?.getNativeScrollRef();
-      if (node && scroll) {
+      const scroll = listRef.current?.getNativeScrollRef?.();
+      const scrollToRoot = () => listRef.current?.scrollToIndex({ index: target.index, animated: false });
+      if (node?.measureInWindow && scroll?.measureInWindow) {
         scroll.measureInWindow((x, listY, width, height) => {
-          if (cancelled || height <= 0) return;
+          if (cancelled) return;
+          if (height <= 0) {
+            scrollToRoot();
+            return;
+          }
           node.measureInWindow((targetX, targetY, targetWidth, targetHeight) => {
-            if (cancelled || targetHeight <= 0) return;
+            if (cancelled) return;
+            if (targetHeight <= 0) {
+              scrollToRoot();
+              return;
+            }
             listRef.current?.scrollToOffset({
               offset: Math.max(0, scrollOffsetRef.current + targetY - listY - 16),
               animated: false,
@@ -226,7 +265,7 @@ export default function CommentsSheet({
           });
         });
       } else {
-        listRef.current?.scrollToIndex({ index: target.index, animated: false, viewPosition: 0 });
+        scrollToRoot();
       }
       timer = setTimeout(focusTarget, 150);
     };
@@ -300,6 +339,12 @@ export default function CommentsSheet({
   }, [toggleCommentLike]);
 
   const handleOpenActions = useCallback((comment, isMine) => {
+    const deleteAction = {
+      key: "delete",
+      label: "Sil",
+      destructive: true,
+      onPress: () => commentMenuActions.deleteComment.mutate({ commentId: comment?.id }),
+    };
     if (isMine) {
       setActionSheet({
         visible: true,
@@ -310,12 +355,7 @@ export default function CommentsSheet({
             label: "Düzenle",
             onPress: () => { setEditText(comment?.body || ""); setEditError(""); setEditingComment(comment); },
           },
-          {
-            key: "delete",
-            label: "Sil",
-            destructive: true,
-            onPress: () => commentMenuActions.deleteComment.mutate({ commentId: comment?.id }),
-          },
+          deleteAction,
         ],
       });
       return;
@@ -325,6 +365,7 @@ export default function CommentsSheet({
       visible: true,
       title: "Yorum Seçenekleri",
       actions: [
+        ...(comment?.can_delete === true ? [deleteAction] : []),
         {
           key: "report",
           label: "Bildir",
@@ -377,6 +418,7 @@ export default function CommentsSheet({
         openFeedbackAlert("Bilgi", `${segment} kullanıcısı bulunamadı.`);
         return;
       }
+      if (!inline) onClose?.();
       router.push({
         pathname: "/appointment/detail",
         params: {
@@ -391,16 +433,17 @@ export default function CommentsSheet({
     } catch {
       openFeedbackAlert("Bilgi", `${segment} profili şu anda açılamadı.`);
     }
-  }, [openFeedbackAlert]);
+  }, [inline, onClose, openFeedbackAlert]);
 
   const handleHashtagPress = useCallback((segment) => {
     const hashtag = String(segment || "").trim().replace(/^#+/, "");
     if (!hashtag) return;
+    if (!inline) onClose?.();
     router.push({
       pathname: "/discover",
       params: { hashtag },
     });
-  }, []);
+  }, [inline, onClose]);
 
   const renderItem = useCallback(
     ({ item }) => (
@@ -446,19 +489,36 @@ export default function CommentsSheet({
   }, [commentsQuery]);
 
   const Container = inline ? View : Modal;
+  const SheetSurface = inline ? View : Animated.View;
+  const isAndroid = Platform.OS === "android";
+  const Overlay = !inline && isAndroid ? KeyboardAvoidingView : View;
   return (
     <Container {...(inline ? { style: { flex: 1 } } : {
       visible, transparent: true, animationType: "fade", onRequestClose: onClose,
       statusBarTranslucent: true,
-      onShow: () => { setExpandedReplyIds({}); scrollOffsetRef.current = 0; },
+      onShow: () => { setExpandedReplyIds({}); scrollOffsetRef.current = 0; dragOffset.setValue(0); },
     })}>
-      <View style={inline ? { flex: 1, backgroundColor: "#fff" } : styles.overlay}>
+      <Overlay
+        style={inline ? { flex: 1, backgroundColor: "#fff" } : styles.overlay}
+        {...(!inline && isAndroid ? { behavior: "padding" } : {})}
+      >
         {!inline && <Pressable style={styles.backdrop} onPress={onClose} />}
-        <View style={inline ? { flex: 1, backgroundColor: "#fff" } : [styles.sheet, { height: resizable ? Math.round(windowHeight * (sheetExpanded || keyboardHeight > 0 ? 0.94 : 0.68)) : SHEET_HEIGHT, paddingBottom: keyboardHeight }]}>
-          {!inline && <><View {...(resizable ? resizeGesture.panHandlers : {})} style={{ minHeight: 32, justifyContent: "center" }}>
-            <Pressable accessibilityRole="button" accessibilityLabel={sheetExpanded ? "Yorum panelini küçült" : "Yorum panelini genişlet"} onPress={() => setSheetExpanded(value => !value)}><View style={styles.handle} /></Pressable>
-          </View>
-          <AppHeader
+        <SheetSurface style={inline ? { flex: 1, backgroundColor: "#fff" } : [
+          styles.sheet,
+          isAndroid && styles.androidSheet,
+          {
+            height: resizable ? Math.round(windowHeight * (sheetExpanded || keyboardHeight > 0 ? 0.94 : 0.68)) : SHEET_HEIGHT,
+            paddingBottom: isAndroid ? 0 : keyboardHeight,
+            transform: [{ translateY: dragOffset }],
+          },
+        ]}>
+          {!inline && <View {...headerGesture.panHandlers}>
+            <View style={styles.grabArea}>
+              {resizable
+                ? <Pressable accessibilityRole="button" accessibilityLabel={sheetExpanded ? "Yorum panelini küçült" : "Yorum panelini genişlet"} onPress={() => setSheetExpanded(value => !value)}><View style={styles.handle} /></Pressable>
+                : <View style={styles.handle} />}
+            </View>
+            <AppHeader
             title={title}
             bordered
             leftContent={<View style={styles.headerPlaceholder} />}
@@ -470,14 +530,16 @@ export default function CommentsSheet({
                 style={styles.closeButton}
               />
             }
-          /></>}
+            />
+          </View>}
 
+          <View style={styles.listRegion} {...(inline ? {} : listGesture.panHandlers)}>
           <FlatList
             ref={listRef}
             onScroll={(event) => { scrollOffsetRef.current = event.nativeEvent.contentOffset.y; }}
             scrollEventThrottle={16}
             onScrollToIndexFailed={({ index, averageItemLength }) => {
-              listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+              listRef.current?.scrollToOffset({ offset: headerHeight + index * averageItemLength, animated: false });
             }}
             ListHeaderComponent={<>
               {inline && <><View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>{header}</View>
@@ -498,6 +560,7 @@ export default function CommentsSheet({
             removeClippedSubviews={!targetCommentId && Platform.OS === "android"}
             ListEmptyComponent={emptyState}
           />
+          </View>
 
           {commentsClosed ? <Text style={{ padding: 16, color: "#8E756E" }}>Bu gönderi yorumlara kapalı.</Text> : <CommentInput
             attachment={attachment}
@@ -511,8 +574,9 @@ export default function CommentsSheet({
             replyTarget={replyTo}
             onCancelReply={handleCancelReply}
             isSubmitting={createComment.isPending}
+            keyboardVisible={keyboardHeight > 0}
           />}
-        </View>
+        </SheetSurface>
 
         <Modal visible={Boolean(editingComment)} transparent animationType="slide" onRequestClose={() => { if (!commentMenuActions.editComment.isPending) setEditingComment(null); }}>
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.editOverlay}>
@@ -587,7 +651,7 @@ export default function CommentsSheet({
           buttonText={feedbackAlert.buttonText}
           onClose={closeFeedbackAlert}
         />
-      </View>
+      </Overlay>
     </Container>
   );
 }
@@ -617,6 +681,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     overflow: "hidden",
   },
+  androidSheet: {
+    flexShrink: 1,
+  },
+  grabArea: { minHeight: 32, justifyContent: "center" },
   handle: {
     width: 42,
     height: 4,
@@ -634,6 +702,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     backgroundColor: "#F8FAFC",
   },
+  listRegion: { flex: 1 },
   list: {
     flex: 1,
     backgroundColor: "#FFFFFF",

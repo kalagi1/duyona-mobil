@@ -25,7 +25,7 @@ class DemoLiveRoomService
             $room->forceFill(['is_ended' => true, 'ended_reason' => 'demo_timeout', 'owner_left_at' => null])->save();
         }
         Cache::forget('room_count:'.$room->room_id);
-        Cache::forget('room_avatars:'.$room->room_id);
+        Cache::forget('room_avatars:v2:'.$room->room_id);
         $key = 'demo_room_deleted:'.$room->room_id;
         if (Cache::has($key)) return;
         try {

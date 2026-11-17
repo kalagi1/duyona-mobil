@@ -4,7 +4,7 @@ import { useEvent } from "expo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useIsFocused } from "../src/lib/safeNavigation";
-import { registerPostVideo } from "../src/lib/visiblePostVideo";
+import { registerPostVideo, selectPostVideo } from "../src/lib/visiblePostVideo";
 import { rememberVideoAspect, resolveVideoAspect } from "../src/lib/videoAspect";
 
 const formatDuration = (seconds) => {
@@ -16,7 +16,7 @@ function toggleMute(player) {
   player.muted = !player.muted;
 }
 
-function ActivePlayer({ uri, durationSeconds, onOpenMedia, onDimensions, layoutReady }) {
+function ActivePlayer({ uri, durationSeconds, onOpenMedia, inlineOnly, onSelect, onDimensions, layoutReady }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = true;
@@ -35,21 +35,29 @@ function ActivePlayer({ uri, durationSeconds, onOpenMedia, onDimensions, layoutR
   useEffect(() => {
     if (size?.width > 0 && size?.height > 0) onDimensions(size.width, size.height);
   }, [size?.width, size?.height, onDimensions]);
+  const playbackLabel = isPlaying ? "Videoyu duraklat" : "Videoyu oynat";
+  const togglePlayback = event => {
+    event.stopPropagation();
+    if (inlineOnly) onSelect();
+    if (isPlaying) player.pause();
+    else player.play();
+  };
   return (
     <View style={styles.fill}>
-      <VideoView ref={videoRef} fullscreenOptions={{ enable: true }} player={player} style={[styles.fill, !layoutReady && styles.hidden]} contentFit="contain" nativeControls={false} />
-      {onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran akışta aç"
-        style={styles.fill} onPress={event => { event.stopPropagation(); onOpenMedia(event.currentTarget || event.nativeEvent?.target); }} />}
+      <VideoView ref={videoRef} fullscreenOptions={{ enable: !inlineOnly }} player={player} style={[styles.fill, !layoutReady && styles.hidden]} contentFit="contain" nativeControls={false} />
+      {(inlineOnly || onOpenMedia) && <TouchableOpacity accessibilityRole="button" accessibilityLabel={inlineOnly ? playbackLabel : "Videoyu tam ekran akışta aç"}
+        accessible={!inlineOnly || !layoutReady} style={styles.fill}
+        onPress={inlineOnly ? togglePlayback : event => { event.stopPropagation(); onOpenMedia(event.currentTarget || event.nativeEvent?.target); }} />}
       {(status === "loading" || (!layoutReady && status !== "error")) && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="#FFFFFF" accessibilityLabel="Video yükleniyor" /></View>}
       {status === "error" && <View pointerEvents="none" style={styles.center}><Text accessibilityRole="alert" style={styles.durationText}>Video oynatılamadı.</Text></View>}
       {layoutReady && <View pointerEvents="box-none" style={styles.controls}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={isPlaying ? "Videoyu duraklat" : "Videoyu oynat"} style={styles.soundButton}
-          onPress={event => { event.stopPropagation(); if (isPlaying) player.pause(); else player.play(); }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={playbackLabel} style={styles.soundButton}
+          onPress={togglePlayback}>
           <Ionicons name={isPlaying ? "pause" : "play"} size={20} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.durationText}>{formatDuration(Math.max(0, duration - currentTime))}</Text>
-        {!onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran aç" style={styles.soundButton}
-          onPress={event => { event.stopPropagation(); if (onOpenMedia) onOpenMedia(event.currentTarget || event.nativeEvent?.target); else videoRef.current?.enterFullscreen().catch(() => {}); }}>
+        {!inlineOnly && !onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran aç" style={styles.soundButton}
+          onPress={event => { event.stopPropagation(); videoRef.current?.enterFullscreen().catch(() => {}); }}>
           <Ionicons name="expand-outline" size={20} color="#FFFFFF" />
         </TouchableOpacity>}
         <TouchableOpacity
@@ -65,7 +73,7 @@ function ActivePlayer({ uri, durationSeconds, onOpenMedia, onDimensions, layoutR
   );
 }
 
-export default function PostVideo({ uri, durationSeconds, style, onOpenMedia, width, height }) {
+export default function PostVideo({ uri, durationSeconds, style, onOpenMedia, inlineOnly = false, width, height }) {
   const frameRef = useRef(null);
   const [measured, setMeasured] = useState(null);
   const onDimensions = useCallback((w, h) => {
@@ -81,16 +89,22 @@ export default function PostVideo({ uri, durationSeconds, style, onOpenMedia, wi
     if (!focused || !uri) return;
     return registerPostVideo(frameRef, setActive);
   }, [focused, uri]);
+  const selectInlineVideo = () => selectPostVideo(frameRef);
 
   if (!uri) return null;
   return (
     <View ref={frameRef} collapsable={false} style={[styles.frame, style, aspectRatio ? { aspectRatio, height: frameHeight } : styles.pendingFrame]}>
       {focused && active ? (
-        <ActivePlayer layoutReady={Boolean(aspectRatio)} onDimensions={onDimensions} key={uri} uri={uri} durationSeconds={durationSeconds} onOpenMedia={onOpenMedia} />
+        <ActivePlayer layoutReady={Boolean(aspectRatio)} onDimensions={onDimensions} key={uri} uri={uri} durationSeconds={durationSeconds}
+          inlineOnly={inlineOnly} onSelect={selectInlineVideo} onOpenMedia={onOpenMedia} />
       ) : (
         <>
-        {onOpenMedia && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Videoyu tam ekran akışta aç"
-          style={styles.fill} onPress={event => { event.stopPropagation(); onOpenMedia(event.currentTarget || event.nativeEvent?.target); }} />}
+        {(inlineOnly || onOpenMedia) && <TouchableOpacity accessibilityRole="button" accessibilityLabel={inlineOnly ? "Videoyu oynat" : "Videoyu tam ekran akışta aç"}
+          style={styles.fill} onPress={event => {
+            event.stopPropagation();
+            if (inlineOnly) selectInlineVideo();
+            else onOpenMedia(event.currentTarget || event.nativeEvent?.target);
+          }} />}
         {!aspectRatio && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="#FFFFFF" accessibilityLabel="Video yükleniyor" /></View>}
         {aspectRatio && <View pointerEvents="none" style={styles.controls}>
           <Text style={styles.durationText}>{formatDuration(durationSeconds)}</Text>

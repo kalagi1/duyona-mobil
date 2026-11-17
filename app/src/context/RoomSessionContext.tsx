@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import apiClient from "../lib/apiClient";
 import { getAblyClient } from "../services/ablyClient";
 
@@ -33,7 +33,8 @@ type RoomSessionContextValue = {
   requestJoinForRoom: (request: PendingJoinRequest) => Promise<void>;
   cancelPendingJoinRequest: () => Promise<void>;
   clearPendingJoinRequest: () => Promise<void>;
-  openActiveRoomSession: (session: ActiveRoomSession) => Promise<void>;
+  openActiveRoomSession: (session: ActiveRoomSession, entryScreen?: string) => Promise<void>;
+  handleRoomScreenChange: (screenName?: string) => void;
   minimizeRoomSession: () => void;
   expandRoomSession: () => void;
   closeRoomSession: () => Promise<void>;
@@ -45,9 +46,13 @@ export function RoomSessionProvider({ children }: { children: React.ReactNode })
   const [hydrationDone, setHydrationDone] = useState(false);
   const [pendingJoinRequest, setPendingJoinRequest] = useState<PendingJoinRequest | null>(null);
   const [activeRoomSession, setActiveRoomSession] = useState<ActiveRoomSession | null>(null);
+  const activeRoomRef = useRef<ActiveRoomSession | null>(null);
+  const activeRoomWrites = useRef(Promise.resolve());
+  const entryScreenRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let mounted = true;
+    const initialActiveWrite = activeRoomWrites.current;
 
     const hydrate = async () => {
       try {
@@ -58,7 +63,10 @@ export function RoomSessionProvider({ children }: { children: React.ReactNode })
 
         if (!mounted) return;
         if (pendingRaw) setPendingJoinRequest(JSON.parse(pendingRaw));
-        if (activeRaw) setActiveRoomSession(JSON.parse(activeRaw));
+        if (activeRaw && activeRoomWrites.current === initialActiveWrite) {
+          activeRoomRef.current = JSON.parse(activeRaw);
+          setActiveRoomSession(activeRoomRef.current);
+        }
       } catch {}
       if (mounted) setHydrationDone(true);
     };
@@ -80,21 +88,49 @@ export function RoomSessionProvider({ children }: { children: React.ReactNode })
     } catch {}
   }, []);
 
-  const persistActiveRoomSession = useCallback(async (value: ActiveRoomSession | null) => {
+  const persistActiveRoomSession = useCallback((value: ActiveRoomSession | null) => {
+    activeRoomRef.current = value;
     setActiveRoomSession(value);
-    try {
-      if (value) {
-        await AsyncStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(value));
-      } else {
-        await AsyncStorage.removeItem(ACTIVE_ROOM_KEY);
-      }
-    } catch {}
+    activeRoomWrites.current = activeRoomWrites.current.then(() => (
+      value
+        ? AsyncStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(value))
+        : AsyncStorage.removeItem(ACTIVE_ROOM_KEY)
+    )).catch(() => {});
+    return activeRoomWrites.current;
   }, []);
+
+  const clearPendingJoinRequest = useCallback(() => persistPendingJoinRequest(null), [persistPendingJoinRequest]);
+  const openActiveRoomSession = useCallback(async (session: ActiveRoomSession, entryScreen?: string) => {
+    await clearPendingJoinRequest();
+    entryScreenRef.current = entryScreen;
+    await persistActiveRoomSession(session);
+  }, [clearPendingJoinRequest, persistActiveRoomSession]);
+
+  const closeRoomSession = useCallback(() => {
+    entryScreenRef.current = undefined;
+    return persistActiveRoomSession(null);
+  }, [persistActiveRoomSession]);
+
+  const setRoomMinimized = useCallback((minimized: boolean) => {
+    entryScreenRef.current = undefined;
+    const current = activeRoomRef.current;
+    if (!current || current.minimized === minimized) return;
+    void persistActiveRoomSession({ ...current, minimized });
+  }, [persistActiveRoomSession]);
+  const minimizeRoomSession = useCallback(() => setRoomMinimized(true), [setRoomMinimized]);
+  const expandRoomSession = useCallback(() => setRoomMinimized(false), [setRoomMinimized]);
+  const handleRoomScreenChange = useCallback((screenName?: string) => {
+    // Creating or starting a room replaces its setup screen with Home.
+    if (entryScreenRef.current && entryScreenRef.current === screenName) {
+      entryScreenRef.current = undefined;
+      return;
+    }
+    minimizeRoomSession();
+  }, [minimizeRoomSession]);
 
   const activateApprovedJoinRequest = useCallback(
     async (request: PendingJoinRequest) => {
-      await persistPendingJoinRequest(null);
-      await persistActiveRoomSession({
+      await openActiveRoomSession({
         roomId: request.roomId,
         roomTitle: request.roomTitle,
         minimized: false,
@@ -108,68 +144,66 @@ export function RoomSessionProvider({ children }: { children: React.ReactNode })
           },
       });
     },
-    [persistActiveRoomSession, persistPendingJoinRequest]
+    [openActiveRoomSession]
   );
 
   useEffect(() => {
     if (!pendingJoinRequest?.requestId || pendingJoinRequest.status !== "pending") return;
 
-    const client = getAblyClient();
-    const channel = client.channels.get(`room:user:${pendingJoinRequest.joinParams?.userId || ""}`);
     const requestId = String(pendingJoinRequest.requestId);
+    let unsubscribe = () => {};
     let disposed = false;
+    let handled = false;
 
-    const onApproved = async (message: any) => {
-      const data = message?.data || {};
-      if (String(data?.request_id || "") !== requestId) return;
-      await activateApprovedJoinRequest(pendingJoinRequest);
+    const applyJoinStatus = async (status: string) => {
+      if (disposed || handled || (status !== "approved" && status !== "rejected")) return;
+      handled = true;
+      if (status === "approved") {
+        await activateApprovedJoinRequest(pendingJoinRequest);
+      } else {
+        await persistPendingJoinRequest({ ...pendingJoinRequest, status: "rejected" });
+      }
     };
-
-    const onRejected = async (message: any) => {
-      const data = message?.data || {};
-      if (String(data?.request_id || "") !== requestId) return;
-      await persistPendingJoinRequest({
-        ...pendingJoinRequest,
-        status: "rejected",
-      });
+    const onApproved = (message: any) => {
+      if (String(message?.data?.request_id || "") === requestId) void applyJoinStatus("approved");
+    };
+    const onRejected = (message: any) => {
+      if (String(message?.data?.request_id || "") === requestId) void applyJoinStatus("rejected");
     };
 
     const syncJoinRequestStatus = async () => {
+      if (handled) return;
       try {
         const { data } = await apiClient.get(`/rooms/${pendingJoinRequest.roomId}/join-request-status`, {
           params: { request_id: requestId },
         });
 
-        if (disposed) return;
-
-        const status = String(data?.status || "").toLowerCase();
-        if (status === "approved") {
-          await activateApprovedJoinRequest(pendingJoinRequest);
-          return;
-        }
-
-        if (status === "rejected") {
-          await persistPendingJoinRequest({
-            ...pendingJoinRequest,
-            status: "rejected",
-          });
-        }
+        await applyJoinStatus(String(data?.status || "").toLowerCase());
       } catch {
         // Real-time event yine gelirse onu kullanırız; sessizce bekle.
       }
     };
 
-    channel.subscribe("join_request.approved", onApproved);
-    channel.subscribe("join_request.rejected", onRejected);
-
     syncJoinRequestStatus();
     const interval = setInterval(syncJoinRequestStatus, 4000);
+    try {
+      const channel = getAblyClient().channels.get(`room:user:${pendingJoinRequest.joinParams?.userId || ""}`);
+      unsubscribe = () => {
+        channel.unsubscribe("join_request.approved", onApproved);
+        channel.unsubscribe("join_request.rejected", onRejected);
+      };
+      void Promise.allSettled([
+        channel.subscribe("join_request.approved", onApproved),
+        channel.subscribe("join_request.rejected", onRejected),
+      ]);
+    } catch {
+      // Status polling stays active if realtime is unavailable.
+    }
 
     return () => {
       disposed = true;
       clearInterval(interval);
-      channel.unsubscribe("join_request.approved", onApproved);
-      channel.unsubscribe("join_request.rejected", onRejected);
+      unsubscribe();
     };
   }, [activateApprovedJoinRequest, pendingJoinRequest, persistPendingJoinRequest]);
 
@@ -189,40 +223,23 @@ export function RoomSessionProvider({ children }: { children: React.ReactNode })
         }
         await persistPendingJoinRequest(null);
       },
-      clearPendingJoinRequest: async () => {
-        await persistPendingJoinRequest(null);
-      },
-      openActiveRoomSession: async (session) => {
-        await persistPendingJoinRequest(null);
-        await persistActiveRoomSession(session);
-      },
-      minimizeRoomSession: () => {
-        setActiveRoomSession((prev) => {
-          const next = prev ? { ...prev, minimized: true } : prev;
-          if (next) {
-            AsyncStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(next)).catch(() => {});
-          }
-          return next;
-        });
-      },
-      expandRoomSession: () => {
-        setActiveRoomSession((prev) => {
-          const next = prev ? { ...prev, minimized: false } : prev;
-          if (next) {
-            AsyncStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(next)).catch(() => {});
-          }
-          return next;
-        });
-      },
-      closeRoomSession: async () => {
-        await persistActiveRoomSession(null);
-      },
+      clearPendingJoinRequest,
+      openActiveRoomSession,
+      handleRoomScreenChange,
+      minimizeRoomSession,
+      expandRoomSession,
+      closeRoomSession,
     }),
     [
       activeRoomSession,
       hydrationDone,
       pendingJoinRequest,
-      persistActiveRoomSession,
+      clearPendingJoinRequest,
+      openActiveRoomSession,
+      handleRoomScreenChange,
+      minimizeRoomSession,
+      expandRoomSession,
+      closeRoomSession,
       persistPendingJoinRequest,
     ]
   );

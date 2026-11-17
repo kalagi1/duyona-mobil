@@ -30,6 +30,7 @@ function createChat(server) {
   },
  };
  const service = load('app/src/services/directMessages.js', {
+  './accountSessions': { getAccountRevision: () => 0, isCurrentAccountRevision: revision => revision === 0 },
   '../lib/messageAvatar': { messageSenderAvatar: () => null }, '../lib/mediaUrl': { resolveMediaUrl: x => x },
   '../lib/messageReply': { replyFields: () => ({}) }, '../config/api': { API_CONFIG: {} },
   '@react-native-async-storage/async-storage': {}, '../lib/queryClient': {}, './queryOptions': {}, '../lib/apiClient': api,

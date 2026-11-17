@@ -47,14 +47,14 @@ class DirectMessageForegroundPushTest extends TestCase
     }
     public function test_only_eligible_recipient_devices_receive_push(): void
     {
-        $this->device('active', 'active'); $this->device('background', 'background');
-        $this->device('inactive', 'inactive'); $this->device('unknown', null);
-        $this->device('another-user', 'background', 2);
+        $this->device('ExpoPushToken[active]', 'active'); $this->device('ExpoPushToken[background]', 'background');
+        $this->device('ExpoPushToken[inactive]', 'inactive'); $this->device('ExpoPushToken[unknown]', null);
+        $this->device('ExpoPushToken[another-user]', 'background', 2);
         $this->send();
         Http::assertSentCount(1);
         Http::assertSent(function ($request) {
             $tokens=array_column($request->data(),'to'); sort($tokens);
-            return $tokens === ['background','inactive','unknown'];
+            return $tokens === ['ExpoPushToken[background]','ExpoPushToken[inactive]','ExpoPushToken[unknown]'];
         });
     }
 }

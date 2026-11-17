@@ -4,12 +4,14 @@ const entries = new Map();
 let timer;
 let appSubscription;
 let activeId = null;
+let preferredId = null;
 let revision = 0;
 let suspensions = 0;
 
 export function suspendPostVideos() {
   suspensions += 1;
   ++revision;
+  preferredId = null;
   select(null);
   let released = false;
   return () => {
@@ -22,12 +24,12 @@ export function suspendPostVideos() {
 
 
 // Favor the video nearest the usable viewport center; require most of it to be visible.
-export function videoVisibilityScore({ x, y, width, height }, viewport) {
+export function videoVisibilityScore({ x, y, width, height }, viewport, minimumVisiblePortion = 0.6) {
   const top = 70;
   const bottom = viewport.height - 90;
   if (width <= 0 || height <= 0 || x + width <= 0 || x >= viewport.width) return -Infinity;
   const visible = Math.max(0, Math.min(y + height, bottom) - Math.max(y, top));
-  if (visible / Math.min(height, Math.max(1, bottom - top)) < 0.6) return -Infinity;
+  if (visible === 0 || visible / Math.min(height, Math.max(1, bottom - top)) < minimumVisiblePortion) return -Infinity;
   return -Math.abs(y + height / 2 - (top + bottom) / 2);
 }
 
@@ -50,6 +52,11 @@ function scan() {
     if (finished) return;
     finished = true;
     if (scanRevision !== revision) return;
+    if (preferredId && scores.some(item => item.id === preferredId && Number.isFinite(item.score))) {
+      select(preferredId);
+      return;
+    }
+    preferredId = null;
     scores.sort((a, b) => b.score - a.score);
     select(scores.find(item => entries.has(item.id) && Number.isFinite(item.score))?.id ?? null);
   };
@@ -60,9 +67,20 @@ function scan() {
     const view = entry.ref.current;
     if (!view) { if (--pending === 0) { clearTimeout(deadline); finish(); } continue; }
     view.measureInWindow((x, y, width, height) => {
-      scores.push({ id, score: videoVisibilityScore({ x, y, width, height }, viewport) });
+      scores.push({ id, score: videoVisibilityScore({ x, y, width, height }, viewport, id === preferredId ? 0.15 : undefined) });
       if (--pending === 0) { clearTimeout(deadline); finish(); }
     });
+  }
+}
+
+export function selectPostVideo(ref) {
+  if (suspensions > 0 || AppState.currentState !== "active") return;
+  for (const [id, entry] of entries) {
+    if (entry.ref !== ref) continue;
+    preferredId = id;
+    ++revision;
+    select(id);
+    return;
   }
 }
 
@@ -73,12 +91,16 @@ export function registerPostVideo(ref, onActive) {
     timer = setInterval(scan, 180);
     appSubscription = AppState.addEventListener("change", () => {
       ++revision;
-      if (AppState.currentState !== "active") select(null);
+      if (AppState.currentState !== "active") {
+        preferredId = null;
+        select(null);
+      }
       else scan();
     });
   }
   scan();
   return () => {
+    if (preferredId === id) preferredId = null;
     if (activeId === id) select(null);
     entries.delete(id);
     ++revision;

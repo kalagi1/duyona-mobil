@@ -1,5 +1,6 @@
 import Ionicons from './StoryIcon';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_UI, STORY_SHEET } from '../config';
 import { storyHaptic } from '../feedback/haptics';
@@ -7,14 +8,23 @@ export type StoryAction = { text: string; selected?: boolean; destructive?: bool
 export type StoryActionMenu = { title: string; actions: StoryAction[] };
 export default function StoryActionSheet({ menu, disabled = false, onClose }: { menu: StoryActionMenu; disabled?: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
-  return <Modal transparent animationType="slide" onRequestClose={onClose}>
+  const [visible,setVisible]=useState(true);
+  const closing=useRef(false),finished=useRef(false),pending=useRef<(()=>void)|null>(null);
+  const finish=()=>{if(finished.current)return;finished.current=true;const action=pending.current;pending.current=null;onClose();action?.();};
+  const dismiss=(action?:()=>void)=>{
+    if(closing.current)return;
+    closing.current=true;pending.current=action??null;
+    if(Platform.OS==='ios')setVisible(false);
+    else {setVisible(false);finish();}
+  };
+  return <Modal visible={visible} transparent animationType="slide" onDismiss={()=>{if(Platform.OS==='ios')finish();}} onRequestClose={()=>dismiss()}>
     <View style={s.backdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Seçenekleri kapat" style={StyleSheet.absoluteFill} onPress={onClose}/>
+      <Pressable accessibilityRole="button" accessibilityLabel="Seçenekleri kapat" style={StyleSheet.absoluteFill} onPress={()=>dismiss()}/>
       <View accessibilityViewIsModal style={[s.sheet,{paddingBottom:Math.max(16,insets.bottom)}]}>
         <View style={s.handle}/>
-        <View style={s.header}><Text accessibilityRole="header" style={s.title}>{menu.title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Menüyü kapat" onPress={onClose} style={s.close}><Ionicons name="close" size={22} color="white"/></Pressable></View>
+        <View style={s.header}><Text accessibilityRole="header" style={s.title}>{menu.title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Menüyü kapat" onPress={()=>dismiss()} style={s.close}><Ionicons name="close" size={22} color="white"/></Pressable></View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10,flexDirection:'row',flexWrap:'wrap',paddingBottom:10}}>
-          {menu.actions.map(action=><Pressable key={action.text} accessibilityRole="button" accessibilityLabel={action.text} accessibilityState={{selected:action.selected,disabled}} disabled={disabled} onPress={()=>{storyHaptic();onClose();action.onPress();}} style={[s.action,action.destructive&&s.destructive,action.selected&&s.selected,disabled&&{opacity:.4}]}><Text style={[s.label,action.selected&&s.selectedLabel,action.destructive&&{color:'#ffab9c'}]}>{action.text}</Text>{action.selected&&<Ionicons name="checkmark-circle" size={20} color={STORY_UI.selectedText}/>}</Pressable>)}
+          {menu.actions.map(action=><Pressable key={action.text} accessibilityRole="button" accessibilityLabel={action.text} accessibilityState={{selected:action.selected,disabled}} disabled={disabled} onPress={()=>{if(!disabled){storyHaptic();dismiss(action.onPress);}}} style={[s.action,action.destructive&&s.destructive,action.selected&&s.selected,disabled&&{opacity:.4}]}><Text style={[s.label,action.selected&&s.selectedLabel,action.destructive&&{color:'#ffab9c'}]}>{action.text}</Text>{action.selected&&<Ionicons name="checkmark-circle" size={20} color={STORY_UI.selectedText}/>}</Pressable>)}
         </ScrollView>
       </View>
     </View>

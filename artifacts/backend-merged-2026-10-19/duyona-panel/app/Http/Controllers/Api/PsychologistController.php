@@ -235,6 +235,7 @@ class PsychologistController extends Controller
             'id' => $psychologist->id,
             'name' => $psychologist->name,
             'username' => $psychologist->username,
+            'has_premium_badge' => (bool) $psychologist->is_premium,
             'bio' => $psychologist->bio,
             'title' => $psychologist->title,
             'experience_years' => $psychologist->experience_years,

@@ -1,4 +1,3 @@
-import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
 import RepostPermissionMenuItem from "./RepostPermissionMenuItem";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
@@ -620,7 +619,6 @@ export default function UserProfileScreen({
               <Text style={styles.profileHandle}>@{headerUsername}</Text>
             </View>
 
-            {!isOwnProfile && !isBlocked && <ProfileStoryControls userId={Number(profile?.id)} />}
             <ProfileBio text={profile?.bio || "Kendini keşfetme yolculuğunda küçük adımlar, büyük değişimler getirir."} />
           </View>
 
@@ -643,7 +641,7 @@ export default function UserProfileScreen({
               conversationId: "",
               targetUserId: String(profile?.id || ""),
               targetName: String(profile?.full_name || profile?.name || ""),
-              targetAvatar: String(profile?.profile_image || profile?.avatar_url || ""),
+              targetAvatar: profileImageUrl || "",
               myUserId: "",
               targetOnline: profile?.is_online || profile?.isOnline ? "1" : "0"
             }
@@ -820,7 +818,7 @@ export default function UserProfileScreen({
         </View>
       </View>
     </Modal>
-    <ProfileActionMenu visible={actionMenuOpen} onClose={() => setActionMenuOpen(false)} reportUserId={profile?.id} onBlock={blockProfile} blockLabel={isBlocked ? "Engeli Kaldır" : "Engelle"} />
+    <ProfileActionMenu visible={actionMenuOpen} onClose={() => setActionMenuOpen(false)} reportUserId={profile?.id} storyUserId={!isOwnProfile && !isBlocked ? Number(profile?.id) : undefined} onBlock={blockProfile} blockLabel={isBlocked ? "Engeli Kaldır" : "Engelle"} />
     </View>;
 }
 function StatCard({
@@ -1048,12 +1046,7 @@ const styles = StyleSheet.create({
   profileIdentityBlock: {
     marginTop: 8
   },
-  profileNameRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8
-  },
+  profileNameRow: { flexDirection: "row", alignItems: "center" },
   profileDisplayName: {
     flexShrink: 1,
     fontSize: 18,

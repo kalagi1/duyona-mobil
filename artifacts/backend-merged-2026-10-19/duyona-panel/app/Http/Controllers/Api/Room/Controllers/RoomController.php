@@ -1655,9 +1655,7 @@ private function formatJoinRequestPayload(RoomJoinRequest $joinRequest): array
         ], fn ($value) => $value !== null), $tokens);
 
         try {
-            Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])->post('https://exp.host/--/api/v2/push/send', $messages);
+            app(\App\Services\ExpoPushService::class)->dispatchMessages($messages);
         } catch (\Throwable $e) {
             // Bildirim DB'de kayıtlı, push hatasını sessiz geç.
         }

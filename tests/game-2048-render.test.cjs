@@ -29,7 +29,8 @@ test('initial tiles render before any animation or storage callback runs on ever
     assert.match(r.html, /Hedefin 2048/);
     assert.match(r.html, /PUAN/); assert.match(r.html, /EN İYİ/); assert.match(r.html, /EN BÜYÜK/);
     const sheet = r.styleSheets.find(s => s.tile && s.resultCard);
-    for (const name of ['tile','overlay']) {
+    assert.equal(sheet.tile.position, 'absolute');
+    for (const name of ['fillCell', 'tileLayer', 'overlay']) {
       assert.equal(sheet[name].position, 'absolute');
       for (const edge of ['top','bottom','left','right']) assert.equal(sheet[name][edge], 0);
     }

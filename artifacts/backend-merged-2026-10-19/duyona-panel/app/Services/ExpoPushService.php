@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\UserDeviceToken;
 use App\Models\UserNotification;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class ExpoPushService
 {
@@ -31,7 +33,7 @@ class ExpoPushService
         return $notification;
     }
 
-    public function sendPushToUser(int $userId, string $title, string $body, array $data = [], bool $includeActiveDevices = false, array $options = []): void
+    public function sendPushToUser(int $userId, string $title, string $body, array $data = [], bool $includeActiveDevices = false, array $options = []): ?int
     {
         $category = (string) ($options['category'] ?? $this->inferCategory($data));
         $dedupeKey = isset($options['dedupe_key']) ? (string) $options['dedupe_key'] : null;
@@ -40,7 +42,7 @@ class ExpoPushService
         }
         $critical = (bool) ($options['critical'] ?? in_array($category, ['message', 'room_reminder', 'service'], true));
         $policy = app(NotificationPolicyService::class);
-        if (!$policy->allows($userId, $category, $dedupeKey, $critical)) return;
+        if (!$policy->allows($userId, $category, $dedupeKey, $critical)) return 0;
 
         $query = UserDeviceToken::query()->where('user_id', $userId);
 
@@ -60,7 +62,7 @@ class ExpoPushService
             ->all();
 
         if (count($tokens) === 0) {
-            return;
+            return 0;
         }
 
         $messages = array_map(fn ($token) => array_filter([
@@ -75,13 +77,62 @@ class ExpoPushService
         ], fn ($value) => $value !== null), $tokens);
 
         try {
-            Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])->post('https://exp.host/--/api/v2/push/send', $messages);
-            $policy->record($userId, $category, $dedupeKey, $options['source'] ?? []);
+            $accepted = $this->dispatchMessages($messages);
+            if ($accepted > 0) {
+                $policy->record($userId, $category, $dedupeKey, $options['source'] ?? []);
+            }
+            return $accepted;
         } catch (\Throwable $e) {
-            // DB bildirimi kayitli oldugu icin push hatasini sessiz gec.
+            Log::warning('Push dispatch failed', ['exception' => get_class($e)]);
+            return 0;
         }
+    }
+
+    public function dispatchMessages(array $messages): int
+    {
+        $expo = [];
+        $accepted = 0;
+        $firebase = app(FirebasePushService::class);
+        foreach ($messages as $message) {
+            if (FirebasePushService::isToken($message['to'])) {
+                $result = $firebase->send($message);
+                $accepted += (int) ($result['status'] === 'provider');
+                if (isset($result['error'])) {
+                    Log::warning('Android push not confirmed', ['code' => $result['error']]);
+                }
+            } elseif (self::isExpoToken($message['to'])) {
+                $expo[] = $message;
+            }
+        }
+
+        foreach (array_chunk($expo, 100) as $batch) {
+            try {
+                $response = Http::acceptJson()->asJson()->connectTimeout(5)->timeout(15)
+                    ->post('https://exp.host/--/api/v2/push/send', $batch);
+            } catch (ConnectionException) {
+                Log::warning('Expo push connection failed');
+                continue;
+            }
+            $tickets = $response->json('data');
+            if (!$response->successful() || !is_array($tickets)) {
+                Log::warning('Expo push not confirmed', ['status' => $response->status()]);
+                continue;
+            }
+
+            foreach ($tickets as $index => $ticket) {
+                $accepted += (int) (($ticket['status'] ?? null) === 'ok');
+                if (($ticket['details']['error'] ?? null) === 'DeviceNotRegistered' && isset($batch[$index])) {
+                    UserDeviceToken::query()->where('expo_push_token', $batch[$index]['to'])->delete();
+                }
+            }
+        }
+
+        return $accepted;
+    }
+
+    public static function isExpoToken(string $token): bool
+    {
+        return preg_match('/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/D', $token) === 1;
     }
 
     private function inferCategory(array $data): string

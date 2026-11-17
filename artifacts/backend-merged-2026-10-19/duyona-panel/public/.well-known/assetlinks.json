@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.duyonaPsyApp",
+      "sha256_cert_fingerprints": [
+        "06:34:1C:10:ED:42:DD:95:6B:F8:49:4D:05:E7:95:27:01:0A:EE:E4:6E:97:7D:A6:D3:00:C5:B3:78:75:54:5C"
+      ]
+    }
+  }
+]

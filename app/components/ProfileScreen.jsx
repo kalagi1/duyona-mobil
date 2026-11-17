@@ -28,7 +28,7 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, Animated, AppState, Dimensions, Image, Linking, Platform, RefreshControl, Share, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, Dimensions, Image, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +40,7 @@ import UserProfileScreen from "../components/UserProfileScreen";
 import { EmptyState } from "../profile/_settingsShared";
 import { useEducationsQuery, useProfileCertificatesQuery, useProfileQuery, useServiceAreasQuery, useUserBlocksQuery } from "../src/hooks/useAppQueries";
 import { API_CONFIG } from "../src/config/api";
+import { shareContent } from "../src/lib/shareContent";
 import ProfileCoverFallback from "./ProfileCoverFallback";
 import apiClient from "../src/lib/apiClient";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
@@ -268,6 +269,7 @@ export default function PsychologistDetailScreen({
           mergedProfile = {
             ...(data || {}),
             is_premium: relationData?.is_premium ?? data?.is_premium,
+            has_premium_badge: relationData?.has_premium_badge ?? data?.has_premium_badge,
             premium_until: relationData?.premium_until !== undefined ? relationData.premium_until : data?.premium_until,
             follow_status: relationData?.follow_status || "none",
             is_private_account: relationData?.is_private_account ?? data?.is_private_account,
@@ -487,18 +489,14 @@ export default function PsychologistDetailScreen({
     }, 8000);
     return () => clearTimeout(timer);
   }, [profileId, profile, initialProfile]);
-  const shareProfile = useCallback(async () => {
+  const shareProfile = useCallback(() => {
     const displayName = profile?.full_name || profile?.name || "Duyona Profili";
-    const username = profile?.username ? `@${profile.username}` : "";
-    const profileUrl = profile?.username ? `${API_CONFIG.FRONT_URL.replace(/\/$/, "")}/u/${profile.username}` : API_CONFIG.FRONT_URL;
-    try {
-      await Share.share({
-        message: `${displayName} ${username}\n${profileUrl}`.trim(),
-        url: profileUrl,
-        title: `${displayName} profilini paylaş`
-      });
-    } catch {}
-  }, [profile]);
+    const username = profile?.username ? ` @${profile.username}` : "";
+    return shareContent("profile", profile?.id || profileId, {
+      title: `${displayName} profilini paylaş`,
+      message: displayName + username,
+    });
+  }, [profile, profileId]);
   useEffect(() => {
     setFollowState(profile?.follow_status || (isOwnProfile ? "self" : "none"));
   }, [isOwnProfile, profile?.follow_status]);
@@ -577,7 +575,6 @@ export default function PsychologistDetailScreen({
   const mergedEducations = isOwnProfile ? ownEducations : educations;
   const mergedCertificates = isOwnProfile ? ownCertificates : certificates;
   const displaySpecialty = mergedServiceAreas?.[0]?.title || profile?.specialty || profile?.expertise || "Yetişkin Terapisti";
-  const isPremiumActive = Boolean(profile?.is_premium) && (!profile?.premium_until || new Date(profile.premium_until).getTime() > Date.now());
   const profileUsername = profile?.username || (profile?.id ? `user${profile.id}` : "psikolog");
   const headerUsername = profileUsername;
   const aboutText = profile?.bio || "Bu uzman henüz bir tanıtım yazısı eklememiş.";
@@ -872,7 +869,7 @@ export default function PsychologistDetailScreen({
     const targetId = profile?.id || profileId || initialProfile?.id;
     if (!targetId) return;
     const targetName = String(profile?.full_name || profile?.name || "Kullanıcı");
-    const targetAvatar = String(profile?.profile_image || profile?.avatar_url || "");
+    const targetAvatar = profileImageUrl || "";
     router.push({
       pathname: "/messages/chat",
       params: {
@@ -1850,7 +1847,7 @@ export default function PsychologistDetailScreen({
   return <SafeAreaView style={styles.screen} edges={isOwnProfile ? ["left", "right"] : ["top", "left", "right"]}>
       <ProfilePhotoViewer uri={previewPhotoUri} onClose={() => setPreviewPhotoUri(null)} />
       <View style={styles.profileHeaderShell}>
-        <AppHeader variant="profile" contentStyle={styles.profileHeaderCompact} leftSlotStyle={styles.profileHeaderCompact} rightSlotStyle={styles.profileHeaderCompact} title={`@${profileUsername}`} subtitle={displayRole} showBack onBackPress={() => router.back()} rightContent={<View style={styles.profileHeaderActions}>
+        <AppHeader variant="profile" contentStyle={styles.profileHeaderCompact} leftSlotStyle={styles.profileHeaderCompact} rightSlotStyle={styles.profileHeaderCompact} title={`@${profileUsername}`} subtitle={displayRole} showBack onBackPress={() => router.canGoBack() ? router.back() : router.replace("/")} rightContent={<View style={styles.profileHeaderActions}>
               <AppHeader.IconButton icon={isCloseFriend ? "star" : "star-outline"} color={isCloseFriend ? FOLLOWING_GREEN : "#5E6472"} onPress={toggleCloseFriend} style={styles.profileHeaderIconButton} chromeless />
               <AppHeader.IconButton icon="ellipsis-horizontal" onPress={() => setActionMenuOpen(true)} style={styles.profileHeaderIconButton} chromeless />
             </View>} />
@@ -1873,7 +1870,6 @@ export default function PsychologistDetailScreen({
                   </Text>
                 </View>}
             </ProfileStoryAvatar>
-              <ProfileStoryControls userId={Number(profile?.id)} />
 
             <View style={styles.profileTopInfoBlock}>
               <View style={styles.profileIdentityBlockCompact}>
@@ -1940,7 +1936,7 @@ export default function PsychologistDetailScreen({
         {renderTabContent()}
       </ScrollView>
 
-      <ProfileActionMenu visible={actionMenuOpen} onClose={() => setActionMenuOpen(false)} reportUserId={profile?.id || profileId || initialProfile?.id} onBlock={blockProfile} blockLabel={isBlocked ? "Engeli Kaldır" : "Engelle"} />
+      <ProfileActionMenu visible={actionMenuOpen} onClose={() => setActionMenuOpen(false)} reportUserId={profile?.id || profileId || initialProfile?.id} storyUserId={!isOwnProfile && !isBlocked ? Number(profile?.id) : undefined} onBlock={blockProfile} blockLabel={isBlocked ? "Engeli Kaldır" : "Engelle"} />
 
       <Modal visible={closeFriendCelebrationOpen} transparent animationType="slide" onRequestClose={() => setCloseFriendCelebrationOpen(false)}>
         <View style={styles.closeFriendCelebrationOverlay}>
@@ -2276,12 +2272,7 @@ const styles = StyleSheet.create({
   profileIdentityBlockCompact: {
     flex: 1
   },
-  profileNameRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8
-  },
+  profileNameRow: { flexDirection: "row", alignItems: "center" },
   profileDisplayName: {
     flexShrink: 1,
     fontSize: 18,
@@ -2296,22 +2287,6 @@ const styles = StyleSheet.create({
     backgroundColor: MAIN_COLOR,
     alignItems: "center",
     justifyContent: "center"
-  },
-  profilePremiumBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: MAIN_COLOR,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: MAIN_COLOR,
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    shadowOffset: {
-      width: 0,
-      height: 3
-    },
-    elevation: 3
   },
   profileMetaRow: {
     flexDirection: "row",

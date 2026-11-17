@@ -2,15 +2,17 @@ import GameDirections from "./GameDirections";
 import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useCallback, useEffect, useState } from "react";
-import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, StatusBar, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { fetchGameBestScore, syncGameBestScore } from "../../src/services/gameScores";
-import { continueGame, createGame, moveGame } from "../../src/lib/game2048";
+import { continueGame, createGame, GRID_SIZE, moveGame } from "../../src/lib/game2048";
 
 const BEST_KEY = "@duyona_2048_best";
 const PRIMARY = "#A34A38";
+const CELL_GAP = 8;
+const SLIDE_DURATION = 115;
 const randomTile = () => ({ position: Math.random(), value: Math.random() });
 const newGame = (best = 0) => createGame(randomTile(), randomTile(), best);
 const TILE_COLORS = {
@@ -22,41 +24,71 @@ const TILE_COLORS = {
   2048: ["#376551", "#FFFFFF"],
 };
 
-function Tile({ value, row, col, fontSize, highlight, turn }) {
-  // Tile visibility never depends on an animation callback or a shared ref map.
-  const [scale] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    scale.setValue(1);
-    if (!value || !highlight) return;
-    const animation = Animated.sequence([
-      Animated.timing(scale, { toValue: 1.06, duration: 85, useNativeDriver: true }),
-      Animated.timing(scale, { toValue: 1, duration: 85, useNativeDriver: true }),
-    ]);
-    animation.start();
-    return () => { animation.stop(); };
-  }, [scale, value, highlight, turn]);
+function Tile({ value, fontSize, style }) {
   const [backgroundColor, color] = TILE_COLORS[value] || ["#263C35", "#FFFFFF"];
   const digits = String(value).length;
-  return <View accessible accessibilityLabel={`${row + 1}. satır, ${col + 1}. sütun, ${value || "boş"}`} style={styles.cell}>
-    {!!value && <Animated.View style={[styles.tile, { backgroundColor, transform: [{ scale }] }]}>
+  return (
+    <Animated.View style={[styles.tile, { backgroundColor }, style]}>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}
-        style={[styles.tileText, { color, fontSize: fontSize * (digits >= 5 ? 0.65 : digits === 4 ? 0.75 : digits === 3 ? 0.9 : 1) }]}>{value}</Text>
-    </Animated.View>}
-  </View>;
+        style={[styles.tileText, { color, fontSize: fontSize * (digits >= 5 ? 0.65 : digits === 4 ? 0.75 : digits === 3 ? 0.9 : 1) }]}>
+        {value}
+      </Text>
+    </Animated.View>
+  );
+}
+
+function SlidingTiles({ transition, cellSize, fontSize }) {
+  const { nextGame, progress } = transition;
+  const step = cellSize + CELL_GAP;
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.tileLayer}>
+      {nextGame.tileMoves.map(({ fromRow, fromCol, toRow, toCol, value }) => {
+        const dx = (toCol - fromCol) * step;
+        const dy = (toRow - fromRow) * step;
+        return (
+          <Tile
+            key={fromRow * GRID_SIZE + fromCol}
+            value={value}
+            fontSize={fontSize}
+            style={{
+              left: CELL_GAP + fromCol * step,
+              top: CELL_GAP + fromRow * step,
+              width: cellSize,
+              height: cellSize,
+              transform: [
+                { translateX: dx ? progress.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) : 0 },
+                { translateY: dy ? progress.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) : 0 },
+              ],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
 }
 
 export default function Game2048({ onBack }) {
   const window = useWindowDimensions();
   const [game, setGame] = useState(() => newGame());
+  const [transition, setTransition] = useState(null);
+  const gameRef = useRef(game);
+  const transitionRef = useRef(null);
+  const pendingMoves = useRef([]);
   const [boardSpace, setBoardSpace] = useState({ width: window.width - 32, height: window.height - 300 });
   const [contentSpace, setContentSpace] = useState({ width: window.width, height: window.height - 52 });
   const landscape = contentSpace.width > contentSpace.height;
   const boardSize = Math.max(0, Math.min(boardSpace.width, boardSpace.height, 440));
-  const fontSize = Math.min(34, Math.max(14, (boardSize - 40) / 4 * 0.5));
+  const cellSize = Math.max(0, (boardSize - CELL_GAP * (GRID_SIZE + 1)) / GRID_SIZE);
+  const fontSize = Math.min(34, Math.max(14, cellSize * 0.5));
   const highest = Math.max(...game.board.flat());
   const measure = setter => ({ nativeEvent: { layout: { width, height } } }) => {
     setter(prev => prev.width === width && prev.height === height ? prev : { width, height });
   };
+
+  const commitGame = useCallback(nextGame => {
+    gameRef.current = nextGame;
+    setGame(nextGame);
+  }, []);
 
   useEffect(() => {
     StatusBar.setBackgroundColor("#FFFFFF");
@@ -69,11 +101,15 @@ export default function Game2048({ onBack }) {
       let local = 0;
       try { local = Number(await AsyncStorage.getItem(BEST_KEY)) || 0; } catch { /* Continue offline. */ }
       const remote = await fetchGameBestScore("2048").catch(() => 0);
-      if (active) setGame(prev => ({ ...prev, bestScore: Math.max(prev.bestScore, local, remote) }));
+      if (active) {
+        const current = gameRef.current;
+        const bestScore = Math.max(current.bestScore, local, remote);
+        if (bestScore !== current.bestScore) commitGame({ ...current, bestScore });
+      }
     };
     loadBest();
     return () => { active = false; };
-  }, []);
+  }, [commitGame]);
 
   useEffect(() => {
     if (game.bestScore <= 0) return;
@@ -81,21 +117,68 @@ export default function Game2048({ onBack }) {
     syncGameBestScore("2048", game.bestScore, { source: "mobile" });
   }, [game.bestScore]);
 
+  const playNextMove = useCallback(() => {
+    const current = gameRef.current;
+    while (current.status === "playing" && pendingMoves.current.length) {
+      const direction = pendingMoves.current.shift();
+      const nextGame = moveGame(current, direction, randomTile());
+      if (nextGame === current) continue;
+
+      if (nextGame.moves !== current.moves) {
+        const slide = { nextGame, progress: new Animated.Value(0) };
+        transitionRef.current = slide;
+        setTransition(slide);
+        return;
+      }
+
+      commitGame(nextGame);
+      break;
+    }
+
+    pendingMoves.current.length = 0;
+    transitionRef.current = null;
+    setTransition(null);
+  }, [commitGame]);
+
+  useEffect(() => {
+    if (!transition) return;
+    const animation = Animated.timing(transition.progress, {
+      toValue: 1,
+      duration: SLIDE_DURATION,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    let active = true;
+    animation.start(({ finished }) => {
+      if (!finished || !active || transitionRef.current !== transition) return;
+      const next = transition.nextGame;
+      commitGame({ ...next, bestScore: Math.max(next.bestScore, gameRef.current.bestScore) });
+      playNextMove();
+    });
+    return () => {
+      active = false;
+      animation.stop();
+    };
+  }, [commitGame, playNextMove, transition]);
+
   const restart = useCallback(() => {
-    const fresh = newGame();
-    setGame(prev => ({ ...fresh, bestScore: prev.bestScore }));
-  }, []);
+    pendingMoves.current.length = 0;
+    transitionRef.current = null;
+    setTransition(null);
+    commitGame(newGame(gameRef.current.bestScore));
+  }, [commitGame]);
   const handleMove = useCallback(direction => {
-    // Capture randomness once, outside the pure updater (also safe in Strict Mode).
-    const random = randomTile();
-    setGame(prev => moveGame(prev, direction, random));
-  }, []);
+    if (gameRef.current.status !== "playing") return;
+    pendingMoves.current.push(direction);
+    if (!transitionRef.current) playNextMove();
+  }, [playNextMove]);
   const onSwipeEnd = useCallback(({ translationX: dx, translationY: dy }, success) => {
     if (!success || Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
     handleMove(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "right" : "left" : dy > 0 ? "down" : "up");
   }, [handleMove]);
-  const swipe = Gesture.Pan().runOnJS(true).enabled(game.status === "playing")
-    .minDistance(20).maxPointers(1).shouldCancelWhenOutside(false).onEnd(onSwipeEnd);
+  const swipe = useMemo(() => Gesture.Pan().runOnJS(true).enabled(game.status === "playing")
+    .minDistance(20).maxPointers(1).shouldCancelWhenOutside(false).onEnd(onSwipeEnd), [game.status, onSwipeEnd]);
 
   const dashboard = <View style={styles.dashboard}>
     <View style={styles.goalRow}>
@@ -121,15 +204,19 @@ export default function Game2048({ onBack }) {
     <GestureDetector gesture={swipe}>
       <View testID="game-2048-board" style={[styles.board, { width: boardSize, height: boardSize }]}>
         {game.board.map((row, r) => <View key={r} style={styles.boardRow}>
-          {row.map((value, c) => <Tile key={c} value={value} row={r} col={c} fontSize={fontSize} turn={game.moves}
-            highlight={(game.spawnedCell?.row === r && game.spawnedCell?.col === c) || game.mergedCells.some(cell => cell.row === r && cell.col === c)} />)}
+          {row.map((value, c) => (
+            <View key={c} accessible accessibilityLabel={`${r + 1}. satır, ${c + 1}. sütun, ${value || "boş"}`} style={styles.cell}>
+              {!transition && !!value && <Tile value={value} fontSize={fontSize} style={styles.fillCell} />}
+            </View>
+          ))}
         </View>)}
+        {transition && <SlidingTiles transition={transition} cellSize={cellSize} fontSize={fontSize} />}
         {game.status !== "playing" && <View style={styles.overlay}>
           <View style={styles.resultCard}>
             <Text accessibilityRole="header" style={styles.resultTitle}>{game.status === "won" ? "2048'e ulaştın!" : "Hamle kalmadı"}</Text>
             <Text style={styles.resultText}>{game.status === "won" ? "Harika bir birleşme. İstersen daha da büyüt." : "Yeni bir oyunla yeniden deneyebilirsin."}</Text>
             <Text style={styles.resultScore}>{game.score} puan</Text>
-            {game.status === "won" && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Devam Et" style={styles.primaryButton} onPress={() => setGame(continueGame)}><Text style={styles.primaryButtonText}>Devam Et</Text></TouchableOpacity>}
+            {game.status === "won" && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Devam Et" style={styles.primaryButton} onPress={() => commitGame(continueGame(gameRef.current))}><Text style={styles.primaryButtonText}>Devam Et</Text></TouchableOpacity>}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tekrar Oyna" style={game.status === "lost" ? styles.primaryButton : styles.resultSecondary} onPress={restart}>
               <Text style={game.status === "lost" ? styles.primaryButtonText : styles.newGameText}>Yeni Oyun</Text>
             </TouchableOpacity>
@@ -168,10 +255,12 @@ const styles = StyleSheet.create({
   moveText: { fontSize: 11, color: "#77665D" },
   gain: { fontSize: 11, color: PRIMARY, fontWeight: "700" },
   boardArea: { flex: 1, minWidth: 0, minHeight: 0, alignItems: "center", justifyContent: "center" },
-  board: { padding: 8, gap: 8, backgroundColor: "#D8C6B9", borderRadius: 18 },
-  boardRow: { flex: 1, flexDirection: "row", gap: 8 },
+  board: { padding: CELL_GAP, gap: CELL_GAP, backgroundColor: "#D8C6B9", borderRadius: 18 },
+  boardRow: { flex: 1, flexDirection: "row", gap: CELL_GAP },
   cell: { flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: "#C7B4A6" },
-  tile: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+  tileLayer: { ...StyleSheet.absoluteFill },
+  fillCell: { ...StyleSheet.absoluteFill },
+  tile: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 10 },
   tileText: { fontWeight: "800", fontVariant: ["tabular-nums"] },
   help: { width: "100%", maxWidth: 440, alignSelf: "center", gap: 6 },
   helpRow: { flexDirection: "row", alignItems: "center", gap: 8 },

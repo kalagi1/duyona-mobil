@@ -1,9 +1,10 @@
 <?php
 namespace Tests\Feature;
 use Tests\TestCase;
-use App\Models\{User, Post, PostRepost, UserFollow, UserBlock};
+use App\Models\{User, Post, PostRepost, UserFollow, UserBlock, UserDeviceToken, UserNotification};
+use App\Services\NotificationRealtime;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\{Schema, DB};
+use Illuminate\Support\Facades\{Schema, DB, Http};
 class RepostTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
@@ -20,6 +21,12 @@ class RepostTest extends TestCase {
         foreach (['2026_02_22_000001_create_user_follows_table','2026_02_11_000020_create_posts_table','2026_02_11_000021_create_post_media_table','2026_02_11_000022_create_post_likes_table','2026_02_13_000001_create_post_comments_table','2026_03_21_190000_create_user_blocks_table','2026_03_21_193000_create_post_saves_table','2026_03_26_150000_add_settings_to_posts_table','2026_05_23_220000_add_is_anonymous_to_posts_table','2026_06_04_210000_create_post_hides_table','2026_06_17_180000_add_agenda_id_to_posts_table','2026_10_22_120000_create_post_reposts_table'] as $name) (require database_path('migrations/'.$name.'.php'))->up();
         (require database_path('migrations/2026_11_05_190000_add_reposts_allowed_to_posts_table.php'))->up();
         (require database_path('migrations/2026_11_01_220000_add_quoted_post_id_to_posts.php'))->up();
+        foreach (['2026_02_07_000003_create_user_device_tokens_table',
+            '2026_02_07_000004_create_user_notifications_table',
+            '2026_03_01_000042_add_presence_to_user_device_tokens_table'] as $migration) {
+            (require database_path("migrations/{$migration}.php"))->up();
+        }
+        config(['services.ably.key' => '']);
     }
     public function test_quote_has_own_author_and_hides_unavailable_original(): void {
         $author = $this->person('original'); $sharer = $this->person('quoter'); $viewer = $this->person('reader');
@@ -127,6 +134,40 @@ class RepostTest extends TestCase {
         $this->actingAs($a,'sanctum')->deleteJson("/api/posts/$p->id/repost")->assertOk()->assertJsonPath('reposts_count',0);
         $this->assertDatabaseCount('posts',1);
     }
+
+    public function test_a_new_repost_notifies_the_author_once_and_opens_the_original_post(): void
+    {
+        (require database_path('migrations/2026_10_29_180000_create_notification_preferences_and_dispatches.php'))->up();
+        Http::preventStrayRequests();
+        Http::fake(['https://exp.host/*' => Http::response(['data' => [['status' => 'ok']]])]);
+        $author = $this->person('author');
+        $actor = $this->person('reposter');
+        $actor->update(['name' => 'Psikolog Deniz']);
+        $post = $this->makePost($author);
+        $this->mock(NotificationRealtime::class, fn ($mock) => $mock->shouldReceive('changed')->once()->with($author->id));
+        UserDeviceToken::create(['user_id' => $author->id, 'expo_push_token' => 'ExpoPushToken[author]']);
+
+        $path = "/api/posts/{$post->id}/repost";
+        $this->actingAs($actor, 'sanctum')->putJson($path)->assertOk();
+        $this->putJson($path)->assertOk();
+        $this->deleteJson($path)->assertOk();
+        $this->actingAs($author, 'sanctum')->putJson($path)->assertOk();
+
+        $notification = UserNotification::sole();
+        $this->assertSame($author->id, $notification->user_id);
+        $this->assertFalse($notification->is_read);
+        $this->getJson('/api/notifications')
+            ->assertJsonPath('0.data.type', 'post_repost')
+            ->assertJsonPath('0.data.post_id', $post->id)
+            ->assertJsonPath('0.data.actor_id', $actor->id);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) =>
+            $request[0]['to'] === 'ExpoPushToken[author]' &&
+            $request[0]['data']['post_id'] === $post->id &&
+            $request[0]['data']['type'] === 'post_repost'
+        );
+    }
+
     public function test_followers_feed_and_profile_use_original_post(): void {
         $author=$this->person('author');$sharer=$this->person('sharer');$viewer=$this->person('viewer');$p=$this->makePost($author);
         UserFollow::create(['follower_id'=>$viewer->id,'followed_id'=>$sharer->id,'status'=>'accepted']);

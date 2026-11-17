@@ -2,9 +2,11 @@ import GameDirections from "./GameDirections";
 import AppHeader from "../AppHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Dimensions, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Animated as NativeAnimated, Dimensions, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fetchGameBestScore, syncGameBestScore } from "../../src/services/gameScores";
 
@@ -15,7 +17,8 @@ const CELL = 20;
 const FOOD_SIZE = CELL - 6;
 const FOOD_OFFSET = (CELL - FOOD_SIZE) / 2;
 const DEFAULT_COLS = Math.max(10, Math.floor((screenWidth - 32) / CELL));
-const SWIPE_THRESHOLD = 6;
+const SWIPE_THRESHOLD = 8;
+const MAX_QUEUED_TURNS = 2;
 const OPPOSITE = { UP: "DOWN", DOWN: "UP", LEFT: "RIGHT", RIGHT: "LEFT" };
 const INIT_SNAKE = [{ x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }];
 const INIT_FOOD = { x: Math.min(15, DEFAULT_COLS - 1), y: 5 };
@@ -23,6 +26,8 @@ const INIT_FOOD = { x: Math.min(15, DEFAULT_COLS - 1), y: 5 };
 const randFood = (snake, rows, cols) => {
   const safeRows = Math.max(1, Number(rows) || 1);
   const safeCols = Math.max(1, Number(cols) || 1);
+  // A full board has nowhere to place another apple.
+  if (snake.filter(segment => segment.x < safeCols && segment.y < safeRows).length >= safeRows * safeCols) return null;
   let food;
   do {
     food = { x: Math.floor(Math.random() * safeCols), y: Math.floor(Math.random() * safeRows) };
@@ -30,37 +35,53 @@ const randFood = (snake, rows, cols) => {
   return food;
 };
 
-const Segment = memo(function Segment({ x, y, isHead }) {
-  return (
-    <Animated.View
-      style={[
-        snakeStyles.segment,
-        isHead && snakeStyles.head,
-        { transform: [{ translateX: x }, { translateY: y }] },
-      ]}
-    />
-  );
+const Segment = memo(function Segment({ index, frame, progress }) {
+  const position = useAnimatedStyle(() => {
+    const { from, to } = frame.value;
+    const end = to[index];
+    if (!end) return { opacity: 0 };
+    const start = from[index] ?? from[from.length - 1];
+    const fraction = progress.value;
+    return {
+      opacity: 1,
+      transform: [
+        { translateX: (start.x + (end.x - start.x) * fraction) * CELL },
+        { translateY: (start.y + (end.y - start.y) * fraction) * CELL },
+      ],
+    };
+  });
+
+  return <Animated.View style={[snakeStyles.segment, index === 0 && snakeStyles.head, position]} />;
 });
 
 export default function SnakeGame({ onBack }) {
-  const [snake, setSnake] = useState(INIT_SNAKE);
+  const [snakeLength, setSnakeLength] = useState(INIT_SNAKE.length);
   const [food, setFood] = useState(INIT_FOOD);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [running, setRunning] = useState(false);
-
   const [pace, setPace] = useState(220);
 
+  const gameRef = useRef({ snake: INIT_SNAKE, food: INIT_FOOD, score: 0, direction: "RIGHT", turns: [], over: false });
+  const bestRef = useRef(0);
   const rowsRef = useRef(20);
   const colsRef = useRef(DEFAULT_COLS);
-  const dirRef = useRef("RIGHT");
-  const intervalRef = useRef(null);
-  const foodScale = useRef(new Animated.Value(1)).current;
-  const animPool = useRef([]);
-  const prevLenRef = useRef(INIT_SNAKE.length);
-  const queuedDirRef = useRef("RIGHT");
-  const gestureAnchorRef = useRef({ x: 0, y: 0 });
+  const [foodScale] = useState(() => new NativeAnimated.Value(1));
+  const frame = useSharedValue({ from: INIT_SNAKE, to: INIT_SNAKE });
+  const progress = useSharedValue(1);
+  const swipeX = useSharedValue(0);
+  const swipeY = useSharedValue(0);
+  const swipeDirection = useSharedValue("");
+
+  const moveSegments = useCallback((from, to, duration) => {
+    scheduleOnUI(() => {
+      "worklet";
+      frame.value = { from, to };
+      progress.value = duration ? 0 : 1;
+      if (duration) progress.value = withTiming(1, { duration, easing: Easing.linear });
+    });
+  }, [frame, progress]);
 
   useEffect(() => {
     let active = true;
@@ -68,9 +89,9 @@ export default function SnakeGame({ onBack }) {
     const loadBest = async () => {
       const localBest = parseInt((await AsyncStorage.getItem(SNAKE_BEST_KEY)) || "0", 10) || 0;
       const remoteBest = await fetchGameBestScore("snake");
-      const mergedBest = Math.max(localBest, remoteBest);
-
       if (!active) return;
+      const mergedBest = Math.max(localBest, remoteBest, bestRef.current);
+      bestRef.current = mergedBest;
       setBest(mergedBest);
 
       if (mergedBest > localBest) {
@@ -99,173 +120,131 @@ export default function SnakeGame({ onBack }) {
   }, []);
 
   useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(foodScale, { toValue: 1.3, duration: 400, useNativeDriver: true }),
-        Animated.timing(foodScale, { toValue: 1, duration: 400, useNativeDriver: true }),
+    const pulse = NativeAnimated.loop(
+      NativeAnimated.sequence([
+        NativeAnimated.timing(foodScale, { toValue: 1.3, duration: 400, useNativeDriver: true, isInteraction: false }),
+        NativeAnimated.timing(foodScale, { toValue: 1, duration: 400, useNativeDriver: true, isInteraction: false }),
       ])
     );
     pulse.start();
     return () => pulse.stop();
-  }, [food, foodScale]);
-
-  const getAnim = useCallback((index) => {
-    while (animPool.current.length <= index) {
-      animPool.current.push({ x: new Animated.Value(0), y: new Animated.Value(0) });
-    }
-    return animPool.current[index];
-  }, []);
-
-  useEffect(() => {
-    INIT_SNAKE.forEach((segment, index) => {
-      getAnim(index).x.setValue(segment.x * CELL);
-      getAnim(index).y.setValue(segment.y * CELL);
-    });
-  }, [getAnim]);
+  }, [foodScale]);
 
   const onGameAreaLayout = (event) => {
-    const width = event.nativeEvent.layout.width;
-    const height = event.nativeEvent.layout.height;
-    colsRef.current = Math.max(1, Math.floor(width / CELL));
-    rowsRef.current = Math.floor(height / CELL);
-    setFood((current) => {
-      const insideBounds =
-        current &&
-        current.x >= 0 &&
-        current.x < colsRef.current &&
-        current.y >= 0 &&
-        current.y < rowsRef.current;
-      return insideBounds ? current : randFood(snake, rowsRef.current, colsRef.current);
-    });
+    const { width, height } = event.nativeEvent.layout;
+    const cols = Math.floor(width / CELL);
+    const rows = Math.floor(height / CELL);
+    if (cols < 1 || rows < 1) return;
+    colsRef.current = cols;
+    rowsRef.current = rows;
+
+    const game = gameRef.current;
+    if (game.food && (game.food.x >= cols || game.food.y >= rows)) {
+      game.food = randFood(game.snake, rows, cols);
+      setFood(game.food);
+    }
   };
 
-  const syncAnims = useCallback((newSnake, prevSnake) => {
-    newSnake.forEach((segment, index) => {
-      const anim = getAnim(index);
-      if (index >= prevLenRef.current) {
-        const tail = prevSnake[prevSnake.length - 1];
-        anim.x.setValue(tail.x * CELL);
-        anim.y.setValue(tail.y * CELL);
-      }
-      Animated.timing(anim.x, {
-        toValue: segment.x * CELL,
-        duration: pace * 0.6,
-        useNativeDriver: true,
-      }).start();
-      Animated.timing(anim.y, {
-        toValue: segment.y * CELL,
-        duration: pace * 0.6,
-        useNativeDriver: true,
-      }).start();
-    });
-    prevLenRef.current = newSnake.length;
-  }, [getAnim, pace]);
+  const tick = useCallback((duration) => {
+    const game = gameRef.current;
+    if (game.over) return;
+    const previous = game.snake;
+    const head = previous[0];
+    game.direction = game.turns.shift() ?? game.direction;
+    const direction = game.direction;
+    const next = {
+      x: direction === "LEFT" ? head.x - 1 : direction === "RIGHT" ? head.x + 1 : head.x,
+      y: direction === "UP" ? head.y - 1 : direction === "DOWN" ? head.y + 1 : head.y,
+    };
+    const cols = colsRef.current;
+    const rows = rowsRef.current;
 
-  const tick = useCallback(() => {
-    setSnake((prev) => {
-      const head = prev[0];
-      if (queuedDirRef.current && dirRef.current !== OPPOSITE[queuedDirRef.current]) {
-        dirRef.current = queuedDirRef.current;
-      }
-      const direction = dirRef.current;
-      const next = {
-        x: direction === "LEFT" ? head.x - 1 : direction === "RIGHT" ? head.x + 1 : head.x,
-        y: direction === "UP" ? head.y - 1 : direction === "DOWN" ? head.y + 1 : head.y,
-      };
+    if (
+      next.x < 0 || next.x >= cols || next.y < 0 || next.y >= rows ||
+      previous.some(segment => segment.x === next.x && segment.y === next.y)
+    ) {
+      game.over = true;
+      setGameOver(true);
+      setRunning(false);
+      return;
+    }
 
-      if (
-        next.x < 0 ||
-        next.x >= colsRef.current ||
-        next.y < 0 ||
-        next.y >= rowsRef.current ||
-        prev.some((segment) => segment.x === next.x && segment.y === next.y)
-      ) {
-        setGameOver(true);
-        setRunning(false);
-        return prev;
-      }
+    const ate = next.x === game.food?.x && next.y === game.food?.y;
+    game.snake = [next, ...previous.slice(0, ate ? undefined : -1)];
+    moveSegments(previous, game.snake, duration);
+    if (!ate) return;
 
-      const ate = next.x === food.x && next.y === food.y;
-      const newSnake = [next, ...prev.slice(0, ate ? undefined : prev.length - 1)];
+    game.score += 10;
+    setScore(game.score);
+    setSnakeLength(game.snake.length);
+    if (game.score > bestRef.current) {
+      bestRef.current = game.score;
+      setBest(game.score);
+      AsyncStorage.setItem(SNAKE_BEST_KEY, String(game.score));
+      syncGameBestScore("snake", game.score, { source: "mobile", last_score: game.score });
+    }
 
-      if (ate) {
-        setScore((current) => {
-          const nextScore = current + 10;
-          setBest((currentBest) => {
-            if (nextScore > currentBest) {
-              AsyncStorage.setItem(SNAKE_BEST_KEY, String(nextScore));
-              syncGameBestScore("snake", nextScore, { source: "mobile", last_score: nextScore });
-              return nextScore;
-            }
-            return currentBest;
-          });
-          return nextScore;
-        });
-        setFood(randFood(newSnake, rowsRef.current, colsRef.current));
-      }
-
-      syncAnims(newSnake, prev);
-      return newSnake;
-    });
-  }, [food, syncAnims]);
+    game.food = randFood(game.snake, rows, cols);
+    setFood(game.food);
+    if (!game.food) {
+      game.over = true;
+      setGameOver(true);
+      setRunning(false);
+    }
+  }, [moveSegments]);
 
   useEffect(() => {
-    if (running) {
-      intervalRef.current = setInterval(tick, pace);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
+    if (!running) return;
+    const timer = setInterval(() => tick(pace), pace);
+    return () => clearInterval(timer);
   }, [running, tick, pace]);
 
   const reset = () => {
-    INIT_SNAKE.forEach((segment, index) => {
-      getAnim(index).x.setValue(segment.x * CELL);
-      getAnim(index).y.setValue(segment.y * CELL);
-    });
-    prevLenRef.current = INIT_SNAKE.length;
-    setSnake(INIT_SNAKE);
-    setFood(randFood(INIT_SNAKE, rowsRef.current, colsRef.current));
-    dirRef.current = "RIGHT";
-    queuedDirRef.current = "RIGHT";
+    const nextFood = randFood(INIT_SNAKE, rowsRef.current, colsRef.current);
+    gameRef.current = { snake: INIT_SNAKE, food: nextFood, score: 0, direction: "RIGHT", turns: [], over: false };
+    moveSegments(INIT_SNAKE, INIT_SNAKE, 0);
+    setSnakeLength(INIT_SNAKE.length);
+    setFood(nextFood);
     setScore(0);
     setGameOver(false);
     setRunning(false);
   };
 
-  const queueDirection = useCallback((newDir) => {
-    if (!newDir) return;
-    const lastDir = queuedDirRef.current || dirRef.current;
-    if (newDir === lastDir) { if (!running && !gameOver) setRunning(true); return; }
-    if (newDir === OPPOSITE[lastDir]) return;
-    queuedDirRef.current = newDir;
-    if (!running && !gameOver) setRunning(true);
-  }, [gameOver, running]);
+  const queueDirection = useCallback((direction) => {
+    const game = gameRef.current;
+    if (game.over) return;
+    const lastDirection = game.turns.at(-1) ?? game.direction;
+    if (direction === OPPOSITE[lastDirection]) return;
+    if (direction !== lastDirection && game.turns.length < MAX_QUEUED_TURNS) {
+      game.turns.push(direction);
+    }
+    setRunning(true);
+  }, []);
 
-  const swipe = Gesture.Pan()
-    .runOnJS(true)
-    .minDistance(1)
+  const swipe = useMemo(() => Gesture.Pan()
+    .enabled(!gameOver)
+    .minDistance(SWIPE_THRESHOLD)
+    .maxPointers(1)
+    .shouldCancelWhenOutside(false)
     .onBegin(() => {
-      gestureAnchorRef.current = { x: 0, y: 0 };
+      swipeX.value = 0;
+      swipeY.value = 0;
+      swipeDirection.value = "";
     })
-    .onUpdate((event) => {
-      const { translationX, translationY } = event;
-      const deltaX = translationX - gestureAnchorRef.current.x;
-      const deltaY = translationY - gestureAnchorRef.current.y;
-      if (Math.abs(deltaX) < SWIPE_THRESHOLD && Math.abs(deltaY) < SWIPE_THRESHOLD) return;
-      const newDir =
-        Math.abs(deltaX) > Math.abs(deltaY)
-          ? deltaX > 0
-            ? "RIGHT"
-            : "LEFT"
-          : deltaY > 0
-            ? "DOWN"
-            : "UP";
-      gestureAnchorRef.current = { x: translationX, y: translationY };
-      queueDirection(newDir);
-    });
+    .onUpdate(({ translationX, translationY }) => {
+      const deltaX = translationX - swipeX.value;
+      const deltaY = translationY - swipeY.value;
+      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < SWIPE_THRESHOLD) return;
+      swipeX.value = translationX;
+      swipeY.value = translationY;
+
+      const direction = Math.abs(deltaX) > Math.abs(deltaY)
+        ? (deltaX > 0 ? "RIGHT" : "LEFT")
+        : (deltaY > 0 ? "DOWN" : "UP");
+      if (direction === swipeDirection.value) return;
+      swipeDirection.value = direction;
+      scheduleOnRN(queueDirection, direction);
+    }), [gameOver, queueDirection, swipeDirection, swipeX, swipeY]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -295,12 +274,11 @@ export default function SnakeGame({ onBack }) {
 
               <View style={snakeStyles.gameCard}>
                 <View style={snakeStyles.gameArea} onLayout={onGameAreaLayout}>
-                  {snake.map((_, index) => {
-                    const anim = getAnim(index);
-                    return <Segment key={index} x={anim.x} y={anim.y} isHead={index === 0} />;
-                  })}
+                  {Array.from({ length: snakeLength }, (_, index) => (
+                    <Segment key={index} index={index} frame={frame} progress={progress} />
+                  ))}
 
-                  <Animated.View
+                  {food && <NativeAnimated.View
                     style={[
                       snakeStyles.food,
                       {
@@ -309,7 +287,7 @@ export default function SnakeGame({ onBack }) {
                         transform: [{ scale: foodScale }],
                       },
                     ]}
-                  />
+                  />}
 
                   {!running || gameOver ? (
                     <View style={snakeStyles.overlay}>

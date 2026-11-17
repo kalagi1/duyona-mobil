@@ -1,34 +1,40 @@
 import { useLocalSearchParams } from "expo-router";
 import { isStoryNotification, storyNotificationRoute } from "../src/lib/storyNotification";
-import { markNotificationRead, notificationSnapshot, refreshNotifications as syncNotifications, resolveStoryNotification, subscribeNotifications } from "../src/services/notificationSync";
+import { markAllNotificationsRead, markNotificationRead, markVisibleNotificationsRead, notificationSnapshot, refreshNotifications as syncNotifications, resolveStoryNotification, subscribeNotifications } from "../src/services/notificationSync";
+import { getRouteFromNotification } from "../src/services/pushNotifications";
 import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/emptyState";
 import ProfilePostTabs from "../components/ProfilePostTabs";
 import MenuBottomSheet from "../components/MenuBottomSheet";
 import { getPostNotificationRoute } from "../src/lib/postNotification";
+import { getRoomJoinApprovalRoute, isAnonymousRoomJoinNotification } from "../src/lib/roomNotification";
+import { useRoomsQuery } from "../src/hooks/useAppQueries";
+import { isRoomEnded } from "../src/lib/roomDiscovery";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useNavigation } from "../src/lib/safeNavigation";
+import { useIsFocused, useNavigation } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Animated, RefreshControl, Linking, SectionList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Animated, Image, RefreshControl, Linking, SectionList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import SearchInput from "../components/SearchInput";
 import NotificationAvatar from "../components/NotificationAvatar";
-import { getNotificationActor } from "../src/lib/notificationActor";
+import { getNewFollowerId, getNotificationActor } from "../src/lib/notificationActor";
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
 import { notificationsQueryOptions, queryKeys } from "../src/services/queryOptions";
+import { ROOM_COLORS } from "../src/theme/roomAppearance";
+const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
 const PRIMARY = "#A34A38";
 const BG = "#FFFFFF";
 const FONT = "Roboto";
 const NOTIFICATION_FETCH_LIMIT = 20;
+const NOTIFICATION_VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 450 };
 // Sayfalama ile yuklenen eski bildirimler de tutulur (sayfa basina 20, toplamda en fazla bu kadar)
 const NOTIFICATIONS_MAX_KEPT = 300;
 const NOTIFICATIONS_CACHE_KEY = "duyona.notifications.cache.v1";
-const NOTIFICATIONS_UNREAD_KEY = "duyona.notifications.unread.v1";
 const NOTIFICATIONS_DISMISSED_KEY = "duyona.notifications.dismissed.v1";
 const TABS = [{
   key: "all",
@@ -49,7 +55,7 @@ const TABS = [{
 }];
 const PSYCHOLOGY_TYPES = new Set(["appointment_created", "appointment_cancelled", "appointment_reminder", "mood_daily_reminder", "task_assigned", "task_daily_reminder", "task_weekly_reminder", "education_approved", "new_offer", "session_reminder"]);
 const ROOM_TYPES = new Set(["room_invite", "room_started", "room_ended", "room_message", "room_category_opened", "room_followed_scheduled", "room_category_planned", "room_rescheduled", "room_reminder", "room_host_starting_soon", "room_cancelled", "room_speaker_permission_granted", "room_speaker_permission_denied"]);
-const HIDDEN_SERVICE_NOTIFICATION_TYPES = new Set([...PSYCHOLOGY_TYPES, "session_started", "session_joined", "appointment_paid", "appointment_completed"]);
+const HIDDEN_NOTIFICATION_TYPES = new Set([...PSYCHOLOGY_TYPES, "session_started", "session_joined", "appointment_paid", "appointment_completed", "room_join_request_approved"]);
 export const unstable_settings = {
   headerShown: false
 };
@@ -69,7 +75,7 @@ function getNotificationTitleText(item) {
 }
 function getTabByNotification(item) {
   const type = String(item?.data?.type || "").toLowerCase();
-  if (isStoryNotification(item?.data)) return "social";
+  if (type === "post_repost" || isStoryNotification(item?.data)) return "social";
   const text = `${item?.title || ""} ${getNotificationBodyText(item)}`.toLowerCase();
   if (ROOM_TYPES.has(type) || type.includes("room") || text.includes("oda") || text.includes("sohbet")) {
     return "rooms";
@@ -84,8 +90,8 @@ function normalizeNotifications(items) {
   return [...rawItems].filter(item => {
     const type = String(item?.data?.type || "").toLowerCase();
     const text = `${getNotificationTitleText(item)} ${getNotificationBodyText(item)}`.toLocaleLowerCase("tr-TR");
-    if (isStoryNotification(item?.data)) return true;
-    return !(HIDDEN_SERVICE_NOTIFICATION_TYPES.has(type) || type.includes("appointment") || type.includes("session") || type.includes("therapy") || type.includes("task") || text.includes("terapi") || text.includes("seans") || text.includes("randevu") || text.includes("psikolog"));
+    if (type === "post_repost" || isStoryNotification(item?.data)) return true;
+    return !(HIDDEN_NOTIFICATION_TYPES.has(type) || type.includes("appointment") || type.includes("session") || type.includes("therapy") || type.includes("task") || text.includes("terapi") || text.includes("seans") || text.includes("randevu") || text.includes("psikolog"));
   }).sort((a, b) => {
     const aTime = new Date(a?.created_at || 0).getTime();
     const bTime = new Date(b?.created_at || 0).getTime();
@@ -145,6 +151,7 @@ function getDayGroup(value) {
 }
 function getNotificationIcon(item) {
   const type = String(item?.data?.type || "").toLowerCase();
+  if (type === "post_repost") return "repeat-outline";
   if (type.includes("room")) return "volume-medium-outline";
   if (type.includes("appointment") || type.includes("session")) return "calendar-outline";
   if (type.includes("task")) return "checkmark-done-outline";
@@ -195,9 +202,15 @@ function getMetaLine(item) {
   }
   return "";
 }
-function getNotificationStatusChip(item) {
+function getLiveNotificationRoomId(item) {
   const type = String(item?.data?.type || "").toLowerCase();
-  if (type === "room_started" || type === "room_category_opened") {
+  return type === "room_started" || type === "room_category_opened"
+    ? String(item?.data?.room_id ?? "").trim()
+    : "";
+}
+function getNotificationStatusChip(item, liveRoomIds) {
+  const type = String(item?.data?.type || "").toLowerCase();
+  if (liveRoomIds.has(getLiveNotificationRoomId(item))) {
     return {
       label: "CANLI",
       bg: "#DDF6EB",
@@ -212,9 +225,6 @@ function getNotificationStatusChip(item) {
     };
   }
   return null;
-}
-function getNotificationActorId(item) {
-  return getNotificationActor(item).id;
 }
 function getNotificationSecondaryBadge(item) {
   const type = String(item?.data?.type || "").toLowerCase();
@@ -240,8 +250,40 @@ export default function NotificationsScreen({
     navigation = null;
   }
   const [notifications, setNotifications] = useState([]);
+  const activeCacheKeyRef = React.useRef(null);
   const notificationParams = useLocalSearchParams();
-  useEffect(() => subscribeNotifications(() => { const value=notificationSnapshot(); setNotifications(normalizeNotifications(value.items)); }), []);
+  const snapshot = React.useSyncExternalStore(subscribeNotifications, notificationSnapshot);
+  const focused = useIsFocused();
+  const focusedRef = React.useRef(focused);
+  focusedRef.current = focused;
+  const seenRef = React.useRef(new Set());
+  const pendingReadsRef = React.useRef(new Set());
+  const notificationOwnerRef = React.useRef(snapshot.ownerId);
+  const applyReadState = useCallback(items => items.map(item =>
+    seenRef.current.has(String(item?.id)) && !item?.is_read ? { ...item, is_read: true } : item
+  ), []);
+  const markVisible = useCallback(async ({ viewableItems }) => {
+    if (!focusedRef.current) return;
+    const owner = notificationSnapshot().ownerId;
+    if (!owner || owner !== notificationOwnerRef.current) return;
+    const seen = seenRef.current;
+    const pending = pendingReadsRef.current;
+    const ids = viewableItems.flatMap(({ item }) => {
+      const id = String(item?.id ?? "");
+      if (item?.is_read || !/^[1-9]\d*$/.test(id) || seen.has(id) || pending.has(id)) return [];
+      pending.add(id);
+      return [id];
+    });
+    if (!ids.length) return;
+    try {
+      const readIds = await markVisibleNotificationsRead(ids);
+      if (seenRef.current !== seen || !readIds.length) return;
+      readIds.forEach(id => seen.add(id));
+      setNotifications(applyReadState);
+    } finally {
+      ids.forEach(id => pending.delete(id));
+    }
+  }, [applyReadState]);
   useEffect(() => { void syncNotifications(); }, []);
   useEffect(() => {
     if (!notificationParams.notificationId) return;
@@ -261,42 +303,70 @@ export default function NotificationsScreen({
   const [hasMore, setHasMore] = useState(true);
   const [searchText, setSearchText] = useState("");
   const [menuNotificationId, setMenuNotificationId] = useState(null);
+  const removingFollowerRef = React.useRef(false);
   const insets = useSafeAreaInsets();
   const listRef = React.useRef(null);
   const [refreshing, setRefreshing] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const filterDismissedNotifications = useCallback(items => (Array.isArray(items) ? items : []).filter(item => !dismissedNotificationIds.includes(String(item?.id || ""))), [dismissedNotificationIds]);
-  const persistNotifications = useCallback(async items => {
-    const normalized = normalizeNotifications(filterDismissedNotifications(items));
+  useEffect(() => {
+    const ownerChanged = notificationOwnerRef.current !== snapshot.ownerId;
+    if (ownerChanged) {
+      notificationOwnerRef.current = snapshot.ownerId;
+      seenRef.current = new Set();
+      pendingReadsRef.current = new Set();
+      setMenuNotificationId(null);
+    }
+    const firstPage = applyReadState(filterDismissedNotifications(snapshot.items));
+    const firstPageIds = snapshot.items.map(item => Number(item?.id)).filter(Number.isFinite);
+    const oldestId = firstPageIds.length ? Math.min(...firstPageIds) : 0;
+    setNotifications(current => normalizeNotifications([
+      ...firstPage,
+      ...(ownerChanged ? [] : current.filter(item => Number(item.id) < oldestId)),
+    ]));
+  }, [applyReadState, filterDismissedNotifications, snapshot]);
+  const cacheKey = snapshot.ownerId ? `${NOTIFICATIONS_CACHE_KEY}.${snapshot.ownerId}` : null;
+  useEffect(() => {
+    if (!cacheKey || initialLoading || notifications.length === 0 || cacheKey !== activeCacheKeyRef.current) return;
+    const cacheItems = notifications.filter(item => !isStoryNotification(item?.data));
+    void AsyncStorage.setItem(cacheKey, JSON.stringify(cacheItems)).catch(() => {});
+  }, [cacheKey, initialLoading, notifications]);
+
+  const persistNotifications = useCallback(items => {
+    if (snapshot.ownerId !== notificationSnapshot().ownerId) return [];
+    activeCacheKeyRef.current = cacheKey;
+    const normalized = normalizeNotifications(applyReadState(filterDismissedNotifications(items)));
     setNotifications(normalized);
     queryClient.setQueryData(queryKeys.notifications(NOTIFICATION_FETCH_LIMIT), normalized);
-    try {
-      await AsyncStorage.multiSet([[NOTIFICATIONS_CACHE_KEY, JSON.stringify(normalized.filter(item => !isStoryNotification(item?.data)))], [NOTIFICATIONS_UNREAD_KEY, normalized.some(item => !item?.is_read) ? "1" : "0"]]);
-    } catch {
-      // Storage sync is best-effort only.
-    }
     return normalized;
-  }, [filterDismissedNotifications]);
+  }, [applyReadState, cacheKey, filterDismissedNotifications, snapshot.ownerId]);
   const hydrateCachedNotifications = useCallback(async () => {
     try {
-      const raw = await AsyncStorage.getItem(NOTIFICATIONS_CACHE_KEY);
+      if (!cacheKey) return;
+      const raw = await AsyncStorage.getItem(cacheKey);
+      if (cacheKey !== `${NOTIFICATIONS_CACHE_KEY}.${notificationSnapshot().ownerId}`) return;
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length) {
-        setNotifications(normalizeNotifications(filterDismissedNotifications(parsed.filter(item => !isStoryNotification(item?.data)))));
+        activeCacheKeyRef.current = cacheKey;
+        setNotifications(normalizeNotifications(applyReadState(filterDismissedNotifications(parsed.filter(item => !isStoryNotification(item?.data))))));
       }
     } catch {
       // sessiz
     }
-  }, [filterDismissedNotifications]);
+  }, [applyReadState, cacheKey, filterDismissedNotifications]);
   const hydrateDismissedNotifications = useCallback(async () => {
     try {
       const raw = await AsyncStorage.getItem(NOTIFICATIONS_DISMISSED_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setDismissedNotificationIds(Array.isArray(parsed) ? parsed.map(item => String(item)) : []);
+      const parsed = JSON.parse(raw || "[]");
+      if (!Array.isArray(parsed)) return;
+      const ids = parsed.map(String);
+      setDismissedNotificationIds(previous =>
+        previous.length === ids.length && previous.every((id, index) => id === ids[index]) ? previous : ids
+      );
     } catch {
-      setDismissedNotificationIds([]);
+      // Keep the current list if the saved preferences cannot be read.
     }
   }, []);
   const fetchNotifications = useCallback(async () => {
@@ -347,34 +417,25 @@ export default function NotificationsScreen({
       setLoadingMore(false);
     }
   }, [hasMore, loadingMore, notifications, persistNotifications]);
-  const markAllRead = useCallback(async (items = notifications) => {
-    try {
-      await apiClient.post("/notifications/read-all");
-      await syncNotifications();
-      const nextNotifications = (Array.isArray(items) ? items : []).map(n => ({
-        ...n,
-        is_read: true
-      }));
-      queryClient.setQueryData(queryKeys.notifications(NOTIFICATION_FETCH_LIMIT), nextNotifications);
-      await persistNotifications(nextNotifications);
-    } catch (_err) {
-      // sessiz
-    }
-  }, [notifications, persistNotifications]);
+  const markAllRead = useCallback(async (items) => {
+    if (!await markAllNotificationsRead()) return false;
+    const seen = seenRef.current;
+    items.forEach(item => seen.add(String(item.id)));
+    setNotifications(applyReadState);
+    return true;
+  }, [applyReadState]);
 
-  // Ekrana girince bildirimler OTOMATIK okundu yapilmaz: her bildirim basinca
-  // okundu olur, topluca okundu icin ust kosedeki isaret kullanilir.
-  const hydrateAndMarkRead = useCallback(async () => {
+  const hydrateNotifications = useCallback(async () => {
     await hydrateDismissedNotifications();
     await hydrateCachedNotifications();
     setHasMore(true);
     await fetchNotifications();
   }, [fetchNotifications, hydrateCachedNotifications, hydrateDismissedNotifications]);
   useEffect(() => {
-    hydrateAndMarkRead();
+    hydrateNotifications();
     if (!navigation?.addListener) return undefined;
-    return navigation.addListener("focus", hydrateAndMarkRead);
-  }, [navigation, hydrateAndMarkRead]);
+    return navigation.addListener("focus", hydrateNotifications);
+  }, [navigation, hydrateNotifications]);
   const deleteNotificationItem = useCallback(async item => {
     const notificationId = String(item?.id || "");
     if (!notificationId) return;
@@ -422,15 +483,15 @@ export default function NotificationsScreen({
   };
   const handleNotificationPress = async item => {
     if (!item?.is_read) {
-      const nextNotifications = notifications.map(n => String(n?.id) === String(item?.id) ? {
-        ...n,
-        is_read: true
-      } : n);
+      const seen = seenRef.current;
       try {
         await markNotificationRead(item.id);
-        await persistNotifications(nextNotifications);
+        if (seen === seenRef.current) {
+          seen.add(String(item.id));
+          setNotifications(applyReadState);
+        }
       } catch {
-        // sessiz
+        // Keep the unread state if the server did not confirm the write.
       }
     }
     if (item?.data?.campaign_id) {
@@ -441,6 +502,11 @@ export default function NotificationsScreen({
     if (isStoryNotification(item?.data)) {
       try { const safe=await resolveStoryNotification({...item.data,notification_id:item.id}); if(safe)router.push(storyNotificationRoute(safe)); }
       catch { showToast('Bildirim açılamadı. Bağlantını kontrol edip tekrar dene.'); }
+      return;
+    }
+    const approvalRoute = getRoomJoinApprovalRoute(item?.data);
+    if (approvalRoute) {
+      router.push(approvalRoute);
       return;
     }
     const postRoute = getPostNotificationRoute(item?.data);
@@ -468,7 +534,7 @@ export default function NotificationsScreen({
       router.push("/profile/mood-history");
       return;
     }
-    if ((item?.data?.type === "room_invite" || item?.data?.type === "room_category_opened" || item?.data?.type === "room_followed_scheduled" || item?.data?.type === "room_category_planned" || item?.data?.type === "room_rescheduled" || item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon") && item?.data?.room_id) {
+    if ((item?.data?.type === "room_invite" || item?.data?.type === "room_started" || item?.data?.type === "room_category_opened" || item?.data?.type === "room_followed_scheduled" || item?.data?.type === "room_category_planned" || item?.data?.type === "room_rescheduled" || item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon") && item?.data?.room_id) {
       const shouldAutoJoin = item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon";
       router.push({
         pathname: `/rooms/${item.data.room_id}`,
@@ -478,8 +544,8 @@ export default function NotificationsScreen({
       });
       return;
     }
-    if ((item?.data?.type === "post_like" || item?.data?.type === "post_comment" || item?.data?.type === "post_comment_reply") && item?.data?.post_id) {
-      router.push(getPostNotificationRoute(item.data));
+    if (item?.data?.type === "follow_request") {
+      router.push("/profile/follow-requests");
       return;
     }
     if (item?.data?.type === "task_assigned" || item?.data?.type === "task_daily_reminder" || item?.data?.type === "task_weekly_reminder") {
@@ -503,35 +569,26 @@ export default function NotificationsScreen({
       });
       return;
     }
-    if (item?.data?.post_id) {
-      router.push(getPostNotificationRoute(item.data));
-      return;
+    const data = item?.data;
+    if (data?.conversation_id || data?.thread_id || data?.chat_id || data?.screen_path) {
+      const route = getRouteFromNotification({ request: { content: { data } } });
+      if (route) {
+        router.push(route);
+        return;
+      }
     }
 
-    // Eşleşen bir hedef yoksa: bildirimi tetikleyen kişinin profilini aç
-    // (takip, takip kabul, bahsetme, beğeni vb. — "boşa tıklama" olmasın).
-    const actorId = String(item?.data?.actor_id || item?.data?.sender_id || item?.data?.from_user_id || item?.data?.follower_id || item?.data?.user_id || "").trim();
-    if (actorId) {
-      router.push({
-        pathname: "/appointment/detail",
-        params: {
-          id: actorId,
-          role: String(item?.data?.actor_role || "user"),
-          name: String(item?.data?.actor_name || ""),
-          username: String(item?.data?.actor_username || "")
-        }
-      });
-    }
+    openActorProfile(item);
   };
   const openActorProfile = item => {
-    const actorId = getNotificationActorId(item);
-    if (!actorId) return;
+    const actor = getNotificationActor(item);
+    if (!actor.id) return;
     router.push({
       pathname: "/appointment/detail",
       params: {
-        id: actorId,
+        id: actor.id,
         role: String(item?.data?.actor_role || "user"),
-        name: String(item?.data?.actor_name || ""),
+        name: actor.name,
         username: String(item?.data?.actor_username || "")
       }
     });
@@ -558,7 +615,7 @@ export default function NotificationsScreen({
       setRoomReminderBusyId(null);
     }
   };
-  const unreadCount = useMemo(() => notifications.filter(item => !item?.is_read).length, [notifications]);
+  const unreadCount = Math.max(snapshot.unreadCount, notifications.filter(item => !item?.is_read).length);
   const filteredNotifications = useMemo(() => {
     const query = searchText.trim().toLocaleLowerCase("tr-TR");
     return notifications.filter(item => {
@@ -568,6 +625,21 @@ export default function NotificationsScreen({
       return [getNotificationTitleText(item), getNotificationBodyText(item), getMetaLine(item)].some(text => String(text || "").toLocaleLowerCase("tr-TR").includes(query));
     });
   }, [notifications, activeTab, searchText]);
+  const shouldCheckLiveRooms = focused && Boolean(snapshot.ownerId) &&
+    filteredNotifications.some(getLiveNotificationRoomId);
+  const liveRooms = useRoomsQuery({ status: "live" }, {
+    enabled: shouldCheckLiveRooms,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 15000,
+  });
+  const liveRoomIds = useMemo(() => {
+    if (!shouldCheckLiveRooms || !liveRooms.isFetchedAfterMount || !liveRooms.isSuccess) return new Set();
+    return new Set(liveRooms.data
+      .filter(room => room?.room_id && !isRoomEnded(room))
+      .map(room => String(room.room_id).trim())
+      .filter(Boolean));
+  }, [shouldCheckLiveRooms, liveRooms.isFetchedAfterMount, liveRooms.isSuccess, liveRooms.data]);
   const refreshNotifications = async () => {
     setRefreshing(true);
     try {
@@ -575,7 +647,10 @@ export default function NotificationsScreen({
         queryKey: queryKeys.notifications(NOTIFICATION_FETCH_LIMIT)
       });
       setHasMore(true);
-      await fetchNotifications();
+      await Promise.all([
+        fetchNotifications(),
+        shouldCheckLiveRooms ? liveRooms.refetch() : undefined,
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -594,6 +669,7 @@ export default function NotificationsScreen({
   const renderNotificationCard = item => {
     const iconName = getNotificationIcon(item);
     const notifType = String(item?.data?.type || "").toLowerCase();
+    const anonymousJoinRequest = isAnonymousRoomJoinNotification(item?.data);
     const actor = getNotificationActor(item);
     const hasActor = Boolean(actor.id || actor.name || actor.avatar || notifType.includes("follow"));
     const isFollowRequest = notifType === "follow_request";
@@ -607,7 +683,7 @@ export default function NotificationsScreen({
     const actorInitials = getInitialsLabel(item);
     const metaLine = getMetaLine(item);
     const showUnread = !item?.is_read;
-    const statusChip = getNotificationStatusChip(item);
+    const statusChip = getNotificationStatusChip(item, liveRoomIds);
     const secondaryBadge = getNotificationSecondaryBadge(item);
 
     // Metin yogunlugunu azalt: baslik/meta ile ayni olan body'yi tekrar gosterme
@@ -616,7 +692,13 @@ export default function NotificationsScreen({
     const showBody = Boolean(bodyText) && norm(bodyText) !== norm(titleText) && norm(bodyText) !== norm(metaLine);
     return <TouchableOpacity style={[styles.itemRow, showUnread && styles.itemRowUnread]} activeOpacity={0.82} accessibilityRole="button" onPress={() => handleNotificationPress(item)} onLongPress={() => setMenuNotificationId(String(item?.id || ""))}>
         <View style={styles.itemLeadingColumn}>
-          {hasActor ? <TouchableOpacity activeOpacity={0.8} disabled={!getNotificationActorId(item) && !getPostNotificationRoute(item?.data)} onPress={() => getPostNotificationRoute(item?.data) ? handleNotificationPress(item) : openActorProfile(item)} hitSlop={6} style={styles.itemAvatarWrap}>
+          {anonymousJoinRequest ? (
+            <View style={[styles.itemIconWrap, styles.anonymousJoinAvatar]}>
+              <Image source={SHADOW_GHOST_ICON} style={styles.anonymousJoinIcon} resizeMode="contain" accessible={false} />
+            </View>
+          ) : hasActor ? <TouchableOpacity activeOpacity={0.8} disabled={!actor.id} accessibilityRole="button"
+            accessibilityLabel={actor.name ? `${actor.name} profilini aç` : "Bildirimdeki kişinin profilini aç"}
+            onPress={event => { event.stopPropagation(); openActorProfile(item); }} hitSlop={6} style={styles.itemAvatarWrap}>
               <NotificationAvatar key={actor.id || item.id} actor={actor} fallback={actorInitials} style={styles.actorAvatar} fallbackStyle={styles.avatarFallback} textStyle={styles.initialsText} />
             </TouchableOpacity> : <View style={[styles.itemIconWrap, {
           backgroundColor: tone.bg
@@ -693,14 +775,44 @@ export default function NotificationsScreen({
       if (finished) setToastText("");
     });
   }, [toastAnim]);
+  const menuNotification = menuNotificationId
+    ? notifications.find(item => String(item?.id || "") === menuNotificationId)
+    : null;
+  const menuFollowerId = getNewFollowerId(menuNotification);
+  const handleRemoveFollower = async () => {
+    const ownerId = snapshot.ownerId;
+    if (!ownerId || !menuFollowerId || String(ownerId) === menuFollowerId ||
+        ownerId !== notificationSnapshot().ownerId || removingFollowerRef.current) return;
+
+    removingFollowerRef.current = true;
+    setMenuNotificationId(null);
+    try {
+      await apiClient.delete(`/users/${ownerId}/followers/${menuFollowerId}`);
+      if (ownerId !== notificationSnapshot().ownerId) return;
+      queryClient.setQueryData(queryKeys.followers(ownerId), items =>
+        items?.filter(item => String(item.id) !== menuFollowerId)
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.followers(ownerId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.profile() });
+      showToast("Takipçi çıkarıldı");
+    } catch {
+      if (ownerId === notificationSnapshot().ownerId) {
+        Alert.alert("Takipçi çıkarılamadı", "Lütfen tekrar deneyin.");
+      }
+    } finally {
+      removingFollowerRef.current = false;
+    }
+  };
   const handleMarkAllReadPress = useCallback(async () => {
     if (unreadCount === 0) {
       showToast("Okunmamış bildirimin yok");
       return;
     }
-    // NOT: onPress'in verdigi event markAllRead'e gecmemeli, yoksa liste bosalir.
-    await markAllRead(notifications);
-    showToast("Tüm bildirimler okundu");
+    try {
+      if (await markAllRead(notifications)) showToast("Tüm bildirimler okundu");
+    } catch {
+      showToast("Bildirimler okundu olarak işaretlenemedi.");
+    }
   }, [markAllRead, notifications, showToast, unreadCount]);
   const renderItem = ({
     item
@@ -735,7 +847,7 @@ export default function NotificationsScreen({
           <SearchInput value={searchText} onChangeText={setSearchText} placeholder="Bildirimlerde ara" autoFocus />
         </View> : null}
 
-      <SectionList ref={listRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />} sections={sections} keyExtractor={item => item.id?.toString?.() ?? String(item.id)} renderItem={renderItem} renderSectionHeader={({
+      <SectionList ref={listRef} onViewableItemsChanged={markVisible} viewabilityConfig={NOTIFICATION_VIEWABILITY} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />} sections={sections} keyExtractor={item => item.id?.toString?.() ?? String(item.id)} renderItem={renderItem} renderSectionHeader={({
       section
     }) => <Text style={styles.sectionTitle}>{section.title}</Text>} ListHeaderComponent={loadError ? <TouchableOpacity accessibilityRole="button" onPress={refreshNotifications} style={styles.errorBanner}>
             <Ionicons name="refresh-outline" size={18} color={PRIMARY} />
@@ -769,19 +881,18 @@ export default function NotificationsScreen({
           <Text style={styles.toastText}>{toastText}</Text>
         </Animated.View> : null}
 
-      <MenuBottomSheet visible={Boolean(menuNotificationId)} onClose={() => setMenuNotificationId(null)} title="Bildirim Seçenekleri" showCancel>
-            <TouchableOpacity style={styles.menuActionRow} activeOpacity={0.82} onPress={() => {
-        const target = notifications.find(item => String(item?.id || "") === String(menuNotificationId));
-        if (target) {
-          deleteNotificationItem(target);
-        } else {
-          setMenuNotificationId(null);
-        }
-      }}>
-              <Ionicons name="trash-outline" size={18} color="#DC2626" />
-              <Text style={styles.menuActionTextDanger}>Bildirimi Sil</Text>
-            </TouchableOpacity>
-          </MenuBottomSheet>
+      <MenuBottomSheet visible={Boolean(menuNotification)} onClose={() => setMenuNotificationId(null)} title="Bildirim Seçenekleri" showCancel>
+        {menuFollowerId && snapshot.ownerId && menuFollowerId !== String(snapshot.ownerId) ? (
+          <TouchableOpacity accessibilityRole="button" style={styles.menuActionRow} activeOpacity={0.82} onPress={handleRemoveFollower}>
+            <Ionicons name="person-remove-outline" size={18} color="#DC2626" />
+            <Text style={styles.menuActionTextDanger}>Takipçiyi Çıkar</Text>
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity accessibilityRole="button" style={styles.menuActionRow} activeOpacity={0.82} onPress={() => deleteNotificationItem(menuNotification)}>
+          <Ionicons name="trash-outline" size={18} color="#DC2626" />
+          <Text style={styles.menuActionTextDanger}>Bildirimi Sil</Text>
+        </TouchableOpacity>
+      </MenuBottomSheet>
 
       <MenuBottomSheet visible={educationModalVisible} onClose={() => setEducationModalVisible(false)} title="Eğitim Onayı" showCancel>
             {selectedEducation ? <View style={styles.modalContent}>
@@ -916,6 +1027,13 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center"
+  },
+  anonymousJoinAvatar: {
+    backgroundColor: ROOM_COLORS.joinRequestAvatar
+  },
+  anonymousJoinIcon: {
+    width: 23,
+    height: 23
   },
   itemMiniBadge: {
     position: "absolute",

@@ -61,10 +61,12 @@ function AnimatedSlideContent({ isActive, children }: { isActive: boolean; child
 function AnimatedTextSection({
   isActive,
   title,
+  brandName,
   desc,
 }: {
   isActive: boolean;
   title: string;
+  brandName?: string;
   desc: string;
 }) {
   const [titleFade] = useState(() => new Animated.Value(0));
@@ -99,16 +101,12 @@ function AnimatedTextSection({
 
   return (
     <View style={styles.textSection}>
-      <Animated.Text style={[styles.title, { opacity: titleFade, transform: [{ translateY: titleSlide }] }]}>
-        {title.split(/(Duyona)/).map((part, index) =>
-          part === "Duyona" ? (
-            <Text key={index} style={styles.titleBrand}>
-              {part}
-            </Text>
-          ) : (
-            part
-          ),
-        )}
+      <Animated.Text
+        accessibilityRole="header"
+        style={[styles.title, brandName && styles.welcomeTitle, { opacity: titleFade, transform: [{ translateY: titleSlide }] }]}
+      >
+        {brandName ? <Text style={styles.titleBrand}>{brandName}</Text> : null}
+        {title}
       </Animated.Text>
       <Animated.Text style={[styles.desc, { opacity: descFade, transform: [{ translateY: descSlide }] }]}>
         {desc}
@@ -511,7 +509,8 @@ function Slide3({ isActive }: { isActive: boolean }) {
 
 const SLIDES = [
   {
-    title: "Duyona'ya Hoş Geldin",
+    brandName: "Duyona",
+    title: "’ya hoş geldin",
     desc: "Kendini ifade edebileceğin, destek bulabileceğin ve yalnız olmadığını hissedebileceğin bir topluluk.",
   },
   {
@@ -596,7 +595,7 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
               <AnimatedSlideContent isActive={page === i}>{slideComponents[i]}</AnimatedSlideContent>
               </View>
             </View>
-            <AnimatedTextSection isActive={page === i} title={slide.title} desc={slide.desc} />
+            <AnimatedTextSection isActive={page === i} title={slide.title} brandName={slide.brandName} desc={slide.desc} />
           </ScrollView>
         ))}
       </ScrollView>
@@ -698,7 +697,8 @@ const styles = StyleSheet.create({
   iconChipText: { fontSize: 11, fontWeight: "600", color: PRIMARY },
   textSection: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
   title: { fontSize: 28, lineHeight: 38, letterSpacing: -0.5, fontWeight: "700", color: "#121826", marginBottom: 12 },
-  titleBrand: { color: PRIMARY, fontFamily: "TanPearl", fontWeight: "400", letterSpacing: 0 },
+  welcomeTitle: { fontFamily: "Roboto-Medium", fontSize: 25, lineHeight: 38, fontWeight: "400", letterSpacing: -0.2 },
+  titleBrand: { color: PRIMARY, fontFamily: "TanPearl", fontSize: 28, letterSpacing: 0 },
   desc: { fontSize: 14, color: "#667085", lineHeight: 22 },
   dotsRow: { flexDirection: "row", justifyContent: "center", gap: 6, paddingBottom: 12 },
   footer: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },

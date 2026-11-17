@@ -48,6 +48,8 @@ return [
     */
 
     'expiration' => null,
+    'access_token_ttl_minutes' => env('ACCESS_TOKEN_TTL_MINUTES', 1440),
+    'refresh_token_ttl_days' => env('REFRESH_TOKEN_TTL_DAYS', 90),
 
     /*
     |--------------------------------------------------------------------------

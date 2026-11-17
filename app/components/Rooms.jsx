@@ -1,23 +1,26 @@
 import { fetchFavoriteManagerIds, subscribeFavoriteManagers } from "../src/services/favoriteManagers";
 import AppHeader from "./AppHeader";
 import SearchInput from "./SearchInput";
-import { filterDiscoveryRooms, sortUpcomingRooms, isOpenDemoRoom } from "../src/lib/roomDiscovery";
+import { classifyDiscoveryRooms, filterDiscoveryRooms, getRoomOwnerAvatar, getRoomOwnerName, pickArrayLength, pickFirstNumber, pickRoomId, sortUpcomingRooms } from "../src/lib/roomDiscovery";
 import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
 import AvatarWithFallback from "./AvatarWithFallback";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
+import RoomJoinModeSheet from "./RoomJoinModeSheet";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_CONFIG } from "../src/config/api";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import { useShadowMatch } from "../src/context/ShadowMatchContext";
 import apiClient from "../src/lib/apiClient";
 import { getAvatarInitials } from "../src/lib/avatar";
+import { resolveMediaUrl } from "../src/lib/mediaUrl";
 import RoomCoverArt, {
   isRoomCoverPreset,
   toRoomCoverPresetValue,
@@ -29,9 +32,38 @@ import {
   roomsQueryOptions,
 } from "../src/services/queryOptions";
 
+function getRoomCoverValue(room) {
+  return [
+    room?.room_cover,
+    room?.cover_image,
+    room?.cover_url,
+    toRoomCoverPresetValue(room?.cover_preset),
+  ].find(value => typeof value === "string" && value.trim())?.trim();
+}
+
+function RoomCardCover({ coverUrl }) {
+  if (!coverUrl) return null;
+  return (
+    <View
+      testID="room-card-cover-background"
+      style={styles.roomListCover}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {isRoomCoverPreset(coverUrl)
+        ? <RoomCoverArt presetKey={coverUrl} blurRadius={2} />
+        : <Image source={{ uri: coverUrl }} style={styles.roomListCoverImage} resizeMode="cover" blurRadius={3} />}
+      <LinearGradient
+        colors={["rgba(24, 16, 14, 0.60)", "rgba(24, 16, 14, 0.78)"]}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
 const PRIMARY = "#A34A38";
 const BG = "#FFFFFF";
-const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
 const ANONYMOUS_JOIN_NAME = "Rumuz";
 const JOINED_ROOMS_KEY = "@duyona_joined_rooms";
 const ROOM_REMINDERS_KEY = "@duyona_room_reminders";
@@ -165,83 +197,6 @@ const formatDateLabel = (value) => {
   });
 };
 
-const pickFirstNumber = (...values) => {
-  for (const value of values) {
-    const num = Number(value);
-    if (Number.isFinite(num) && num >= 0) return num;
-  }
-  return null;
-};
-
-const pickArrayLength = (...arrays) => {
-  for (const arr of arrays) {
-    if (Array.isArray(arr)) return arr.length;
-  }
-  return null;
-};
-
-const pickRoomId = (room) =>
-  room?.room_id ||
-  room?.id ||
-  room?.roomId ||
-  room?.room?.room_id ||
-  room?.room?.id ||
-  null;
-
-const hasRoomOwner = (room) =>
-  Boolean(
-    room?.user_id ||
-      room?.owner_id ||
-      room?.host_id ||
-      room?.moderator_id ||
-      room?.user?.id ||
-      room?.user?.name ||
-      room?.creator_name ||
-      room?.moderator_name ||
-      room?.host_name
-  );
-
-const getOwnerAvatarUrl = (room, toMediaUrl) =>
-  toMediaUrl(
-    room?.user?.profile_image ||
-      room?.user?.avatar_url ||
-      room?.user?.avatar ||
-      room?.user?.profileImage ||
-      room?.user?.profilePhoto ||
-      room?.owner?.profile_image ||
-      room?.owner?.avatar_url ||
-      room?.owner?.avatar ||
-      room?.owner?.profileImage ||
-      room?.owner?.profilePhoto ||
-      room?.profile_image ||
-      room?.avatar_url ||
-      null
-  );
-
-const extractListPayload = (payload) => {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.rooms)) return payload.rooms;
-  if (Array.isArray(payload?.items)) return payload.items;
-  return [];
-};
-
-const isRoomEnded = (room) =>
-  room?.is_ended === true ||
-  room?.is_ended === 1 ||
-  room?.is_ended === "1" ||
-  room?.ended === true ||
-  room?.status === "ended";
-
-const getRoomParticipantCount = (room) =>
-  pickFirstNumber(
-    room?.participant_count,
-    room?.participants_count,
-    room?.listener_count,
-    room?.listeners_count,
-    room?.current_participants
-  ) ?? pickArrayLength(room?.participants, room?.room_users, room?.users);
-
 const getLiveParticipantTokens = (room) => {
   const rawLists = [room?.participants, room?.room_users, room?.users].filter(Array.isArray);
   const seen = new Set();
@@ -312,8 +267,9 @@ export default function CallRooms({ embedded = false }) {
   const [favoriteManagerIds, setFavoriteManagerIds] = useState([]);
   const [followingIds, setFollowingIds] = useState([]);
   const [joiningRoomId, setJoiningRoomId] = useState(null);
-  const [joinModePromptVisible, setJoinModePromptVisible] = useState(false);
   const [pendingJoinRoom, setPendingJoinRoom] = useState(null);
+  const [joinModeError, setJoinModeError] = useState("");
+  const joinInFlight = useRef(false);
   const fetchedDetailsRef = useRef(new Set());
   const didSyncNotifyGroupFromCategoryRef = useRef(false);
 
@@ -405,15 +361,7 @@ export default function CallRooms({ embedded = false }) {
       const lowered = `${categoryTitle} ${tags.join(" ")}`.toLocaleLowerCase("tr-TR");
       const palette = ROOM_COLOR_PRESETS[index % ROOM_COLOR_PRESETS.length];
       const matchedIcon = Object.entries(ROOM_ICON_MAP).find(([key]) => lowered.includes(key))?.[1] || "groups";
-      const ownerName =
-        base?.creator_name ||
-        base?.user?.full_name ||
-        base?.user?.name ||
-        base?.user?.username ||
-        base?.owner?.full_name ||
-        base?.owner?.name ||
-        base?.owner?.username ||
-        "Uzman";
+      const ownerName = getRoomOwnerName(base);
       const ownerInitials = getAvatarInitials(ownerName, "UZ");
       const liveParticipantTokens = getLiveParticipantTokens(base);
 
@@ -433,15 +381,11 @@ export default function CallRooms({ embedded = false }) {
         color: palette.color,
         bgColor: palette.bg,
         coverUrl: (() => {
-          const rawCover =
-            base?.room_cover ||
-            base?.cover_image ||
-            base?.cover_url ||
-            (base?.cover_preset ? toRoomCoverPresetValue(base.cover_preset) : "");
-          if (isRoomCoverPreset(rawCover)) return String(rawCover).trim();
-          return toMediaUrl(rawCover);
+          const rawCover = getRoomCoverValue(rawItem) || getRoomCoverValue(detail);
+          if (isRoomCoverPreset(rawCover)) return rawCover;
+          return resolveMediaUrl(rawCover);
         })(),
-        avatarUrl: getOwnerAvatarUrl(base, toMediaUrl),
+        avatarUrl: toMediaUrl(getRoomOwnerAvatar(base)),
         scheduleLabel: formatDateLabel(base?.scheduled_at),
         allowAnonymous: !!(
           base?.allow_anonymous ||
@@ -480,7 +424,7 @@ export default function CallRooms({ embedded = false }) {
     setRoomDetailsMap((prev) => {
       const next = { ...prev };
       responses.forEach(([id, data]) => {
-        if (data) next[id] = data;
+        if (data) next[id] = { ...data, room_cover: data.room_cover || next[id]?.room_cover };
       });
       return next;
     });
@@ -518,7 +462,14 @@ export default function CallRooms({ embedded = false }) {
 
       const parsedOverrides = overridesRaw ? JSON.parse(overridesRaw) : {};
       if (parsedOverrides && typeof parsedOverrides === "object") {
-        setRoomDetailsMap((prev) => ({ ...parsedOverrides, ...prev }));
+        setRoomDetailsMap(previous => {
+          const next = { ...previous };
+          for (const [id, localRoom] of Object.entries(parsedOverrides)) {
+            const serverRoom = previous[id];
+            next[id] = { ...localRoom, ...serverRoom, room_cover: serverRoom?.room_cover || localRoom?.room_cover };
+          }
+          return next;
+        });
       }
     } catch {
       setJoinedRooms([]);
@@ -617,85 +568,12 @@ export default function CallRooms({ embedded = false }) {
       }
 
       const livePayload = liveRes.status === "fulfilled" ? liveRes.value : [];
-      const liveList = extractListPayload(livePayload).filter(
-        (room) => hasRoomOwner(room) || pickRoomId(room)
-      );
-
-      const allPayload = allRes.value;
-      const allList = extractListPayload(allPayload).filter(
-        (room) => hasRoomOwner(room) || pickRoomId(room)
-      );
       const profile = profileRes.status === "fulfilled" && profileRes.value ? profileRes.value : null;
       const now = Date.now();
+      const { liveRooms, scheduledRooms, allList } = classifyDiscoveryRooms(livePayload, allRes.value, now);
       setRoomsUpdatedAt(now);
-      const hasParticipants = (room) => {
-        if (isRoomEnded(room)) return false;
-        const count = getRoomParticipantCount(room);
-        return Number(count) > 0;
-      };
-      const shouldShowLiveRoom = (room) => {
-        if (isRoomEnded(room)) return false;
-        return hasParticipants(room) || isOpenDemoRoom(room, now);
-      };
-
-      const duePlannedRooms = allList.filter((room) => {
-        const mode = String(room?.room_mode || room?.status || "").toLowerCase();
-        const hasSchedule = Boolean(mode === "planned" || room?.scheduled_at);
-        if (!hasSchedule || !room?.scheduled_at) return false;
-        const scheduledAt = new Date(room.scheduled_at);
-        if (Number.isNaN(scheduledAt.getTime())) return false;
-        return scheduledAt.getTime() <= now && shouldShowLiveRoom(room);
-      });
-
-      const mergedLiveMap = new Map();
-      [...liveList, ...duePlannedRooms].forEach((room) => {
-        const roomId = String(pickRoomId(room) || "");
-        if (!roomId) return;
-        if (!mergedLiveMap.has(roomId)) {
-          mergedLiveMap.set(roomId, room);
-        }
-      });
-
-      let filteredLiveList = Array.from(mergedLiveMap.values()).filter((room) => {
-        if (isRoomEnded(room)) return false;
-        if (!shouldShowLiveRoom(room)) return false;
-        const mode = String(room?.room_mode || "").toLowerCase();
-        if (mode !== "planned" && !room?.scheduled_at) return true;
-        const scheduledAt = room?.scheduled_at ? new Date(room.scheduled_at) : null;
-        if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return mode !== "planned";
-        return scheduledAt.getTime() <= now;
-      });
-
-      if (!filteredLiveList.length) {
-        filteredLiveList = allList
-          .filter((room) => {
-            if (isRoomEnded(room)) return false;
-            if (!shouldShowLiveRoom(room)) return false;
-            const mode = String(room?.room_mode || room?.status || "").toLowerCase();
-            return mode !== "planned";
-          })
-          .slice(0, 8);
-      }
-
-      filteredLiveList = filteredLiveList.filter((room) => Number(getRoomParticipantCount(room)) > 0 || isOpenDemoRoom(room, now));
-
-      setLiveRooms(filteredLiveList);
-      setScheduledRooms(
-        allList.filter((room) => {
-          if (isRoomEnded(room)) return false;
-          const mode = String(room?.room_mode || "").toLowerCase();
-          const hasSchedule = Boolean(mode === "planned" || room?.scheduled_at);
-          if (!hasSchedule) return false;
-          const scheduledAt = room?.scheduled_at ? new Date(room.scheduled_at) : null;
-          if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) {
-            return mode === "planned";
-          }
-          // Başlangıç saati geçmiş olsa da henüz açılmamış planlı oda,
-          // sahibi başlatana veya iptal edene kadar görünür kalır.
-          if (mode === "planned") return !hasParticipants(room);
-          return scheduledAt.getTime() > now;
-        })
-      );
+      setLiveRooms(liveRooms);
+      setScheduledRooms(scheduledRooms);
 
       if (profile) {
         setCurrentUser(profile);
@@ -704,7 +582,7 @@ export default function CallRooms({ embedded = false }) {
       }
 
       setRoomsError(false);
-      hydrateRoomDetails([...filteredLiveList, ...allList]);
+      hydrateRoomDetails([...liveRooms, ...allList]);
     } catch {
       setLiveRooms([]);
       setScheduledRooms([]);
@@ -879,9 +757,15 @@ export default function CallRooms({ embedded = false }) {
   const canCreateRoom = hasRoomCreatePermission(currentUser);
 
   const joinRoomDirectly = useCallback(
-    async (room, joinAnonymously = false) => {
+    async (room, anonymousChoice) => {
       const roomId = String(room?.room_id || room?.id || "");
-      if (!roomId || joiningRoomId === roomId) return;
+      if (joinInFlight.current) return false;
+      const fail = (title, message) => {
+        if (anonymousChoice === undefined) Alert.alert(title, message);
+        else setJoinModeError(message);
+        return false;
+      };
+      if (!roomId) return fail("Oda bulunamadı", "Oda bilgisi yüklenemedi. Lütfen tekrar dene.");
 
       const isOwnRoom =
         String(currentUser?.id || "") ===
@@ -891,48 +775,31 @@ export default function CallRooms({ embedded = false }) {
       const joinBlockedByPlan = !isOwnRoom && isPlannedRoom && !isJoinWindowOpen;
 
       if (joinBlockedByPlan) {
-        Alert.alert(
-          "Katılım kapalı",
-          "Bu planlı oda henüz katılıma açılmadı. Oda yöneticisi katıldığında istek gönderebilirsin."
-        );
-        return;
+        return fail("Katılım kapalı", "Bu planlı oda henüz katılıma açılmadı. Oda yöneticisi katıldığında istek gönderebilirsin.");
       }
 
       if (!isOwnRoom && shadowMatch?.status === "searching") {
-        Alert.alert(
-          "Gölge sohbet bekleniyor",
-          "Gölge sohbette eşleşme beklerken sohbet odasına katılım isteği gönderemezsin."
-        );
-        return;
+        return fail("Gölge sohbet bekleniyor", "Gölge sohbette eşleşme beklerken sohbet odasına katılım isteği gönderemezsin.");
       }
 
       if (!currentUser?.id) {
-        Alert.alert("Bekleyin", "Kullanıcı bilgileri yükleniyor. Lütfen birkaç saniye sonra tekrar deneyin.");
-        return;
+        return fail("Bekleyin", "Kullanıcı bilgileri yükleniyor. Lütfen birkaç saniye sonra tekrar dene.");
       }
 
       if (room.capacity !== Infinity && room.listenerCount >= room.capacity) {
-        Alert.alert("Oda dolu", "Bu odanın kapasitesi şu an dolu görünüyor.");
-        return;
+        return fail("Oda dolu", "Bu odanın kapasitesi şu an dolu görünüyor.");
       }
 
       // Rumuz yalnizca odanin izin verdigi odalarda ve aboneler icin (iOS dahil)
       const roomAllowsAnonymous = room?.allowAnonymous !== false;
-      if (joinAnonymously && !roomAllowsAnonymous) {
-        joinAnonymously = false;
-      }
-
-      if (
-        !isOwnRoom &&
-        !joinAnonymously &&
-        hasAnonymousJoinAccess &&
-        roomAllowsAnonymous
-      ) {
+      const canJoinAnonymously = !isOwnRoom && hasAnonymousJoinAccess && roomAllowsAnonymous;
+      if (anonymousChoice === undefined && canJoinAnonymously) {
+        setJoinModeError("");
         setPendingJoinRoom(room);
-        setJoinModePromptVisible(true);
-        return;
+        return false;
       }
 
+      const joinAnonymously = anonymousChoice === true && canJoinAnonymously;
       const displayName = joinAnonymously
         ? ANONYMOUS_JOIN_NAME
         : username || currentUser?.username || currentUser?.name || "Kullanıcı";
@@ -952,6 +819,8 @@ export default function CallRooms({ embedded = false }) {
         profileImage,
       };
 
+      joinInFlight.current = true;
+      setJoinModeError("");
       setJoiningRoomId(roomId);
       try {
         if (isOwnRoom) {
@@ -963,15 +832,18 @@ export default function CallRooms({ embedded = false }) {
           });
           persistJoinedRooms(Array.from(new Set([...joinedRooms, roomId])));
           setFeedbackToast({ text: "Oda açılıyor.", type: "success" });
-          return;
+          return true;
         }
 
         const { data } = await apiClient.post(`/rooms/${roomId}/join-request`, {
           is_anonymous: joinAnonymously ? 1 : 0,
         });
 
+        const requestId = String(data?.request_id ?? data?.id ?? "").trim();
+        if (!requestId) throw new Error("İstek numarası alınamadı. Lütfen tekrar dene.");
+
         await requestJoinForRoom({
-          requestId: String(data?.request_id || ""),
+          requestId,
           roomId,
           roomTitle: room?.room_title || "Sohbet Odası",
           roomMode: String(room?.room_mode || "live"),
@@ -985,12 +857,16 @@ export default function CallRooms({ embedded = false }) {
 
         persistJoinedRooms(Array.from(new Set([...joinedRooms, roomId])));
         setFeedbackToast({ text: "Katılım isteği gönderildi.", type: "success" });
+        return true;
       } catch (error) {
-        setFeedbackToast({
-          text: error?.response?.data?.message || "Katılım isteği gönderilemedi.",
-          type: "error",
-        });
+        const message = error?.response?.data?.message ||
+          (error?.isAxiosError ? "Bağlantı kurulamadı. Lütfen tekrar dene." : error?.message) ||
+          "Katılım isteği gönderilemedi.";
+        if (anonymousChoice === undefined) setFeedbackToast({ text: message, type: "error" });
+        else setJoinModeError(message);
+        return false;
       } finally {
+        joinInFlight.current = false;
         setJoiningRoomId(null);
       }
     },
@@ -1004,7 +880,6 @@ export default function CallRooms({ embedded = false }) {
       currentUser?.username,
       hasAnonymousJoinAccess,
       joinedRooms,
-      joiningRoomId,
       openActiveRoomSession,
       persistJoinedRooms,
       requestJoinForRoom,
@@ -1012,6 +887,16 @@ export default function CallRooms({ embedded = false }) {
       username,
     ]
   );
+
+  const closeJoinMode = () => {
+    if (joinInFlight.current) return;
+    setPendingJoinRoom(null);
+  };
+
+  const confirmJoinMode = async (anonymousChoice) => {
+    if (!pendingJoinRoom) return;
+    if (await joinRoomDirectly(pendingJoinRoom, anonymousChoice)) closeJoinMode();
+  };
 
   const getReservationInfo = (room) => {
     const id = String(room?.room_id || "");
@@ -1092,6 +977,8 @@ export default function CallRooms({ embedded = false }) {
     fetchRooms();
   }, [fetchRooms]);
 
+  const displayedLiveRooms = filteredLive.slice(0, visibleLimit);
+
   return (
     <SafeAreaView style={styles.safe} edges={embedded ? ["left", "right"] : ["top", "left", "right"]}>
       {feedbackToast.text ? (
@@ -1153,7 +1040,15 @@ export default function CallRooms({ embedded = false }) {
         {!isLoading && !roomsError && !roomSearch.trim() && liveCards.length === 0 && (
           <View style={styles.roomsEmptyState}>
             <View style={styles.roomsEmptyArtwork} accessible={false}>
-              <View style={styles.roomsEmptyIcon}><Ionicons name="chatbubbles-outline" size={30} color={PRIMARY} /></View>
+              <View style={styles.roomsEmptyIcon}>
+                <Image
+                  source={require("../../assets/images/icon-grup.png")}
+                  style={{ width: 32, height: 32 }}
+                  tintColor={PRIMARY}
+                  resizeMode="contain"
+                  accessible={false}
+                />
+              </View>
               <View style={styles.roomsEmptyClock}><Ionicons name="time-outline" size={14} color={PRIMARY} /></View>
             </View>
             <Text style={styles.roomsEmptyTitle}>Şu an canlı oda yok</Text>
@@ -1171,7 +1066,7 @@ export default function CallRooms({ embedded = false }) {
         ) : null}
 
         {!isLoading && !roomsError && filteredLive.length > 0 && <View style={styles.sectionHeader}><Text style={styles.sectionHeaderText}>Şimdi canlı</Text><Text style={styles.discoverySectionCount}>{filteredLive.length} oda</Text></View>}
-        {filteredLive.slice(0, visibleLimit).map((room) => {
+        {displayedLiveRooms.map((room) => {
           const isExpanded = expandedRoomId === String(room.room_id);
           const roomIdKey = String(room.room_id);
           const isOwnRoom =
@@ -1196,44 +1091,43 @@ export default function CallRooms({ embedded = false }) {
               onPress={() => setExpandedRoomId(isExpanded ? null : roomIdKey)}
               style={styles.roomCard}
             >
+              <RoomCardCover coverUrl={room.coverUrl} />
               <View style={styles.roomDiscoveryTop}>
-                <View style={styles.liveBadge}><View style={styles.liveDot} /><Text style={styles.liveBadgeText}>CANLI</Text></View>
-                <Text style={styles.roomDiscoveryListeners}>{room.listenerCount} kişi sohbette</Text>
+                <Text style={[styles.roomDiscoveryListeners, room.coverUrl && styles.roomCoverSecondaryText]}>{room.listenerCount} kişi sohbette</Text>
               </View>
 
               {/* Alt içerik */}
               <View style={styles.roomBody}>
                 <View style={styles.roomBodyTitleRow}>
-                  <Text style={styles.roomBodyTitle} numberOfLines={2}>
+                  <Text style={[styles.roomBodyTitle, room.coverUrl && styles.roomCoverTitle]} numberOfLines={2}>
                     {room.room_title}
                   </Text>
                   <MaterialIcons
                     name={isExpanded ? "keyboard-arrow-up" : "keyboard-arrow-down"}
                     size={22}
-                    color="#94a3b8"
+                    color={room.coverUrl ? "#FFF3ED" : "#94a3b8"}
                   />
                 </View>
 
                     <View style={styles.roomDetailHostRow}>
                       <AvatarWithFallback uri={room.avatarUrl} label={room.creator_name} style={styles.roomDetailHostAvatar} fallbackStyle={{ backgroundColor: "#F3E7E0" }} />
-                      <Text style={styles.roomDetailHostName} numberOfLines={1}>
+                      <Text style={[styles.roomDetailHostName, room.coverUrl && styles.roomCoverSecondaryText]} numberOfLines={1}>
                         {room.creator_name}
                       </Text>
                       {room.tags.slice(0, 1).map((tag) => (
                         <View
                           key={`${roomIdKey}-t-${tag}`}
-                          style={[styles.roomDetailTag, { backgroundColor: `${room.color}12` }]}
+                          style={[styles.roomDetailTag, room.coverUrl ? styles.roomCoverTag : { backgroundColor: `${room.color}12` }]}
                         >
-                          <Text style={[styles.roomDetailTagText, { color: room.color }]}>
+                          <Text style={[styles.roomDetailTagText, room.coverUrl ? styles.roomCoverSecondaryText : { color: room.color }]}>
                             #{tag}
                           </Text>
                         </View>
                       ))}
                     </View>
 
-                {isExpanded && <View style={styles.roomDetail}>
-                  {room.coverUrl && <View style={styles.roomExpandedCover}>{isRoomCoverPreset(room.coverUrl) ? <RoomCoverArt presetKey={room.coverUrl} style={styles.roomHero130Cover} /> : <Image source={{ uri: room.coverUrl }} style={styles.roomHero130Cover} />}</View>}
-                  <Text style={styles.roomDetailDesc}>{room.description}</Text>
+                {isExpanded && <View style={[styles.roomDetail, room.coverUrl && styles.roomCoverDivider]}>
+                  <Text style={[styles.roomDetailDesc, room.coverUrl && styles.roomCoverSecondaryText]}>{room.description}</Text>
                 </View>}
                 <View style={styles.roomActionRow}>
 <View style={styles.roomFillRow}>
@@ -1245,15 +1139,19 @@ export default function CallRooms({ embedded = false }) {
                       ]}
                     />
                   </View>
-                  <Text style={styles.roomFillText}>
+                  <Text style={[styles.roomFillText, room.coverUrl && styles.roomCoverSecondaryText]}>
                     {room.listenerCount}/{room.capacity === Infinity ? "∞" : room.capacity}
                   </Text>
                 </View>
                     <TouchableOpacity
                       accessibilityRole="button"
+                      accessibilityLabel={joinPending ? "Onay bekleniyor" : isOwnRoom ? "Odaya gir" : "Katıl"}
                       activeOpacity={0.85}
                       disabled={joinPending || joiningRoomId === roomIdKey}
-                      onPress={event => { event.stopPropagation(); joinRoomDirectly(room); }}
+                      onPress={event => {
+                        event.stopPropagation();
+                        joinRoomDirectly(room);
+                      }}
                       style={[
                         styles.roomJoinBtn,
                         joinPending
@@ -1328,6 +1226,7 @@ export default function CallRooms({ embedded = false }) {
                 }}
                 style={styles.upCard}
               >
+                <RoomCardCover coverUrl={room.coverUrl} />
                 <View style={styles.upSummaryRow}>
                 <View style={styles.upDateBlock}>
                   <Text style={styles.upDateDay}>{dateParts.day}</Text>
@@ -1336,16 +1235,21 @@ export default function CallRooms({ embedded = false }) {
                 </View>
 
                 <View style={styles.upCardBody}>
-                  <Text style={styles.upCardTitle} numberOfLines={2}>
+                  <Text style={[styles.upCardTitle, room.coverUrl && styles.roomCoverTitle]} numberOfLines={2}>
                     {room.room_title}
                   </Text>
                   <View style={styles.upCardHostRow}>
                     <AvatarWithFallback uri={room.avatarUrl} label={room.creator_name} style={styles.upCardAvatar} fallbackStyle={{ backgroundColor: "#F4EEE9" }} />
-                    <Text style={styles.upCardHost} numberOfLines={1}>
+                    <Text style={[styles.upCardHost, room.coverUrl && styles.roomCoverSecondaryText]} numberOfLines={1}>
                       {room.creator_name}
                     </Text>
                     {room.categoryTitle ? (
-                      <Text style={[styles.upCardTag, { color: room.color, backgroundColor: `${room.color}14` }]} numberOfLines={1}>
+                      <Text style={[
+                        styles.upCardTag,
+                        room.coverUrl
+                          ? [styles.roomCoverTag, styles.roomCoverSecondaryText]
+                          : { color: room.color, backgroundColor: `${room.color}14` },
+                      ]} numberOfLines={1}>
                         {room.categoryTitle}
                       </Text>
                     ) : null}
@@ -1367,7 +1271,7 @@ export default function CallRooms({ embedded = false }) {
                           ]}
                         />
                       </View>
-                      <Text style={styles.upSeatText}>
+                      <Text style={[styles.upSeatText, room.coverUrl && styles.roomCoverSecondaryText]}>
                         {resInfo.count}/{resInfo.cap} yer ayrıldı
                       </Text>
                     </View>
@@ -1564,92 +1468,13 @@ export default function CallRooms({ embedded = false }) {
         })()}
       </Modal>
 
-      <Modal
-        visible={joinModePromptVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          setJoinModePromptVisible(false);
-          setPendingJoinRoom(null);
-        }}
-      >
-        <Pressable
-          style={styles.joinModeOverlay}
-          onPress={() => {
-            setJoinModePromptVisible(false);
-            setPendingJoinRoom(null);
-          }}
-        >
-          <Pressable style={styles.joinModeCard} onPress={() => {}}>
-            <View style={styles.joinModeIconWrap}>
-              <Image source={SHADOW_GHOST_ICON} style={styles.joinModeIcon} resizeMode="contain" />
-            </View>
-            <Text style={styles.joinModeTitle}>Odaya nasıl katılmak istersin?</Text>
-            <Text style={styles.joinModeText}>
-              Aboneliğin sayesinde bu odaya rumuzlu (anonim) olarak da katılabilirsin.
-            </Text>
-
-            <View style={styles.joinModeOptions}>
-              <TouchableOpacity
-                style={styles.joinModeOption}
-                activeOpacity={0.9}
-                onPress={async () => {
-                  const room = pendingJoinRoom;
-                  setJoinModePromptVisible(false);
-                  setPendingJoinRoom(null);
-                  if (room) {
-                    await joinRoomDirectly(room, true);
-                  }
-                }}
-              >
-                <View style={styles.joinModeOptionIcon}>
-                  <Ionicons name="eye-off-outline" size={18} color="#6B7280" />
-                </View>
-                <View style={styles.joinModeOptionBody}>
-                  <Text style={styles.joinModeOptionTitle}>Rumuz ile katıl</Text>
-                  <Text style={styles.joinModeOptionSub}>
-                    İsmin “Rumuz” görünür, fotoğrafın gizlenir
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.joinModeOption, styles.joinModeOptionPrimary]}
-                activeOpacity={0.9}
-                onPress={async () => {
-                  const room = pendingJoinRoom;
-                  setJoinModePromptVisible(false);
-                  setPendingJoinRoom(null);
-                  if (room) {
-                    await joinRoomDirectly(room, false);
-                  }
-                }}
-              >
-                <View style={[styles.joinModeOptionIcon, styles.joinModeOptionIconPrimary]}>
-                  <Ionicons name="person-outline" size={18} color="#B75B4F" />
-                </View>
-                <View style={styles.joinModeOptionBody}>
-                  <Text style={[styles.joinModeOptionTitle, styles.joinModeOptionTitlePrimary]}>
-                    Kendi ismimle katıl
-                  </Text>
-                  <Text style={styles.joinModeOptionSub}>
-                    Diğer katılımcılar seni tanır
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="#B75B4F" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.joinModeNote}>
-              <Ionicons name="heart-outline" size={15} color="#B75B4F" />
-              <Text style={styles.joinModeNoteText}>
-                Kendine güven. Hazır hissettiğinde maskeni indirip kendin olmaya
-                başlamanı öneririz — gerçek bağ orada kuruluyor.
-              </Text>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <RoomJoinModeSheet
+        visible={Boolean(pendingJoinRoom)}
+        submitting={Boolean(joiningRoomId)}
+        error={joinModeError}
+        onClose={closeJoinMode}
+        onSelect={confirmJoinMode}
+      />
 
       <Modal visible={notifyModalVisible} transparent animationType="slide" onRequestClose={() => setNotifyModalVisible(false)}>
         <View style={styles.modalOverlay}>
@@ -1745,7 +1570,11 @@ export default function CallRooms({ embedded = false }) {
 }
 
 const styles = StyleSheet.create({
-  roomExpandedCover: { height: 90, borderRadius: 10, overflow: "hidden", marginBottom: 8 },
+  roomListCover: { ...StyleSheet.absoluteFill, overflow: "hidden", backgroundColor: "#6B4439" },
+  roomCoverTitle: { color: "#FFFFFF" },
+  roomCoverSecondaryText: { color: "#FFF3ED" },
+  roomCoverTag: { backgroundColor: "rgba(24, 16, 14, 0.55)" },
+  roomCoverDivider: { borderTopColor: "rgba(255, 243, 237, 0.34)" },
   roomsEmptyState: { ...EMPTY_LAYOUT, paddingHorizontal: 30, paddingVertical: 28, gap: 10 },
   roomsEmptyArtwork: { width: 76, height: 72, marginBottom: 4, alignItems: "center", justifyContent: "center" },
   roomsEmptyIcon: { width: 64, height: 64, borderRadius: 24, backgroundColor: "#F8EEE8", alignItems: "center", justifyContent: "center" },
@@ -1769,7 +1598,7 @@ const styles = StyleSheet.create({
   discoveryEmpty: { ...EMPTY_LAYOUT, paddingHorizontal: 20, paddingVertical: 28, gap: 10 },
   discoveryEmptyTitle: { ...EMPTY_TITLE },
   discoveryEmptyCopy: { ...EMPTY_DESCRIPTION },
-  roomDiscoveryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 12, paddingTop: 12 },
+  roomDiscoveryTop: { alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 12 },
   roomDiscoveryCover: { width: 48, height: 48, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   roomDiscoveryStatus: { flex: 1, minWidth: 90, gap: 5 },
   roomDiscoveryListeners: { fontSize: 11, color: "#938579" },
@@ -1779,9 +1608,6 @@ const styles = StyleSheet.create({
   roomActionRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingTop: 6 },
   loadErrorRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 10 },
   loadErrorText: { flex: 1, color: PRIMARY, fontSize: 13, lineHeight: 19 },
-  liveBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6, backgroundColor: "#EDF5EF" },
-  liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: "#3F805E" },
-  liveBadgeText: { fontSize: 9, fontWeight: "700", letterSpacing: 1, color: "#33684D" },
   safe: {
     flex: 1,
     backgroundColor: BG,
@@ -1873,15 +1699,7 @@ const styles = StyleSheet.create({
   },
   roomCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#EFE9E4", borderRadius: 14, overflow: "hidden" },
   roomHero130: { height: 112, position: "relative", justifyContent: "center", alignItems: "center" },
-  roomHero130Cover: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
-  },
+  roomListCoverImage: { width: "100%", height: "100%" },
   roomHeroBlobTR: {
     position: "absolute",
     top: -20,
@@ -2179,7 +1997,7 @@ const styles = StyleSheet.create({
   },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, marginBottom: 2 },
   sectionHeaderText: { fontSize: 16, fontWeight: "600", color: "#352C28", letterSpacing: -0.3 },
-  upCard: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 12, borderWidth: 1, borderColor: "#EFE9E4", gap: 8 },
+  upCard: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 12, borderWidth: 1, borderColor: "#EFE9E4", gap: 8, overflow: "hidden" },
   upDateBlock: { width: 44, flexShrink: 0, borderRadius: 10, alignItems: "center", paddingVertical: 6, backgroundColor: "#F8F4F0" },
   upDateDay: { fontSize: 18, lineHeight: 21, fontWeight: "600", color: "#4C3930" },
   upDateMonth: { fontSize: 9, lineHeight: 13, fontWeight: "500", letterSpacing: 0.5, color: "#927969" },
@@ -2576,145 +2394,5 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "800",
     fontSize: 14,
-  },
-  joinModeOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
-    justifyContent: "flex-end",
-    alignItems: "stretch",
-    paddingHorizontal: 0,
-
-    padding: 0, paddingBottom: 0,
-  },
-  joinModeCard: {
-    width: "100%",
-    maxWidth: 560,
-    backgroundColor: "#fff",
-    borderRadius: 0,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 36,
-
-    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0, shadowOpacity: 0, elevation: 0,
-  },
-  joinModeIconWrap: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#0F1B3D",
-    marginBottom: 12,
-  },
-  joinModeIcon: {
-    width: 30,
-    height: 30,
-  },
-  joinModeTitle: {
-    color: "#111827",
-    textAlign: "center",
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  joinModeText: {
-    color: "#6B7280",
-    textAlign: "center",
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  joinModeActions: {
-    gap: 10,
-    marginTop: 16,
-  },
-  joinModeSecondaryBtn: {
-    minHeight: 48,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F9FAFB",
-  },
-  joinModeSecondaryText: {
-    color: "#374151",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  joinModePrimaryBtn: {
-    minHeight: 48,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#B75B4F",
-  },
-  joinModePrimaryText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  joinModeOptions: {
-    gap: 10,
-    marginTop: 18,
-  },
-  joinModeOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E9EBEF",
-    backgroundColor: "#F8F9FB",
-  },
-  joinModeOptionPrimary: {
-    borderColor: "#E7C4BC",
-    backgroundColor: "#FCF3F1",
-  },
-  joinModeOptionIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#EDEFF3",
-  },
-  joinModeOptionIconPrimary: {
-    backgroundColor: "#F3DED9",
-  },
-  joinModeOptionBody: {
-    flex: 1,
-  },
-  joinModeOptionTitle: {
-    color: "#1F2430",
-    fontSize: 14.5,
-    fontWeight: "800",
-  },
-  joinModeOptionTitlePrimary: {
-    color: "#7A3B33",
-  },
-  joinModeOptionSub: {
-    color: "#8B94A6",
-    fontSize: 12,
-    marginTop: 2,
-  },
-  joinModeNote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    marginTop: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 13,
-    borderRadius: 14,
-    backgroundColor: "#FBF1EE",
-  },
-  joinModeNoteText: {
-    flex: 1,
-    flexShrink: 1,
-    color: "#8A5B52",
-    fontSize: 12.5,
-    lineHeight: 18,
   },
 });

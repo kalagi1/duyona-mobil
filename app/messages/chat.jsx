@@ -20,6 +20,7 @@ import Modal from "../components/AppModal";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import AvatarWithFallback from "../components/AvatarWithFallback";
 import apiClient from "../src/lib/apiClient";
 import { optimizeImageForUpload } from "../src/lib/optimizeImageUpload";
 import {
@@ -117,7 +118,7 @@ export default function MessageChatScreen() {
   const targetUserId = String(params?.targetUserId || "");
   const [isGroup, setIsGroup] = useState(String(params?.isGroup || "") === "1");
   const [targetName, setTargetName] = useState(String(params?.targetName || "Kullanıcı"));
-  const [targetAvatar, setTargetAvatar] = useState(String(params?.targetAvatar || ""));
+  const [targetAvatar, setTargetAvatar] = useState(() => toAbsoluteMedia(String(params?.targetAvatar || "")) || "");
   const [myName, setMyName] = useState("");
   const [groupPhotoBusy, setGroupPhotoBusy] = useState(false);
   const groupPhotoLock = useRef(false);
@@ -237,6 +238,10 @@ export default function MessageChatScreen() {
         });
 
         if (!mounted) return;
+        if (!targetAvatar && String(conversation?.participant?.id || "") === targetUserId) {
+          const participantAvatar = toAbsoluteMedia(conversation.participant.avatar_url);
+          if (participantAvatar) setTargetAvatar(participantAvatar);
+        }
         setConversationId(String(conversation?.id || ""));
         setConversationReady(Boolean(conversation?.id));
       } catch {
@@ -978,13 +983,13 @@ export default function MessageChatScreen() {
                   style={styles.headerProfile}
                 >
                   <View style={styles.avatarWrap}>
-                    {targetAvatar ? (
-                      <Image source={{ uri: targetAvatar }} style={styles.avatarImage} />
-                    ) : (
-                      <View style={styles.avatarFallback}>
-                        <Text style={styles.avatarInitials}>{getInitials(targetName)}</Text>
-                      </View>
-                    )}
+                    <AvatarWithFallback
+                      uri={targetAvatar}
+                      label={getInitials(targetName)}
+                      style={styles.avatarImage}
+                      fallbackStyle={styles.avatarFallback}
+                      textStyle={styles.avatarInitials}
+                    />
                     {!isGroup && presence.isOnline ? <View style={styles.onlineDot} /> : null}
                   </View>
 

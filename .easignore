@@ -24,7 +24,19 @@ yarn-error.*
 .DS_Store
 
 # local env files
-.env*.local
+.env
+.env.*
+.xcode.env.local
+credentials.json
+*firebase-adminsdk*.json
+*service-account*.json
+*.p8
+*.p12
+*.pem
+*.key
+*.keystore
+*.jks
+*.mobileprovision
 
 # typescript
 *.tsbuildinfo

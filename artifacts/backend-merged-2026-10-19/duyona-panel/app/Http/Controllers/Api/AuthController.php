@@ -20,6 +20,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    private const REGISTRATION_USERNAME_RULES = ['bail', 'required', 'string', 'max:255', 'regex:/\A[A-Za-z0-9_.]+\z/'];
+
     private function adminAlertPhone(): string
     {
         return config('services.duyona.admin_phone', '05441558913');
@@ -54,7 +56,7 @@ class AuthController extends Controller
 
         $rules = [
             'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:users,username',
+            'username' => [...self::REGISTRATION_USERNAME_RULES, 'unique:users,username'],
             'email' => 'required|email|unique:users,email',
             'password' => 'required|min:6',
             'phone' => 'nullable|string|max:30|unique:users,phone',
@@ -364,7 +366,7 @@ class AuthController extends Controller
 
     public function requestForgotPasswordCode(Request $request)
     {
-        $method = $request->input('method', 'sms'); // 'sms' veya 'email'
+        $method = $this->forgotPasswordMethod($request);
 
         if ($method === 'email') {
             $data = $request->validate([
@@ -407,7 +409,7 @@ class AuthController extends Controller
             ]);
         }
 
-        // SMS yöntemi (varsayılan)
+        // Telefonla başlayan eski istemciler için SMS desteği.
         $data = $request->validate([
             'phone' => 'required|string|max:30',
         ], [
@@ -445,7 +447,7 @@ class AuthController extends Controller
 
     public function verifyForgotPasswordCode(Request $request)
     {
-        $method = $request->input('method', 'sms');
+        $method = $this->forgotPasswordMethod($request);
 
         $data = $request->validate([
             'phone' => $method === 'sms' ? 'required|string|max:30' : 'nullable',
@@ -479,7 +481,7 @@ class AuthController extends Controller
 
     public function resetForgotPassword(Request $request)
     {
-        $method = $request->input('method', 'sms');
+        $method = $this->forgotPasswordMethod($request);
 
         $data = $request->validate([
             'phone' => $method === 'sms' ? 'required|string|max:30' : 'nullable',
@@ -498,7 +500,7 @@ class AuthController extends Controller
         }
 
         if (!Cache::get($this->forgotPasswordVerifiedCacheKey($user))) {
-            return response()->json(['message' => 'Önce SMS kodunu doğrula.'], 422);
+            return response()->json(['message' => 'Önce doğrulama kodunu gir.'], 422);
         }
 
         $user->forceFill([
@@ -519,60 +521,54 @@ class AuthController extends Controller
             'refresh_token' => 'required|string',
         ]);
 
-        $refreshModel = PersonalAccessToken::findToken($data['refresh_token']);
+        return DB::transaction(function () use ($request, $data) {
+            $found = PersonalAccessToken::findToken($data['refresh_token']);
+            $refreshModel = $found ? PersonalAccessToken::query()->lockForUpdate()->find($found->getKey()) : null;
+            $user = $refreshModel?->tokenable;
+            if (!$user instanceof User || $refreshModel->name !== 'refresh' || !$refreshModel->can('refresh')) {
+                return response()->json(['code' => 'REFRESH_TOKEN_INVALID', 'message' => 'Refresh token geçersiz.'], 401);
+            }
+            if ($refreshModel->expires_at?->isPast()) {
+                return response()->json(['code' => 'REFRESH_TOKEN_EXPIRED', 'message' => 'Refresh token süresi dolmuş.'], 401);
+            }
 
-        if (!$refreshModel || !($refreshModel->tokenable instanceof User)) {
-            return response()->json(['message' => 'Refresh token geçersiz.'], 401);
-        }
+            if ($user->is_banned) {
+                return response()->json(['message' => 'Hesabınız kalıcı olarak yasaklanmıştır.', 'status' => 'banned'], 403);
+            }
+            if ($user->is_suspended) {
+                if ($user->suspended_until && \Illuminate\Support\Carbon::parse($user->suspended_until)->isPast()) {
+                    $user->update(['is_suspended' => false, 'suspend_reason' => null, 'suspended_at' => null, 'suspended_until' => null, 'suspended_by' => null]);
+                } else {
+                    $until = $user->suspended_until ? \Illuminate\Support\Carbon::parse($user->suspended_until)->format('d.m.Y H:i') : null;
+                    return response()->json([
+                        'message' => 'Hesabınız askıya alınmıştır.' . ($until ? " ({$until} tarihine kadar)" : ''),
+                        'status' => 'suspended',
+                        'reason' => $user->suspend_reason,
+                        'suspended_until' => $user->suspended_until,
+                    ], 403);
+                }
+            }
 
-        if ($refreshModel->name !== 'refresh' || !$refreshModel->can('refresh')) {
-            $refreshModel->delete();
-            return response()->json(['message' => 'Refresh token geçersiz.'], 401);
-        }
-
-        if ($refreshModel->expires_at && $refreshModel->expires_at->isPast()) {
-            $refreshModel->delete();
-            return response()->json(['message' => 'Refresh token süresi dolmuş.'], 401);
-        }
-
-        $user = $refreshModel->tokenable;
-
-        $currentAccessToken = $request->bearerToken();
-        if ($currentAccessToken) {
-            $accessModel = PersonalAccessToken::findToken($currentAccessToken);
-            if (
-                $accessModel &&
-                (int) $accessModel->tokenable_id === (int) $user->id &&
-                $accessModel->tokenable_type === User::class
-            ) {
+            $accessToken = $request->bearerToken();
+            $accessModel = $accessToken ? PersonalAccessToken::findToken($accessToken) : null;
+            if ($accessModel && $accessModel->name === 'access'
+                && (int) $accessModel->tokenable_id === (int) $user->id
+                && $accessModel->tokenable_type === $user->getMorphClass()) {
                 $accessModel->delete();
             }
-        }
-
-        $refreshModel->delete();
-
-        if ($user->is_banned) {
-            return response()->json(['message' => 'Hesabınız kalıcı olarak yasaklanmıştır.', 'status' => 'banned'], 403);
-        }
-
-        if ($user->is_suspended) {
-            if ($user->suspended_until && \Illuminate\Support\Carbon::parse($user->suspended_until)->isPast()) {
-                $user->update(['is_suspended' => false, 'suspend_reason' => null, 'suspended_at' => null, 'suspended_until' => null, 'suspended_by' => null]);
-            } else {
-                $until = $user->suspended_until ? \Illuminate\Support\Carbon::parse($user->suspended_until)->format('d.m.Y H:i') : null;
-                return response()->json([
-                    'message' => 'Hesabınız askıya alınmıştır.' . ($until ? " ({$until} tarihine kadar)" : ''),
-                    'status' => 'suspended',
-                    'reason' => $user->suspend_reason,
-                    'suspended_until' => $user->suspended_until,
-                ], 403);
+            // Keep the refresh credential usable if the client never receives this response.
+            $refreshExpiresAt = $this->refreshTokenExpiresAt();
+            if (!$refreshModel->expires_at || $refreshModel->expires_at->lt($refreshExpiresAt)) {
+                $refreshModel->forceFill(['expires_at' => $refreshExpiresAt])->save();
             }
-        }
 
-        return response()->json([
-            'user' => $user,
-            ...$this->issueAuthTokens($user),
-        ]);
+            return response()->json([
+                'user' => $user,
+                ...$this->issueAccessToken($user),
+                'refresh_token' => $data['refresh_token'],
+                'refresh_token_expires_at' => $refreshModel->expires_at->toISOString(),
+            ])->header('Cache-Control', 'no-store');
+        });
     }
 
     public function me(Request $request)
@@ -662,8 +658,8 @@ class AuthController extends Controller
     public function checkUsername(Request $request)
     {
         $data = $request->validate([
-            'username' => 'required|string|max:255',
-        ]);
+            'username' => self::REGISTRATION_USERNAME_RULES,
+        ], $this->registerValidationMessages());
 
         $exists = User::where('username', $data['username'])->exists();
         if ($exists) {
@@ -679,7 +675,7 @@ class AuthController extends Controller
         // şifre 4. adımda girildiği için burada zorunlu değildir.
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:users,username',
+            'username' => [...self::REGISTRATION_USERNAME_RULES, 'unique:users,username'],
             'email' => 'required|email|unique:users,email',
             'password' => 'nullable|string|min:6',
             'phone' => 'nullable|string|max:30|unique:users,phone',
@@ -693,28 +689,32 @@ class AuthController extends Controller
 
     private function issueAuthTokens(User $user): array
     {
-        $accessTtlMinutes = (int) env('ACCESS_TOKEN_TTL_MINUTES', 1440);
-        $refreshTtlDays = (int) env('REFRESH_TOKEN_TTL_DAYS', 30);
+        $refreshExpiresAt = $this->refreshTokenExpiresAt();
+        return [
+            ...$this->issueAccessToken($user),
+            'refresh_token' => $user->createToken('refresh', ['refresh'], $refreshExpiresAt)->plainTextToken,
+            'refresh_token_expires_at' => $refreshExpiresAt->toISOString(),
+        ];
+    }
 
-        $accessExpiresAt = now()->addMinutes(max(1, $accessTtlMinutes));
-        $refreshExpiresAt = now()->addDays(max(1, $refreshTtlDays));
-
+    private function issueAccessToken(User $user): array
+    {
+        $accessExpiresAt = now()->addMinutes(max(1, (int) config('sanctum.access_token_ttl_minutes', 1440)));
         $accessToken = $user
             ->createToken('access', ['*'], $accessExpiresAt)
-            ->plainTextToken;
-
-        $refreshToken = $user
-            ->createToken('refresh', ['refresh'], $refreshExpiresAt)
             ->plainTextToken;
 
         return [
             'token' => $accessToken,
             'access_token' => $accessToken,
-            'refresh_token' => $refreshToken,
             'token_type' => 'Bearer',
             'access_token_expires_at' => $accessExpiresAt->toISOString(),
-            'refresh_token_expires_at' => $refreshExpiresAt->toISOString(),
         ];
+    }
+
+    private function refreshTokenExpiresAt(): \Illuminate\Support\Carbon
+    {
+        return now()->addDays(max(1, (int) config('sanctum.refresh_token_ttl_days', 90)));
     }
 
     private function fetchGoogleUserFromIdToken(string $idToken): array
@@ -858,6 +858,13 @@ class AuthController extends Controller
         return 'login_sms_code:' . $this->phoneCacheKey((string) $user->phone);
     }
 
+    private function forgotPasswordMethod(Request $request): string
+    {
+        return $request->input('method') === 'email'
+            || (!$request->filled('method') && $request->filled('email'))
+            ? 'email' : 'sms';
+    }
+
     private function forgotPasswordCodeCacheKey(User $user): string
     {
         return 'forgot_password_code:user:' . $user->id;
@@ -929,6 +936,7 @@ class AuthController extends Controller
         return [
             'name.required' => 'Ad soyad zorunludur.',
             'username.required' => 'Kullanıcı adı zorunludur.',
+            'username.regex' => 'Kullanıcı adında yalnızca A–Z harfleri, rakam, alt çizgi (_) ve nokta (.) kullanabilirsiniz.',
             'email.required' => 'E-posta zorunludur.',
             'email.email' => 'Geçerli bir e-posta girin.',
             'email.unique' => 'Bu e-posta adresi zaten kullanılıyor.',

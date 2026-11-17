@@ -1,12 +1,47 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const React = require('react');
 const fs = require('node:fs');
 const ts = require('typescript');
 const vm = require('node:vm');
-const { renderToStaticMarkup } = require('react-dom/server');
 const { createRenderer } = require('./helpers/feed-render.cjs');
 const { watchProfileMembership } = createRenderer().load('app/src/lib/profileMembershipRefresh.js');
+
+test('room names prefix psychologists once and keep anonymous identities unchanged', () => {
+  const { formatRoomParticipantName } = createRenderer().load('app/src/lib/roomParticipant.js');
+  const psychologist = { name: 'Deniz', metadata: '{"role":"psychologist"}' };
+  assert.equal(formatRoomParticipantName('Deniz', psychologist), 'Psk. Deniz');
+  assert.equal(formatRoomParticipantName('Psk. Deniz', psychologist), 'Psk. Deniz');
+  assert.equal(formatRoomParticipantName('Deniz', null, { role: 'psychologist' }), 'Psk. Deniz');
+  assert.equal(formatRoomParticipantName('Deniz', { metadata: '{"role":"user"}' }), 'Deniz');
+  assert.equal(formatRoomParticipantName('Rumuz', null, { role: 'psychologist' }), 'Rumuz');
+  assert.equal(formatRoomParticipantName('Rumuz', { ...psychologist, name: 'Rumuz' }), 'Rumuz');
+  assert.equal(formatRoomParticipantName('Misafir', psychologist, { is_anonymous: 1 }), 'Misafir');
+});
+
+test('a psychologist hosting the room keeps the title when the live participant role is generic', () => {
+  const { formatRoomParticipantName } = createRenderer().load('app/src/lib/roomParticipant.js');
+  const liveHost = { name: 'Deniz', metadata: '{"role":"room_manager"}' };
+  const roomUser = { name: 'Deniz', role: 'room_manager' };
+  const psychologistOwner = { name: 'Deniz', role: 'psychologist' };
+  assert.equal(formatRoomParticipantName('Deniz', liveHost, roomUser, psychologistOwner), 'Psk. Deniz');
+  assert.equal(formatRoomParticipantName('Deniz', null, roomUser, psychologistOwner), 'Psk. Deniz');
+  assert.equal(formatRoomParticipantName('Psk. Deniz', liveHost, roomUser, psychologistOwner), 'Psk. Deniz');
+  assert.equal(formatRoomParticipantName('Deniz', liveHost, roomUser, roomUser), 'Deniz');
+  assert.equal(formatRoomParticipantName('Rumuz', liveHost, roomUser, psychologistOwner), 'Rumuz');
+});
+
+test('room participants use the diamond badge only with valid LiveKit membership and a visible identity', () => {
+  const r = createRenderer();
+  const { getRoomParticipantPremium } = r.load('app/src/lib/roomParticipant.js');
+  const Badge = r.load('app/components/PremiumBadge.jsx').default;
+  const participant = { name: 'Deniz', metadata: '{"is_premium":true,"premium_until":"2099-01-01T00:00:00Z"}' };
+  assert.equal(Badge({ user: getRoomParticipantPremium(participant) }).props.name, 'diamond');
+  assert.equal(getRoomParticipantPremium({ ...participant, name: 'Rumuz' }), null);
+  assert.equal(getRoomParticipantPremium(participant, { is_anonymous: 1 }), null);
+  assert.equal(getRoomParticipantPremium(null, { is_premium: true }), null);
+  assert.equal(getRoomParticipantPremium({ metadata: 'broken' }), null);
+  assert.equal(Badge({ user: getRoomParticipantPremium({ metadata: '{"is_premium":true,"premium_until":"2000-01-01T00:00:00Z"}' }) }), null);
+});
 
 function loadProfile(context) {
   const source = fs.readFileSync('app/components/ProfileScreen.jsx', 'utf8');
@@ -35,12 +70,12 @@ for (const kind of ['own', 'user', 'psychologist']) test(`${kind} profile preser
   });
   async function visible(expected) {
     await refresh();
-    const html = renderToStaticMarkup(React.createElement(Badge, { user: profile, variant: 'profile' }));
-    assert.equal(html.includes('PREMIUM'), expected);
+    const badge = Badge({ user: profile, variant: 'profile' });
+    assert.equal(badge?.props.accessibilityLabel, expected ? 'Premium üye' : undefined);
   }
   await visible(true);
   next = { ...next, is_premium: false, premium_until: null }; await visible(false);
-  next = { ...next, is_premium: true, premium_until: '2000-01-01T00:00:00Z' }; await visible(false);
+  next = { ...next, is_premium: false, has_premium_badge: 1, premium_until: '2000-01-01T00:00:00Z' }; await visible(true);
   next = { ...next, premium_until: '2099-02-01T00:00:00Z' }; await visible(true);
   assert.equal(profile.premium_until, next.premium_until);
 });
@@ -52,32 +87,15 @@ test('badge validates flags and accepts SQL-format dates without treating malfor
   assert.equal(isPremiumActive({ is_premium: true, premium_until: 'bad-date' }), false);
 });
 
-test('open profile badge expires on its timer and reappears after verified renewal', () => {
-  let effect, revision = 0, now = 1000, timer, foreground;
-  const r = createRenderer(390, 'Açık', {
-    react: { ...React, useState: () => [revision, update => { revision = update(revision); }], useEffect: fn => { effect = fn; } },
-    'react-native': { ...require('react-native-web'), AppState: { addEventListener: (_, fn) => { foreground = fn; return { remove() {} }; } } },
-  });
-  const Badge = r.load('app/components/PremiumBadge.jsx').default;
-  const originalNow = Date.now, originalSet = global.setTimeout, originalClear = global.clearTimeout;
-  Date.now = () => now;
-  global.setTimeout = (fn, delay) => { timer = { fn, delay }; return 1; };
-  global.clearTimeout = () => {};
-  try {
-    const user = { is_premium: true, premium_until: new Date(2000).toISOString() };
-    assert.ok(Badge({ user, variant: 'profile' }));
-    const cleanup = effect();
-    assert.equal(timer.delay, 1001);
-    now = 2001; timer.fn();
-    assert.equal(revision, 1);
-    assert.equal(Badge({ user, variant: 'profile' }), null);
-    cleanup();
-    assert.ok(Badge({ user: { ...user, premium_until: new Date(4000).toISOString() }, variant: 'profile' }));
-    const cleanupRenewal = effect();
-    now = 5000; foreground('active');
-    assert.equal(revision, 2);
-    cleanupRenewal();
-  } finally { Date.now = originalNow; global.setTimeout = originalSet; global.clearTimeout = originalClear; }
+test('profile badge follows the stored flag while active membership still checks expiry', () => {
+  const { default: Badge, isPremiumActive } = createRenderer().load('app/components/PremiumBadge.jsx');
+  const user = { is_premium: 1, premium_until: '2000-01-01T00:00:00Z' };
+  const profileBadge = Badge({ user, variant: 'profile' });
+  assert.equal(profileBadge.props.name, 'diamond');
+  assert.deepEqual(profileBadge.props, Badge({ user: { is_premium: 1 } }).props);
+  assert.equal(Badge({ user: { ...user, has_premium_badge: false }, variant: 'profile' }), null);
+  assert.equal(isPremiumActive(user), false);
+  assert.equal(Badge({ user }), null);
 });
 
 test('profile refresh handles focus, renewal polling and foreground without polling hidden screens', async () => {

@@ -5,18 +5,18 @@ const React = require('react');
 const RN = require('react-native-web');
 const { createRenderer } = require('./helpers/feed-render.cjs');
 
-function chatRenderer(messages, width = 390, isGroup = true) {
+function chatRenderer(messages, width = 390, isGroup = true, routeParams = {}) {
  let slot = 0;
  const frames = [], storyFrames = [];
- let r, Row;
+ let r, Row, headerContent;
  const mocks = {
   react: { ...React, useState(initial) { const index = slot++; return [index === 5 ? messages : index === 23 ? false : typeof initial === 'function' ? initial() : initial, () => {}]; } },
-  'expo-router': { router: { push: route => r.calls.push(route) }, useLocalSearchParams: () => ({ conversationId: '1', myUserId: '99', targetUserId: '2', isGroup: isGroup ? '1' : '0' }) },
+  'expo-router': { router: { push: route => r.calls.push(route) }, useLocalSearchParams: () => ({ conversationId: '1', myUserId: '99', targetUserId: '2', isGroup: isGroup ? '1' : '0', ...routeParams }) },
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   'expo-image-picker': {},
   '../src/lib/safeNavigation': { useFocusEffect() {} },
   '../../modules/stories/viewer/StoryReplyCard': { __esModule: true, default: props => { storyFrames.push(props); return React.createElement(RN.Text, null, 'Hikâye yanıtı'); } },
-  '../components/AppHeader': { __esModule: true, default: () => null },
+  '../components/AppHeader': { __esModule: true, default: ({ centerContent }) => { headerContent = centerContent; return null; } },
   '../components/MenuBottomSheet': { __esModule: true, default: () => null },
   '../components/AppModal': { __esModule: true, default: () => null },
   '../components/SwipeDeleteMessage': { __esModule: true, default: ({ children }) => children },
@@ -29,13 +29,13 @@ function chatRenderer(messages, width = 390, isGroup = true) {
   '../src/lib/queryClient': {},
   '../src/services/queryOptions': { queryKeys: {} },
   '../src/services/ablyClient': {},
-  '../src/services/directMessages': { formatMessageTime: () => '12:00', formatLastSeenLabel: () => '', toAbsoluteMedia: value => value },
+  '../src/services/directMessages': { formatMessageTime: () => '12:00', formatLastSeenLabel: () => '', toAbsoluteMedia: value => r.load('app/src/lib/mediaUrl.js').resolveMediaUrl(value) },
  };
  r = createRenderer(width, 'Açık', mocks);
  Row = r.load('app/components/GroupMessageRow.jsx').default;
  const Screen = r.load('app/messages/chat.jsx').default;
  const html = renderToStaticMarkup(React.createElement(Screen));
- return { ...r, html, frames, storyFrames };
+ return { ...r, html, frames, storyFrames, headerContent };
 }
 const message = (id, senderId, senderUsername, extra = {}) => ({ id: String(id), senderId: String(senderId), senderName: 'Deniz Yılmaz', senderUsername, text: `Mesaj ${id}`, createdAt: `2026-11-05T12:00:0${id}Z`, ...extra });
 
@@ -95,6 +95,17 @@ test('direct chats and deleted group messages keep their existing presentation',
  const deleted = chatRenderer([message(1, 2, 'deniz1', { isDeleted: true })]);
  assert.ok(deleted.html.includes('Bu mesaj silindi'));
  assert.equal(deleted.frames[0].enabled, false);
+});
+
+test('direct chat from a profile displays its avatar in the header with an initials fallback', () => {
+ const r = chatRenderer([], 390, false, {
+  conversationId: '', targetName: 'Deniz Yılmaz', targetAvatar: 'profiles/deniz.jpg',
+ });
+ const Avatar = r.load('app/components/AvatarWithFallback.jsx').default;
+ const avatarWrap = r.headerContent.props.children[0];
+ const avatar = React.Children.toArray(avatarWrap.props.children).find(node => node.type === Avatar);
+ assert.equal(avatar.props.uri, 'https://example.test/storage/profiles/deniz.jpg');
+ assert.equal(avatar.props.label, 'DY');
 });
 
 test('sender identity supports API, realtime and normalized message fields', () => {

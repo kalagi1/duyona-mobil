@@ -31,6 +31,34 @@ class ProfilePrivacyTest extends TestCase
     private function person(string $name): User {
         return User::create(['name'=>$name, 'email'=>"$name@example.test", 'password'=>'test-password', 'bio'=>'Biyografi', 'city'=>'İstanbul']);
     }
+    public function test_profile_badge_matches_the_stored_premium_flag_even_when_membership_expired(): void
+    {
+        foreach ([
+            '2026_02_03_120000_create_courses_table',
+            '2026_02_03_120030_create_certificates_table',
+            '2026_02_03_230010_create_user_educations_table',
+            '2026_02_04_000000_create_allowed_departments_table',
+            '2026_02_07_000002_add_approval_to_user_educations_table',
+            '2026_02_09_000001_create_service_areas_table',
+            '2026_02_09_000002_create_psychologist_service_area_table',
+            '2026_04_04_210000_add_is_room_training_to_courses_table',
+        ] as $migration) {
+            (require database_path("migrations/{$migration}.php"))->up();
+        }
+        $owner = $this->person('premium-owner');
+        $viewer = $this->person('premium-viewer');
+        $owner->update(['is_premium' => 1, 'premium_until' => now()->subDay()]);
+
+        $this->actingAs($owner, 'sanctum')->getJson('/api/profile')->assertOk()
+            ->assertJsonPath('has_premium_badge', true)->assertJsonPath('is_premium', false);
+        $this->actingAs($viewer, 'sanctum')->getJson("/api/users/$owner->id/profile")->assertOk()
+            ->assertJsonPath('has_premium_badge', true)->assertJsonPath('is_premium', false);
+
+        $owner->update(['is_premium' => 0]);
+        $this->getJson("/api/users/$owner->id/profile")->assertOk()
+            ->assertJsonPath('has_premium_badge', false);
+    }
+
     public function test_privacy_save_and_reopen_preserve_other_fields(): void {
         $owner=$this->person('owner');
         $this->actingAs($owner,'sanctum')->putJson('/api/profile',['is_private_account'=>true])->assertOk()->assertJsonPath('is_private_account',true);
@@ -82,6 +110,22 @@ class ProfilePrivacyTest extends TestCase
         $this->postJson("/api/users/$owner->id/follow")->assertOk()->assertJsonPath('can_view_posts',false);
         $this->getJson("/api/posts/$post->id")->assertNotFound();
     }
+    public function test_removing_a_follower_only_ends_the_incoming_follow(): void
+    {
+        $owner = $this->person('remove-owner');
+        $follower = $this->person('remove-follower');
+        $owner->update(['is_private_account' => true]);
+        $incoming = UserFollow::create(['follower_id' => $follower->id, 'followed_id' => $owner->id, 'status' => 'accepted']);
+        $outgoing = UserFollow::create(['follower_id' => $owner->id, 'followed_id' => $follower->id, 'status' => 'accepted']);
+        $path = "/api/users/{$owner->id}/followers/{$follower->id}";
+
+        $this->actingAs($follower, 'sanctum')->deleteJson($path)->assertForbidden();
+        $this->actingAs($owner, 'sanctum')->deleteJson($path)->assertOk()->assertJsonPath('status', 'removed');
+        $this->assertModelMissing($incoming);
+        $this->assertModelExists($outgoing);
+        $this->getJson("/api/users/{$owner->id}/followers")->assertOk()->assertJsonCount(0);
+    }
+
     public function test_only_accepted_followers_keep_access_after_switching_to_private(): void {
         $owner=$this->person('existingowner');
         $post=Post::create(['user_id'=>$owner->id,'caption'=>'İçerik']);

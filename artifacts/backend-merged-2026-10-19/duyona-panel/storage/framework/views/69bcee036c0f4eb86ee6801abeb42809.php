@@ -1,5 +1,24 @@
 <?php $__env->startSection('content'); ?>
 <main><header><div><span class="brand">DUYONA</span><h1>Toplu bildirim</h1><span class="muted">Yeni haberleri kullanıcılarına duyur.</span></div><form method="POST" action="<?php echo e(route('push-panel.logout')); ?>"><?php echo csrf_field(); ?><button class="secondary">Çıkış yap</button></form></header>
+<section class="card" style="margin-bottom:24px">
+<h2>Android · Firebase Cloud Messaging</h2>
+<p class="muted"><?php echo e($firebaseProject); ?> · <?php echo e($firebaseConfigured ? 'Anahtar kayıtlı' : 'Anahtar bekleniyor'); ?></p>
+<?php if(session('firebase_status')): ?><p role="status"><?php echo e(session('firebase_status')); ?></p><?php endif; ?>
+<?php $__errorArgs = ['firebase_key'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?><p role="alert" class="error"><?php echo e($message); ?></p><?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>
+<form method="POST" action="<?php echo e(route('push-panel.firebase')); ?>" enctype="multipart/form-data">
+<?php echo csrf_field(); ?>
+<label for="firebaseKey">Firebase hizmet hesabı anahtarı (JSON)</label>
+<input id="firebaseKey" name="firebase_key" type="file" accept=".json,application/json" required>
+<div class="actions"><button type="submit"><?php echo e($firebaseConfigured ? 'Anahtarı değiştir' : 'Doğrula ve kaydet'); ?></button></div>
+</form>
+</section>
 <div class="grid"><section class="card"><h2>Bildirim içeriği</h2><p class="muted"><?php echo e($deviceCount); ?> kayıtlı cihaz · Kendi hesabında <?php echo e($testCount); ?> cihaz</p>
 <form id="compose"><label for="title">Başlık</label><input id="title" required maxlength="100" value="Duyona’nın yeni sürümü yayında! 🎉"><label for="body">Mesaj</label><textarea id="body" required maxlength="500" rows="5">Yeni özellikler ve iyileştirmeler seni bekliyor. Uygulamanı mağazadan güncelleyebilirsin!</textarea>
 <label class="check"><input type="checkbox" id="consent"> Bu bildirimi tanıtım izni veren kayıtlı cihazlara göndermek istiyorum.</label>

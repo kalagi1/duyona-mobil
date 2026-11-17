@@ -1,16 +1,15 @@
 import MenuBottomSheet from "./MenuBottomSheet";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { API_CONFIG } from "../src/config/api";
+import { shareContent } from "../src/lib/shareContent";
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 
@@ -37,13 +36,6 @@ export default function AvatarQuickActionsModal({
   const targetId = Number(profile?.id || 0);
   const isOwnProfile = targetId > 0 && Number(currentUserId || 0) === targetId;
 
-  const shareUrl = useMemo(() => {
-    const base = String(API_CONFIG.FRONT_URL || "").replace(/\/$/, "");
-    if (username) return `${base}/u/${username}`;
-    if (targetId) return `${base}/profile/${targetId}`;
-    return base;
-  }, [targetId, username]);
-
   const followLabel =
     followState === "following"
       ? "Takiptesin"
@@ -52,17 +44,11 @@ export default function AvatarQuickActionsModal({
         : "Takip Et";
 
   const handleShare = async () => {
-    try {
-      await Share.share({
-        title: `${name} profilini paylaş`,
-        message: `${name}${username ? ` (@${username})` : ""}\n${shareUrl}`.trim(),
-        url: shareUrl,
-      });
-    } catch {
-      // ignore
-    } finally {
-      onClose?.();
-    }
+    await shareContent("profile", profile?.id, {
+      title: `${name} profilini paylaş`,
+      message: `${name}${username ? ` (@${username})` : ""}`,
+    });
+    onClose?.();
   };
 
   const handleFollow = async () => {

@@ -17,8 +17,22 @@ export default function ReportScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
+  const scrollRef = useRef(null);
+  const descriptionRef = useRef(null);
   const valid = Boolean(params.id && ["post", "user", "comment", "room"].includes(params.type));
   const canSubmit = valid && selected && (selected !== "Diğer" || description.trim());
+  const revealDescription = () => {
+    const scroll = scrollRef.current;
+    const input = descriptionRef.current;
+    if (!scroll || !input?.isFocused()) return;
+
+    // The scroll responder measures the field relative to the scroll content.
+    scroll.getNativeScrollRef()?.measureInWindow((_x, top) => {
+      if (descriptionRef.current === input && input.isFocused()) {
+        scroll.scrollResponderScrollNativeHandleToKeyboard(input, Math.max(0, top) + 24, true);
+      }
+    });
+  };
   const submit = async () => {
     if (!canSubmit || lock.current) return;
     lock.current = true; setBusy(true); setError("");
@@ -30,10 +44,17 @@ export default function ReportScreen() {
     } finally { lock.current = false; setBusy(false); }
   };
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+    <SafeAreaView edges={["top", "left", "right", "bottom"]} style={styles.screen}>
       <AppHeader title="Bildir" showBack onBackPress={() => router.back()} />
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <KeyboardAvoidingView style={styles.screen} enabled={Platform.OS === "android"} behavior="height">
+        <ScrollView
+          ref={scrollRef}
+          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+          contentInsetAdjustmentBehavior="never"
+          keyboardShouldPersistTaps="handled"
+          onKeyboardDidShow={revealDescription}
+          contentContainerStyle={styles.content}
+        >
           {sent ? <View style={styles.success}>
             <Ionicons name="checkmark-circle-outline" size={56} color="#A34A38" />
             <Text style={styles.title}>Bildirimin alındı</Text>
@@ -47,7 +68,7 @@ export default function ReportScreen() {
               <Ionicons name={selected === reason ? "radio-button-on" : "radio-button-off"} size={22} color={selected === reason ? "#A34A38" : "#A0A6B0"} />
             </TouchableOpacity>)}
             <Text style={styles.label}>Açıklama {selected === "Diğer" ? "" : "(isteğe bağlı)"}</Text>
-            <TextInput value={description} onChangeText={setDescription} editable={!busy} multiline maxLength={1500} textAlignVertical="top" placeholder="Ne olduğunu kısaca anlat…" style={formFieldStyle(styles.input, true)} />
+            <TextInput ref={descriptionRef} onFocus={revealDescription} value={description} onChangeText={setDescription} editable={!busy} multiline maxLength={1500} textAlignVertical="top" placeholder="Ne olduğunu kısaca anlat…" style={formFieldStyle(styles.input, true)} />
             {(!valid || error) && <Text accessibilityRole="alert" style={styles.error}>{error || "Bildirilecek içerik bulunamadı."}</Text>}
             <AppButton title="Bildirimi gönder" loading={busy} disabled={!canSubmit || busy} onPress={submit} />
           </>}

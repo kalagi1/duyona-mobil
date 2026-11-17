@@ -2,19 +2,15 @@ import { messageSenderIdentity, messageUserAvatar } from "../lib/messageAvatar";
 import { replyFields } from "../lib/messageReply";
 import { resolveMediaUrl } from "../lib/mediaUrl";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getAccountRevision, isCurrentAccountRevision, readActiveAccount } from "./accountSessions";
 import { API_CONFIG } from "../config/api";
 import apiClient from "../lib/apiClient";
 import { queryClient } from "../lib/queryClient";
 import { notificationsQueryOptions, profileQueryOptions } from "./queryOptions";
 
 const LOCAL_CONVERSATIONS_KEY = "dm_local_conversations";
-const PROFILE_CACHE_TTL_MS = 15000;
 const CONVERSATIONS_CACHE_TTL_MS = 2000;
 const REQUESTS_CACHE_TTL_MS = 2000;
-
-let cachedCurrentUser = null;
-let cachedCurrentUserAt = 0;
-let currentUserPromise = null;
 
 const conversationsCache = new Map();
 const requestsCache = new Map();
@@ -159,46 +155,58 @@ const normalizeMessage = (msg, fallbackMeId) => {
   };
 };
 
-const readLocalConversations = async () => {
+function localConversationOwner(conversation) {
+  return String(conversation.id || "").split("-").slice(1)
+    .find(id => id && id !== String(conversation.participant?.id || ""));
+}
+
+const localConversationKey = userId => `${LOCAL_CONVERSATIONS_KEY}_${userId}`;
+const localMessageKey = (userId, conversationId) => `dm_local_messages_${userId}_${conversationId}`;
+
+const readLocalConversations = async (userId) => {
+  if (!userId) return [];
   try {
-    const raw = await AsyncStorage.getItem(LOCAL_CONVERSATIONS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const raw = await AsyncStorage.getItem(localConversationKey(userId));
+    if (raw !== null) {
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    }
+    const legacy = JSON.parse(await AsyncStorage.getItem(LOCAL_CONVERSATIONS_KEY) || "[]");
+    return legacy.filter(item => localConversationOwner(item) === String(userId));
   } catch {
     return [];
   }
 };
 
-const writeLocalConversations = async (list) => {
-  try {
-    await AsyncStorage.setItem(LOCAL_CONVERSATIONS_KEY, JSON.stringify(list));
-  } catch {
-    // ignore
-  }
+const writeLocalConversations = async (userId, list) => {
+  if (!userId) return;
+  await AsyncStorage.setItem(localConversationKey(userId), JSON.stringify(list)).catch(() => {});
 };
 
-const localMessageKey = (conversationId) => `dm_local_messages_${conversationId}`;
-
-const readLocalMessages = async (conversationId) => {
+const readLocalMessages = async (userId, conversationId) => {
+  if (!userId) return [];
   try {
-    const raw = await AsyncStorage.getItem(localMessageKey(conversationId));
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const raw = await AsyncStorage.getItem(localMessageKey(userId, conversationId));
+    if (raw !== null) {
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    }
+    const legacy = JSON.parse(await AsyncStorage.getItem(`dm_local_messages_${conversationId}`) || "[]");
+    return legacy.filter(item => String(item.senderId) === String(userId));
   } catch {
     return [];
   }
 };
 
-const writeLocalMessages = async (conversationId, list) => {
-  try {
-    await AsyncStorage.setItem(localMessageKey(conversationId), JSON.stringify(list));
-  } catch {
-    // ignore
-  }
+const writeLocalMessages = async (userId, conversationId, list) => {
+  if (!userId) return;
+  await AsyncStorage.setItem(localMessageKey(userId, conversationId), JSON.stringify(list)).catch(() => {});
 };
 
 const attemptGet = async (endpoints) => {
+  const revision = getAccountRevision();
   for (const endpoint of endpoints) {
+    if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
     try {
       const { data } = await apiClient.get(endpoint);
       return data;
@@ -206,11 +214,14 @@ const attemptGet = async (endpoints) => {
       // try next endpoint
     }
   }
+  if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
   return null;
 };
 
 const attemptPost = async (endpoints, payload) => {
+  const revision = getAccountRevision();
   for (const endpoint of endpoints) {
+    if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
     try {
       const { data } = await apiClient.post(endpoint, payload);
       return data;
@@ -218,11 +229,14 @@ const attemptPost = async (endpoints, payload) => {
       // try next endpoint
     }
   }
+  if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
   return null;
 };
 
 const attemptDelete = async (endpoints) => {
+  const revision = getAccountRevision();
   for (const endpoint of endpoints) {
+    if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
     try {
       await apiClient.delete(endpoint);
       return true;
@@ -230,6 +244,7 @@ const attemptDelete = async (endpoints) => {
       // try next endpoint
     }
   }
+  if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
   return false;
 };
 
@@ -339,27 +354,8 @@ const fetchMessageConversationsFromNotifications = async (myUserId) => {
   }
 };
 
-export const fetchCurrentUser = async () => {
-  const now = Date.now();
-  if (cachedCurrentUser && now - cachedCurrentUserAt < PROFILE_CACHE_TTL_MS) {
-    return cachedCurrentUser;
-  }
-  if (currentUserPromise) {
-    return currentUserPromise;
-  }
-  currentUserPromise = (async () => {
-    const data = await queryClient.fetchQuery(profileQueryOptions());
-    const normalized = normalizeUser(data);
-    cachedCurrentUser = normalized;
-    cachedCurrentUserAt = Date.now();
-    return normalized;
-  })();
-  try {
-    return await currentUserPromise;
-  } finally {
-    currentUserPromise = null;
-  }
-};
+export const fetchCurrentUser = async () =>
+  normalizeUser(await queryClient.fetchQuery(profileQueryOptions()));
 
 export const fetchFollowingUsers = async (myUserId) => {
   if (!myUserId) return [];
@@ -399,7 +395,7 @@ export const fetchConversations = async (myUserId) => {
       ? []
       : fromNotifications.filter((x) => !x?.isRequest && !isPseudoConversation(x));
 
-    const localList = await readLocalConversations();
+    const localList = await readLocalConversations(myUserId);
     const remotePeople = new Set(normalizedRemote.map((c) => String(c?.participant?.id || "")));
     const merged = dedupeByParticipant(
       mergeById([
@@ -513,9 +509,9 @@ export const openOrCreateConversation = async ({ myUserId, targetUser }) => {
     isOnline: false,
   };
 
-  const localList = await readLocalConversations();
+  const localList = await readLocalConversations(myUserId);
   if (!localList.some((x) => String(x.id) === fallbackId)) {
-    await writeLocalConversations([localConversation, ...localList]);
+    await writeLocalConversations(myUserId, [localConversation, ...localList]);
   }
 
   return localConversation;
@@ -529,7 +525,7 @@ export const fetchMessagesPage = async ({ conversationId, myUserId, beforeId }) 
   if (!conversationId) return empty;
 
   if (String(conversationId).startsWith("local-")) {
-    return { ...empty, items: await readLocalMessages(conversationId) };
+    return { ...empty, items: await readLocalMessages(myUserId, conversationId) };
   }
 
   const { data } = await apiClient.get(`/messages/conversations/${conversationId}/messages`, {
@@ -585,9 +581,9 @@ export const sendMessage = async ({
       mine: true,
       createdAt: new Date().toISOString(),
     };
-    const prev = await readLocalMessages(conversationId);
+    const prev = await readLocalMessages(myUserId, conversationId);
     const next = [...prev, localMessage];
-    await writeLocalMessages(conversationId, next);
+    await writeLocalMessages(myUserId, conversationId, next);
     return localMessage;
   }
 
@@ -689,14 +685,11 @@ export const deleteConversation = async (conversationId) => {
   };
 
   if (targetId.startsWith("local-")) {
-    const localList = await readLocalConversations();
+    const userId = (await readActiveAccount())?.user.id;
+    const localList = await readLocalConversations(userId);
     const next = localList.filter((x) => String(x?.id || "") !== targetId);
-    await writeLocalConversations(next);
-    try {
-      await AsyncStorage.removeItem(localMessageKey(targetId));
-    } catch {
-      // ignore
-    }
+    await writeLocalConversations(userId, next);
+    await writeLocalMessages(userId, targetId, []);
     pruneCaches();
     return true;
   }

@@ -1,7 +1,7 @@
 <?php
 namespace Tests\Feature;
 use Tests\TestCase;
-use App\Models\{User, Post, PostRepost, UserFollow, UserBlock};
+use App\Models\{User, Post, PostComment, PostRepost, UserFollow, UserBlock};
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\{Schema, DB};
 class CommentImageTest extends TestCase {
@@ -21,6 +21,30 @@ class CommentImageTest extends TestCase {
             $t->boolean('is_psychologist_approved')->default(false); $t->boolean('is_banned')->default(false);$t->boolean('is_suspended')->default(false);$t->softDeletes();
         });
         foreach (['2026_02_22_000001_create_user_follows_table','2026_02_11_000020_create_posts_table','2026_02_11_000021_create_post_media_table','2026_02_11_000022_create_post_likes_table','2026_02_13_000001_create_post_comments_table','2026_03_21_190000_create_user_blocks_table','2026_03_21_193000_create_post_saves_table','2026_03_26_150000_add_settings_to_posts_table','2026_05_23_220000_add_is_anonymous_to_posts_table','2026_06_04_210000_create_post_hides_table','2026_06_17_180000_add_agenda_id_to_posts_table','2026_10_22_120000_create_post_reposts_table','2026_05_16_171500_create_post_comment_likes_table','2026_10_22_150000_add_image_path_to_post_comments_table'] as $name) (require database_path('migrations/'.$name.'.php'))->up();
+    }
+
+    public function test_post_owner_can_delete_comments_and_replies_written_by_other_users(): void
+    {
+        $owner = User::create(['name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'test-password']);
+        $author = User::create(['name' => 'Author', 'email' => 'author@example.test', 'password' => 'test-password']);
+        $viewer = User::create(['name' => 'Viewer', 'email' => 'viewer@example.test', 'password' => 'test-password']);
+        $post = Post::create(['user_id' => $owner->id, 'caption' => 'Gönderi']);
+        $root = PostComment::create(['post_id' => $post->id, 'user_id' => $author->id, 'body' => 'Yorum']);
+        $reply = PostComment::create(['post_id' => $post->id, 'user_id' => $author->id, 'parent_id' => $root->id, 'body' => 'Yanıt']);
+        $list = "/api/posts/{$post->id}/comments";
+
+        $this->actingAs($viewer, 'sanctum')->getJson($list)->assertOk()
+            ->assertJsonPath('0.can_delete', false)->assertJsonPath('0.replies.0.can_delete', false);
+        $this->deleteJson("/api/comments/{$root->id}")->assertForbidden();
+
+        $this->actingAs($owner, 'sanctum')->getJson($list)->assertOk()
+            ->assertJsonPath('0.can_delete', true)->assertJsonPath('0.replies.0.can_delete', true);
+        $this->patchJson("/api/comments/{$root->id}", ['body' => 'Düzenlendi'])->assertForbidden();
+        $this->deleteJson("/api/comments/{$reply->id}")->assertOk()->assertJsonPath('deleted_count', 1);
+        $this->assertModelMissing($reply);
+        $this->assertModelExists($root);
+        $this->deleteJson("/api/comments/{$root->id}")->assertOk()->assertJsonPath('deleted_count', 1);
+        $this->getJson($list)->assertOk()->assertExactJson([]);
     }
 
     public function test_images_are_stored_validated_and_returned_for_comments_and_replies(): void {

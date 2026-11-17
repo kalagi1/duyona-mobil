@@ -17,3 +17,9 @@ export function getNotificationActor(item) {
       .map(text).find(Boolean) || '',
   };
 }
+
+export function getNewFollowerId(item) {
+  if (item?.data?.type !== 'follow_accepted') return '';
+  const id = String(item.data.follower_id ?? '').trim();
+  return /^[1-9]\d*$/.test(id) ? id : '';
+}

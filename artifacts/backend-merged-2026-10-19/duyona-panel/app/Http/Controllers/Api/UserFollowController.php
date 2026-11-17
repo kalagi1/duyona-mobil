@@ -470,6 +470,7 @@ class UserFollowController extends Controller
             'cover_image' => $this->normalizeStoredPath($target->cover_image),
             'is_private_account' => (bool) $target->is_private_account,
             'is_premium' => (bool) $target->is_premium && (!$target->premium_until || $target->premium_until->isFuture()),
+            'has_premium_badge' => (bool) $target->is_premium,
             'premium_until' => $target->premium_until?->toISOString(),
             'is_own_profile' => $viewer->id === $target->id,
             'follow_status' => $followStatus,

@@ -8,6 +8,8 @@ export const subscribeReposts = (listener) => {
 };
 export const isRepostPending = (id) => pending.has(String(id));
 const publish = (event) => listeners.forEach((listener) => listener(event));
+export const publishPostChange = (postId, data, { unavailable = false } = {}) =>
+  publish({ postId, data, unavailable });
 
 export async function setReposted(postId, reposted) {
   const key = String(postId);

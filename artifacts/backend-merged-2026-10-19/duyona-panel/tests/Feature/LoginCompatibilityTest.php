@@ -54,6 +54,43 @@ class LoginCompatibilityTest extends TestCase
         $this->user(['is_banned'=>true]);
         $this->postJson('/api/login',['email'=>'login@example.test','password'=>'test-only-password'])->assertForbidden();
     }
+
+    public function test_refresh_retries_after_a_lost_response_and_extends_inactivity_expiry(): void
+    {
+        config(['sanctum.refresh_token_ttl_days' => 2]);
+        $this->user();
+        $login = $this->postJson('/api/login', ['email' => 'login@example.test', 'password' => 'test-only-password'])->assertOk();
+        $refresh = $login->json('refresh_token');
+        $oldAccess = $login->json('access_token');
+        $this->travel(1)->days();
+
+        $first = $this->postJson('/api/refresh-token', ['refresh_token' => $refresh], ['Authorization' => "Bearer $oldAccess"])->assertOk();
+        $retry = $this->postJson('/api/refresh-token', ['refresh_token' => $refresh], ['Authorization' => "Bearer $oldAccess"])->assertOk();
+
+        $retry->assertJsonPath('refresh_token', $refresh);
+        $this->assertNotSame($first->json('access_token'), $retry->json('access_token'));
+        $this->assertGreaterThan($login->json('refresh_token_expires_at'), $retry->json('refresh_token_expires_at'));
+        $this->assertDatabaseCount('personal_access_tokens', 3);
+        $this->getJson('/api/me', ['Authorization' => 'Bearer '.$retry->json('access_token')])->assertOk();
+    }
+
+    public function test_refresh_credential_cannot_access_protected_endpoints_and_expires_when_inactive(): void
+    {
+        $user = $this->user();
+        $refresh = $user->createToken('refresh', ['refresh'], now()->addDay())->plainTextToken;
+        $this->getJson('/api/me', ['Authorization' => "Bearer $refresh"])->assertUnauthorized();
+        $this->travel(2)->days();
+        $this->postJson('/api/refresh-token', ['refresh_token' => $refresh])
+            ->assertUnauthorized()->assertJsonPath('code', 'REFRESH_TOKEN_EXPIRED');
+    }
+
+    public function test_access_credential_is_rejected_by_refresh_endpoint_without_revoking_it(): void
+    {
+        $access = $this->user()->createToken('access', ['*'], now()->addDay())->plainTextToken;
+        $this->postJson('/api/refresh-token', ['refresh_token' => $access])
+            ->assertUnauthorized()->assertJsonPath('code', 'REFRESH_TOKEN_INVALID');
+        $this->getJson('/api/me', ['Authorization' => "Bearer $access"])->assertOk();
+    }
     public function test_username_login_and_wrong_password(): void
     {
         $user = $this->user(['username' => 'DenizTest']);

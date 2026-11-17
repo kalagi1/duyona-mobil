@@ -8,9 +8,9 @@ const React = require('react');
 
 function harness() {
   let dimensions = { width: 390, height: 844 }, insets = { top: 47, bottom: 34, left: 0, right: 0 }, params = {};
-  const effects = [], navigated = [], events = [], cache = new Map();
+  const effects = [], navigated = [], events = [], stateUpdates = [], cache = new Map();
   let requestRef;
-  const hooks = { ...React, useRef: initial => requestRef ||= { current: initial }, useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useEffect: fn => effects.push(fn), useMemo: fn => fn() };
+  const hooks = { ...React, useRef: initial => requestRef ||= { current: initial }, useState: initial => [typeof initial === 'function' ? initial() : initial, value => stateUpdates.push(value)], useEffect: fn => effects.push(fn), useMemo: fn => fn() };
   const native = {
     View: 'View', Text: 'Text', Image: 'Image', TouchableOpacity: 'Button', StatusBar: 'StatusBar', Platform: { OS: 'ios' },
     useWindowDimensions: () => dimensions, StyleSheet: { create: value => value },
@@ -43,7 +43,7 @@ function harness() {
   const expand = node => !node || typeof node !== 'object' ? node : Array.isArray(node) ? node.map(expand) : typeof node.type === 'function' ? expand(node.type(node.props)) : { ...node, children: expand(node.props.children) };
   const find = (node, predicate) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(child => find(child, predicate)) : [...(predicate(node) ? [node] : []), ...find(node.children, predicate)];
   const navigation = { navigate: (...args) => navigated.push(args), emit: event => { events.push(event); return { defaultPrevented: false }; } };
-  return { load, evaluate, expand, find, navigation, navigated, effects, events,
+  return { load, evaluate, expand, find, navigation, navigated, effects, events, stateUpdates,
     params: value => { params = value; }, geometry: (size, safe) => { dimensions = size; insets = safe; } };
 }
 
@@ -98,4 +98,19 @@ test('live window and safe-area changes keep the bar above the home indicator an
     assert.ok(style.left >= side && style.right >= side); assert.ok(style.zIndex > 0); assert.ok(style.elevation > 0);
     assert.ok(style.bottom + 64 < height);
   }
+});
+
+test('the profile tab opens the profile on tap and the account selector on long press', () => {
+  const h = harness();
+  const { CustomTabBar } = h.load('app/_pages/Tabs.tsx');
+  const routes = ['Grid', 'Profile'].map(name => ({ name, key: name }));
+  const tree = h.expand(CustomTabBar({ state: { routes, index: 0 }, navigation: h.navigation }));
+  const [home, profile] = h.find(tree, node => node.props.accessibilityRole === 'tab');
+  profile.props.onPress();
+  assert.equal(h.navigated[0][0], 'Profile');
+  assert.deepEqual(h.stateUpdates, []);
+  profile.props.onLongPress();
+  assert.equal(h.navigated.length, 1);
+  assert.deepEqual(h.stateUpdates, [true]);
+  assert.equal(home.props.onLongPress, undefined);
 });

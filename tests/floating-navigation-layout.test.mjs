@@ -16,3 +16,12 @@ test('create button clears the real bar on iOS and Android across screen widths'
     assert.ok(result.barBottom >= bottomInset);
   }
 });
+
+test('larger create and smaller heart share a right-side center with space between them',()=>{
+ for(const width of [320,390,430])for(const bottomInset of [0,34,48]){
+  const geometry=floatingNavigationLayout({width,bottomInset,platform:'ios',hasBottomBar:true});
+  assert.ok(geometry.buttonSize>geometry.heartSize);
+  assert.equal(geometry.buttonRight+geometry.buttonSize/2,geometry.heartRight+geometry.heartSize/2);
+  assert.equal(geometry.heartBottom-geometry.buttonBottom-geometry.buttonSize,12);
+ }
+});

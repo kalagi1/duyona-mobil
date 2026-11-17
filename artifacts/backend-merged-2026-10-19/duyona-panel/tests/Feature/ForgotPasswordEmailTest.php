@@ -6,6 +6,7 @@ use App\Mail\PasswordResetCode;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -49,6 +50,27 @@ class ForgotPasswordEmailTest extends TestCase
         $this->postJson('/api/forgot-password/request', ['method' => 'email', 'email' => $user->email])
             ->assertStatus(503)->assertJsonPath('message', 'E-posta gönderilemedi. Lütfen daha sonra tekrar deneyin.');
         $this->assertSame('123456', Cache::get('forgot_password_code:user:'.$user->id));
+    }
+
+    public function test_email_only_requests_can_complete_password_recovery(): void
+    {
+        $user = $this->user();
+        $identity = ['email' => $user->email];
+        Mail::fake();
+
+        $this->postJson('/api/forgot-password/request', $identity)
+            ->assertOk()->assertJsonPath('method', 'email');
+        Mail::assertSent(PasswordResetCode::class, fn ($mail) => $mail->hasTo($user->email));
+
+        $password = ['password' => 'new-test-password', 'password_confirmation' => 'new-test-password'];
+        $this->postJson('/api/forgot-password/reset', $identity + $password)->assertUnprocessable();
+        $code = Cache::get('forgot_password_code:user:'.$user->id);
+        $this->postJson('/api/forgot-password/verify', $identity + ['code' => $code])->assertOk();
+        $this->postJson('/api/forgot-password/reset', $identity + $password)->assertOk();
+
+        $this->assertTrue(Hash::check($password['password'], $user->fresh()->password));
+        $this->assertNull(Cache::get('forgot_password_code:user:'.$user->id));
+        $this->assertNull(Cache::get('forgot_password_verified:user:'.$user->id));
     }
 
     public function test_non_delivery_mailers_cannot_report_success(): void

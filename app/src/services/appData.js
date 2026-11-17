@@ -1,25 +1,15 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getAccountRevision, isCurrentAccountRevision, saveActiveProfile } from "./accountSessions";
 import apiClient from "../lib/apiClient";
 import { mergePsychologistSettingsIntoProfile } from "../lib/psychologistAvailability";
 const asArray = value => Array.isArray(value) ? value : [];
 export const fetchProfile = async () => {
-  const {
-    data
-  } = await apiClient.get("/profile");
+  const revision = getAccountRevision();
+  const { data } = await apiClient.get("/profile");
   const merged = data ? await mergePsychologistSettingsIntoProfile(data) : null;
-  if (merged) {
-    try {
-      const raw = await AsyncStorage.getItem("user");
-      const existing = raw ? JSON.parse(raw) : {};
-      await AsyncStorage.setItem("user", JSON.stringify({
-        ...existing,
-        ...merged
-      }));
-    } catch {
-      // Storage sync is best-effort only.
-    }
-  }
-  return merged || null;
+  if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
+  if (merged) await saveActiveProfile(merged, revision).catch(() => {});
+  if (!isCurrentAccountRevision(revision)) throw new Error("Aktif hesap değişti");
+  return merged;
 };
 export const fetchNotifications = async limit => {
   const params = typeof limit === "number" ? {

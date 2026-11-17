@@ -3,7 +3,7 @@ import { FEED } from "../src/theme/feed";
 import { useState } from "react";
 import { Image, Text, TouchableOpacity, View, StyleSheet } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import HashtagText from "./HashtagText";
+import ExpandablePostText from "./ExpandablePostText";
 
 const PRIMARY = "#A34A38";
 
@@ -16,12 +16,8 @@ export default function BookNoteCard({
   author,
   body,
   textStyle,
-  expanded,
-  truncated,
   spoilerRevealed: spoilerRevealedProp,
   onRevealSpoiler,
-  onToggleExpand,
-  onTextLayout,
   onHashtagPress,
   hashtagStyle,
   postTextStyle,
@@ -123,40 +119,20 @@ export default function BookNoteCard({
       ) : null}
 
       {body && !hideBody ? (
-        <View
-          style={[
+        <ExpandablePostText
+          key={body}
+          text={body}
+          textContainerStyle={[
             styles.noteBox,
-            isQuote
-              ? {
-                  backgroundColor: `${PRIMARY}08`,
-                  borderLeftWidth: 3,
-                  borderLeftColor: `${PRIMARY}45`,
-                }
-              : { backgroundColor: "transparent" },
+            isQuote && { backgroundColor: `${PRIMARY}08`, borderLeftWidth: 3, borderLeftColor: `${PRIMARY}45` },
           ]}
-        >
-          <HashtagText
-            text={body}
-            style={[
-              postTextStyle,
-              styles.bodyText,
-              isQuote && styles.bodyQuote,
-              textStyle,
-            ]}
-            hashtagStyle={hashtagStyle}
-            onHashtagPress={onHashtagPress}
-            numberOfLines={expanded || !truncated ? undefined : collapsedLines}
-            onTextLayout={expanded ? undefined : onTextLayout}
-          />
-        </View>
-      ) : null}
-
-      {body && !hideBody && truncated && onToggleExpand ? (
-        <TouchableOpacity onPress={onToggleExpand} style={{ marginTop: 8 }}>
-          <Text style={styles.readMore}>
-            {expanded ? "Daha az gör" : "Devamını gör"}
-          </Text>
-        </TouchableOpacity>
+          textStyle={[postTextStyle, styles.bodyText, isQuote && styles.bodyQuote, textStyle]}
+          hashtagStyle={hashtagStyle}
+          onHashtagPress={onHashtagPress}
+          collapsedLines={collapsedLines}
+          toggleStyle={styles.readMoreButton}
+          toggleTextStyle={styles.readMore}
+        />
       ) : null}
     </View>
   );
@@ -259,6 +235,7 @@ const baseStyles = StyleSheet.create({
   bodyQuote: {
     fontStyle: "italic",
   },
+  readMoreButton: { marginTop: 8 },
   readMore: {
     fontSize: 13,
     fontWeight: "700",

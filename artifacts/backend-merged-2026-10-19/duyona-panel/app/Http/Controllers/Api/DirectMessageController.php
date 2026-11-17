@@ -954,24 +954,9 @@ class DirectMessageController extends Controller
         ], $tokens);
 
         try {
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])->post('https://exp.host/--/api/v2/push/send', $messages);
-
-            Log::info('Direct message Expo push response', [
-                'user_id' => $userId,
-                'token_count' => count($tokens),
-                'tokens' => $tokens,
-                'status' => $response->status(),
-                'response' => $response->json() ?: $response->body(),
-            ]);
+            app(\App\Services\ExpoPushService::class)->dispatchMessages($messages);
         } catch (\Throwable $e) {
-            Log::error('Direct message Expo push failed', [
-                'user_id' => $userId,
-                'token_count' => count($tokens),
-                'tokens' => $tokens,
-                'error' => $e->getMessage(),
-            ]);
+            Log::warning('Direct message push dispatch failed', ['exception' => get_class($e)]);
         }
     }
 

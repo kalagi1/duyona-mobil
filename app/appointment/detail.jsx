@@ -1,13 +1,32 @@
 import { StatusBar } from "expo-status-bar";
 import { useIsFocused } from "../src/lib/safeNavigation";
-import { useLocalSearchParams } from "expo-router";
-import { useMemo } from "react";
+import { Redirect, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import ProfileScreen from "../components/ProfileScreen";
+import ProfileLoadingScreen from "../components/ProfileLoadingScreen";
+import { getAccountRevision, isCurrentAccountRevision, readActiveAccount, subscribeActiveAccount } from "../src/services/accountSessions";
 
 export default function PsychologistDetailScreen() {
   const params = useLocalSearchParams();
   const isFocused = useIsFocused();
   const id = params?.id ? String(params.id) : undefined;
+  const [activeUserId, setActiveUserId] = useState(undefined);
+
+  useEffect(() => {
+    let mounted = true;
+    const update = user => setActiveUserId(user?.id == null ? null : String(user.id));
+    const unsubscribe = subscribeActiveAccount(update);
+    const revision = getAccountRevision();
+    readActiveAccount().then(
+      session => {
+        if (mounted && isCurrentAccountRevision(revision)) update(session?.user);
+      },
+      () => {
+        if (mounted && isCurrentAccountRevision(revision)) update(null);
+      },
+    );
+    return () => { mounted = false; unsubscribe(); };
+  }, []);
   // A user ID alone does not imply a psychologist; resolve identity through the user API.
   const role = params?.role ? String(params.role) : "user";
   const name = params?.name ? String(params.name) : undefined;
@@ -30,6 +49,9 @@ export default function PsychologistDetailScreen() {
         : undefined,
     [id, role, name, username, profileImage, avatarUrl],
   );
+
+  if (!id || activeUserId === id) return <Redirect href="/profile" />;
+  if (activeUserId === undefined) return <ProfileLoadingScreen isOwnProfile={false} />;
 
   return <>
     {isFocused && <StatusBar style="dark" backgroundColor="transparent" translucent animated={false} />}

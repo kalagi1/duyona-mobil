@@ -515,8 +515,9 @@ export default function CreateRoomScreen() {
           [String(roomId)]: {
             room_id: roomId,
             room_cover:
+              res.data.room_cover ||
               coverUri ||
-              (coverPresetKey ? toRoomCoverPresetValue(coverPresetKey) : ""),
+              toRoomCoverPresetValue(coverPresetKey),
             tags: selectedTags.map((tag) => ({ id: tag?.id, title: tag?.title || "Etiket" })),
             max_participants: payload.max_participants,
             participant_limit: payload.max_participants,
@@ -541,7 +542,7 @@ export default function CreateRoomScreen() {
             roomId,
             profileImage: currentUser?.profile_image || currentUser?.avatar_url || "",
           },
-        });
+        }, "index");
         router.replace("/");
       } else {
         setShowPlannedSuccessModal(true);

@@ -38,11 +38,35 @@ export function refreshNotifications() {
   }).catch(() => {}).finally(() => { if (refreshing === request) refreshing = null; });
   refreshing = request; return request;
 }
-export async function markNotificationRead(id) {
-  const expected = owner, token = generation;
-  await apiClient.post(`/notifications/${id}/read`);
-  if (expected === owner && token === generation) await refreshNotifications();
+async function refreshAfterRead(token) {
+  // A refresh already in flight may contain the count from before the write.
+  await refreshing;
+  if (token === generation) await refreshNotifications();
 }
+
+export async function markNotificationRead(id) {
+  const token = generation;
+  await apiClient.post(`/notifications/${id}/read`);
+  await refreshAfterRead(token);
+}
+
+export async function markVisibleNotificationsRead(ids) {
+  if (!owner || AppState.currentState !== 'active') return [];
+  const token = generation;
+  const results = await Promise.allSettled(ids.map(id => apiClient.post(`/notifications/${id}/read`)));
+  if (token !== generation) return [];
+  const readIds = ids.filter((_id, index) => results[index].status === 'fulfilled');
+  if (readIds.length) void refreshAfterRead(token);
+  return readIds;
+}
+
+export async function markAllNotificationsRead() {
+  const token = generation;
+  await apiClient.post('/notifications/read-all');
+  await refreshAfterRead(token);
+  return token === generation;
+}
+
 export async function resolveStoryNotification(data) {
   const recipient = Number(data?.recipient_id || owner);
   const initialOwner = owner, token = generation;

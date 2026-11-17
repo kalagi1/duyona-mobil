@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Cms;
 
 use App\Http\Controllers\Controller;
+use App\Services\FirebasePushService;
 use App\Services\PushCampaignService;
 use App\Models\NotificationCampaign;
 use App\Models\NotificationDispatch;
@@ -27,9 +28,29 @@ class PushCampaignController extends Controller
         return view('cms.push-campaigns', [
             'deviceCount'=>count($service->tokens()), 'testCount'=>count($service->tokens($adminId)),
             'campaigns'=>$campaigns,
+            'firebaseConfigured'=>app(FirebasePushService::class)->configured(),
+            'firebaseProject'=>FirebasePushService::PROJECT,
             'contents'=>NotificationContent::query()->latest()->limit(50)->get(),
         ]);
     }
+    public function saveFirebase(Request $request, FirebasePushService $firebase)
+    {
+        $this->admin($request);
+        $request->validate(['firebase_key' => 'required|file|max:16']);
+        $credentials = json_decode($request->file('firebase_key')->get(), true);
+        if (!is_array($credentials)) {
+            return back()->withErrors(['firebase_key' => 'Geçerli bir Firebase hizmet hesabı JSON dosyası seçin.']);
+        }
+
+        try {
+            $firebase->saveCredentials($credentials);
+        } catch (\Throwable) {
+            return back()->withErrors(['firebase_key' => 'Anahtar doğrulanamadı. Proje, Firebase Cloud Messaging API ve hizmet hesabı izinlerini kontrol edin.']);
+        }
+
+        return back()->with('firebase_status', 'Android bildirim anahtarı doğrulandı ve şifreli olarak kaydedildi.');
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate(['email'=>'required|email', 'password'=>'required|string']);

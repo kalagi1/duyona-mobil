@@ -7,8 +7,7 @@ import type { PhotoAsset } from '../core/media';
 import ColorBackdrop from '../create/ColorBackdrop';
 import { CREATE_BACKGROUNDS, CREATE_TEMPLATES, createTemplateText } from '../create/presets';
 import * as ImagePicker from 'expo-image-picker';
-import VideoTool from './VideoTool';
-import { persistCollagePhoto, persistEditedVideo } from '../storage/captures';
+import { persistCollagePhoto } from '../storage/captures';
 import { CREATIVE_TEMPLATES, creativePositions, isPhoto, photoLayer, type PhotoLayer } from '../collage/creative/model';
 import PhotoTool from '../collage/creative/PhotoTool';
 import FilterSwipe from '../filters/FilterSwipe';
@@ -44,9 +43,7 @@ import SnapshotRenderer, { type SnapshotControl } from '../export/SnapshotRender
 import ExportControl, { useStoryExport } from '../export/ExportControl';
 import ShareControls, { useStoryPublication } from '../publish/ShareControls';
 import { resumeCameraProcessing } from '../camera/processing';
-import CaptionsTool from '../captions/CaptionsTool';
 import {activeCaption,captionLayer} from '../captions/model';
-import AudioTool from '../audio/AudioTool';
 import AudioPreview from '../audio/AudioPreview';
 import { storyDurationMs } from '../audio/model';
 import { getChainPage } from '../viewer/chainsApi';
@@ -70,9 +67,8 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
   const textOriginal = useRef<TextLayer | null>(null);
   const [stickerDraft, setStickerDraft] = useState<Extract<Layer, { kind: 'sticker' }> | 'new' | null>(null);
   const [previewing,setPreviewing] = useState(false);
-  const [videoToolOpen, setVideoToolOpen] = useState(false), [coverFrame, setCoverFrame] = useState(0);
-  const [captionsOpen,setCaptionsOpen]=useState(false),[timelineMs,setTimelineMs]=useState(0);
-  const [audioOpen, setAudioOpen] = useState(false), [audioPlaying, setAudioPlaying] = useState(true);
+  const [timelineMs,setTimelineMs]=useState(0);
+  const [audioPlaying, setAudioPlaying] = useState(true);
   const [actionMenu,setActionMenu] = useState<StoryActionMenu | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [drawing, setDrawing] = useState(false);
@@ -84,6 +80,8 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
   const [toolError, setToolError] = useState('');
   const [photoDraft,setPhotoDraft]=useState<PhotoLayer|null>(null);
   const [photoPicking,setPhotoPicking]=useState(false), [creativeOpen,setCreativeOpen]=useState(false);
+  const photoImportLock = useRef(false);
+  const pendingPhotoResume = useRef(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [videoState, setVideoState] = useState<VideoState>({ ready: false, playing: false, error: false });
   const [imageError, setImageError] = useState(false);
@@ -125,7 +123,8 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
     } catch (error) { if (mounted.current) setToolError(error instanceof Error ? error.message : 'Taslak kaydedilemedi. Depolama alanını kontrol et.'); }
     finally { exitPending.current = false; if (mounted.current) setClosing(false); }
   }, [session.id, session.ownerId]);
-  useEffect(() => { const sub = AppState.addEventListener('change', state => { if (state !== 'active') writer.current?.retry(); }); return () => sub.remove(); }, []);
+  useEffect(() => { const sub = AppState.addEventListener('change', state => { if (state !== 'active') writer.current?.retry();
+      else if(pendingPhotoResume.current&&!photoImportLock.current&&mounted.current){pendingPhotoResume.current=false;video.current?.play();} }); return () => sub.remove(); }, []);
   const cancelText = useCallback(() => { if (textDraft) { if (textOriginal.current) act({ type: 'put-layer', layer: textOriginal.current }); else act({ type: 'delete-layer', id: textDraft.id }); } setTextDraft(null); }, [textDraft, act]);
   const close = useCallback(() => {
     if (gestureBusy || mediaExport.busy || publication.busy || exitPending.current) return;
@@ -133,8 +132,6 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
     if (actionMenu) { setActionMenu(null); return; }
     if (createOpen) { setCreateOpen(false); return; }
     if (creativeOpen) { setCreativeOpen(false); return; }
-    if (captionsOpen) {setCaptionsOpen(false);return;}
-    if (audioOpen) { setAudioOpen(false); return; }
     if (textDraft) { cancelText(); return; }
     if (stickerDraft) { setStickerDraft(null); return; }
     if (drawing) { setDrawing(false); return; }
@@ -143,7 +140,7 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
       { text: 'Vazgeç', style: 'destructive', onPress: () => void leave(true) },
       { text: 'Kaydet', onPress: () => void leave(false) },
     ]);
-  }, [gestureBusy, mediaExport.busy, publication.busy, leave, textDraft, stickerDraft, drawing, cancelText, audioOpen, captionsOpen, createOpen, creativeOpen, actionMenu, previewing]);
+  }, [gestureBusy, mediaExport.busy, publication.busy, leave, textDraft, stickerDraft, drawing, cancelText, createOpen, creativeOpen, actionMenu, previewing]);
   useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; }); return () => sub.remove(); }, [close]);
   const busy = photoPicking || closing || gestureBusy || mediaExport.busy || publication.busy;
   const [filterDraft,setFilterDraft]=useState<FilterSettings|null>(null);
@@ -151,7 +148,7 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
   const filterChanged=useRef(false);
   const selectedObject=composition.layers.find((layer):layer is ObjectLayer=>layer.kind!=='stroke'&&layer.id===selected);
   const shownFilter=filterDraft;
-  const toolOpen = previewing || !!actionMenu || createOpen || videoToolOpen || captionsOpen || photoPicking || !!photoDraft || creativeOpen || !!filterDraft || audioOpen || !!textDraft || !!stickerDraft || drawing;
+  const toolOpen = previewing || !!actionMenu || createOpen || photoPicking || !!photoDraft || creativeOpen || !!filterDraft || !!textDraft || !!stickerDraft || drawing;
   async function usePersonalSticker(asset: PhotoAsset) {
     const id = newLayerId();
     const saved = await persistCollagePhoto(session.id, { ...asset, id }, session.ownerId, true);
@@ -163,13 +160,17 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
     setSelected(id);
     setStickerDraft(null);
   }
-  const editObject = (layer: ObjectLayer) => { if (isPhoto(layer)) { return; } else if (layer.kind === 'text') { textOriginal.current = layer; setTextDraft(layer); } else if (layer.content.kind === 'music') { video.current?.pause(); setAudioOpen(true); } else setStickerDraft(layer); };
+  const editObject = (layer: ObjectLayer) => { if (isPhoto(layer)) { return; } else if (layer.kind === 'text') { textOriginal.current = layer; setTextDraft(layer); } else if (layer.content.kind === 'music') { return; } else setStickerDraft(layer); };
   async function pickPhotos(camera: boolean, replace?: PhotoLayer) {
-    if (photoPicking) return;
+    if (photoImportLock.current) return;
     const count = current.current.present.layers.filter(isPhoto).length;
     const remaining = Math.min(8-count,20-current.current.present.layers.filter(l=>l.kind!=='stroke').length);
     if (!replace && remaining <= 0) { setToolError('Fotoğraf veya öğe sınırına ulaştın.'); return; }
-    setPhotoPicking(true); video.current?.pause();
+    photoImportLock.current = true;
+    const player = video.current;
+    const resume = player?.clock()?.playing === true;
+    pendingPhotoResume.current=resume;
+    setPhotoPicking(true); player?.pause();
     try {
       if (camera) { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) throw new Error('Fotoğraf eklemek için kamera izni gerekiyor.'); }
       const result = camera ? await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:1}) : await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsMultipleSelection:!replace,selectionLimit:replace?1:remaining,orderedSelection:true,quality:1});
@@ -182,7 +183,13 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
       }
       if (mounted.current && added.length) { if (replace) act({type:'put-layer',layer:added[0]}); else act({type:'add-layers',layers:added}); setSelected(added[added.length-1].id); }
     } catch(error) { if(mounted.current)setToolError(error instanceof Error?error.message:'Fotoğraf eklenemedi.'); }
-    finally { if(mounted.current)setPhotoPicking(false); }
+    finally {
+      photoImportLock.current = false;
+      if (mounted.current) {
+        setPhotoPicking(false);
+        if (pendingPhotoResume.current && AppState.currentState === 'active') {pendingPhotoResume.current=false;video.current?.play();}
+      }
+    }
   }
   const photoSource = (replace?: PhotoLayer) => setActionMenu({title:replace?'Fotoğrafı değiştir':'Serbest kolaja fotoğraf ekle',actions:[{text:'Galeri',onPress:()=>void pickPhotos(false,replace)},{text:'Kamera',onPress:()=>void pickPhotos(true,replace)}]});
   const drag = useCallback((active: boolean, trash: boolean, showTrash: boolean) => { setGestureBusy(active); setDragging(active); setDeleting(trash); setTrashVisible(showTrash); },[]);
@@ -219,7 +226,7 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
       <View pointerEvents={toolOpen ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>
         {composition.layers.filter((layer): layer is ObjectLayer => layer.kind !== 'stroke' && layer.id !== textDraft?.id).map(layer => <SceneObject key={layer.id} layer={layer} animationFrame={layer.animation && animationFrame(layer.animation, timelineMs, duration)} width={canvasWidth} height={canvasHeight} canvasTop={canvasTop} canvasLeft={(width-canvasWidth)/2} onGuides={guideChange} disabled={closing || toolOpen || mediaExport.busy || publication.busy} selected={selected === layer.id} onSelect={() => setSelected(layer.id)} onEdit={() => editObject(layer)} onCommit={value => act({ type: 'put-layer', layer: value })} onDelete={() => { act({ type: 'delete-layer', id: layer.id }); setSelected(null); }} onDrag={drag} onError={() => setToolError('Sticker görüntülenemedi. Yeniden seçebilirsin.')} />)}
       </View>
-      {composition.captions && activeCaption(composition.captions,timelineMs) && <SceneObject layer={captionLayer(composition.captions,activeCaption(composition.captions,timelineMs)!)} width={canvasWidth} height={canvasHeight} canvasTop={canvasTop} disabled={busy||toolOpen} selected={selected==='captions'} onSelect={()=>setSelected('captions')} onEdit={()=>{video.current?.pause();setCaptionsOpen(true);}} onCommit={layer=>{if(composition.captions)act({type:'captions',captions:{...composition.captions,x:Math.max(.15,Math.min(.85,layer.transform.x)),y:Math.max(.15,Math.min(.8,layer.transform.y)),scale:Math.max(.5,Math.min(1.5,layer.transform.scale)),rotation:layer.transform.rotation}});}} onDelete={()=>act({type:'captions',captions:null})} onDrag={drag} onError={()=>setToolError('Altyazı görüntülenemedi.')}/>}
+      {composition.captions && activeCaption(composition.captions,timelineMs) && <SceneObject layer={captionLayer(composition.captions,activeCaption(composition.captions,timelineMs)!)} width={canvasWidth} height={canvasHeight} canvasTop={canvasTop} disabled={busy||toolOpen} selected={selected==='captions'} onSelect={()=>setSelected('captions')} onEdit={()=>{video.current?.pause();setSelected('captions');}} onCommit={layer=>{if(composition.captions)act({type:'captions',captions:{...composition.captions,x:Math.max(.15,Math.min(.85,layer.transform.x)),y:Math.max(.15,Math.min(.8,layer.transform.y)),scale:Math.max(.5,Math.min(1.5,layer.transform.scale)),rotation:layer.transform.rotation}});}} onDelete={()=>act({type:'captions',captions:null})} onDrag={drag} onError={()=>setToolError('Altyazı görüntülenemedi.')}/>}
       {background.kind !== 'color' && <LinearGradient pointerEvents="none" colors={['#0008', '#0000']} style={styles.topShade} />}
       {background.kind !== 'color' && <LinearGradient pointerEvents="none" colors={['#0000', '#0006']} style={styles.bottomShade} />}
       {dragging && <View testID="story-safe-area" pointerEvents="none" style={{ position: 'absolute', top: '12%', bottom: '16%', left: '6%', right: '6%', borderWidth: 1, borderStyle: 'dashed', borderColor: '#ffffff88' }} />}
@@ -237,21 +244,16 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
         </>}
         <IconButton name="arrow-up" label="Katmanı öne getir" disabled={busy} onPress={()=>act({type:'reorder-layer',id:selectedObject.id,direction:'front'})}/>
         <IconButton name="arrow-down" label="Katmanı arkaya gönder" disabled={busy} onPress={()=>act({type:'reorder-layer',id:selectedObject.id,direction:'back'})}/>
-        {!isPhoto(selectedObject)&&<IconButton name="create-outline" label="Öğeyi düzenle" disabled={busy} onPress={()=>editObject(selectedObject)}/>}
+        {!isPhoto(selectedObject)&&!(selectedObject.kind==='sticker'&&selectedObject.content.kind==='music')&&<IconButton name="create-outline" label="Öğeyi düzenle" disabled={busy} onPress={()=>editObject(selectedObject)}/>}
         <IconButton name="trash-outline" label="Seçili öğeyi sil" disabled={busy} onPress={()=>{act({type:'delete-layer',id:selectedObject.id});setSelected(null);}}/>
         <IconButton name="checkmark" label="Seçimi bırak" disabled={busy} onPress={()=>setSelected(null)}/>
       </> : <>
         <Pressable accessibilityRole="button" accessibilityLabel="Metin ekle" disabled={busy} onPress={() => { if (composition.layers.filter(layer => layer.kind !== 'stroke').length >= 20) { setToolError('Bir Story’ye en fazla 20 metin veya sticker ekleyebilirsin.'); return; } setToolError(''); textOriginal.current = null; setTextDraft(newText()); }} style={styles.icon}><Text style={styles.aa}>Aa</Text></Pressable>
         <IconButton name="happy-outline" label="Çıkartma ekle" disabled={busy} onPress={() => { if (composition.layers.filter(layer => layer.kind !== 'stroke').length >= 20) { setToolError('Bir Story’ye en fazla 20 metin veya sticker ekleyebilirsin.'); return; } setToolError(''); setStickerDraft('new'); }} />
-        <IconButton name="musical-notes-outline" label="Müzik ve ses ekle veya düzenle" disabled={busy} onPress={() => { setSelected(null); video.current?.pause(); setAudioOpen(true); }} />
         <IconButton name="scan-outline" label="Tam ekran önizleme" disabled={busy} onPress={()=>{setSelected(null);setPreviewing(true);if(isVideo&&videoState.ready&&!videoState.playing)video.current?.toggle();}}/>
         {background.kind === 'color' && <IconButton name="color-palette-outline" label="Arka plan ve yazı şablonları" disabled={busy} onPress={() => setCreateOpen(true)} />}
         <IconButton name="images-outline" label="Serbest kolaj fotoğrafı ekle" disabled={busy} onPress={()=>photoSource()}/>
         {composition.layers.some(isPhoto) && <IconButton name="albums-outline" label="Yaratıcı kolaj şablonları" disabled={busy} onPress={()=>setCreativeOpen(true)}/>}
-        {isVideo && <IconButton name="cut-outline" label="Videoyu düzenle" disabled={busy} onPress={() => {
-          setCoverFrame((video.current?.clock()?.time ?? 0) * 1000); video.current?.pause(); setVideoToolOpen(true);
-        }} />}
-        {isVideo&&<IconButton name="text-outline" label="Altyazılar" disabled={busy} onPress={()=>{video.current?.pause();setCaptionsOpen(true);}}/>}
         {!isVideo && composition.music && <IconButton name={audioPlaying ? 'pause' : 'play'} label={audioPlaying ? 'Müziği duraklat' : 'Müziği dinle'} disabled={busy} onPress={() => setAudioPlaying(value => !value)} />}
         {background.kind !== 'color' && filtersAvailable() && <IconButton name="color-filter-outline" label="Filtreler" disabled={busy} onPress={()=>{filterChanged.current=false;setSelected(null);setFilterDraft(background.kind==='single'?background.asset.filter||{...ORIGINAL}:background.cells[0].photo.filter||{...ORIGINAL});}}/>}
         <IconButton name="brush-outline" label="Çizim yap" disabled={busy} onPress={() => { setSelected(null); setDrawing(true); }} />
@@ -265,29 +267,6 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
     {previewing&&<View style={{position:'absolute',bottom:Math.max(insets.bottom+8,14),left:0,right:0,alignItems:'center'}}><Pressable accessibilityRole="button" accessibilityLabel="Önizlemeyi kapat" onPress={()=>setPreviewing(false)} style={{minHeight:44,paddingHorizontal:18,borderRadius:22,backgroundColor:STORY_UI.control,flexDirection:'row',alignItems:'center',gap:8}}><Ionicons name="chevron-back" size={18}/><Text style={{color:'white',fontSize:13,fontWeight:'600'}}>Düzenlemeye dön</Text></Pressable></View>}
     {actionMenu&&<StoryActionSheet menu={actionMenu} disabled={busy} onClose={()=>setActionMenu(null)}/>}
     {(saveState === 'saving' || closing) && <ActivityIndicator color="white" style={{position:'absolute',top:toolbarTop+52,left:(width-canvasWidth)/2+16}}/>}
-    {isVideo && !toolOpen && !dragging && !busy && videoState.ready && (
-      <View style={{ position: 'absolute', left: 12, right: 12, top: canvasTop + canvasHeight - 63, padding: 8, backgroundColor: '#000c', borderRadius: 12 }}>
-        <Pressable accessibilityRole="adjustable" accessibilityLabel="Video zaman çizelgesi"
-          accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(Math.min(timelineMs, duration)) }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={event => {
-            const next = Math.max(0, Math.min(duration - 1, timelineMs + (event.nativeEvent.actionName === 'increment' ? 500 : -500)));
-            video.current?.seek(next / 1000); setTimelineMs(next);
-          }}
-          onPress={event => {
-            const next = Math.max(0, Math.min(duration - 1, event.nativeEvent.locationX / Math.max(1, width - 40) * duration));
-            video.current?.seek(next / 1000); setTimelineMs(next);
-          }}
-          style={{ height: 24, justifyContent: 'center' }}>
-          <View pointerEvents="none" style={{ height: 4, backgroundColor: '#666' }}>
-            <View style={{ position: 'absolute', left: `${Math.min(1, timelineMs / duration) * 100}%`, top: -4, width: 3, height: 12, backgroundColor: 'white' }} />
-          </View>
-        </Pressable>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Pressable onPress={() => { setSelected(null); video.current?.toggle(); }}><Text style={styles.shareText}>{videoState.playing ? 'Duraklat' : 'Oynat'} · {(timelineMs / 1000).toFixed(1)} sn</Text></Pressable>
-        </View>
-      </View>
-    )}
     {background.kind === 'collage' && !toolOpen && !dragging && <View style={[styles.templates, { top: canvasTop + canvasHeight - 82 }]}>
       {collageTemplates(background.cells.length).map(template => <Pressable key={template.id} accessibilityRole="button" accessibilityLabel={`${template.label} şablonu`} accessibilityState={{ selected: background.templateId === template.id, disabled: busy }} disabled={busy} onPress={() => act({ type: 'template', templateId: template.id })} style={[styles.template, background.templateId === template.id && styles.activeTemplate]}>
         <View style={{ width: 22, height: 38 }}>{template.frames.map((frame, index) => <View key={index} style={{ position: 'absolute', left: frame.x * 22, top: frame.y * 38, width: frame.width * 22, height: frame.height * 38, backgroundColor: '#eee', borderWidth: .7, borderColor: '#111' }} />)}</View>
@@ -310,6 +289,7 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
       <View style={[styles.toolbar, { top: toolbarTop }]}><IconButton name={brush === 'brush' ? 'brush' : 'backspace-outline'} label={brush === 'brush' ? 'Silgiye geç' : 'Fırçaya geç'} disabled={busy} onPress={() => setBrush(value => value === 'brush' ? 'eraser' : 'brush')} /><View style={styles.actionGroup}><IconButton name="remove" label="Fırçayı incelt" disabled={busy} onPress={() => setThickness(value => Math.max(.003, value - .004))} /><View style={{ width: 30, alignItems: 'center' }}><View style={{ width: Math.max(3, thickness * canvasWidth), height: Math.max(3, thickness * canvasWidth), borderRadius: 20, backgroundColor: ink }} /></View><IconButton name="add" label="Fırçayı kalınlaştır" disabled={busy} onPress={() => setThickness(value => Math.min(.08, value + .004))} /></View><Pressable accessibilityLabel="Çizimi bitir" disabled={busy} onPress={() => setDrawing(false)}><Text style={styles.shareText}>Bitti</Text></Pressable></View>
       <View pointerEvents={busy ? 'none' : 'auto'} style={{ position: 'absolute', bottom: insets.bottom + 25, left: 12, right: 12 }}><Swatches color={ink} onColor={setInk} /></View>
     </>}
+    {photoPicking&&<View pointerEvents="auto" style={[StyleSheet.absoluteFill,{backgroundColor:'#0005',alignItems:'center',justifyContent:'center',gap:12}]}><ActivityIndicator color="white"/><Text style={{color:'white',fontSize:13}}>Fotoğraflar ekleniyor…</Text></View>}
     {photoDraft && <PhotoTool key={photoDraft.id} initial={photoDraft} onCancel={()=>setPhotoDraft(null)} onDone={layer=>{if(act({type:'put-layer',layer}))setPhotoDraft(null);}}/>}
     {creativeOpen && <ScrollView keyboardShouldPersistTaps="handled" style={[styles.createTray, { bottom: insets.bottom + 12,maxHeight:height-insets.top-insets.bottom-90 }]} contentContainerStyle={{gap:14}}>
       <View style={styles.createHandle} />
@@ -333,19 +313,7 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
     {textDraft && <TextTool canvasColor={background.kind==='color'?background.colors[0]:undefined} onCanvasColor={background.kind==='color'?color=>{act({type:'color-background',background:{kind:'color',colors:[color]}});}:undefined} error={toolError} key={textDraft.id} initial={textDraft} onDraftChange={layer => { if (layer.text.trim()) act({ type: 'put-layer', layer }); else act({ type: 'delete-layer', id: layer.id }); }} width={canvasWidth} top={toolbarTop} onCancel={cancelText} onDone={layer => { if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setTextDraft(null); } }} />}
     {stickerDraft && <StickerTool personalStickers={stickerDraft === 'new' && session.ownerId ? <PersonalStickers ownerId={session.ownerId} onUse={usePersonalSticker} /> : undefined} initial={stickerDraft === 'new' ? undefined : stickerDraft.content} onCancel={() => setStickerDraft(null)} onDone={(content, aspect) => { const fresh = newSticker(content, aspect); const layer = stickerDraft === 'new' ? fresh : { ...fresh, ...stickerSize(content,stickerDraft.appearance || 'paper',aspect), id: stickerDraft.id, transform: stickerDraft.transform, appearance: stickerDraft.appearance, animation: stickerDraft.animation }; if (act({ type: 'put-layer', layer })) { setSelected(layer.id); setStickerDraft(null); } }} />}
 
-    {composition.music && <AudioPreview music={composition.music} enabled={audioPlaying && !busy && !audioOpen} durationMs={storyDurationMs(composition)} clock={isVideo ? videoClock : undefined} onError={reportAudioError} />}
-    {videoToolOpen && background.kind === 'single' && background.asset.kind === 'video' &&
-      <VideoTool asset={background.asset} frameMs={coverFrame} hasCaptions={!!composition.captions?.cues.length} onClose={() => setVideoToolOpen(false)} onApply={async (asset, changed) => {
-        const saved = changed ? await persistEditedVideo(session.id, asset, session.ownerId) : asset;
-        if (mounted.current && act({ type: 'video', asset: saved })) { setVideoToolOpen(false); setTimelineMs(0); }
-      }} />}
-    {captionsOpen&&background.kind==='single'&&background.asset.kind==='video'&&<CaptionsTool uri={background.asset.uri} durationMs={background.asset.durationMs} initial={composition.captions} onCancel={()=>setCaptionsOpen(false)} onDone={captions=>{if(act({type:'captions',captions})){setCaptionsOpen(false);video.current?.restart();}}}/>}
-    {audioOpen && <AudioTool sessionId={session.id} ownerId={session.ownerId} initial={composition.music} originalVolume={background.kind === 'single' && background.muted ? 0 : composition.originalVolume ?? 1} videoDurationMs={background.kind === 'single' && background.asset.kind === 'video' ? background.asset.durationMs : undefined} appearance={composition.layers.find((layer): layer is Extract<Layer, { kind: 'sticker' }> => layer.kind === 'sticker' && layer.content.kind === 'music')?.appearance} onCancel={() => setAudioOpen(false)} onDone={(music, originalVolume, appearance) => {
-      const old = current.current.present.layers.find((layer): layer is Extract<Layer, { kind: 'sticker' }> => layer.kind === 'sticker' && layer.content.kind === 'music');
-      const fresh = music ? newSticker({ kind: 'music', trackId: music.track.id, label: music.track.title, artist: music.track.artist }) : undefined;
-      const sticker = fresh ? { ...fresh, id: old?.id ?? fresh.id, transform: old?.transform ?? { ...fresh.transform, y: .72 }, appearance } : undefined;
-      if (act({ type: 'audio', music, originalVolume, sticker })) { setAudioOpen(false); setAudioPlaying(true); video.current?.restart(); }
-    }} />}
+    {composition.music && <AudioPreview music={composition.music} enabled={audioPlaying && !busy} durationMs={storyDurationMs(composition)} clock={isVideo ? videoClock : undefined} onError={reportAudioError} />}
     {createOpen && background.kind === 'color' && <ScrollView keyboardShouldPersistTaps="handled" style={[styles.createTray, { bottom: insets.bottom + 12,maxHeight:height-insets.top-insets.bottom-90 }]} contentContainerStyle={{gap:14}}>
       <View style={styles.createHandle}/>
       <View style={styles.createHeader}>
@@ -371,7 +339,7 @@ function EditorWorkspace({ session, startText = false }: { session: CaptureSessi
           }}><Text numberOfLines={3} style={[styles.templateSample,fontStyle(template.fontId)]}>{template.text}</Text><Text style={styles.choiceLabel}>{template.label}</Text></Pressable>)}</View>}
     </ScrollView>}
     {filterDraft && <FilterSwipe value={filterDraft} onChange={value=>{filterChanged.current=true;setFilterDraft(value);}} style={{position:'absolute',top:canvasTop+60,left:(width-canvasWidth)/2,width:canvasWidth,height:Math.max(0,canvasHeight-120)}}/>}
-    {filterDraft && <View style={{position:'absolute',left:8,right:8,bottom:insets.bottom+4}}><FilterControls videoUri={background.kind==='single'&&background.asset.kind==='video'?background.asset.uri:undefined} value={filterDraft} onChange={value=>{filterChanged.current=true;setFilterDraft(value);}} onClose={()=>{if(filterChanged.current)act({type:'filter',filter:filterDraft});setFilterDraft(null);}} uri={background.kind==='single'&&background.asset.kind==='photo'?background.asset.uri:background.kind==='collage'?background.cells[0].photo.uri:undefined}/></View>}
+    {filterDraft && <View style={{position:'absolute',left:(width-canvasWidth)/2+6,width:canvasWidth-12,top:canvasTop+canvasHeight-100}}><FilterControls videoUri={background.kind==='single'&&background.asset.kind==='video'?background.asset.uri:undefined} value={filterDraft} onChange={value=>{filterChanged.current=true;setFilterDraft(value);}} onClose={()=>{if(filterChanged.current)act({type:'filter',filter:filterDraft});setFilterDraft(null);}} uri={background.kind==='single'&&background.asset.kind==='photo'?background.asset.uri:background.kind==='collage'?background.cells[0].photo.uri:undefined}/></View>}
     <SnapshotRenderer ref={exportRenderer} width={canvasWidth} height={canvasHeight} top={canvasTop} left={(width - canvasWidth) / 2} />
     <ExportControl state={mediaExport.state} cancel={mediaExport.cancel} dismiss={mediaExport.dismiss} retry={() => void mediaExport.start(current.current.present)} />
   </View>;

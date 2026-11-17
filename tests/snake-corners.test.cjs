@@ -12,17 +12,47 @@ const { code } = babel.transformSync(fs.readFileSync(file, 'utf8') + '\nexport {
 });
 
 function setup({ snake, food, random = Math.random } = {}) {
-  let cursor = 0, refCursor = 0, updateGesture, beginGesture, tick, tickDelay;
-  const states = [], refs = [], effects = [];
-  if (snake) states[0] = snake;
+  let cursor = 0, refCursor = 0, sharedCursor = 0, updateGesture, beginGesture, tick, tickDelay;
+  const states = [], refs = [], effects = [], shared = [], timings = [], deliveredDirections = [], stateWrites = [];
+  if (snake) states[0] = snake.length;
   if (food) states[1] = food;
   states[5] = true;
   const Value = class { constructor(value) { this.value = value; } setValue(value) { this.value = value; } };
   const animation = { start() {}, stop() {} };
-  const gesture = { runOnJS() { return this; }, minDistance() { return this; }, onBegin(fn) { beginGesture = fn; return this; }, onUpdate(fn) { updateGesture = fn; return this; } };
+  const gesture = { enabled() { return this; }, minDistance() { return this; }, maxPointers() { return this; }, shouldCancelWhenOutside() { return this; }, onBegin(fn) { beginGesture = fn; return this; }, onUpdate(fn) { updateGesture = fn; return this; } };
   const mocks = {
-    react: { ...React, useState: initial => { const key = cursor++; if (!(key in states)) states[key] = initial; return [states[key], value => { states[key] = typeof value === 'function' ? value(states[key]) : value; }]; }, useRef: initial => { const key = refCursor++; return refs[key] ||= { current: initial }; }, useCallback: fn => fn, useEffect: fn => effects.push(fn) },
+    react: {
+      ...React,
+      useState: initial => {
+        const key = cursor++;
+        if (!(key in states)) states[key] = typeof initial === 'function' ? initial() : initial;
+        return [states[key], value => {
+          stateWrites.push(key);
+          states[key] = typeof value === 'function' ? value(states[key]) : value;
+        }];
+      },
+      useRef: initial => {
+        const key = refCursor++;
+        const value = key === 0 ? { ...initial, snake: snake ?? initial.snake, food: food ?? initial.food } : initial;
+        return refs[key] ||= { current: value };
+      },
+      useCallback: fn => fn,
+      useMemo: fn => fn(),
+      useEffect: fn => effects.push(fn),
+    },
     'react-native': { StyleSheet, Dimensions: { get: () => ({ width: 390 }) }, Animated: { Value, View: 'AnimatedView', loop: () => animation, sequence: () => animation, timing: () => animation }, StatusBar: { setBackgroundColor() {}, setBarStyle() {} }, Text: 'Text', View: 'View', TouchableOpacity: 'Button' },
+    'react-native-reanimated': {
+      __esModule: true,
+      default: { View: 'AnimatedSegment' },
+      Easing: { linear: 'linear' },
+      useSharedValue: value => shared[sharedCursor++] ??= { value },
+      useAnimatedStyle: fn => fn(),
+      withTiming: (value, options) => { timings.push(options); return value; },
+    },
+    'react-native-worklets': {
+      scheduleOnUI: callback => callback(),
+      scheduleOnRN: (callback, direction) => { deliveredDirections.push(direction); callback(direction); },
+    },
     'react-native-gesture-handler': { Gesture: { Pan: () => gesture }, GestureDetector: 'GestureDetector', GestureHandlerRootView: 'GestureRoot' },
     'react-native-safe-area-context': { SafeAreaView: 'Safe' },
     '@expo/vector-icons': { MaterialIcons: 'Icon' },
@@ -34,16 +64,27 @@ function setup({ snake, food, random = Math.random } = {}) {
   const mod = { exports: {} };
   vm.runInNewContext(code, { require: name => name in mocks ? mocks[name] : require(name), module: mod, exports: mod.exports, Math: Object.assign(Object.create(Math), { random }), setInterval: (fn, delay) => { tick = fn; tickDelay = delay; return 1; }, clearInterval() {} }, { filename: file });
   let tree;
-  const render = () => { cursor = 0; refCursor = 0; tree = mod.exports.default({ onBack() {} }); };
+  const render = () => { cursor = 0; refCursor = 0; sharedCursor = 0; tree = mod.exports.default({ onBack() {} }); };
   const find = (predicate, node = tree) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(n => find(predicate, n)) : [...(predicate(node) ? [node] : []), ...(node.props?.children !== undefined ? find(predicate, node.props.children) : [])];
   render();
-  return { ...mod.exports, states,
+  return { ...mod.exports, states, timings, deliveredDirections, stateWrites,
     delay: () => tickDelay,
+    getSnake: () => refs[0].current.snake,
     press(label) { find(n => n.props?.accessibilityLabel === label)[0].props.onPress(); render(); },
     foodStyle() { return StyleSheet.flatten(find(n => n.type === "AnimatedView")[0].props.style); },
     layout(width, height) { find(n => n.props?.onLayout)[0].props.onLayout({ nativeEvent: { layout: { width, height } } }); render(); },
     startEffects() { effects.splice(0).forEach(fn => fn()); },
-    swipe(x, y) { beginGesture(); updateGesture({ translationX: x, translationY: y }); render(); },
+    swipe(x, y) { this.swipePath([[x, y]]); },
+    swipePath(points) {
+      beginGesture();
+      for (const [translationX, translationY] of points) updateGesture({ translationX, translationY });
+      render();
+    },
+    headTranslation(fraction) {
+      const head = find(n => n.props?.frame && n.props.index === 0)[0];
+      head.props.progress.value = fraction;
+      return head.type.type(head.props).props.style[2].transform;
+    },
     step() { tick(); render(); },
   };
 }
@@ -98,11 +139,39 @@ test('the snake can enter and eat an apple in each corner using the real movemen
     h.startEffects();
     h.swipe(0, y === 0 ? -20 : 20); h.step();
     h.swipe(x === 0 ? -20 : 20, 0); h.step();
-    assert.equal(h.states[0][0].x, x); assert.equal(h.states[0][0].y, y);
+    assert.equal(h.getSnake()[0].x, x); assert.equal(h.getSnake()[0].y, y);
     assert.equal(h.states[2], 10);
-    assert.equal(h.states[0].length, 2);
+    assert.equal(h.states[0], 2);
     assert.equal(h.states[4], false);
   }
+});
+
+test('a continuous sharp turn preserves both directions, with one JS delivery per change', () => {
+  const h = setup();
+  h.startEffects();
+  h.swipePath([[2, -3], [1, -12], [0, -24], [-12, -25], [-24, -26]]);
+  assert.deepEqual(h.deliveredDirections, ['UP', 'LEFT']);
+  h.step();
+  assert.equal(h.getSnake()[0].x, 5);
+  assert.equal(h.getSnake()[0].y, 4);
+  h.step();
+  assert.equal(h.getSnake()[0].x, 4);
+  assert.equal(h.getSnake()[0].y, 4);
+});
+
+test('reversals are ignored and ordinary movement animates linearly for the full tick without React state writes', () => {
+  const h = setup();
+  h.startEffects();
+  h.swipe(-20, 0);
+  h.stateWrites.length = 0;
+  h.step();
+  assert.equal(h.getSnake()[0].x, 6);
+  assert.equal(h.getSnake()[0].y, 5);
+  assert.deepEqual(h.stateWrites, []);
+  assert.equal(h.timings.length, 1);
+  assert.equal(h.timings[0].duration, h.delay());
+  assert.equal(h.timings[0].easing, 'linear');
+  assert.equal(h.headTranslation(0.5)[0].translateX, 5.5 * h.CELL);
 });
 
 

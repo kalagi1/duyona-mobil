@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\PremiumPayment;
 use App\Models\Room;
+use App\Models\RoomJoinRequest;
 use App\Models\UserNotification;
 use App\Services\GooglePlaySubscriptionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -266,6 +268,7 @@ class PremiumPaymentController extends Controller
             'purchase_state' => 'nullable',
             'purchase_payload' => 'nullable|array',
             'platform' => 'nullable|string|max:50',
+            'is_anonymous' => 'sometimes|boolean',
         ]);
 
         $room = Room::query()
@@ -288,95 +291,107 @@ class PremiumPaymentController extends Controller
             ], 422);
         }
 
-        $existingPayment = PremiumPayment::query()
-            ->where('user_id', $user->id)
-            ->where('store_purchase_token', $data['purchase_token'])
-            ->first();
+        return DB::transaction(function () use ($request, $data, $user, $room, $matchedProduct) {
+            // Serialize confirmations for the same donor before checking the receipt.
+            $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-        if ($existingPayment && $existingPayment->status === 'paid') {
-            return response()->json([
-                'payment_id' => $existingPayment->id,
-                'status' => $existingPayment->status,
-                'message' => 'Destek odemesi zaten kaydedildi.',
+            $existingPayment = PremiumPayment::query()
+                ->where('user_id', $user->id)
+                ->where('store_purchase_token', $data['purchase_token'])
+                ->first();
+
+            if ($existingPayment && (
+                ($existingPayment->meta['type'] ?? null) !== 'room_donation'
+                || (string) ($existingPayment->meta['room_id'] ?? '') !== (string) $room->room_id
+                || $existingPayment->store_product_id !== $matchedProduct['product_id']
+            )) {
+                return response()->json(['message' => 'Bu ödeme farklı bir satın alma için kullanılmış.'], 422);
+            }
+
+            if ($existingPayment && $existingPayment->status === 'paid') {
+                return response()->json([
+                    'payment_id' => $existingPayment->id,
+                    'donation_id' => 'store-' . $existingPayment->id,
+                    'is_anonymous' => (bool) ($existingPayment->meta['is_anonymous'] ?? false),
+                    'paid_at' => $existingPayment->paid_at?->toIso8601String(),
+                    'status' => $existingPayment->status,
+                    'message' => 'Destek odemesi zaten kaydedildi.',
+                ]);
+            }
+
+            $isAnonymous = (bool) ($existingPayment->meta['is_anonymous'] ?? false)
+                || (bool) ($data['is_anonymous'] ?? false)
+                || RoomJoinRequest::query()
+                    ->where('room_id', $room->id)
+                    ->where('requester_id', $user->id)
+                    ->where('status', 'approved')
+                    ->where('is_anonymous', true)
+                    ->exists();
+            $donorName = $isAnonymous ? 'Rumuz' : $user->name;
+            $donorAvatar = $isAnonymous ? null : ($user->profile_image ?? $user->avatar_url);
+
+            $payment = $existingPayment ?: new PremiumPayment([
+                'user_id' => $user->id,
+                'plan_code' => 'room_donation_' . $matchedProduct['amount'],
+                'plan_name' => 'Oda Bagisi',
+                'merchant_oid' => 'STOREDON' . strtoupper(Str::random(18)),
+                'checkout_token' => (string) Str::uuid(),
             ]);
-        }
 
-        $payment = $existingPayment ?: PremiumPayment::query()->create([
-            'user_id' => $user->id,
-            'plan_code' => 'room_donation_' . $matchedProduct['amount'],
-            'plan_name' => 'Oda Bagisi',
-            'merchant_oid' => 'STOREDON' . strtoupper(Str::random(18)),
-            'checkout_token' => (string) Str::uuid(),
-            'status' => 'pending_store_purchase',
-            'provider' => $this->platformProvider($request),
-            'amount' => $matchedProduct['amount'],
-            'currency' => 'TRY',
-            'store_product_id' => $matchedProduct['product_id'],
-            'store_package_name' => $data['package_name'] ?? null,
-            'store_purchase_token' => $data['purchase_token'],
-            'provider_order_id' => $data['order_id'] ?? null,
-            'meta' => [
-                'type' => 'room_donation',
-                'room_id' => $room->room_id,
-                'room_title' => $room->room_title,
-                'room_owner_user_id' => $room->user_id,
-                'room_owner_name' => optional($room->user)->name,
-                'donor_user_id' => $user->id,
-                'donor_name' => $user->name,
-                'donor_avatar' => $user->profile_image ?? $user->avatar_url ?? null,
-                'duyu_amount' => $matchedProduct['amount'],
-                'purchase_payload' => $data['purchase_payload'] ?? null,
-            ],
-        ]);
-
-        $payment->forceFill([
-            'status' => 'paid',
-            'provider' => $this->platformProvider($request),
-            'amount' => $matchedProduct['amount'],
-            'currency' => 'TRY',
-            'store_product_id' => $matchedProduct['product_id'],
-            'store_package_name' => $data['package_name'] ?? $payment->store_package_name,
-            'store_purchase_token' => $data['purchase_token'],
-            'provider_order_id' => $data['order_id'] ?? $payment->provider_order_id,
-            'paid_at' => now(),
-            'verified_at' => now(),
-            'meta' => array_merge($payment->meta ?? [], [
-                'type' => 'room_donation',
-                'room_id' => $room->room_id,
-                'room_title' => $room->room_title,
-                'room_owner_user_id' => $room->user_id,
-                'room_owner_name' => optional($room->user)->name,
-                'donor_user_id' => $user->id,
-                'donor_name' => $user->name,
-                'donor_avatar' => $user->profile_image ?? $user->avatar_url ?? null,
-                'duyu_amount' => $matchedProduct['amount'],
-                'purchase_state' => $data['purchase_state'] ?? null,
-                'purchase_payload' => $data['purchase_payload'] ?? null,
-            ]),
-        ])->save();
-
-        UserNotification::query()->create([
-            'user_id' => $room->user_id,
-            'title' => 'Yeni oda destegi',
-            'body' => $user->name . ' adli kullanici ' . $matchedProduct['amount'] . ' Duyu gonderdi.',
-            'data' => [
-                'type' => 'room_donation',
-                'room_id' => $room->room_id,
-                'room_title' => $room->room_title,
-                'donor_user_id' => $user->id,
+            $payment->forceFill([
+                'status' => 'paid',
+                'provider' => $this->platformProvider($request),
                 'amount' => $matchedProduct['amount'],
-                'currency' => 'DUYU',
-                'payment_id' => $payment->id,
-            ],
-            'is_read' => false,
-        ]);
+                'currency' => 'TRY',
+                'store_product_id' => $matchedProduct['product_id'],
+                'store_package_name' => $data['package_name'] ?? $payment->store_package_name,
+                'store_purchase_token' => $data['purchase_token'],
+                'provider_order_id' => $data['order_id'] ?? $payment->provider_order_id,
+                'paid_at' => now(),
+                'verified_at' => now(),
+                'meta' => array_merge($payment->meta ?? [], [
+                    'type' => 'room_donation',
+                    'room_id' => $room->room_id,
+                    'room_title' => $room->room_title,
+                    'room_owner_user_id' => $room->user_id,
+                    'room_owner_name' => optional($room->user)->name,
+                    'donor_user_id' => $user->id,
+                    'is_anonymous' => $isAnonymous,
+                    'donor_name' => $donorName,
+                    'donor_avatar' => $donorAvatar,
+                    'duyu_amount' => $matchedProduct['amount'],
+                    'purchase_state' => $data['purchase_state'] ?? null,
+                    'purchase_payload' => $data['purchase_payload'] ?? null,
+                ]),
+            ])->save();
 
-        return response()->json([
-            'payment_id' => $payment->id,
-            'status' => $payment->status,
-            'amount' => $matchedProduct['amount'],
-            'message' => 'Duyu destegi kaydedildi.',
-        ]);
+            UserNotification::query()->create([
+                'user_id' => $room->user_id,
+                'title' => 'Yeni oda destegi',
+                'body' => $donorName . ' ' . $matchedProduct['amount'] . ' Duyu gönderdi.',
+                'data' => [
+                    'type' => 'room_donation',
+                    'room_id' => $room->room_id,
+                    'room_title' => $room->room_title,
+                    ...($isAnonymous ? [] : ['donor_user_id' => $user->id]),
+                    'is_anonymous' => $isAnonymous,
+                    'amount' => $matchedProduct['amount'],
+                    'currency' => 'DUYU',
+                    'payment_id' => $payment->id,
+                ],
+                'is_read' => false,
+            ]);
+
+            return response()->json([
+                'payment_id' => $payment->id,
+                'donation_id' => 'store-' . $payment->id,
+                'is_anonymous' => $isAnonymous,
+                'paid_at' => $payment->paid_at?->toIso8601String(),
+                'status' => $payment->status,
+                'amount' => $matchedProduct['amount'],
+                'message' => 'Duyu destegi kaydedildi.',
+            ]);
+        });
     }
 
     private function resolveEntitlement(array $subscription, array $lineItem): array

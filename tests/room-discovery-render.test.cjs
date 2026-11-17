@@ -7,25 +7,55 @@ const React = require('react');
 const RN = require('react-native-web');
 const { renderToStaticMarkup } = require('react-dom/server');
 const transform = file => babel.transformSync(fs.readFileSync(file, 'utf8'), { filename: file, babelrc: false, configFile: false, plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'] }).code;
-function load(code, mocks) {
+function load(code, mocks, dev = false) {
  const mod = { exports: {} };
- vm.runInThisContext('(function(require,module,exports){' + code + '\n})')(name => name in mocks ? mocks[name] : require(name), mod, mod.exports);
+ vm.runInThisContext('(function(require,module,exports,__DEV__){' + code + '\n})')(name => name in mocks ? mocks[name] : require(name), mod, mod.exports, dev);
  return mod.exports;
 }
 const discovery = load(transform('app/src/lib/roomDiscovery.js'), {});
+const apiConfig = { API_CONFIG: { FRONT_URL: 'https://api.duyona.com/public/' } };
+const mediaUrl = load(transform('app/src/lib/mediaUrl.js'), { '../config/api': apiConfig });
 const code = transform('app/components/Rooms.jsx');
+const joinModeCode = transform('app/components/RoomJoinModeSheet.jsx');
 const Header = p => React.createElement(RN.View, null, React.createElement(RN.Text, null, p.title), p.rightContent);
 Header.IconButton = () => null;
-function render({ live = [], upcoming = [], loading = false, error = false, search = '', sheet = null } = {}) {
+function render({ live = [], upcoming = [], details = {}, expanded = null, loading = false, error = false, search = '', sheet = null, dev = false, interaction } = {}) {
  let index = 0;
- const overrides = { 24: sheet, 0: search, 4: loading, 5: error, 6: live, 7: upcoming, 8: Date.parse('2026-11-01T10:00:00Z') };
+ let refIndex = 0;
+ const overrides = { 24: sheet, 13: expanded, 11: interaction?.user ?? null, 10: details, 0: search, 4: loading, 5: error, 6: live, 7: upcoming, 8: Date.parse('2026-11-01T10:00:00Z') };
  const mocks = {
   '../src/services/favoriteManagers': { fetchFavoriteManagerIds: async () => [], subscribeFavoriteManagers: () => () => {} },
-  react: { ...React, useState: initial => { const i = index++; return [i in overrides ? overrides[i] : typeof initial === 'function' ? initial() : initial, () => {}]; } },
-  'react-native': { ...RN, Modal: props => props.visible ? React.createElement(RN.View, null, props.children) : null },
+  react: {
+   ...React,
+   useState: initial => {
+    const i = index++;
+    const value = i in overrides ? overrides[i] : typeof initial === 'function' ? initial() : initial;
+    if (!interaction) return [value, () => {}];
+    if (!interaction.state.has(i)) interaction.state.set(i, value);
+    return [interaction.state.get(i), update => interaction.state.set(i, typeof update === 'function' ? update(interaction.state.get(i)) : update)];
+   },
+   useRef: initial => {
+    if (!interaction) return React.useRef(initial);
+    const i = refIndex++;
+    if (!interaction.refs.has(i)) interaction.refs.set(i, { current: initial });
+    return interaction.refs.get(i);
+   },
+  },
+  'react-native': {
+   ...RN,
+   TouchableOpacity: props => {
+    if (props.accessibilityLabel) interaction?.buttons.set(props.accessibilityLabel, props);
+    return React.createElement(RN.TouchableOpacity, props);
+   },
+   Image: ({ source, blurRadius }) => React.createElement('img', { src: source?.uri, alt: '', 'data-blur': blurRadius }),
+   Modal: props => props.visible ? React.createElement(RN.View, null, props.children) : null,
+  },
   '@expo/vector-icons': { Ionicons: () => null, MaterialIcons: () => null },
-  '@react-native-async-storage/async-storage': {},
+  '@react-native-async-storage/async-storage': { setItem: async () => {} },
   'expo-router': { useRouter: () => ({}), useFocusEffect: () => {} },
+  'expo-linear-gradient': {
+   LinearGradient: ({ colors, style }) => React.createElement(RN.View, { style, testID: 'room-card-cover-scrim', dataSet: { colors: colors.join('|') } }),
+  },
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 24, bottom: 34 }) },
   './AppHeader': Header,
   './AppModal': props => props.visible ? React.createElement(RN.View, null, props.children) : null,
@@ -35,32 +65,118 @@ function render({ live = [], upcoming = [], loading = false, error = false, sear
   './AvatarWithFallback': () => null,
   '../src/theme/emptyState': {},
   '../src/theme/header': {},
-  '../src/config/api': { API_CONFIG: { FRONT_URL: 'https://api.duyona.com/public/' } },
-  '../src/context/RoomSessionContext': { useRoomSession: () => ({}) },
+  '../src/config/api': apiConfig,
+  '../src/context/RoomSessionContext': { useRoomSession: () => ({ pendingJoinRequest: interaction?.pending, requestJoinForRoom: async value => { interaction.pending = value; } }) },
   '../src/context/ShadowMatchContext': { useShadowMatch: () => ({}) },
-  '../src/lib/apiClient': {},
+  '../src/lib/apiClient': interaction?.apiClient ?? {},
   '../src/lib/avatar': { getAvatarInitials: () => 'AD' },
-  '../src/lib/roomCoverPresets': { __esModule: true, default: () => null, isRoomCoverPreset: () => false },
+  '../src/lib/mediaUrl': mediaUrl,
+  '../src/lib/roomCoverPresets': {
+   __esModule: true,
+   default: ({ presetKey, blurRadius }) => React.createElement('span', { 'data-cover': presetKey, 'data-blur': blurRadius }),
+   isRoomCoverPreset: value => value?.startsWith('preset:'),
+   toRoomCoverPresetValue: value => value ? `preset:${value}` : '',
+  },
   '../src/lib/roomDiscovery': discovery,
   '../src/lib/queryClient': {},
   '../src/services/queryOptions': {},
   '../../assets/images/icon-profile.png': 0,
+  '../../assets/images/icon-grup.png': { uri: '/icon-grup.png' },
  };
- const Screen = load(code, mocks).default;
+ mocks['./RoomJoinModeSheet'] = load(joinModeCode, mocks, dev);
+ const Screen = load(code, mocks, dev).default;
  return renderToStaticMarkup(React.createElement(Screen, { embedded: true }));
 }
 const liveRoom = { id: 1, room_title: 'Canlı kaygı sohbeti', user_id: 2, participant_count: 3 };
 const plannedRoom = { id: 2, room_title: 'Yakın sohbet', user_id: 3, scheduled_at: '2026-11-01T12:00:00Z' };
+test('tapping the named join button shows progress, preserves server errors, and shows approval pending', async () => {
+ const requests = [];
+ let respond;
+ let reject;
+ const interaction = {
+  user: { id: 8, name: 'Deniz', profile_image: 'deniz.png', is_premium: true },
+  state: new Map(), refs: new Map(), buttons: new Map(),
+  apiClient: {
+   post: (path, body) => {
+    requests.push([path, body.is_anonymous]);
+    return new Promise((resolve, onReject) => { respond = resolve; reject = onReject; });
+   },
+  },
+ };
+ const view = () => {
+  interaction.buttons.clear();
+  return render({ live: [{ ...liveRoom, allow_anonymous: true }], interaction });
+ };
+ const named = () => interaction.buttons.get('Kendi ismimle katıl');
+ view();
+ interaction.buttons.get('Katıl').onPress({ stopPropagation() {} });
+ assert.ok(view().includes('Kendi ismimle katıl'));
+ assert.deepEqual(requests, []);
+
+ const first = named().onPress();
+ assert.ok(view().includes('Katılım isteği gönderiliyor'));
+ assert.equal(named().disabled, true);
+ await named().onPress();
+ assert.deepEqual(requests, [['/rooms/1/join-request', 0]]);
+ reject({ response: { data: { message: 'Oda artık aktif değil.' } } });
+ await first;
+ assert.ok(view().includes('Oda artık aktif değil.'));
+ assert.equal(named().disabled, false);
+ assert.equal(interaction.pending, undefined);
+
+ const retry = named().onPress();
+ respond({ data: { request_id: 2 } });
+ await retry;
+ assert.ok(view().includes('Katılım isteği gönderildi.'));
+ assert.equal(named(), undefined);
+ assert.equal(interaction.buttons.get('Onay bekleniyor').disabled, true);
+ assert.equal(interaction.pending.requestId, '2');
+ assert.equal(interaction.pending.joinParams.name, 'Deniz');
+ assert.equal(interaction.pending.joinParams.profileImage, 'deniz.png');
+ assert.deepEqual(requests, [['/rooms/1/join-request', 0], ['/rooms/1/join-request', 0]]);
+});
+
 test('live discovery renders status and preserves join actions', () => {
  const html = render({ live: [liveRoom], upcoming: [plannedRoom] });
  assert.ok(html.includes('1 oda şu an canlı'));
+ assert.ok(!html.includes('/icon-grup.png'));
  assert.ok(html.includes('Canlı kaygı sohbeti'));
+ assert.match(html, /kişi sohbette/);
+ assert.doesNotMatch(html, />CANLI</);
  assert.ok(html.includes('Katıl'));
  assert.ok(html.includes('Yer Ayırt'));
+});
+test('live and planned rooms show their selected cover as a blurred card background', () => {
+ const options = {
+  live: [{ ...liveRoom, room_cover: 'preset:sahil' }],
+  upcoming: [{ ...plannedRoom, cover_preset: 'gece' }],
+  details: { 1: { room_cover: 'preset:nefes' }, [plannedRoom.room_id]: { room_cover: 'preset:nefes' } },
+ };
+ for (const expanded of [null, '1']) {
+  const html = render({ ...options, expanded });
+  assert.equal(html.match(/data-testid="room-card-cover-background"/g)?.length, 2);
+  assert.equal(html.match(/data-testid="room-card-cover-scrim"/g)?.length, 2);
+  assert.match(html, /data-colors="rgba\(24, 16, 14, 0\.60\)\|rgba\(24, 16, 14, 0\.78\)"/);
+  assert.equal(html.match(/data-cover="preset:sahil" data-blur="2"/g)?.length, 1);
+  assert.ok(html.includes('data-cover="preset:gece" data-blur="2"'));
+  assert.ok(!html.includes('data-cover="preset:nefes"'));
+  assert.ok(html.includes('Katıl'));
+  assert.ok(html.includes('Yer Ayırt'));
+ }
+ const fallback = render({
+  live: [{ ...liveRoom, room_cover: '  ' }],
+  upcoming: [{ ...plannedRoom, room_cover: 'public/storage/room_covers/photo.jpg' }],
+  details: { 1: { room_cover: 'preset:tepeler' } },
+ });
+ assert.ok(fallback.includes('data-cover="preset:tepeler"'));
+ assert.match(fallback, /src="https:\/\/api\.duyona\.com\/public\/storage\/room_covers\/photo\.jpg"[^>]*data-blur="3"/);
+ const local = render({ live: [liveRoom], details: { 1: { room_cover: 'file:///cache/cover.jpg' } } });
+ assert.match(local, /src="file:\/\/\/cache\/cover\.jpg"[^>]*data-blur="3"/);
 });
 test('without live rooms, nearest scheduled room is still directly visible', () => {
  const html = render({ upcoming: [plannedRoom] });
  assert.ok(html.includes('Şu an canlı oda yok'));
+ assert.ok(html.includes('/icon-grup.png'));
  assert.ok(html.includes('En yakın sohbet'));
  assert.ok(html.includes('Yakın sohbet'));
 });
@@ -97,4 +213,48 @@ test('room detail sheet retains reservation states and expandable description', 
  assert.ok(reserved.includes('Yer Ayırtmayı İptal Et'));
  const full = render({ sheet: { ...room, reserved_count: 10 } });
  assert.ok(full.includes('Kontenjan Doldu'));
+});
+
+test('development mode lists real live rooms without the static preview', () => {
+ const html = render({ dev: true, live: [liveRoom] });
+ assert.match(html, /Canlı kaygı sohbeti/);
+ assert.doesNotMatch(html, /Deneme Odası/);
+ assert.match(render({ dev: true, search: 'deneme' }), /Aramana uygun oda bulunamadı/);
+});
+
+const homeHighlightCode = transform('app/components/HomeRoomHighlight.jsx');
+function renderHomeHighlights({ live = [], all = [], dev = false } = {}) {
+ const mocks = {
+  'react-native': {
+   ...RN,
+   ScrollView: ({ children, horizontal }) => React.createElement('div', { 'data-horizontal': horizontal }, children),
+  },
+  '@expo/vector-icons': { Ionicons: () => null },
+  '@tanstack/react-query': { useQuery: filters => ({ data: filters.status === 'live' ? live : all }) },
+  'expo-router': { router: {} },
+  './AvatarWithFallback': ({ uri, label }) => React.createElement('img', { src: uri, alt: label }),
+  '../src/lib/mediaUrl': { resolveMediaUrl: path => path && `https://example.com/${path}` },
+  '../src/lib/roomDiscovery': discovery,
+  '../src/lib/safeNavigation': { useIsFocused: () => true },
+  '../src/services/queryOptions': { roomsQueryOptions: filters => filters },
+ };
+ const Screen = load(homeHighlightCode, mocks, dev).default;
+ return renderToStaticMarkup(React.createElement(Screen));
+}
+
+test('home lays out distinct live and upcoming rooms horizontally with owner avatars', () => {
+ const first = { ...liveRoom, user: { name: 'Ada', profile_image: 'storage/ada.jpg' } };
+ const second = { ...liveRoom, id: 4, room_title: 'İkinci canlı sohbet', creator_name: 'Ece', creator_avatar_url: 'ece.jpg' };
+ const upcoming = { ...plannedRoom, scheduled_at: new Date(Date.now() + 3600000).toISOString() };
+ const html = renderHomeHighlights({ live: [first, second], all: [first, upcoming] });
+ assert.match(html, /data-horizontal="true"/);
+ assert.match(html, /Canlı kaygı sohbeti.*İkinci canlı sohbet.*Yakın sohbet/);
+ assert.match(html, /src="https:\/\/example\.com\/storage\/ada\.jpg" alt="Ada"/);
+ assert.match(html, /src="https:\/\/example\.com\/ece\.jpg" alt="Ece"/);
+ assert.equal((html.match(/role="button"/g) || []).length, 3);
+ assert.doesNotMatch(html, /Deneme Odası/);
+});
+
+test('home hides the room section in development when there are no rooms', () => {
+ assert.equal(renderHomeHighlights({ dev: true }), '');
 });

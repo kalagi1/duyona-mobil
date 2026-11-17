@@ -31,7 +31,18 @@ function setup() {
   const api = { post: async () => ({ data: { is_premium: true, premium_until: '2030-01-01' } }), get: async () => ({ data: { id: 42, is_premium: false, name: 'Test' } }) };
   const query = { cancelQueries: async () => calls.push(['cancel']), setQueryData: (key, data) => calls.push(['profile', data]), invalidateQueries: async () => calls.push(['queries']) };
   const storageMock = { getItem: async key => storage.get(key) ?? null, setItem: async (key, value) => storage.set(key, value) };
-  const profileModule = load('app/src/services/premiumProfileService.js', { '@react-native-async-storage/async-storage': storageMock, '../lib/apiClient': api, '../lib/queryClient': { queryClient: query } });
+  const profileModule = load('app/src/services/premiumProfileService.js', {
+    './accountSessions': {
+      getAccountRevision: () => 0,
+      saveActiveProfile: async data => {
+        if (String(JSON.parse(storage.get('user'))?.id) !== String(data.id)) return false;
+        storage.set('user', JSON.stringify(data));
+        return true;
+      },
+    },
+    '../lib/apiClient': api,
+    '../lib/queryClient': { queryClient: query },
+  });
   const service = load('app/src/services/revenueCatService.js', {
     '@react-native-async-storage/async-storage': storageMock, '../lib/apiClient': api,
     './premiumProfileService': profileModule,

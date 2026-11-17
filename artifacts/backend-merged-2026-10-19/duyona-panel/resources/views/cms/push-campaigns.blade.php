@@ -1,6 +1,18 @@
 @extends('cms.push-layout')
 @section('content')
 <main><header><div><span class="brand">DUYONA</span><h1>Toplu bildirim</h1><span class="muted">Yeni haberleri kullanıcılarına duyur.</span></div><form method="POST" action="{{ route('push-panel.logout') }}">@csrf<button class="secondary">Çıkış yap</button></form></header>
+<section class="card" style="margin-bottom:24px">
+<h2>Android · Firebase Cloud Messaging</h2>
+<p class="muted">{{ $firebaseProject }} · {{ $firebaseConfigured ? 'Anahtar kayıtlı' : 'Anahtar bekleniyor' }}</p>
+@if(session('firebase_status'))<p role="status">{{ session('firebase_status') }}</p>@endif
+@error('firebase_key')<p role="alert" class="error">{{ $message }}</p>@enderror
+<form method="POST" action="{{ route('push-panel.firebase') }}" enctype="multipart/form-data">
+@csrf
+<label for="firebaseKey">Firebase hizmet hesabı anahtarı (JSON)</label>
+<input id="firebaseKey" name="firebase_key" type="file" accept=".json,application/json" required>
+<div class="actions"><button type="submit">{{ $firebaseConfigured ? 'Anahtarı değiştir' : 'Doğrula ve kaydet' }}</button></div>
+</form>
+</section>
 <div class="grid"><section class="card"><h2>Bildirim içeriği</h2><p class="muted">{{ $deviceCount }} kayıtlı cihaz · Kendi hesabında {{ $testCount }} cihaz</p>
 <form id="compose"><label for="title">Başlık</label><input id="title" required maxlength="100" value="Duyona’nın yeni sürümü yayında! 🎉"><label for="body">Mesaj</label><textarea id="body" required maxlength="500" rows="5">Yeni özellikler ve iyileştirmeler seni bekliyor. Uygulamanı mağazadan güncelleyebilirsin!</textarea>
 <label class="check"><input type="checkbox" id="consent"> Bu bildirimi tanıtım izni veren kayıtlı cihazlara göndermek istiyorum.</label>

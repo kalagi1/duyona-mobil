@@ -2,11 +2,15 @@ import AppHeader from "../components/AppHeader";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import { unwrapPostResponse } from "../src/lib/postNotification";
-import { subscribeReposts } from "../src/services/reposts";
+import { publishPostChange, subscribeReposts } from "../src/services/reposts";
+import { saveArchivedPost } from "../src/services/archivedPosts";
+import { useProfileQuery } from "../src/hooks/useAppQueries";
+import MenuBottomSheet from "../components/MenuBottomSheet";
+import PostOwnerMenuItems from "../components/PostOwnerMenuItems";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FeedPostCard from "../components/FeedPostCard";
@@ -21,7 +25,10 @@ export default function PostDetailScreen() {
   const [post, setPost] = useState(null);
   useEffect(() => subscribeReposts((event) => {
     if (!event.data) return;
-    setPost((prev) => prev && String(prev.id) === String(event.postId) ? { ...prev, ...event.data } : prev);
+    setPost((prev) => {
+      if (!prev || String(prev.id) !== String(event.postId)) return prev;
+      return event.unavailable ? null : { ...prev, ...event.data };
+    });
   }), []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -29,8 +36,15 @@ export default function PostDetailScreen() {
   const pendingActions = useRef(new Set());
   const [likesOpen, setLikesOpen] = useState(false);
   const [commentsFocus, setCommentsFocus] = useState(0);
+  const [menuPostId, setMenuPostId] = useState(null);
+  const [menuBusy, setMenuBusy] = useState(false);
+  const menuRequest = useRef(false);
+  const { data: viewer } = useProfileQuery();
 
   const postId = useMemo(() => (id ? String(id) : ""), [id]);
+  const ownsPost = Boolean(viewer?.id && post && String(post.id) === postId &&
+    String(post.user_id || post.user?.id || "") === String(viewer.id));
+  const closePostMenu = () => { if (!menuRequest.current) setMenuPostId(null); };
 
 
   useEffect(() => {
@@ -67,7 +81,7 @@ export default function PostDetailScreen() {
     return () => {
       active = false;
     };
-  }, [postId, loadAttempt, open_comments, comment_id]);
+  }, [postId, loadAttempt]);
 
   const commentsClosed = [true, 1, "1"].includes(post?.comments_closed);
 
@@ -88,6 +102,41 @@ export default function PostDetailScreen() {
     } finally {
       pendingActions.current.delete(action);
     }
+  };
+
+  const runPostMenuAction = async (target, action, settings) => {
+    if (!ownsPost || String(target.id) !== postId || menuRequest.current) return;
+    menuRequest.current = true;
+    setMenuBusy(true);
+    const path = `/posts/${target.id}`;
+    try {
+      if (action === "settings") {
+        const { data } = await apiClient.patch(`${path}/settings`, settings);
+        publishPostChange(target.id, { ...settings, ...(data || {}) });
+      } else {
+        if (action === "archive") {
+          const { data } = await apiClient.post(`${path}/archive`);
+          if (!data?.archived) throw new Error("Gönderi arşive alınamadı.");
+          await saveArchivedPost(target).catch(() => {});
+        } else {
+          await apiClient.delete(path);
+        }
+        publishPostChange(target.id, {}, { unavailable: true });
+      }
+      setMenuPostId(null);
+    } catch {
+      Alert.alert("Hata", "İşlem tamamlanamadı. Lütfen tekrar dene.");
+    } finally {
+      menuRequest.current = false;
+      setMenuBusy(false);
+    }
+  };
+
+  const confirmDeletePost = target => {
+    Alert.alert("Gönderi silinsin mi?", "Bu işlem geri alınamaz.", [
+      { text: "Vazgeç", style: "cancel" },
+      { text: "Sil", style: "destructive", onPress: () => runPostMenuAction(target, "delete") },
+    ]);
   };
 
   const openLikesSheet = () => {
@@ -123,11 +172,20 @@ export default function PostDetailScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
     <SafeAreaView style={styles.safe} edges={["top","left","right"]}>
-      <AppHeader title="Gönderi" showBack onBackPress={() => router.back()} />
+      <AppHeader
+        title="Gönderi"
+        showBack
+        onBackPress={() => router.canGoBack() ? router.back() : router.replace("/")}
+        rightContent={ownsPost ? <AppHeader.IconButton
+          icon="ellipsis-horizontal"
+          accessibilityLabel="Gönderi seçenekleri"
+          onPress={() => setMenuPostId(postId)}
+        /> : null}
+      />
 
-      {loading ? (
+      {loading || (post && String(post.id) !== postId) ? (
         <View style={styles.loadingCard}>
           <ActivityIndicator color={PRIMARY} />
           <Text style={styles.loadingText}>Gönderi yükleniyor...</Text>
@@ -155,6 +213,7 @@ export default function PostDetailScreen() {
             <FeedPostCard
               key={postId}
               post={post}
+              currentUserId={viewer?.id}
               detail
               initialMedia={media} initialMediaIndex={media_index}
               onMediaCommentCountChange={(_, delta) => handleCommentCountChange(delta)}
@@ -167,6 +226,20 @@ export default function PostDetailScreen() {
           }
         />
       )}
+
+      {ownsPost && menuPostId === postId && <MenuBottomSheet visible onClose={closePostMenu} title="Gönderi Seçenekleri" showCancel>
+        <PostOwnerMenuItems
+          post={post}
+          ownerId={viewer.id}
+          busy={menuBusy}
+          onDelete={confirmDeletePost}
+          onArchive={target => runPostMenuAction(target, "archive")}
+          onUpdate={(target, settings) => runPostMenuAction(target, "settings", settings)}
+          itemStyle={styles.postMenuItem}
+          textStyle={styles.postMenuText}
+          dangerTextStyle={styles.postMenuDanger}
+        />
+      </MenuBottomSheet>}
 
       <PostLikersSheet
         visible={likesOpen}
@@ -181,6 +254,9 @@ export default function PostDetailScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#FFFFFF" },
+  postMenuItem: { minHeight: 48, paddingHorizontal: 14, justifyContent: "center" },
+  postMenuText: { fontSize: 15, fontWeight: "600", color: "#1F2937" },
+  postMenuDanger: { color: "#B42318" },
   topBar: {
     height: 54,
     paddingHorizontal: 12,

@@ -489,21 +489,33 @@ export default function PostCreateScreen() {
   }, [bookEditorAlign, bookEditorFont, bookEditorFontSize, bookEditorStyle, bookThemeKey]);
   const poemFontStyle = useMemo(() => POEM_FONT_PRESETS.find(item => item.key === poemFontKey)?.style || {}, [poemFontKey]);
   const poemTheme = useMemo(() => POEM_THEMES.find(item => item.key === poemThemeKey) || POEM_THEMES[0], [poemThemeKey]);
-  const poemTextareaStyle = useMemo(() => ({
-    textAlign: poemAlign,
-    fontFamily: poemFontStyle.fontFamily || undefined,
-    fontStyle: poemFontStyle.fontStyle || "normal",
-    letterSpacing: poemFontStyle.letterSpacing ?? 0.2,
+  const poemTextPostLayout = useMemo(() => ({
+    ...DEFAULT_TEXT_POST_LAYOUT,
+    color: poemTheme.text,
+    canvasBgColor: poemTheme.bg,
+    bgColor: poemTheme.bg,
+    mode: "plain",
+    align: poemAlign,
     fontSize: 21,
     lineHeight: 32,
-    color: poemTheme.text,
-    backgroundColor: poemTheme.bg,
-    borderRadius: 18,
-    borderWidth: 0,
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    minHeight: 200
-  }), [poemAlign, poemFontStyle, poemTheme]);
+    preset: `poem-${poemFontKey}`,
+    fontFamily: poemFontStyle.fontFamily || undefined,
+    fontWeight: "400",
+    fontStyle: poemFontStyle.fontStyle || "normal",
+    letterSpacing: poemFontStyle.letterSpacing ?? 0.2
+  }), [poemAlign, poemFontKey, poemFontStyle, poemTheme]);
+  const poemTextareaStyle = useMemo(() => {
+    const { cardStyle, textStyle } = buildTextPostLayoutAppearance(poemTextPostLayout);
+    return {
+      ...cardStyle,
+      ...textStyle,
+      borderRadius: 18,
+      borderWidth: 0,
+      paddingHorizontal: 18,
+      paddingVertical: 18,
+      minHeight: 200
+    };
+  }, [poemTextPostLayout]);
   const bookTextPostLayout = useMemo(() => {
     const textPresetStyle = TEXT_PRESETS.find(item => item.key === bookEditorFont)?.style || {};
     const bookTheme = BOOK_THEMES.find(item => item.key === bookThemeKey) || BOOK_THEMES[0];
@@ -570,21 +582,6 @@ export default function PostCreateScreen() {
     const g = mapGenre(book.category);
     if (g) setBookGenre(g);
   }, []);
-  const poemTextPostLayout = useMemo(() => ({
-    ...DEFAULT_TEXT_POST_LAYOUT,
-    color: poemTheme.text,
-    canvasBgColor: poemTheme.bg,
-    bgColor: poemTheme.bg,
-    mode: "plain",
-    align: poemAlign,
-    fontSize: 21,
-    lineHeight: 32,
-    preset: `poem-${poemFontKey}`,
-    fontFamily: poemFontStyle.fontFamily || undefined,
-    fontWeight: "400",
-    fontStyle: poemFontStyle.fontStyle || "normal",
-    letterSpacing: poemFontStyle.letterSpacing ?? 0.2
-  }), [poemAlign, poemFontKey, poemFontStyle, poemTheme]);
   const bookEditorFontPresets = useMemo(() => TEXT_PRESETS.map(item => ({
     key: item.key,
     label: BOOK_EDITOR_FONT_PRESET_LABELS[item.key] || item.label,
@@ -605,7 +602,7 @@ export default function PostCreateScreen() {
       layout: textCategory === "book" ? bookTextPostLayout : textCategory === "poem" ? poemTextPostLayout : textPostLayout,
     });
   };
-  const textPostPreviewAppearance = buildTextPostLayoutAppearance(textCategory === "poem" ? poemTextPostLayout : textPostLayout);
+  const textPostPreviewAppearance = buildTextPostLayoutAppearance(textPostLayout);
   const trimmedTitle = title.trim();
   const trimmedSource = source.trim();
   const trimmedCaption = caption.trim();

@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "GD5K6TJS7A.com.duyonaPsyApp",
+        "paths": ["/public/share/post/*", "/public/share/profile/*", "/public/share/room/*"]
+      }
+    ]
+  }
+}

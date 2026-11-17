@@ -2,10 +2,10 @@ import { handleSettingsHardwareBack, isProfileSettingsPage } from "./src/lib/set
 import { createDeviceNetworkMonitor } from "./src/lib/deviceNetwork";
 import { Ionicons } from "@expo/vector-icons";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
-import { router, Stack, usePathname } from "expo-router";
+import { router, Stack, useNavigationContainerRef, usePathname } from "expo-router";
 import { Animated, AppState, BackHandler, NativeModules, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import { Alert } from "./src/lib/feedback/store";
-import Modal from "./components/AppModal";
+import Modal, { ModalSuspendedContext } from "./components/AppModal";
 import { useFonts } from "expo-font";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -28,12 +28,14 @@ import LiveRoomExperience from "./components/LiveRoomExperience";
 import {
   getRouteFromNotification,
   handleNotificationResponseAction,
+  refreshPushToken,
   registerForPushNotifications,
   sendPushTokenToBackend,
   shouldPresentInAppNotification,
   updateDevicePresence,
 } from "./src/services/pushNotifications";
 import { closeAblyClient, getAblyClient } from "./src/services/ablyClient";
+import { getAccountRevision, isCurrentAccountRevision, subscribeActiveAccount } from "./src/services/accountSessions";
 import {
   consumeForcedLogoutNotice,
   forceLogout,
@@ -56,6 +58,7 @@ import {
   roomsQueryOptions,
 } from "./src/services/queryOptions";
 import { syncApplePremiumProfile } from "./src/services/applePremiumService";
+import { isRoomEnded } from "./src/lib/roomDiscovery";
 
 const ROOM_CLOSED_NOTICE_KEY = "@duyona_room_closed_notice_v1";
 const RATING_SUCCESS_NOTICE_KEY = "rating_success";
@@ -100,17 +103,25 @@ function RootLayoutContent() {
     hydrationDone,
     activeRoomSession,
     openActiveRoomSession,
+    minimizeRoomSession,
     closeRoomSession,
+    clearPendingJoinRequest,
   } = useRoomSession();
   const [forcedLogoutNotice, setForcedLogoutNotice] = useState(null);
+  const [accountRevision, setAccountRevision] = useState(getAccountRevision);
   const [isOffline, setIsOffline] = useState(false);
   const networkMonitorRef = useRef(null);
   const lastBackPressRef = useRef(0);
+  const roomExpanded = Boolean(activeRoomSession && !activeRoomSession.minimized);
 
   useEffect(() => {
     if (Platform.OS !== "android") return undefined;
 
     const onBackPress = () => {
+      if (roomExpanded) {
+        minimizeRoomSession();
+        return true;
+      }
       if (handleSettingsHardwareBack(pathname)) return true;
       if (pathname !== "/" || router.canGoBack()) return false;
 
@@ -128,7 +139,7 @@ function RootLayoutContent() {
       onBackPress,
     );
     return () => subscription.remove();
-  }, [pathname]);
+  }, [minimizeRoomSession, pathname, roomExpanded]);
 
   useEffect(() => {
     // Older native builds may not include NetInfo; do not infer offline then.
@@ -179,35 +190,34 @@ function RootLayoutContent() {
 
 
   const refreshCurrentUser = async () => {
+    const revision = getAccountRevision();
     try {
       const token =
         (await AsyncStorage.getItem("access_token")) ||
         (await AsyncStorage.getItem("token"));
-      if (!token) return;
+      if (!token || !isCurrentAccountRevision(revision)) return;
       await queryClient.invalidateQueries({
         queryKey: profileQueryOptions().queryKey,
       });
+      if (!isCurrentAccountRevision(revision)) return;
       const data = await queryClient.fetchQuery(
         profileQueryOptions({
           staleTime: 0,
           gcTime: 0,
         }),
       );
-      if (!data || typeof data !== "object") return;
-      await AsyncStorage.setItem("user", JSON.stringify(data));
-      queryClient.setQueryData(profileQueryOptions().queryKey, data);
+      if (!data || !isCurrentAccountRevision(revision)) return;
       await queryClient
         .invalidateQueries({
           queryKey: roomsQueryOptions().queryKey.slice(0, 1),
         })
         .catch(() => {});
+      if (!isCurrentAccountRevision(revision)) return;
       await syncApplePremiumProfile(data?.id ? String(data.id) : null).catch(
         () => {},
       );
-    } catch (error) {
-      if (error?.response?.status === 401 || error?.code === "AUTH_REQUIRED") {
-        await forceLogout();
-      }
+    } catch {
+      // The API client handles confirmed session revocation. Profile refresh can be retried.
     }
   };
 
@@ -253,9 +263,21 @@ function RootLayoutContent() {
   }, [fontsLoaded]);
 
 
+  useEffect(() => subscribeActiveAccount(() => setAccountRevision(getAccountRevision())), []);
+
   useEffect(() => {
     refreshCurrentUser();
-  }, []);
+  }, [accountRevision]);
+
+  useEffect(() => registerForcedLogoutTeardown(() => {
+    if (foregroundBannerTimerRef.current) clearTimeout(foregroundBannerTimerRef.current);
+    setForegroundBanner(null);
+    setPlannedRoomPrompt(null);
+    setRoomClosedNotice(null);
+    plannedPromptShownRef.current.clear();
+    void closeRoomSession().catch(() => {});
+    void clearPendingJoinRequest().catch(() => {});
+  }), [closeRoomSession, clearPendingJoinRequest]);
 
   useEffect(() => {
     const unregisterTeardown = registerForcedLogoutTeardown(() => {
@@ -326,11 +348,11 @@ function RootLayoutContent() {
         const client = getAblyClient();
         channel = client.channels.get(`user:${userId}`);
         handler = async (message) => {
-          if (message?.name !== "account.deleted") return;
+          if (message?.name !== "account.deleted" || !isCurrentAccountRevision(accountRevision)) return;
           await forceLogout({
             title: "Hesabınız Silindi",
             message: "Yönetici tarafından silindiniz.",
-          });
+          }, accountRevision);
         };
 
         channel.subscribe("account.deleted", handler);
@@ -351,18 +373,19 @@ function RootLayoutContent() {
         }
       }
     };
-  }, [pathname]);
+  }, [pathname, accountRevision]);
 
   useEffect(() => {
     const bootstrapPush = async () => {
+      const revision = getAccountRevision();
       const token =
         (await AsyncStorage.getItem("access_token")) ||
         (await AsyncStorage.getItem("token"));
-      if (!token) return;
+      if (!token || !isCurrentAccountRevision(revision)) return;
       try {
         const pushToken = await registerForPushNotifications();
-        if (pushToken) {
-          await sendPushTokenToBackend(pushToken);
+        if (pushToken && isCurrentAccountRevision(revision)) {
+          await sendPushTokenToBackend(pushToken, revision);
           await updateDevicePresence("active");
         }
       } catch {
@@ -371,7 +394,9 @@ function RootLayoutContent() {
     };
 
     bootstrapPush();
+  }, [accountRevision]);
 
+  useEffect(() => {
     const sub = AppState.addEventListener("change", async (nextState) => {
       if (nextState === "active") {
         refreshCurrentUser().catch(() => {});
@@ -381,12 +406,9 @@ function RootLayoutContent() {
       );
     });
 
-    const pushTokenSub = Notifications.addPushTokenListener((token) => {
-      const nextToken = token?.data;
-      if (!nextToken) return;
-      sendPushTokenToBackend(nextToken).catch(() => {});
-    });
+    const pushTokenSub = Notifications.addPushTokenListener(refreshPushToken);
 
+    const handledApprovalNotifications = new Set<string>();
     const openNotificationRoute = async (response) => {
       const payload = response?.notification?.request?.content?.data || response?.request?.content?.data || {};
       if (isStoryNotification(payload)) {
@@ -399,6 +421,12 @@ function RootLayoutContent() {
       if (actionHandled) return;
       const route = getRouteFromNotification(response);
       if (!route?.pathname) return;
+      if (route.params && "approvalRequestId" in route.params) {
+        const identifier = response?.notification?.request?.identifier;
+        if (identifier && handledApprovalNotifications.has(identifier)) return;
+        if (identifier) handledApprovalNotifications.add(identifier);
+        void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      }
       router.push(route);
     };
 
@@ -484,7 +512,7 @@ function RootLayoutContent() {
     };
 
     loadClosedRoomNotice();
-  }, [closeRoomSession, pathname]);
+  }, [activeRoomSession?.roomId, closeRoomSession, pathname]);
 
   const ratingCelebrationPieces = useMemo(
     () => [
@@ -536,12 +564,13 @@ function RootLayoutContent() {
           `/rooms/${activeRoomSession.roomId}`,
         );
         if (!mounted) return;
-        if (data?.is_ended) {
+        if (isRoomEnded(data)) {
           await closeRoomSession();
         }
-      } catch {
-        if (!mounted) return;
-        await closeRoomSession();
+      } catch (error) {
+        if (mounted && [404, 410].includes(error?.response?.status)) {
+          await closeRoomSession();
+        }
       }
     };
 
@@ -769,8 +798,8 @@ function RootLayoutContent() {
           <Stack.Screen name="psychologist" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{
             headerShown: false,
-            gestureEnabled: pathname !== "/profile/game-2048" && !isProfileSettingsPage(pathname),
-            fullScreenGestureEnabled: pathname !== "/profile/game-2048" && !isProfileSettingsPage(pathname),
+            gestureEnabled: pathname !== "/profile/game-2048" && pathname !== "/profile/snake" && !isProfileSettingsPage(pathname),
+            fullScreenGestureEnabled: pathname !== "/profile/game-2048" && pathname !== "/profile/snake" && !isProfileSettingsPage(pathname),
           }} />
           <Stack.Screen name="story" options={{ headerShown: false, gestureEnabled: pathname === "/story/archive", fullScreenGestureEnabled: false }} />
           <Stack.Screen name="post" options={{ headerShown: false }} />
@@ -948,15 +977,16 @@ function RootLayoutContent() {
           </View>
         </Modal>
         <FeedbackHost />
-        <GlobalRoomSessionLayer />
+        <GlobalRoomSessionLayer hasTopBanner={isOffline || Boolean(foregroundBanner)} />
       </GestureHandlerRootView>
       </StoryPublicationProvider>
     </>
   );
 }
 
-function GlobalRoomSessionLayer() {
+function GlobalRoomSessionLayer({ hasTopBanner }: { hasTopBanner: boolean }) {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigationContainerRef();
   // Gölge sohbet (anonim eşleşme) iOS'ta üründen çıkarıldı.
   const shadowMatchDisabled = Platform.OS === "ios";
   const {
@@ -967,10 +997,22 @@ function GlobalRoomSessionLayer() {
     clearPendingJoinRequest,
     openActiveRoomSession,
     expandRoomSession,
+    handleRoomScreenChange,
   } = useRoomSession();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const { shadowMatch, cancelShadowMatch } = useShadowMatch();
   const [shadowElapsedSeconds, setShadowElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    let previousRouteKey = navigation.isReady() ? navigation.getCurrentRoute()?.key : undefined;
+    return navigation.addListener("state", () => {
+      const route = navigation.getCurrentRoute();
+      if (!route || route.key === previousRouteKey) return;
+      const hadRoute = Boolean(previousRouteKey);
+      previousRouteKey = route.key;
+      if (hadRoute) handleRoomScreenChange(route.name);
+    });
+  }, [navigation, handleRoomScreenChange]);
 
   useEffect(() => {
     if (!pendingJoinRequest?.requestedAt) return;
@@ -1013,10 +1055,15 @@ function GlobalRoomSessionLayer() {
   const shadowWaitSeconds = shadowElapsedSeconds % 60;
   const shadowWaitText = `${String(shadowWaitMinutes).padStart(2, "0")}:${String(shadowWaitSeconds).padStart(2, "0")}`;
   const shadowPillOffset = pendingJoinRequest ? 122 : 58;
+  const shadowSearching = !shadowMatchDisabled && shadowMatch.status === "searching";
+  const miniBarOffset = Math.max(
+    hasTopBanner ? 72 : 8,
+    shadowSearching ? shadowPillOffset + 64 : pendingJoinRequest ? 66 : 8,
+  );
 
   return (
     <>
-      {!shadowMatchDisabled && shadowMatch.status === "searching" ? (
+      {shadowSearching ? (
         <View
           style={[
             styles.roomWaitPillWrap,
@@ -1123,37 +1170,37 @@ function GlobalRoomSessionLayer() {
         <>
           <View
             pointerEvents={activeRoomSession.minimized ? "none" : "auto"}
+            accessibilityElementsHidden={activeRoomSession.minimized}
+            importantForAccessibility={activeRoomSession.minimized ? "no-hide-descendants" : "auto"}
             style={[
               StyleSheet.absoluteFill,
               styles.liveRoomOverlay,
               activeRoomSession.minimized ? styles.liveRoomOverlayHidden : null,
             ]}
           >
-            <LiveRoomExperience item={activeRoomSession.params} embedded />
+            <ModalSuspendedContext.Provider value={activeRoomSession.minimized}>
+              <LiveRoomExperience key={activeRoomSession.roomId} item={activeRoomSession.params} embedded />
+            </ModalSuspendedContext.Provider>
           </View>
 
           {activeRoomSession.minimized ? (
-            <Pressable
-              onPress={expandRoomSession}
-              style={[
-                styles.liveRoomMiniBar,
-                {
-                  top:
-                    Math.max(insets.top, 10) + (pendingJoinRequest ? 122 : 58),
-                },
-              ]}
+            <View
+              pointerEvents="box-none"
+              style={[styles.liveRoomMiniBarWrap, { top: Math.max(insets.top, 10) + miniBarOffset }]}
             >
-              <View style={styles.liveRoomMiniDot} />
-              <View style={styles.liveRoomMiniTextWrap}>
+              <Pressable
+                onPress={expandRoomSession}
+                accessibilityRole="button"
+                accessibilityLabel="Sohbet odasına dön"
+                style={styles.liveRoomMiniBar}
+              >
+                <View style={styles.liveRoomMiniDot} />
                 <Text style={styles.liveRoomMiniTitle} numberOfLines={1}>
                   {activeRoomSession.roomTitle || "Canlı oda açık"}
                 </Text>
-                <Text style={styles.liveRoomMiniBody} numberOfLines={1}>
-                  Dinlemeye devam ediyorsun
-                </Text>
-              </View>
-              <Ionicons name="chevron-up" size={18} color="#0F172A" />
-            </Pressable>
+                <Ionicons name="chevron-up" size={18} color="#0F172A" />
+              </Pressable>
+            </View>
           ) : null}
         </>
       ) : null}
@@ -1435,24 +1482,31 @@ const styles = StyleSheet.create({
   },
   liveRoomOverlayHidden: {
     opacity: 0,
-    transform: [{ translateY: 9999 }],
+  },
+  liveRoomMiniBarWrap: {
+    position: "absolute",
+    left: 50,
+    right: 50,
+    zIndex: 1003,
+    alignItems: "center",
   },
   liveRoomMiniBar: {
-    position: "absolute",
-    left: 14,
-    right: 14,
-    zIndex: 1003,
+    width: "100%",
+    maxWidth: 320,
     backgroundColor: "#FFFFFF",
-    borderRadius: 18,
+    borderRadius: 999,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: "#EBDDD8",
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    elevation: 7,
   },
   liveRoomMiniDot: {
     width: 10,
@@ -1461,18 +1515,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#22C55E",
     marginRight: 10,
   },
-  liveRoomMiniTextWrap: {
-    flex: 1,
-  },
   liveRoomMiniTitle: {
+    flex: 1,
     color: "#0F172A",
     fontSize: 14,
     fontWeight: "800",
-  },
-  liveRoomMiniBody: {
-    marginTop: 2,
-    color: "#64748B",
-    fontSize: 12,
-    fontWeight: "600",
   },
 });

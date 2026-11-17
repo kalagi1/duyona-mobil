@@ -3,16 +3,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
-import Modal from "../components/AppModal";
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import RoomJoinModeSheet from "../components/RoomJoinModeSheet";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { API_CONFIG } from "../src/config/api";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import { useShadowMatch } from "../src/context/ShadowMatchContext";
+import { isRoomEnded } from "../src/lib/roomDiscovery";
 import RoomCover, { isRoomCoverPreset } from "../src/lib/roomCoverPresets";
+import { shareContent } from "../src/lib/shareContent";
 import apiClient from "../src/lib/apiClient";
-const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
+import { getAccountRevision, isCurrentAccountRevision } from "../src/services/accountSessions";
 const ANONYMOUS_JOIN_NAME = "Rumuz";
 
 const toAbsoluteMedia = (rawValue) => {
@@ -58,7 +60,8 @@ export default function RoomDetailScreen() {
   const chromeBg = "#FFFFFF";
   const room = useLocalSearchParams();
   const routeRoomId = room?.id || room?.room_id || room?.roomId || "";
-  const { openActiveRoomSession, requestJoinForRoom } = useRoomSession();
+  const approvalRequestId = String(room?.approvalRequestId || "");
+  const { activeRoomSession, expandRoomSession, hydrationDone, openActiveRoomSession, pendingJoinRequest, requestJoinForRoom } = useRoomSession();
   const { shadowMatch } = useShadowMatch();
   const [username, setUsername] = useState("");
   const [actionError, setError] = useState(null);
@@ -72,19 +75,26 @@ export default function RoomDetailScreen() {
   const [reminderCreated, setReminderCreated] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState({ text: "", type: "success" });
   const [joinModePromptVisible, setJoinModePromptVisible] = useState(false);
-  const [joinModePromptType, setJoinModePromptType] = useState("choice");
+  const [joinSubmitting, setJoinSubmitting] = useState(false);
   const [reservationPending, setReservationPending] = useState(false);
+  const approvalRequestRef = useRef(null);
+  const joinInFlight = useRef(false);
 
+  const isRoomClosed = isRoomEnded(currentRoom);
   const isPlannedRoom = String(currentRoom?.room_mode || "").toLowerCase() === "planned";
-  const isOwnRoom = currentUser?.id === currentRoom?.user?.id;
+  const isOwnRoom = Boolean(currentUser?.id) &&
+    String(currentUser.id) === String(currentRoom?.user_id ?? currentRoom?.user?.id);
   const isJoinWindowOpen = Boolean(currentRoom?.join_window_opened_at);
   const joinBlockedByPlan =
     !isOwnRoom && isPlannedRoom && !isJoinWindowOpen;
   const reservationFull = Number(currentRoom?.max_participants || 0) > 0 &&
     Number(currentRoom?.reserved_count || 0) >= Number(currentRoom.max_participants);
-  const primaryActionDisabled = joinBlockedByPlan
+  const isCurrentRoomActive = Boolean(routeRoomId) && String(activeRoomSession?.roomId) === String(routeRoomId);
+  const joinPending = !isCurrentRoomActive && !approvalRequestId &&
+    pendingJoinRequest?.status === "pending" && String(pendingJoinRequest.roomId) === String(routeRoomId);
+  const primaryActionDisabled = isRoomClosed || (joinBlockedByPlan
     ? reservationPending || (reservationFull && !reminderCreated)
-    : shadowMatch?.status === "searching";
+    : joinSubmitting || joinPending || shadowMatch?.status === "searching");
 
   useEffect(() => {
     let mounted = true;
@@ -190,19 +200,10 @@ export default function RoomDetailScreen() {
 
   const roomAllowsAnonymous = currentRoom?.allow_anonymous !== false;
 
-  const submitJoinRequest = useCallback(async (joinAnonymously = false) => {
-    joinAnonymously = roomAllowsAnonymous && joinAnonymously;
+  const buildJoinParams = useCallback((targetRoomId, joinAnonymously, isOwner) => {
     const joinIdentity = buildJoinIdentity(joinAnonymously);
     const displayName = joinIdentity.displayName;
-    const targetRoomId = currentRoom?.room_id || routeRoomId;
-    const isOwner = currentUser?.id === currentRoom?.user?.id;
-
-    if (!targetRoomId) {
-      setError("Oda bilgisi yüklenemedi. Lütfen tekrar deneyin.");
-      return;
-    }
-
-    const joinParams = {
+    return {
       userId: currentUser?.id,
       username: displayName,
       name: displayName,
@@ -214,108 +215,177 @@ export default function RoomDetailScreen() {
       roomId: targetRoomId,
       profileImage: joinIdentity.profileImage,
     };
+  }, [buildJoinIdentity, currentUser?.id]);
 
-    if (isOwner) {
-      await openActiveRoomSession({
-        roomId: targetRoomId,
-        roomTitle: currentRoom?.room_title || "Sohbet Odası",
-        minimized: false,
-        params: joinParams,
-      });
+  useEffect(() => () => {
+    approvalRequestRef.current?.abort();
+    approvalRequestRef.current = null;
+  }, [routeRoomId, approvalRequestId]);
+
+  const openApprovedRoom = useCallback(async () => {
+    if (!hydrationDone || roomLoading || isRoomClosed || joinBlockedByPlan ||
+        !currentUser?.id || String(currentRoom?.room_id) !== String(routeRoomId) ||
+        approvalRequestRef.current) return;
+
+    if (String(activeRoomSession?.roomId) === String(routeRoomId)) {
+      expandRoomSession();
       return;
     }
 
-    if (joinBlockedByPlan) {
-      setError("Bu planlı oda henüz katılıma açılmadı. Oda yöneticisi katıldığında istek gönderebilirsin.");
-      return;
-    }
-
+    const request = new AbortController();
+    const accountRevision = getAccountRevision();
+    const isCurrent = () => !request.signal.aborted && isCurrentAccountRevision(accountRevision);
+    approvalRequestRef.current = request;
     try {
       setError(null);
-      const { data } = await apiClient.post(`/rooms/${targetRoomId}/join-request`, {
-        is_anonymous: joinAnonymously ? 1 : 0,
+      const { data } = await apiClient.get(`/rooms/${routeRoomId}/join-request-status`, {
+        params: { request_id: approvalRequestId },
+        signal: request.signal,
       });
+      if (!isCurrent()) return;
+      if (isRoomEnded({ is_ended: data?.room_is_ended })) {
+        setCurrentRoom(previous => ({ ...previous, is_ended: true }));
+        return;
+      }
+      if (data?.status !== "approved" || String(data?.id) !== approvalRequestId ||
+          String(data?.room_id) !== String(routeRoomId)) {
+        setError("Bu katılım onayı artık geçerli değil.");
+        return;
+      }
+
+      const matchingRequest = String(pendingJoinRequest?.requestId) === approvalRequestId &&
+        String(pendingJoinRequest?.roomId) === String(routeRoomId) &&
+        String(pendingJoinRequest?.joinParams?.userId) === String(currentUser.id);
+      const anonymity = data.is_anonymous ?? (matchingRequest ? pendingJoinRequest.isAnonim : undefined);
+      if (anonymity == null) {
+        setError("Katılım biçimi doğrulanamadı. Lütfen tekrar deneyin.");
+        return;
+      }
+      await openActiveRoomSession({
+        roomId: routeRoomId,
+        roomTitle: currentRoom?.room_title || "Sohbet Odası",
+        minimized: false,
+        params: buildJoinParams(routeRoomId, [true, 1, "1"].includes(anonymity), isOwnRoom),
+      });
+    } catch (err) {
+      if (!isCurrent()) return;
+      const status = err?.response?.status;
+      setError(status === 403 || status === 404
+        ? "Bu katılım onayı artık geçerli değil."
+        : "Katılım onayı doğrulanamadı. Lütfen tekrar deneyin.");
+    } finally {
+      if (approvalRequestRef.current === request) approvalRequestRef.current = null;
+    }
+  }, [
+    activeRoomSession?.roomId, approvalRequestId, buildJoinParams, currentRoom?.room_id,
+    currentRoom?.room_title, currentUser?.id, expandRoomSession, hydrationDone, isOwnRoom,
+    isRoomClosed, joinBlockedByPlan, openActiveRoomSession, pendingJoinRequest, roomLoading, routeRoomId,
+  ]);
+
+  const submitJoinRequest = useCallback(async (joinAnonymously = false) => {
+    if (joinInFlight.current || joinPending || isRoomClosed) return false;
+    const targetRoomId = currentRoom?.room_id || routeRoomId;
+    if (!targetRoomId || !currentUser?.id) {
+      setError("Oda veya kullanıcı bilgileri yüklenemedi. Lütfen tekrar dene.");
+      return false;
+    }
+    if (joinBlockedByPlan || shadowMatch?.status === "searching") {
+      setError(joinBlockedByPlan
+        ? "Bu planlı oda henüz katılıma açılmadı."
+        : "Gölge sohbette eşleşme beklerken katılım isteği gönderemezsin.");
+      return false;
+    }
+    const joinParams = buildJoinParams(targetRoomId, joinAnonymously === true && roomAllowsAnonymous, isOwnRoom);
+    const roomTitle = currentRoom?.room_title || "Sohbet Odası";
+
+    joinInFlight.current = true;
+    setJoinSubmitting(true);
+    setError(null);
+    try {
+      if (isOwnRoom) {
+        await openActiveRoomSession({
+          roomId: targetRoomId, roomTitle, minimized: false, params: joinParams,
+        });
+        return true;
+      }
+
+      const { data } = await apiClient.post(`/rooms/${targetRoomId}/join-request`, {
+        is_anonymous: joinParams.isAnonim,
+      });
+      const requestId = String(data?.request_id ?? data?.id ?? "").trim();
+      if (!requestId) throw new Error("Sunucu katılım isteğini doğrulamadı. Lütfen tekrar dene.");
 
       await requestJoinForRoom({
-        requestId: String(data?.request_id || ""),
+        requestId,
         roomId: targetRoomId,
-        roomTitle: currentRoom?.room_title || "Sohbet Odası",
+        roomTitle,
         roomMode: String(currentRoom?.room_mode || "live"),
         requestedAt: data?.requested_at || new Date().toISOString(),
-        username: displayName,
-        profileImage: joinIdentity.profileImage,
-        isAnonim: joinAnonymously ? 1 : 0,
+        username: joinParams.username,
+        profileImage: joinParams.profileImage,
+        isAnonim: joinParams.isAnonim,
         status: "pending",
         joinParams,
       });
-      router.back();
-    } catch (_err) {
-      setError(
-        _err?.response?.data?.message || "Katılım isteği gönderilemedi. Lütfen tekrar deneyin."
-      );
+      return true;
+    } catch (error) {
+      setError(error?.response?.data?.message ||
+        (error?.isAxiosError ? "Sunucudan yanıt alınamadı. Lütfen tekrar dene." : error?.message) ||
+        "Katılım isteği gönderilemedi. Lütfen tekrar dene.");
+      return false;
+    } finally {
+      joinInFlight.current = false;
+      setJoinSubmitting(false);
     }
   }, [
-    currentRoom,
-    currentUser?.id,
-    buildJoinIdentity,
-    openActiveRoomSession,
-    requestJoinForRoom,
-    routeRoomId,
-    router,
-    joinBlockedByPlan,
-    roomAllowsAnonymous,
+    buildJoinParams, currentRoom, currentUser?.id, isOwnRoom, isRoomClosed, joinBlockedByPlan,
+    joinPending, openActiveRoomSession, requestJoinForRoom, roomAllowsAnonymous, routeRoomId, shadowMatch?.status,
   ]);
 
   const navigateDetail = useCallback(async () => {
+    if (approvalRequestId) return openApprovedRoom();
+    if (isCurrentRoomActive) return expandRoomSession();
     const hasAnonymousJoinAccess = Boolean(currentUser?.is_premium) &&
       (!currentUser?.premium_until || new Date(currentUser.premium_until).getTime() > Date.now());
-    if (hasAnonymousJoinAccess && roomAllowsAnonymous) {
-      setJoinModePromptType("choice");
+    if (!isOwnRoom && hasAnonymousJoinAccess && roomAllowsAnonymous) {
+      setError(null);
       setJoinModePromptVisible(true);
       return;
     }
 
     await submitJoinRequest(false);
-  }, [currentUser, roomAllowsAnonymous, submitJoinRequest]);
+  }, [approvalRequestId, currentUser, expandRoomSession, isCurrentRoomActive, isOwnRoom, openApprovedRoom, roomAllowsAnonymous, submitJoinRequest]);
 
-  const handleShare = async () => {
-    try {
-      const title = currentRoom?.room_title || "Sohbet Odası";
-      const roomKey = currentRoom?.room_id || routeRoomId;
-      const url = `https://duyona.com/room/${roomKey}`;
-      const lines = [title];
+  const handleShare = () => {
+    const title = currentRoom?.room_title || "Sohbet Odası";
+    const roomKey = currentRoom?.room_id || routeRoomId;
+    const lines = [title];
 
-      const hostName = currentRoom?.user?.name;
-      if (hostName) lines.push(`Moderatör: ${hostName}`);
+    const hostName = currentRoom?.user?.name;
+    if (hostName) lines.push(`Moderatör: ${hostName}`);
 
-      if (isPlannedRoom && currentRoom?.scheduled_at) {
-        const when = new Date(currentRoom.scheduled_at);
-        if (!Number.isNaN(when.getTime())) {
-          lines.push(
-            `Zaman: ${when.toLocaleString("tr-TR", {
-              day: "numeric",
-              month: "long",
-              weekday: "long",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}`
-          );
-        }
+    if (isPlannedRoom && currentRoom?.scheduled_at) {
+      const when = new Date(currentRoom.scheduled_at);
+      if (!Number.isNaN(when.getTime())) {
+        lines.push(
+          `Zaman: ${when.toLocaleString("tr-TR", {
+            day: "numeric",
+            month: "long",
+            weekday: "long",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}`
+        );
       }
-
-      const desc = String(currentRoom?.description || "").trim();
-      if (desc) {
-        lines.push("", desc.length > 160 ? `${desc.slice(0, 157)}...` : desc);
-      }
-
-      lines.push("", "Duyona'da sen de katıl:");
-      // iOS url alanini ayri paylasir, Android yalnizca message'i alir.
-      const body = lines.join("\n");
-      const message = Platform.OS === "ios" ? body : body + "\n" + url;
-      await Share.share(Platform.OS === "ios" ? { message, url, title } : { message, title });
-    } catch (_err) {
-      // noop
     }
+
+    const desc = String(currentRoom?.description || "").trim();
+    if (desc) {
+      lines.push("", desc.length > 160 ? `${desc.slice(0, 157)}...` : desc);
+    }
+
+    lines.push("", "Duyona'da sen de katıl:");
+    return shareContent("room", roomKey, { title, message: lines.join("\n") });
   };
 
   const handleReminderToggle = useCallback(async () => {
@@ -358,21 +428,32 @@ export default function RoomDetailScreen() {
   ) || null;
   const isShadowMatchWaiting = shadowMatch?.status === "searching";
   const shouldAutoJoin = String(room?.autoJoin || "") === "1";
+  const autoJoinKey = approvalRequestId ? JSON.stringify([routeRoomId, approvalRequestId]) : routeRoomId;
 
   useEffect(() => {
-    if (!shouldAutoJoin || autoJoinedRoomId.current === routeRoomId) return;
+    if ((!shouldAutoJoin && !approvalRequestId) || roomLoading || isRoomClosed ||
+        autoJoinedRoomId.current === autoJoinKey || (approvalRequestId && !hydrationDone)) return;
     if (!currentRoom?.room_id || !currentUser?.id) return;
     if (isShadowMatchWaiting || joinBlockedByPlan) return;
 
     const timer = setTimeout(() => {
-      autoJoinedRoomId.current = routeRoomId;
-      submitJoinRequest(false);
+      autoJoinedRoomId.current = autoJoinKey;
+      if (approvalRequestId) {
+        openApprovedRoom();
+      } else {
+        submitJoinRequest(false);
+      }
     }, 0);
     return () => clearTimeout(timer);
   }, [
-    routeRoomId,
+    approvalRequestId,
+    autoJoinKey,
+    hydrationDone,
+    openApprovedRoom,
     currentRoom?.room_id,
     currentUser?.id,
+    roomLoading,
+    isRoomClosed,
     isShadowMatchWaiting,
     joinBlockedByPlan,
     submitJoinRequest,
@@ -442,9 +523,9 @@ export default function RoomDetailScreen() {
         <AppHeader
           title="Oda Detayı"
           showBack
-          onBackPress={() => router.back()}
+          onBackPress={() => router.canGoBack() ? router.back() : router.replace("/")}
           rightContent={
-            isPlannedRoom && !isOwnRoom ? (
+            !isRoomClosed && isPlannedRoom && !isOwnRoom ? (
               <AppHeader.IconButton
                 icon={reminderCreated ? "bookmark" : "bookmark-outline"}
                 onPress={handleReminderToggle}
@@ -502,7 +583,10 @@ export default function RoomDetailScreen() {
             const cap = Number(currentRoom?.max_participants || 0);
             const reserved = Number(currentRoom?.reserved_count || 0);
             const tags = Array.isArray(currentRoom?.tags) ? currentRoom.tags.filter(Boolean).slice(0, 4) : [];
-            const hostName = currentRoom?.user?.name || "Moderatör";
+            const host = currentRoom?.user;
+            const hostName = host?.name || "Moderatör";
+            const hostId = String(host?.id || currentRoom?.user_id || "").trim();
+            const hasHostProfile = /^[1-9]\d*$/.test(hostId);
 
             return (
               <>
@@ -537,7 +621,23 @@ export default function RoomDetailScreen() {
                   </View>
                 ) : null}
 
-                <View style={styles.dtHostRow}>
+                <TouchableOpacity
+                  style={styles.dtHostRow}
+                  disabled={!hasHostProfile}
+                  accessibilityRole={hasHostProfile ? "button" : undefined}
+                  accessibilityLabel={hasHostProfile ? `${hostName} profilini aç` : undefined}
+                  onPress={hasHostProfile ? () => router.push({
+                    pathname: "/appointment/detail",
+                    params: {
+                      id: hostId,
+                      role: host?.role || "user",
+                      name: host?.name || "",
+                      username: host?.username || "",
+                      profile_image: host?.profile_image || "",
+                      avatar_url: host?.avatar_url || "",
+                    },
+                  }) : undefined}
+                >
                   {hostImage ? (
                     <Image source={{ uri: hostImage }} style={styles.dtHostAvatar} />
                   ) : (
@@ -551,7 +651,8 @@ export default function RoomDetailScreen() {
                       {hostName}
                     </Text>
                   </View>
-                </View>
+                  {hasHostProfile && <Ionicons name="chevron-forward" size={18} color="#64748B" />}
+                </TouchableOpacity>
 
                 <View style={styles.dtStatsRow}>
                   {hasSchedule ? (
@@ -619,18 +720,18 @@ export default function RoomDetailScreen() {
                   ))}
                 </View>
 
-                {error ? <Text style={styles.errorText}>{error}</Text> : null}
               </>
             );
           })()}
         </ScrollView>
 
         <View style={styles.dtFooter}>
-          {isShadowMatchWaiting && !joinBlockedByPlan ? (
+          {!joinModePromptVisible && error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+          {!isRoomClosed && isShadowMatchWaiting && !joinBlockedByPlan ? (
             <Text style={styles.joinBlockedText}>Gölge sohbet eşleşmesi bekliyorsun</Text>
           ) : null}
           <TouchableOpacity
-            onPress={joinBlockedByPlan ? handleReminderToggle : navigateDetail}
+            onPress={isRoomClosed ? undefined : joinBlockedByPlan ? handleReminderToggle : navigateDetail}
             style={[
               styles.joinButton,
               styles.dtJoinButton,
@@ -639,76 +740,29 @@ export default function RoomDetailScreen() {
             disabled={primaryActionDisabled}
           >
             <Ionicons
-              name={joinBlockedByPlan ? (reminderCreated ? "bookmark" : "bookmark-outline") : "headset"}
+              name={isRoomClosed ? "lock-closed-outline" : joinBlockedByPlan ? (reminderCreated ? "bookmark" : "bookmark-outline") : "headset"}
               size={20}
               color="#fff"
             />
             <Text style={styles.joinText}>
-              {joinBlockedByPlan
+              {isRoomClosed ? "Oda Kapandı" : joinBlockedByPlan
                 ? reservationPending ? "İşleniyor..." : reminderCreated ? "Yer Ayırtmayı İptal Et" : reservationFull ? "Kontenjan Doldu" : "Yer Ayırt"
-                : isOwnRoom && isPlannedRoom ? "Şimdi Katıl" : "Odaya Katıl"}
+                : joinSubmitting ? "Gönderiliyor…" : joinPending ? "Onay bekleniyor"
+                : isCurrentRoomActive ? "Odaya Dön" : isOwnRoom && isPlannedRoom ? "Şimdi Katıl" : "Odaya Katıl"}
             </Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
 
-      <Modal
-        transparent
-        visible={joinModePromptVisible}
-        animationType="slide"
-        onRequestClose={() => setJoinModePromptVisible(false)}
-      >
-        <TouchableWithoutFeedback onPress={() => setJoinModePromptVisible(false)}>
-          <View style={styles.joinModeOverlay}>
-            <TouchableWithoutFeedback>
-              <SafeAreaView edges={["bottom"]} style={styles.joinModeSafeArea}>
-                <View style={styles.joinModeCard}>
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
-                  <View style={styles.joinModeIconWrap}>
-                    <Image source={SHADOW_GHOST_ICON} style={styles.joinModeIcon} resizeMode="contain" />
-                  </View>
-                  <Text style={styles.joinModeTitle}>
-                    {joinModePromptType === "choice"
-                      ? "Rumuz ile mi katılmak istiyorsun?"
-                      : "Bu odaya rumuz ile katılım yasaktır"}
-                  </Text>
-                  <Text style={styles.joinModeText}>
-                    {joinModePromptType === "choice"
-                      ? "Evet dersen odada ismin Rumuz görünür ve profil fotoğrafında gölge sohbet görseli kullanılır."
-                      : "Oda yöneticisi anonim katılımı kapatmış. Bu odaya yalnızca normal olarak katılabilirsin."}
-                  </Text>
-                  <View style={styles.joinModeActions}>
-                    {joinModePromptType === "choice" ? (
-                      <TouchableOpacity
-                        style={styles.joinModeSecondaryBtn}
-                        activeOpacity={0.86}
-                        onPress={async () => {
-                          setJoinModePromptVisible(false);
-                          await submitJoinRequest(true);
-                        }}
-                      >
-                        <Text style={styles.joinModeSecondaryText}>Evet</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                    <TouchableOpacity
-                      style={styles.joinModePrimaryBtn}
-                      activeOpacity={0.86}
-                      onPress={async () => {
-                        setJoinModePromptVisible(false);
-                        await submitJoinRequest(false);
-                      }}
-                    >
-                      <Text style={styles.joinModePrimaryText}>
-                        {joinModePromptType === "choice" ? "Hayır" : "Normal devam et"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </SafeAreaView>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+      <RoomJoinModeSheet
+        visible={joinModePromptVisible && !isRoomClosed}
+        submitting={joinSubmitting}
+        error={actionError}
+        onClose={() => { if (!joinInFlight.current) setJoinModePromptVisible(false); }}
+        onSelect={async (anonymousChoice) => {
+          if (await submitJoinRequest(anonymousChoice)) setJoinModePromptVisible(false);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1214,85 +1268,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#D8C3BC",
     shadowOpacity: 0,
     elevation: 0,
-  },
-  joinModeOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
-    justifyContent: "flex-end",
-    alignItems: "stretch",
-    paddingHorizontal: 0,
-
-    padding: 0, paddingBottom: 0,
-  },
-  joinModeSafeArea: {
-    width: "100%",
-    maxWidth: 380,
-  },
-  joinModeCard: {
-    backgroundColor: "#fff",
-    borderRadius: 0,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 36,
-
-    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, marginBottom: 0, shadowOpacity: 0, elevation: 0,
-  },
-  joinModeIconWrap: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#0F1B3D",
-    marginBottom: 12,
-  },
-  joinModeIcon: {
-    width: 30,
-    height: 30,
-  },
-  joinModeTitle: {
-    color: "#111827",
-    textAlign: "center",
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  joinModeText: {
-    color: "#6B7280",
-    textAlign: "center",
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  joinModeActions: {
-    gap: 10,
-    marginTop: 16,
-  },
-  joinModeSecondaryBtn: {
-    minHeight: 48,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F9FAFB",
-  },
-  joinModeSecondaryText: {
-    color: "#374151",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  joinModePrimaryBtn: {
-    minHeight: 48,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#B75B4F",
-  },
-  joinModePrimaryText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
   },
   joinText: {
     color: "#FFFFFF",

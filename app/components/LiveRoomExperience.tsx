@@ -1,36 +1,45 @@
+import { RoomSheetBackdrop, RoomSheetHeader } from "./RoomSheetControls";
 import { fetchFavoriteManagerIds, setManagerFavorite, subscribeFavoriteManagers, managerIdentity } from "../src/services/favoriteManagers";
+import { ROOM_COLORS, ROOM_SHEET } from "../src/theme/roomAppearance";
 import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
 import SearchInput from "./SearchInput";
 import AppHeader from "./AppHeader";
+import AvatarWithFallback from "./AvatarWithFallback";
 import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { openReportPage } from "../src/lib/reportNavigation";
 import TurkishUppercaseText from "./TurkishUppercaseText";
-import { getAvatarInitials, getRoomParticipantProfile } from "../src/lib/roomParticipant";
+import { formatRoomParticipantName, getAvatarInitials, getRoomParticipantPremium, getRoomParticipantProfile, isAnonymousRoomParticipant } from "../src/lib/roomParticipant";
+import PremiumBadge from "./PremiumBadge";
 import { API_CONFIG } from "@/app/src/config/api";
 import { Entypo, Feather, Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { ErrorCode, useIAP } from "expo-iap";
+import { useQuery } from "@tanstack/react-query";
+import { fetchRoomDonationHistory, isAnonymousRoomDonation, mergeRoomDonationEntries, roomDonationId } from "../src/services/roomDonationHistory";
 import {
   AudioSession,
   LiveKitRoom,
   isTrackReference,
+  useConnectionState,
   useRoomContext,
+  useParticipants,
   useTracks,
 } from "@livekit/react-native";
 import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
-import { Track } from "livekit-client";
+import { ConnectionState, ParticipantEvent, Track, type Participant } from "livekit-client";
 import React, {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { AppState, ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useColorScheme, View, type ImageSourcePropType } from "react-native";
+import { AppState, ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View, type ImageSourcePropType } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
-import Modal from "./AppModal";
+import Modal, { ModalSuspendedContext } from "./AppModal";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -53,7 +62,7 @@ import SurveyBuilder from "./SurveyBuilder";
 
 const DEFAULT_WS = "https://duyona-ia8oh2zl.livekit.cloud";
 const OWNER_ABSENCE_TIMEOUT_SECONDS = 300;
-const PRIMARY = "#A34A38";
+const PRIMARY = ROOM_COLORS.accent;
 const ROOM_CLOSED_NOTICE_KEY = "@duyona_room_closed_notice_v1";
 const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
 const DONATION_50_IMAGE = require("../../assets/images/donation-50.jpeg");
@@ -233,11 +242,6 @@ const getInviteAccent = (name = "") => {
   return palette[sum % palette.length];
 };
 
-const normalizeDonationRoomKey = (value: any) =>
-  String(value || "")
-    .trim()
-    .toLocaleLowerCase("tr-TR");
-
 const isQuestionPayload = (msg: any) => {
   const type = String(
     msg?.type || msg?.message_type || msg?.kind || "",
@@ -330,7 +334,7 @@ const isEmptyChatPayload = (msg: any) => {
   return !hasRenderableChatContent(msg) && (!!sender || !type);
 };
 
-const normalizeQuestionEntry = (raw: any, currentUsername?: string) => {
+const normalizeQuestionEntry = (raw: any, currentUsername?: string, currentUserId?: string | number) => {
   const payload =
     raw?.question && typeof raw.question === "object" ? raw.question : raw;
   const message = String(
@@ -352,17 +356,22 @@ const normalizeQuestionEntry = (raw: any, currentUsername?: string) => {
       raw?.created_at ||
       new Date().toLocaleTimeString().slice(0, 5),
   );
+  const senderId = payload?.userId || payload?.user_id || raw?.userId || raw?.user_id;
   const id =
+    payload?.client_question_id ||
+    raw?.client_question_id ||
     payload?.id ||
     raw?.id ||
-    `${sender}-${createdAt}-${message}`.replace(/\s+/g, "-").toLowerCase();
+    `${senderId || sender}-${createdAt}-${message}`.replace(/\s+/g, "-").toLowerCase();
 
   return {
     id: String(id),
     sender,
     message,
     created_at: createdAt,
-    mine: String(sender) === String(currentUsername || ""),
+    mine: senderId && currentUserId
+      ? String(senderId) === String(currentUserId)
+      : String(sender) === String(currentUsername || ""),
   };
 };
 
@@ -486,12 +495,12 @@ export default function LiveRoomExperience({
   embedded?: boolean;
 } = {}) {
   useKeepAwake();
-  const colorScheme = useColorScheme();
-  const chromeBg = colorScheme === "dark" ? "#000000" : "#F8F8F8";
   const routeItem: any = useLocalSearchParams();
   const item: any = providedItem || routeItem;
+  const { closeRoomSession } = useRoomSession();
   const [token, setToken] = useState(null);
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS);
+  const [confirmedIdentity, setConfirmedIdentity] = useState<{ isAnonymous: boolean; name: string } | null>(null);
   const [isAnonimParent, setIsAnonimParent] = useState(false);
   const [permissionChecked, setPermissionChecked] = useState(
     Platform.OS === "web",
@@ -514,19 +523,29 @@ export default function LiveRoomExperience({
     requestPermissions();
   }, []);
 
+  const tokenDisplayName = isAnonymousRoomParticipant(item) ? "Rumuz" : item.username;
   useEffect(() => {
     if (!permissionsReady) return;
+    let active = true;
     apiClient
       .post("/rooms/token", {
         room_id: item.roomId,
-        display_name: item.username,
+        display_name: tokenDisplayName,
       })
-      .then((res) => {
-        setToken(res.data.token);
-        setWsUrl(res.data.ws_url || DEFAULT_WS);
+      .then(({ data }) => {
+        if (!active) return;
+        if (typeof data.is_anonymous === "boolean") {
+          setConfirmedIdentity({
+            isAnonymous: data.is_anonymous,
+            name: data.is_anonymous ? "Rumuz" : data.display_name || tokenDisplayName,
+          });
+        }
+        setToken(data.token);
+        setWsUrl(data.ws_url || DEFAULT_WS);
       })
       .catch((err) => console.log(err));
-  }, [permissionsReady, item.roomId, item.username]);
+    return () => { active = false; };
+  }, [permissionsReady, item.roomId, tokenDisplayName]);
 
   useEffect(() => {
     if (!permissionsReady) return;
@@ -534,6 +553,35 @@ export default function LiveRoomExperience({
     AudioSession.startAudioSession();
     return () => AudioSession.stopAudioSession();
   }, [permissionsReady, item?.isAnonim]);
+
+  const sessionItem = useMemo(() => {
+    if (!confirmedIdentity) return item;
+    const { isAnonymous, name } = confirmedIdentity;
+    return {
+      ...item,
+      username: name,
+      name,
+      displayName: name,
+      isAnonim: isAnonymous ? 1 : 0,
+      is_anonim: isAnonymous,
+      is_anonymous: isAnonymous,
+      anonymousAvatar: isAnonymous ? 1 : 0,
+      profileImage: isAnonymous ? "" : item.profileImage,
+    };
+  }, [confirmedIdentity, item]);
+
+  const cancelRoomEntry = () => {
+    if (embedded) {
+      closeRoomSession().catch(() => {});
+      return;
+    }
+
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/rooms");
+    }
+  };
 
   if (!permissionChecked) {
     return <RoomLoadingSkeleton label="İzinler hazırlanıyor..." />;
@@ -563,7 +611,7 @@ export default function LiveRoomExperience({
         >
           <Text style={styles.permissionSecondaryText}>Ayarları Aç</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.permissionSecondaryBtn} onPress={leaveRoom}>
+        <TouchableOpacity style={styles.permissionSecondaryBtn} onPress={cancelRoomEntry}>
           <Text style={styles.permissionSecondaryText}>Vazgeç</Text>
         </TouchableOpacity>
       </View>
@@ -574,16 +622,12 @@ export default function LiveRoomExperience({
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: chromeBg }}
+      style={styles.roomChrome}
       edges={["top", "bottom", "left", "right"]}
     >
-      <StatusBar
-        style={colorScheme === "dark" ? "light" : "dark"}
-        translucent
-        backgroundColor="transparent"
-      />
+      <StatusBar style="dark" backgroundColor="#FFFFFF" />
       <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: chromeBg }}
+        style={styles.container}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
@@ -594,10 +638,132 @@ export default function LiveRoomExperience({
           audio={true}
           video={false}
         >
-          <RoomView item={item} embedded={embedded} />
+          <RoomView item={sessionItem} embedded={embedded} />
         </LiveKitRoom>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function useParticipantVoice(participant?: Participant | null) {
+  const [voice, setVoice] = useState<{ participant: Participant; micEnabled: boolean; speaking: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!participant) return;
+    const update = () => {
+      const micEnabled = participant.isMicrophoneEnabled;
+      const speaking = micEnabled && participant.isSpeaking;
+      setVoice(previous =>
+        previous?.participant === participant && previous.micEnabled === micEnabled && previous.speaking === speaking
+          ? previous
+          : { participant, micEnabled, speaking }
+      );
+    };
+    const events = [
+      ParticipantEvent.IsSpeakingChanged,
+      ParticipantEvent.TrackMuted,
+      ParticipantEvent.TrackUnmuted,
+      ParticipantEvent.TrackPublished,
+      ParticipantEvent.TrackUnpublished,
+      ParticipantEvent.LocalTrackPublished,
+      ParticipantEvent.LocalTrackUnpublished,
+    ] as const;
+    events.forEach(event => participant.on(event, update));
+    update();
+    return () => events.forEach(event => participant.off(event, update));
+  }, [participant]);
+
+  if (participant && voice?.participant === participant) return voice;
+  const micEnabled = participant?.isMicrophoneEnabled ?? false;
+  return { micEnabled, speaking: micEnabled && !!participant?.isSpeaking };
+}
+
+function RoomTopBar({ title, onLeave, onInfo, onMinimize }: {
+  title: string;
+  onLeave: () => void;
+  onInfo: () => void;
+  onMinimize?: () => void;
+}) {
+  return (
+    <View style={styles.roomTopBarShell}>
+      <View style={styles.roomTopBar}>
+        <View style={styles.roomTitleWrap}>
+          <View style={styles.roomKindRow}>
+            <Ionicons name="radio-outline" size={14} color={ROOM_COLORS.accent} accessible={false} importantForAccessibility="no" />
+            <Text style={styles.roomKind}>Grup sohbeti</Text>
+          </View>
+          <Text accessibilityRole="header" numberOfLines={2} style={styles.roomTitle}>{title}</Text>
+        </View>
+        <View style={styles.topActionsRow}>
+          {onMinimize ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Sohbet odasını küçült"
+              onPress={onMinimize}
+              style={styles.minimizeBtnTop}
+            >
+              <Ionicons name="chevron-down" size={15} color={ROOM_COLORS.action} accessible={false} />
+              <Text style={styles.minimizeBtnTopText}>Küçült</Text>
+            </TouchableOpacity>
+          ) : null}
+          <AppHeader.IconButton
+            icon="information-circle-outline"
+            accessibilityLabel="Oda detayları"
+            onPress={onInfo}
+            color={ROOM_COLORS.muted}
+            style={styles.roomInfoButton}
+            hitSlop={{ top: 0, bottom: 0, left: 0, right: 0 }}
+          />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Odadan ayrıl"
+            onPress={onLeave}
+            style={styles.leaveBtnTop}
+          >
+            <Text style={styles.leaveBtnTopText}>Ayrıl</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function RoomHostStage({ name, participant, premiumUser, children }: {
+  name: string;
+  premiumUser?: any;
+  participant?: Participant | null;
+  children: React.ReactNode;
+}) {
+  const { micEnabled, speaking } = useParticipantVoice(participant);
+
+  return (
+    <View style={styles.managerWrap}>
+      <View pointerEvents="none" accessible={false} style={styles.stageDecoration}>
+        <View style={styles.stageOrbitOuter} />
+        <View style={styles.stageOrbitInner} />
+      </View>
+      <View style={styles.managerRow}>
+        {children}
+        <View style={styles.stageMeta}>
+          <View style={styles.managerBadge}>
+            <Ionicons name="shield-checkmark-outline" size={12} color="#FFE6DB" accessible={false} importantForAccessibility="no" />
+            <Text style={styles.managerBadgeText}>Masa yöneticisi</Text>
+          </View>
+          <View style={styles.participantNameRow}>
+            <Text accessibilityRole="header" style={[styles.managerName, styles.participantNameLabel]} numberOfLines={2}>{name}</Text>
+            <PremiumBadge user={premiumUser} size={15} />
+          </View>
+          {participant && (
+            <View style={[styles.hostVoiceStatus, speaking && styles.hostVoiceStatusSpeaking]}>
+              {speaking && <View style={styles.hostVoiceDot} />}
+              <Text style={[styles.hostVoiceText, speaking && styles.hostVoiceTextSpeaking]}>
+                {speaking ? "Konuşuyor" : micEnabled ? "Mikrofon açık" : "Mikrofon kapalı"}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -645,16 +811,7 @@ const RoomLoadingSkeleton = ({ label }: { label: string }) => (
 // ============================================================
 const RoomView = ({ item, embedded = false }: any) => {
   const insets = useSafeAreaInsets();
-  const isAnonymousSession = useMemo(
-    () =>
-      item?.isAnonim === true ||
-      item?.isAnonim === 1 ||
-      item?.isAnonim === "1" ||
-      item?.is_anonymous === true ||
-      item?.is_anonymous === 1 ||
-      item?.is_anonymous === "1",
-    [item?.isAnonim, item?.is_anonymous],
-  );
+  const isAnonymousSession = isAnonymousRoomParticipant(item);
   const sessionAvatarUrl = useMemo(
     () => (isAnonymousSession ? "" : getUserProfileImage(item)),
     [isAnonymousSession, item],
@@ -666,6 +823,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         : String(item?.username || item?.name || "Kullanıcı").trim(),
     [isAnonymousSession, item?.name, item?.username],
   );
+  const [persistentMicAccess, setPersistentMicAccess] = useState(false);
   const sessionIdentityPayload = useMemo(
     () => ({
       username: sessionSenderName,
@@ -675,8 +833,8 @@ const RoomView = ({ item, embedded = false }: any) => {
       requester: sessionSenderName,
       requester_name: sessionSenderName,
       userId: item?.userId || null,
-      profile_image: sessionAvatarUrl || item?.profileImage || "",
-      avatar_url: sessionAvatarUrl || item?.profileImage || "",
+      profile_image: sessionAvatarUrl,
+      avatar_url: sessionAvatarUrl,
       persistent_mic: persistentMicAccess,
       persistentMicAccess,
       isAnonim: isAnonymousSession ? 1 : 0,
@@ -685,7 +843,6 @@ const RoomView = ({ item, embedded = false }: any) => {
     }),
     [
       isAnonymousSession,
-      item?.profileImage,
       item?.userId,
       persistentMicAccess,
       sessionAvatarUrl,
@@ -693,33 +850,41 @@ const RoomView = ({ item, embedded = false }: any) => {
     ],
   );
   const tracks = useTracks([Track.Source.Microphone]);
+  const roomParticipants = useParticipants();
+  const participantsByIdentity = useMemo(
+    () => new Map((roomParticipants || []).map(participant => [participant.identity, participant])),
+    [roomParticipants],
+  );
   const micBlinkAnim = useRef(new Animated.Value(1)).current;
   const showQuestionRef = useRef(false);
   const surveyDataRef = useRef<any>({});
   const votesRef = useRef<number[]>([]);
   const processedPollVoteEventsRef = useRef<Set<string>>(new Set());
   const room = useRoomContext();
+  const connectionState = useConnectionState();
+  const roomMinimized = useContext(ModalSuspendedContext);
+  const [privacyNotice, setPrivacyNotice] = useState<"pending" | "visible" | "dismissed">("pending");
   const [showChat, setShowChat] = useState(false);
   const [showPoll, setShowPoll] = useState(false);
-  const { closeRoomSession } = useRoomSession();
+  const { closeRoomSession, minimizeRoomSession } = useRoomSession();
   const [showQuestion, setShowQuestion] = useState(false);
-  const [questionFeed, setQuestionFeed] = useState<any[]>([]);
-  const [unseenQuestionCount, setUnseenQuestionCount] = useState(0);
+  const [{ questions: questionFeed, unseen: unseenQuestionCount }, setRoomQuestions] =
+    useState<{ questions: any[]; unseen: number }>({ questions: [], unseen: 0 });
   const [surveyVisible, setSurvetVisible] = useState(false);
   const [surveyData, setSurveyData] = useState({});
   const [showInfo, setShowInfo] = useState(false);
   const [infoNonce, setInfoNonce] = useState(0);
   const [infoTitle, setInfoTitle] = useState("");
   const [infoActionLabel, setInfoActionLabel] = useState("");
-  const [infoAvatar, setInfoAvatar] = useState("");
+  const [infoAvatar, setInfoAvatar] = useState<string | ImageSourcePropType>("");
   const [infoHideAccent, setInfoHideAccent] = useState(false);
   const [showDonate, setShowDonate] = useState(false);
   const [donateBusy, setDonateBusy] = useState(false);
   const pendingDonationPurchaseRef = useRef<any>(null);
   const processedDonationPurchaseIdsRef = useRef<Set<string>>(new Set());
   const [showDonationHistory, setShowDonationHistory] = useState(false);
-  const [donationHistoryLoading, setDonationHistoryLoading] = useState(false);
-  const [donationHistory, setDonationHistory] = useState<any[]>([]);
+  const [unseenDonationCount, setUnseenDonationCount] = useState(0);
+  const donationHistoryVisible = useRef(false);
   const [liveDonationEntries, setLiveDonationEntries] = useState<any[]>([]);
   const [selectedOption, setSelectedOption] = useState(null);
   const [votes, setVotes] = useState([]);
@@ -727,19 +892,51 @@ const RoomView = ({ item, embedded = false }: any) => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAnonim, setIsAnonim] = useState(false);
   const [messages, setMessages] = useState([]);
+  const recentChatMessages = useMemo(() => {
+    return messages.filter((message: any) => {
+      const type = String(message?.type || message?.message_type || message?.kind || "").toLowerCase();
+      const text = String(message?.message || "").trim();
+      return text && !text.includes("💝") && message?.sender !== "Sistem"
+        && type !== "donation" && type !== "system_notice"
+        && !isQuestionPayload(message) && !isEmptyChatPayload(message);
+    }).slice(-2);
+  }, [messages]);
   const [micRequests, setMicRequests] = useState([]);
   const [showMicAdmin, setShowMicAdmin] = useState(false);
   const [joinRequests, setJoinRequests] = useState<any[]>([]);
+  const [approvedAnonymousIds, setApprovedAnonymousIds] = useState<Set<string>>(() => new Set());
+  const approvalVersion = useRef(0);
+  const updateApprovedJoinIdentity = useCallback((request: any, anonymous: boolean) => {
+    const id = normalizeParticipantKey(request?.requester_id ?? request?.user_id ?? request?.requester?.id);
+    if (!id) return;
+    approvalVersion.current += 1;
+    setApprovedAnonymousIds(previous => {
+      if (previous.has(id) === anonymous) return previous;
+      const next = new Set(previous);
+      if (anonymous) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const [showJoinRequestsAdmin, setShowJoinRequestsAdmin] = useState(false);
   const [showRoomInfo, setShowRoomInfo] = useState(false);
   const [favoriteManagers, setFavoriteManagers] = useState<string[]>([]);
   const [muted, setMuted] = useState(parseInt(item?.isAdmin) ? false : true);
   const [allowMic, setAllowMic] = useState(false);
-  const [persistentMicAccess, setPersistentMicAccess] = useState(false);
   const [persistentMicMemberKeys, setPersistentMicMemberKeys] = useState<
     string[]
   >([]);
   const [micRequestPending, setMicRequestPending] = useState(false);
+  const [micRequestWithdrawing, setMicRequestWithdrawing] = useState(false);
+  const pendingMicRequestRef = useRef<{
+    request_key: string;
+    roomId: string;
+    userId?: string | null;
+  } | null>(null);
+  const withdrawingMicRequestRef = useRef<{
+    requestKey: string;
+    completion: Promise<void>;
+  } | null>(null);
   const [micRequestRejected, setMicRequestRejected] = useState(false);
   const [trackLoaded, setTracksLoaded] = useState(false);
   const [selectedParticipant, setSelectedParticipant] = useState(null);
@@ -787,15 +984,71 @@ const RoomView = ({ item, embedded = false }: any) => {
   const seenDonationNoticeIdsRef = useRef<Set<string>>(new Set());
   const syncedPersistentMicRoomIdsRef = useRef<Set<string>>(new Set());
   const closedMicRequestKeysRef = useRef<Set<string>>(new Set());
+  const clearPendingMicRequest = useCallback(() => {
+    pendingMicRequestRef.current = null;
+    setMicRequestPending(false);
+  }, []);
+
+  const markMicRequestPending = (request: NonNullable<typeof pendingMicRequestRef.current>) => {
+    if (pendingMicRequestRef.current || withdrawingMicRequestRef.current) return false;
+    pendingMicRequestRef.current = request;
+    setMicRequestRejected(false);
+    setMicRequestPending(true);
+    return true;
+  };
+
+  const withdrawMicRequest = async () => {
+    const request = pendingMicRequestRef.current;
+    if (!request || withdrawingMicRequestRef.current) return;
+
+    const { roomId, request_key, userId } = request;
+    const completion = Promise.resolve().then(async () => {
+      try {
+        const client = getAblyClient();
+        if (client.connection.state === "disabled") throw new Error("Realtime disabled");
+        const channel = client.channels.get(`room:mic:${roomId}`);
+        await channel.publish("mic_request.withdrawn", { roomId, request_key, userId });
+        if (pendingMicRequestRef.current === request) clearPendingMicRequest();
+      } catch {
+        if (pendingMicRequestRef.current === request) {
+          showInfoBanner("El kaldırma isteği geri alınamadı. Tekrar dene.");
+        }
+      }
+    });
+    withdrawingMicRequestRef.current = { requestKey: request_key, completion };
+    setMicRequestWithdrawing(true);
+    try {
+      await completion;
+    } finally {
+      if (withdrawingMicRequestRef.current?.completion === completion) {
+        withdrawingMicRequestRef.current = null;
+        setMicRequestWithdrawing(false);
+      }
+    }
+  };
+
+  const takePendingMicDecision = useCallback(async (requestKey?: string) => {
+    const pending = pendingMicRequestRef.current;
+    if (!pending || (requestKey && pending.request_key !== requestKey)) return false;
+
+    const withdrawal = withdrawingMicRequestRef.current;
+    if (withdrawal?.requestKey === pending.request_key) await withdrawal.completion;
+    if (pendingMicRequestRef.current !== pending) return false;
+    clearPendingMicRequest();
+    return true;
+  }, [clearPendingMicRequest]);
+
   const resetMicRealtimeState = useCallback(() => {
     setMicRequests([]);
     setShowMicAdmin(false);
     setMicRequestLoadingKey(null);
     setMicRequestLoadingMode(null);
-    setMicRequestPending(false);
+    clearPendingMicRequest();
+    withdrawingMicRequestRef.current = null;
+    setMicRequestWithdrawing(false);
     setMicRequestRejected(false);
     closedMicRequestKeysRef.current.clear();
-  }, []);
+  }, [clearPendingMicRequest]);
   const donationProductIds = useMemo(
     () => getDonationProductIds(Platform.OS),
     [],
@@ -831,7 +1084,7 @@ const RoomView = ({ item, embedded = false }: any) => {
       setDonateBusy(true);
       try {
         const pendingDonation = pendingDonationPurchaseRef.current;
-        await confirmRoomDonationPurchase({
+        const confirmedDonation = await confirmRoomDonationPurchase({
           roomId: pendingDonation?.roomId || item?.roomId || "",
           amount: Number(pendingDonation?.tokens || 0),
           productId:
@@ -840,62 +1093,30 @@ const RoomView = ({ item, embedded = false }: any) => {
             purchase?.id ||
             null,
           purchase,
+          isAnonymous: pendingDonation.isAnonymous,
           platform: Platform.OS,
         });
+        const donationId = roomDonationId(confirmedDonation);
+        if (donationId) {
+          const anonymous = pendingDonation.isAnonymous || isAnonymousRoomDonation(confirmedDonation);
+          const donationEvent = {
+            id: donationId,
+            roomId: pendingDonation.roomId,
+            roomTitle: pendingDonation.roomTitle,
+            donorName: anonymous ? "Rumuz" : String(item?.username || item?.name || "Kullanıcı").trim(),
+            donorAvatar: anonymous ? "" : String(getUserProfileImage(item) || ""),
+            is_anonymous: anonymous,
+            amount: Number(confirmedDonation?.amount ?? pendingDonation.tokens),
+            created_at: confirmedDonation?.paid_at || new Date().toISOString(),
+          };
+          try {
+            const client = getAblyClient();
+            const donationChannel = client.channels.get(`room:donation:${donationEvent.roomId}`);
+            safeAblyPublish(donationChannel, "donation.created", donationEvent);
+          } catch {}
+        }
+
         await finishDonationTransaction({ purchase, isConsumable: true });
-        const donatedAt = new Date().toISOString();
-        const donationEvent = {
-          id:
-            purchase?.transactionId ||
-            purchase?.purchaseToken ||
-            `donation-${item?.roomId}-${Date.now()}`,
-          roomId: String(pendingDonation?.roomId || item?.roomId || ""),
-          donorName: String(item?.username || item?.name || "Kullanıcı").trim(),
-          donorAvatar: String(getUserProfileImage(item) || ""),
-          roomTitle: String(
-            pendingDonation?.roomTitle ||
-              currentRoom?.room_title ||
-              item?.roomTitle ||
-              "Sohbet Odası",
-          ),
-          amount: Number(pendingDonation?.tokens || 0),
-          tokens: Number(pendingDonation?.tokens || 0),
-          created_at: donatedAt,
-        };
-
-        const formattedDonation = {
-          id: donationEvent.id,
-          donorName: donationEvent.donorName,
-          donorAvatar: donationEvent.donorAvatar,
-          roomTitle: donationEvent.roomTitle,
-          amount: donationEvent.amount,
-          ...formatDonationEventDate(donatedAt),
-        };
-
-        setLiveDonationEntries((prev) => {
-          const next = [
-            formattedDonation,
-            ...(Array.isArray(prev) ? prev : []),
-          ];
-          const byId = new Map<string, any>();
-          next.forEach((entry: any, index: number) => {
-            const fallbackId = `${entry?.donorName || "donor"}-${entry?.amount || 0}-${entry?.dateRaw || index}`;
-            const id = String(entry?.id || fallbackId);
-            if (!byId.has(id)) {
-              byId.set(id, { ...entry, id });
-            }
-          });
-          return Array.from(byId.values());
-        });
-        try {
-          const client = getAblyClient();
-          const donationChannel = client.channels.get(
-            `room:donation:${donationEvent.roomId}`,
-          );
-          seenDonationNoticeIdsRef.current.add(String(donationEvent.id));
-          safeAblyPublish(donationChannel, "donation.created", donationEvent);
-        } catch {}
-
         pendingDonationPurchaseRef.current = null;
         setShowDonate(false);
         showInfoBanner(`${pendingDonation.tokens} duyu gönderildi.`, "", "", {
@@ -948,7 +1169,7 @@ const RoomView = ({ item, embedded = false }: any) => {
   const showInfoBanner = (
     message: string,
     actionLabel = "",
-    avatarUri = "",
+    avatar: string | ImageSourcePropType = "",
     options: { hideAccent?: boolean } = {},
   ) => {
     setShowInfo(false);
@@ -960,7 +1181,7 @@ const RoomView = ({ item, embedded = false }: any) => {
     setTimeout(() => {
       setInfoTitle(message);
       setInfoActionLabel(actionLabel);
-      setInfoAvatar(avatarUri);
+      setInfoAvatar(avatar);
       setInfoHideAccent(!!options?.hideAccent);
       setShowInfo(true);
     }, 30);
@@ -1040,6 +1261,7 @@ const RoomView = ({ item, embedded = false }: any) => {
   };
 
   const resolveJoinRequestAvatar = async (request: any) => {
+    if (isAnonymousRoomRequest(request)) return SHADOW_GHOST_ICON;
     const directAvatar = getJoinRequestAvatar(request);
     if (directAvatar) return directAvatar;
 
@@ -1077,58 +1299,25 @@ const RoomView = ({ item, embedded = false }: any) => {
     }
   };
 
-  const mergeDonationEntries = useCallback(
-    (serverEntries: any[] = [], realtimeEntries: any[] = []) => {
-      const byId = new Map<string, any>();
-
-      [...realtimeEntries, ...serverEntries].forEach(
-        (entry: any, index: number) => {
-          const fallbackId = `${entry?.donorName || "donor"}-${entry?.amount || 0}-${entry?.dateRaw || entry?.dateLabel || index}`;
-          const id = String(entry?.id || fallbackId);
-          if (byId.has(id)) return;
-          byId.set(id, {
-            id,
-            donorName: String(entry?.donorName || "Rumuz Bağışçı"),
-            donorAvatar: String(entry?.donorAvatar || ""),
-            roomTitle: String(
-              entry?.roomTitle || currentRoom?.room_title || "Sohbet Odası",
-            ),
-            amount: Number(entry?.amount || 0),
-            dateLabel: String(entry?.dateLabel || ""),
-            dateRaw: String(entry?.dateRaw || ""),
-          });
-        },
-      );
-
-      return Array.from(byId.values()).sort((a: any, b: any) => {
-        const aTime = new Date(a?.dateRaw || 0).getTime() || 0;
-        const bTime = new Date(b?.dateRaw || 0).getTime() || 0;
-        return bTime - aTime;
-      });
-    },
-    [currentRoom?.room_title],
-  );
-
-  const appendQuestionToFeed = (raw: any) => {
-    const normalizedQuestion = normalizeQuestionEntry(raw, item?.username);
+  const appendQuestionToFeed = useCallback((raw: any) => {
+    const normalizedQuestion = normalizeQuestionEntry(raw, item?.username, item?.userId);
     if (!normalizedQuestion.message) return;
 
-    setQuestionFeed((prev) => {
-      const exists = prev.some(
-        (entry: any) =>
-          String(entry?.id) === normalizedQuestion.id ||
-          (String(entry?.sender || "") === normalizedQuestion.sender &&
-            String(entry?.message || "") === normalizedQuestion.message &&
-            String(entry?.created_at || "") === normalizedQuestion.created_at),
-      );
-      return exists ? prev : [...prev, normalizedQuestion];
+    const unread = !showQuestionRef.current && !normalizedQuestion.mine;
+    setRoomQuestions(previous => {
+      if (previous.questions.some(entry => entry.id === normalizedQuestion.id)) return previous;
+      return {
+        questions: [...previous.questions, normalizedQuestion],
+        unseen: previous.unseen + (unread ? 1 : 0),
+      };
     });
-    setUnseenQuestionCount((prev) => (showQuestionRef.current ? 0 : prev + 1));
-  };
+  }, [item?.username, item?.userId]);
 
   useEffect(() => {
-    showQuestionRef.current = showQuestion;
-  }, [showQuestion]);
+    const visible = showQuestion && !roomMinimized;
+    showQuestionRef.current = visible;
+    if (visible) setRoomQuestions(previous => previous.unseen ? { ...previous, unseen: 0 } : previous);
+  }, [showQuestion, roomMinimized]);
 
   useEffect(() => {
     if (!showDonate || !donationStoreConnected) return;
@@ -1210,21 +1399,22 @@ const RoomView = ({ item, embedded = false }: any) => {
           String(roomUser?.id || roomUser?.user_id || "")
             .trim()
             .toLowerCase() === participantIdentity ||
-          String(roomUser?.username || "")
-            .trim()
-            .toLowerCase() === participantName ||
-          String(roomUser?.name || roomUser?.full_name || "")
-            .trim()
-            .toLowerCase() === participantName,
+          (participantName && participantName !== "rumuz" &&
+            (normalizeParticipantKey(roomUser?.username) === participantName ||
+              normalizeParticipantKey(roomUser?.name || roomUser?.full_name) === participantName)),
       );
+      const anonymousParticipant = approvedAnonymousIds.has(participantIdentity) ||
+        isAnonymousRoomParticipant(participant, selectedUser) ||
+        (participant?.isLocal && isAnonymousSession);
       const displayName =
+        (anonymousParticipant ? "Rumuz" : null) ||
         selectedUser?.full_name ||
         selectedUser?.name ||
         participantMeta?.full_name ||
         participantMeta?.name ||
         participant?.name ||
         participant?.identity;
-      const avatarUrl = getManagerProfileImage(
+      const avatarUrl = anonymousParticipant ? "" : getManagerProfileImage(
         selectedUser,
         participantMeta,
         participant?.isLocal ||
@@ -1256,13 +1446,16 @@ const RoomView = ({ item, embedded = false }: any) => {
         displayName,
         isAdminFlag,
         avatarUrl,
+        anonymousAvatar: anonymousParticipant,
         roomUser: selectedUser,
       };
     });
   }, [
     sortedTracks,
     roomUsers,
+    approvedAnonymousIds,
     currentRoom?.user?.id,
+    isAnonymousSession,
     item?.userId,
     item?.username,
     sessionAvatarUrl,
@@ -1471,7 +1664,7 @@ const RoomView = ({ item, embedded = false }: any) => {
       const normalized = String(value || "")
         .trim()
         .toLowerCase();
-      if (normalized) seenKeys.add(normalized);
+      if (normalized && normalized !== "rumuz") seenKeys.add(normalized);
     };
 
     resolvedParticipants.forEach((entry) => {
@@ -1485,28 +1678,17 @@ const RoomView = ({ item, embedded = false }: any) => {
     addKey(currentRoom?.user?.id);
     addKey(currentRoom?.user?.username);
 
+    const currentUserId = normalizeParticipantKey(item?.userId);
+    const currentUsername = normalizeParticipantKey(item?.username);
+    const isSelf = (roomUser: any) =>
+      (currentUserId && normalizeParticipantKey(roomUser?.id || roomUser?.user_id) === currentUserId) ||
+      (!isAnonymousSession && currentUsername && normalizeParticipantKey(roomUser?.username) === currentUsername);
+
     return roomUsers
       .filter((roomUser: any) => {
-        const userId = String(roomUser?.id || roomUser?.user_id || "")
-          .trim()
-          .toLowerCase();
-        const username = String(roomUser?.username || "")
-          .trim()
-          .toLowerCase();
-        const isSelf =
-          !parseInt(item?.isAdmin || 0) &&
-          ((username &&
-            username ===
-              String(item?.username || "")
-                .trim()
-                .toLowerCase()) ||
-            (userId &&
-              userId ===
-                String(item?.userId || "")
-                  .trim()
-                  .toLowerCase()));
-
-        if (isSelf) return !localAudienceEntry;
+        const userId = normalizeParticipantKey(roomUser?.id || roomUser?.user_id);
+        const username = normalizeParticipantKey(roomUser?.username);
+        if (!parseInt(item?.isAdmin || 0) && isSelf(roomUser)) return !localAudienceEntry;
         if (
           (userId && seenKeys.has(userId)) ||
           (username && seenKeys.has(username))
@@ -1527,29 +1709,20 @@ const RoomView = ({ item, embedded = false }: any) => {
           roomUser?.username ||
           "Katılımcı",
         avatarUrl: getUserProfileImage(roomUser),
+        anonymousAvatar: approvedAnonymousIds.has(normalizeParticipantKey(roomUser?.id || roomUser?.user_id)),
         roomUser,
         isAdminFlag:
           parseInt(roomUser?.isAdmin || roomUser?.is_admin || 0) === 1 ? 1 : 0,
-        isSelf:
-          String(roomUser?.username || "")
-            .trim()
-            .toLowerCase() ===
-            String(item?.username || "")
-              .trim()
-              .toLowerCase() ||
-          String(roomUser?.id || roomUser?.user_id || "")
-            .trim()
-            .toLowerCase() ===
-            String(item?.userId || "")
-              .trim()
-              .toLowerCase(),
+        isSelf: !!isSelf(roomUser),
       }));
   }, [
     resolvedParticipants,
     roomUsers,
+    approvedAnonymousIds,
     roomManager,
     currentRoom?.user?.id,
     currentRoom?.user?.username,
+    isAnonymousSession,
     item?.isAdmin,
     item?.username,
     item?.userId,
@@ -1582,14 +1755,14 @@ const RoomView = ({ item, embedded = false }: any) => {
       .slice(0, 4)
       .map((tag: any) => String(tag));
   }, [currentRoom]);
-  const roomDonationTitleKey = useMemo(
-    () =>
-      normalizeDonationRoomKey(
-        currentRoom?.room_title || item?.roomTitle || "",
-      ),
-    [currentRoom?.room_title, item?.roomTitle],
-  );
   const favoriteManagerId = managerIdentity(roomManager, currentRoom);
+  const managerParticipant = roomManager?.participant || participantsByIdentity.get(favoriteManagerId);
+  const managerDisplayName = formatRoomParticipantName(
+    roomManager?.displayName || "Masa Yöneticisi",
+    managerParticipant,
+    roomManager?.roomUser,
+    currentRoom?.user,
+  );
   const isManagerFavorited = favoriteManagers.includes(favoriteManagerId);
   const favoriteManagerBusy = useRef(false);
   const isOwnManagedRoom =
@@ -1620,6 +1793,39 @@ const RoomView = ({ item, embedded = false }: any) => {
         String(item?.username || item?.name || "")
           .trim()
           .toLowerCase());
+  useEffect(() => {
+    if (!roomMetaLoaded || !isRoomAdmin || !item?.roomId) return;
+    const controller = new AbortController();
+    let afterId = 0;
+    let loading = false;
+    const loadQuestions = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const { data } = await apiClient.get(`/rooms/${item.roomId}/questions`, {
+          params: { after_id: afterId },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || !Array.isArray(data?.questions)) return;
+        for (const question of data.questions) {
+          appendQuestionToFeed(question);
+          afterId = Math.max(afterId, Number(question.id) || 0);
+        }
+      } catch {
+        // The next refresh retries the same cursor.
+      } finally {
+        loading = false;
+      }
+    };
+
+    loadQuestions();
+    const interval = setInterval(loadQuestions, 2500);
+    return () => {
+      clearInterval(interval);
+      controller.abort();
+    };
+  }, [appendQuestionToFeed, isRoomAdmin, roomMetaLoaded, item?.roomId]);
+
   const ownerLeavingWillEndRoom =
     parseInt(item?.isAdmin || 0) === 1 && roomParticipantCount <= 1;
   const ownerLeavingWithAudience =
@@ -1636,6 +1842,15 @@ const RoomView = ({ item, embedded = false }: any) => {
     roomUsersSynced,
     resolvedParticipants.length,
   ]);
+
+  useEffect(() => {
+    if (roomMinimized) {
+      setPrivacyNotice(notice => notice === "visible" ? "dismissed" : notice);
+      return;
+    }
+    if (isRoomAdmin || !roomBootstrapReady || connectionState !== ConnectionState.Connected) return;
+    setPrivacyNotice(notice => notice === "pending" ? "visible" : notice);
+  }, [connectionState, isRoomAdmin, roomBootstrapReady, roomMinimized]);
 
   useEffect(() => {
     let active = true;
@@ -1886,13 +2101,25 @@ const RoomView = ({ item, embedded = false }: any) => {
   );
 
   useEffect(() => {
-    if (!showDonationHistory || !isAdmin) return;
-    fetchDonationHistory();
-  }, [fetchDonationHistory, isAdmin, showDonationHistory]);
+    seenDonationNoticeIdsRef.current.clear();
+    setUnseenDonationCount(0);
+  }, [item?.roomId]);
 
   useEffect(() => {
-    seenDonationNoticeIdsRef.current.clear();
-  }, [item?.roomId]);
+    donationHistoryVisible.current = showDonationHistory && !roomMinimized;
+    if (donationHistoryVisible.current) setUnseenDonationCount(0);
+  }, [showDonationHistory, roomMinimized]);
+
+  const openDonationHistory = () => {
+    donationHistoryVisible.current = true;
+    setUnseenDonationCount(0);
+    setShowDonationHistory(true);
+  };
+
+  const closeDonationHistory = () => {
+    donationHistoryVisible.current = false;
+    setShowDonationHistory(false);
+  };
 
   useEffect(() => {
     if (!item?.roomId) return;
@@ -1902,56 +2129,31 @@ const RoomView = ({ item, embedded = false }: any) => {
 
     const onDonationCreated = (message: any) => {
       const payload = message?.data || {};
-      const { dateLabel, dateRaw } = formatDonationEventDate(
-        payload?.created_at,
-      );
-      const donationId = String(
-        payload?.id ||
-          payload?.purchaseToken ||
-          payload?.transactionId ||
-          `donation-${payload?.donorName || "donor"}-${payload?.amount || 0}-${dateRaw}`,
-      );
-      const currentUsername = String(item?.username || "")
-        .trim()
-        .toLowerCase();
-      const currentName = String(item?.name || "")
-        .trim()
-        .toLowerCase();
-      const donorNameKey = String(payload?.donorName || "")
-        .trim()
-        .toLowerCase();
-      const isOwnDonation =
-        !!donorNameKey &&
-        (donorNameKey === currentUsername || donorNameKey === currentName);
+      const roomId = String(item.roomId);
+      if (payload.roomId != null && String(payload.roomId) !== roomId) return;
+      const id = roomDonationId(payload);
+      if (!id || seenDonationNoticeIdsRef.current.has(id)) return;
+      seenDonationNoticeIdsRef.current.add(id);
+
+      const anonymous = isAnonymousRoomDonation(payload);
       const entry = {
-        id: donationId,
-        donorName: String(payload?.donorName || "Rumuz Bağışçı"),
-        donorAvatar: String(payload?.donorAvatar || ""),
-        roomTitle: String(
-          payload?.roomTitle || currentRoom?.room_title || "Sohbet Odası",
-        ),
+        id,
+        roomId,
+        donorName: anonymous ? "Rumuz" : String(payload?.donorName || "Bağışçı"),
+        donorAvatar: anonymous ? "" : String(payload?.donorAvatar || ""),
+        is_anonymous: anonymous,
+        roomTitle: String(payload?.roomTitle || currentRoom?.room_title || "Sohbet Odası"),
         amount: Number(payload?.amount || payload?.tokens || 0),
-        dateLabel,
-        dateRaw,
+        ...formatDonationEventDate(payload?.created_at),
       };
 
-      setLiveDonationEntries((prev) =>
-        mergeDonationEntries([], [entry, ...(Array.isArray(prev) ? prev : [])]),
-      );
-      setDonationHistory((prev) =>
-        mergeDonationEntries(Array.isArray(prev) ? prev : [], [entry]),
-      );
-
-      if (
-        isAdmin &&
-        !isOwnDonation &&
-        !seenDonationNoticeIdsRef.current.has(entry.id)
-      ) {
-        seenDonationNoticeIdsRef.current.add(entry.id);
+      setLiveDonationEntries(previous => mergeRoomDonationEntries([], [entry, ...previous]));
+      if (isAdmin) {
+        if (!donationHistoryVisible.current) setUnseenDonationCount(previous => previous + 1);
         showInfoBanner(
-          `${entry.donorName} ${Number(entry.amount || 0)} duyu gönderdi.`,
+          `${entry.donorName} ${entry.amount} duyu gönderdi.`,
           "",
-          entry.donorAvatar || "",
+          entry.donorAvatar,
           { hideAccent: true },
         );
       }
@@ -1962,7 +2164,7 @@ const RoomView = ({ item, embedded = false }: any) => {
     return () => {
       donationChannel.unsubscribe("donation.created", onDonationCreated);
     };
-  }, [currentRoom?.room_title, isAdmin, item?.roomId, mergeDonationEntries]);
+  }, [currentRoom?.room_title, isAdmin, item?.roomId]);
 
   const getActiveParticipantKeys = useCallback((users: any[] = []) => {
     const activeKeys = new Set<string>();
@@ -2057,6 +2259,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         ),
         tokens: Number(amount || 0),
         productId,
+        isAnonymous: isAnonymousSession,
       };
 
       await requestDonationPurchase({
@@ -2370,13 +2573,19 @@ const RoomView = ({ item, embedded = false }: any) => {
   );
 
   const openQuestion = () => {
-    setUnseenQuestionCount(0);
+    showQuestionRef.current = true;
+    setRoomQuestions(previous => previous.unseen ? { ...previous, unseen: 0 } : previous);
     setShowQuestion(true);
     Animated.timing(questionAnim, {
       toValue: 0,
       duration: 280,
       useNativeDriver: true,
     }).start();
+  };
+
+  const closeQuestion = () => {
+    showQuestionRef.current = false;
+    setShowQuestion(false);
   };
 
   const closePoll = () => {
@@ -2634,7 +2843,7 @@ const RoomView = ({ item, embedded = false }: any) => {
       roomId: item.roomId,
       ...sessionIdentityPayload,
       isAdmin: parseInt(item.isAdmin),
-      isAnonim: parseInt(item.isAnonim),
+      isAnonim: isAnonymousSession ? 1 : 0,
     });
 
     socket.emit("register", {
@@ -2685,7 +2894,7 @@ const RoomView = ({ item, embedded = false }: any) => {
       }
 
       if (isQuestionPayload(msg)) {
-        appendQuestionToFeed(msg);
+        if (isRoomAdmin) appendQuestionToFeed(msg);
         return;
       }
       if (isSurveyEndedNoticePayload(msg)) {
@@ -2980,6 +3189,7 @@ const RoomView = ({ item, embedded = false }: any) => {
 
       let isNewRequest = false;
       setMicRequests((prev) => {
+        if (closedMicRequestKeysRef.current.has(requestKey)) return prev;
         const nextRequest = {
           ...data,
           username,
@@ -3017,10 +3227,13 @@ const RoomView = ({ item, embedded = false }: any) => {
       persistent,
       userId,
       identity,
+      request_key,
       revokePersistent,
+      syncPersistent,
     }: any) => {
+      const request = { username, userId, identity, request_key };
       const closedKey = String(
-        getMicRequestIdentityKey({ username, userId, identity }) ||
+        getMicRequestIdentityKey(request) ||
           identity ||
           userId ||
           username ||
@@ -3032,7 +3245,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         closedMicRequestKeysRef.current.add(closedKey);
       }
       setMicRequests((prev: any) =>
-        pruneMicRequests(prev, { username, userId, identity }),
+        pruneMicRequests(prev, request),
       );
       const currentUsername = String(item?.username || item?.name || "")
         .trim()
@@ -3047,6 +3260,13 @@ const RoomView = ({ item, embedded = false }: any) => {
         .trim()
         .toLowerCase();
       const targetKey = targetIdentity || targetUsername;
+      const isCurrentParticipant = currentUserId && targetIdentity
+        ? currentUserId === targetIdentity
+        : currentUsername && currentUsername === targetUsername;
+      if (isCurrentParticipant) {
+        if (revokePersistent || syncPersistent) clearPendingMicRequest();
+        else if (!(await takePendingMicDecision(request_key))) return;
+      }
 
       if (targetKey) {
         if (revokePersistent) {
@@ -3064,10 +3284,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         }
       }
 
-      if (
-        (currentUsername && currentUsername === targetUsername) ||
-        (currentUserId && currentUserId === targetIdentity)
-      ) {
+      if (isCurrentParticipant) {
         if (revokePersistent) {
           try {
             await room?.localParticipant?.setMicrophoneEnabled(false);
@@ -3080,7 +3297,6 @@ const RoomView = ({ item, embedded = false }: any) => {
           setPersistentMicAccess(false);
           setAllowMic(false);
           setMuted(true);
-          setMicRequestPending(false);
           setMicRequestRejected(false);
           await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           showInfoBanner("Mikrofon özgürlüğün kaldırıldı", "", "", {
@@ -3102,15 +3318,15 @@ const RoomView = ({ item, embedded = false }: any) => {
           } catch {}
         }
         setMuted(false);
-        setMicRequestPending(false);
         setMicRequestRejected(false);
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       }
     };
 
-    const handleMicRejected = ({ username, userId, identity }: any) => {
+    const handleMicRejected = async ({ username, userId, identity, request_key }: any) => {
+      const request = { username, userId, identity, request_key };
       const closedKey = String(
-        getMicRequestIdentityKey({ username, userId, identity }) ||
+        getMicRequestIdentityKey(request) ||
           identity ||
           userId ||
           username ||
@@ -3122,7 +3338,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         closedMicRequestKeysRef.current.add(closedKey);
       }
       setMicRequests((prev: any) =>
-        pruneMicRequests(prev, { username, userId, identity }),
+        pruneMicRequests(prev, request),
       );
       const currentUsername = String(item?.username || item?.name || "")
         .trim()
@@ -3137,13 +3353,10 @@ const RoomView = ({ item, embedded = false }: any) => {
         .trim()
         .toLowerCase();
 
-      if (!(
-        (currentUsername && currentUsername === targetUsername) ||
-        (currentUserId && currentUserId === targetIdentity)
-      )) {
-        return;
-      }
-      setMicRequestPending(false);
+      const isCurrentParticipant = currentUserId && targetIdentity
+        ? currentUserId === targetIdentity
+        : currentUsername && currentUsername === targetUsername;
+      if (!isCurrentParticipant || !(await takePendingMicDecision(request_key))) return;
       setMicRequestRejected(true);
       showInfoBanner("Mikrofon isteği reddedildi", "", "", {
         hideAccent: true,
@@ -3160,6 +3373,16 @@ const RoomView = ({ item, embedded = false }: any) => {
     const onMicRequestRejected = (message: any) => {
       handleMicRejected(message?.data || {});
     };
+    const onMicRequestWithdrawn = (message: any) => {
+      if (!isRoomAdmin) return;
+      const { request_key, roomId, userId } = message?.data || {};
+      if (typeof request_key !== "string" || !request_key || String(roomId) !== String(item.roomId)) return;
+      const senderId = String(userId || "").trim().toLowerCase();
+      if (senderId && !request_key.startsWith(`${senderId}-`)) return;
+      if (message.clientId?.startsWith("user-") && message.clientId !== `user-${senderId}`) return;
+      closedMicRequestKeysRef.current.add(request_key);
+      setMicRequests(previous => pruneMicRequests(previous, { request_key }));
+    };
     const liveRoomChannel = getAblyClient().channels.get(
       `room:live:${item.roomId}`,
     );
@@ -3167,7 +3390,9 @@ const RoomView = ({ item, embedded = false }: any) => {
       handleRoomMessage(message?.data || {});
     };
     const onRoomQuestionCreated = (message: any) => {
-      handleRoomQuestion(message?.data || {});
+      const payload = message?.data || {};
+      if (!isRoomAdmin || (payload.roomId != null && String(payload.roomId) !== String(item.roomId))) return;
+      handleRoomQuestion(payload);
     };
     const onRoomSurveyCreated = (message: any) => {
       handleRoomSurvey(message?.data || {});
@@ -3183,16 +3408,15 @@ const RoomView = ({ item, embedded = false }: any) => {
     safeAblySubscribe(micChannel, "mic_request.created", onMicRequestCreated);
     safeAblySubscribe(micChannel, "mic_request.approved", onMicRequestApproved);
     safeAblySubscribe(micChannel, "mic_request.rejected", onMicRequestRejected);
+    safeAblySubscribe(micChannel, "mic_request.withdrawn", onMicRequestWithdrawn);
     safeAblySubscribe(
       liveRoomChannel,
       "room_message.created",
       onRoomMessageCreated,
     );
-    safeAblySubscribe(
-      liveRoomChannel,
-      "room_question.created",
-      onRoomQuestionCreated,
-    );
+    if (isRoomAdmin) {
+      safeAblySubscribe(liveRoomChannel, "room_question.created", onRoomQuestionCreated);
+    }
     safeAblySubscribe(
       liveRoomChannel,
       "room_survey.created",
@@ -3223,11 +3447,9 @@ const RoomView = ({ item, embedded = false }: any) => {
       micChannel.unsubscribe("mic_request.created", onMicRequestCreated);
       micChannel.unsubscribe("mic_request.approved", onMicRequestApproved);
       micChannel.unsubscribe("mic_request.rejected", onMicRequestRejected);
+      micChannel.unsubscribe("mic_request.withdrawn", onMicRequestWithdrawn);
       liveRoomChannel.unsubscribe("room_message.created", onRoomMessageCreated);
-      liveRoomChannel.unsubscribe(
-        "room_question.created",
-        onRoomQuestionCreated,
-      );
+      if (isRoomAdmin) liveRoomChannel.unsubscribe("room_question.created", onRoomQuestionCreated);
       liveRoomChannel.unsubscribe("room_survey.created", onRoomSurveyCreated);
       liveRoomChannel.unsubscribe(
         "room_poll_vote.created",
@@ -3235,6 +3457,7 @@ const RoomView = ({ item, embedded = false }: any) => {
       );
     };
   }, [
+    clearPendingMicRequest,
     isAdmin,
     isRoomAdmin,
     item?.isAdmin,
@@ -3247,6 +3470,7 @@ const RoomView = ({ item, embedded = false }: any) => {
     roomUsers,
     sessionIdentityPayload,
     sessionSenderName,
+    takePendingMicDecision,
   ]);
 
   useEffect(() => {
@@ -3527,6 +3751,7 @@ const RoomView = ({ item, embedded = false }: any) => {
 
     const loadJoinRequests = async (silent = false) => {
       try {
+        const version = approvalVersion.current;
         const { data } = await apiClient.get(
           `/rooms/${item.roomId}/join-requests`,
         );
@@ -3536,6 +3761,9 @@ const RoomView = ({ item, embedded = false }: any) => {
             ? data
             : [];
         setJoinRequests(nextRequests);
+        if (version === approvalVersion.current && Array.isArray(data?.anonymous_participant_ids)) {
+          setApprovedAnonymousIds(new Set(data.anonymous_participant_ids.map(normalizeParticipantKey)));
+        }
         if (!silent && nextRequests.length > lastJoinRequestCountRef.current) {
           const newestRequest = nextRequests[0];
           const avatar = await resolveJoinRequestAvatar(newestRequest);
@@ -3595,18 +3823,24 @@ const RoomView = ({ item, embedded = false }: any) => {
     };
 
     safeAblySubscribe(channel, "join_request.created", onCreated);
+    const onApproved = (message: any) => {
+      const request = message?.data || {};
+      updateApprovedJoinIdentity(request, isAnonymousRoomRequest(request));
+      onRemoved(message);
+    };
+
     safeAblySubscribe(channel, "join_request.cancelled", onRemoved);
-    safeAblySubscribe(channel, "join_request.approved", onRemoved);
+    safeAblySubscribe(channel, "join_request.approved", onApproved);
     safeAblySubscribe(channel, "join_request.rejected", onRemoved);
 
     return () => {
       clearInterval(joinRequestsInterval);
       channel.unsubscribe("join_request.created", onCreated);
       channel.unsubscribe("join_request.cancelled", onRemoved);
-      channel.unsubscribe("join_request.approved", onRemoved);
+      channel.unsubscribe("join_request.approved", onApproved);
       channel.unsubscribe("join_request.rejected", onRemoved);
     };
-  }, [isAdmin, item?.roomId]);
+  }, [isAdmin, item?.roomId, updateApprovedJoinIdentity]);
 
   useEffect(() => {
     if (!item?.roomId) return;
@@ -3629,9 +3863,10 @@ const RoomView = ({ item, embedded = false }: any) => {
     const requestId = requestItem?.id || requestItem?.request_id;
     if (!requestId) return;
     try {
-      await apiClient.post(
+      const { data } = await apiClient.post(
         `/rooms/${item.roomId}/join-requests/${requestId}/approve`,
       );
+      updateApprovedJoinIdentity(requestItem, data?.is_anonymous ?? isAnonymousRoomRequest(requestItem));
       setJoinRequests((prev) =>
         prev.filter(
           (entry: any) =>
@@ -3700,61 +3935,31 @@ const RoomView = ({ item, embedded = false }: any) => {
     finally { favoriteManagerBusy.current = false; }
   };
 
-  const fetchDonationHistory = useCallback(async () => {
-    if (!isAdmin) return;
-    setDonationHistoryLoading(true);
-    try {
-      const { data } = await apiClient.get("/earnings/summary");
-      const transactions = Array.isArray(data?.islemler) ? data.islemler : [];
-      const donationRows = transactions.filter(
-        (entry: any) =>
-          normalizeDonationRoomKey(entry?.baslik) ===
-          normalizeDonationRoomKey("Oda Bağışı"),
-      );
-      const matchedRows = donationRows.filter((entry: any) => {
-        const descriptionKey = normalizeDonationRoomKey(entry?.aciklama || "");
-        return roomDonationTitleKey
-          ? descriptionKey === roomDonationTitleKey
-          : true;
-      });
-      const finalRows = matchedRows.length > 0 ? matchedRows : donationRows;
-      const serverEntries = await Promise.all(
-        finalRows.map(async (entry: any) => ({
-          id: String(
-            entry?.id || `${entry?.danisan || "donor"}-${entry?.tarih || ""}`,
-          ),
-          donorName: String(entry?.danisan || "Rumuz Bağışçı"),
-          donorAvatar:
-            toAbsoluteMedia(
-              entry?.donor_avatar ||
-                entry?.avatar_url ||
-                entry?.profile_image ||
-                null,
-            ) || (await resolveUserAvatar(String(entry?.danisan || ""))),
-          roomTitle: String(
-            entry?.aciklama || currentRoom?.room_title || "Sohbet Odası",
-          ),
-          amount: Number(entry?.tutar || 0),
-          dateLabel: String(entry?.tarih_format || ""),
-          dateRaw: String(entry?.tarih || ""),
-        })),
-      );
-      setDonationHistory(
-        mergeDonationEntries(serverEntries, liveDonationEntries),
-      );
-    } catch {
-      setDonationHistory(mergeDonationEntries([], liveDonationEntries));
-    } finally {
-      setDonationHistoryLoading(false);
-    }
-  }, [
-    currentRoom?.room_title,
-    isAdmin,
-    liveDonationEntries,
-    mergeDonationEntries,
-    resolveUserAvatar,
-    roomDonationTitleKey,
-  ]);
+  const donationRoomId = String(item?.roomId || "");
+  const roomDonations = useQuery({
+    queryKey: ["room-donations", "room", donationRoomId],
+    queryFn: ({ signal }) => fetchRoomDonationHistory(donationRoomId, signal),
+    enabled: Boolean(donationRoomId && isAdmin && showDonationHistory),
+    refetchOnMount: "always",
+  });
+  const donationHistory = useMemo(() => {
+    const serverEntries = (roomDonations.data ?? [])
+      .filter(entry => String(entry.room_id) === donationRoomId)
+      .map(entry => ({
+        id: entry.id,
+        roomId: entry.room_id,
+        donorName: entry.donor_name,
+        donorAvatar: toAbsoluteMedia(entry.donor_avatar),
+        is_anonymous: entry.is_anonymous,
+        roomTitle: entry.room_title,
+        amount: entry.amount,
+        ...formatDonationEventDate(entry.paid_at),
+      }));
+    return mergeRoomDonationEntries(
+      serverEntries,
+      liveDonationEntries.filter(entry => entry.roomId === donationRoomId),
+    );
+  }, [donationRoomId, liveDonationEntries, roomDonations.data]);
 
   console.log(item);
 
@@ -3764,7 +3969,32 @@ const RoomView = ({ item, embedded = false }: any) => {
 
   return (
     <View style={styles.container}>
-      <AppHeader title={currentRoom?.room_title || "Grup Sohbet Odası"} rightContent={<View style={styles.topActionsRow}><AppHeader.IconButton icon="information-circle-outline" accessibilityLabel="Oda detayları" onPress={() => setShowRoomInfo(true)} /><TouchableOpacity onPress={leaveRoom} style={styles.leaveBtnTop}><Text style={styles.leaveBtnTopText}>Ayrıl</Text></TouchableOpacity></View>} />
+      <RoomTopBar
+        title={currentRoom?.room_title || "Grup Sohbet Odası"}
+        onLeave={leaveRoom}
+        onInfo={() => setShowRoomInfo(true)}
+        onMinimize={embedded ? minimizeRoomSession : undefined}
+      />
+
+      {privacyNotice === "visible" && !isRoomAdmin && !roomMinimized ? (
+        <Modal transparent animationType="fade" onRequestClose={() => setPrivacyNotice("dismissed")}>
+          <View style={styles.privacyNoticeOverlay}>
+            <View style={styles.privacyNoticeCard} accessibilityViewIsModal>
+              <Ionicons name="lock-closed-outline" size={25} color={ROOM_COLORS.accent} accessible={false} />
+              <Text accessibilityRole="header" style={styles.privacyNoticeTitle}>
+                Tüm sohbet gizli tutulmaktadır.
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.privacyNoticeButton}
+                onPress={() => setPrivacyNotice("dismissed")}
+              >
+                <Text style={styles.privacyNoticeButtonText}>Tamam</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
 
       {showOwnerAbsentBanner ? (
         <View style={styles.hostAbsentBanner}>
@@ -3787,15 +4017,17 @@ const RoomView = ({ item, embedded = false }: any) => {
         }
       >
         <View style={styles.leaveConfirmOverlay}>
-          <TouchableWithoutFeedback
-            onPress={() =>
-              leaveSubmitting ? null : setShowLeaveConfirm(false)
-            }
-          >
-            <View style={styles.leaveConfirmBackdrop} />
-          </TouchableWithoutFeedback>
-          <View style={styles.leaveConfirmCard}>
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
+          <RoomSheetBackdrop
+            onClose={() => setShowLeaveConfirm(false)}
+            disabled={leaveSubmitting}
+            style={styles.leaveConfirmBackdrop}
+          />
+          <View style={styles.leaveConfirmCard} accessibilityViewIsModal>
+            <RoomSheetHeader
+              title="Odadan ayrıl"
+              onClose={() => setShowLeaveConfirm(false)}
+              disabled={leaveSubmitting}
+            />
             <View
               style={[
                 styles.leaveConfirmIconWrap,
@@ -3873,11 +4105,15 @@ const RoomView = ({ item, embedded = false }: any) => {
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.roomScrollContent}
+        contentContainerStyle={[styles.roomScrollContent, roomManager && styles.roomScrollWithManager]}
         showsVerticalScrollIndicator={false}
       >
         {roomManager ? (
-          <View style={styles.managerWrap}>
+          <RoomHostStage
+            name={managerDisplayName}
+            participant={roomManager.trackRef?.participant}
+            premiumUser={getRoomParticipantPremium(managerParticipant, roomManager.roomUser)}
+          >
             {roomManager?.trackRef ? (
               <TrackCard
                 onPress={(participant: any) => {
@@ -3895,6 +4131,7 @@ const RoomView = ({ item, embedded = false }: any) => {
                 }}
                 isAdmin
                 item={roomManager.trackRef}
+                displayParticipant={roomManager.participant}
                 displayName={roomManager.displayName}
                 avatarUrl={stableManagerAvatarUrl || managerAvatarUrl}
                 large
@@ -3935,14 +4172,11 @@ const RoomView = ({ item, embedded = false }: any) => {
                 </View>
               </TouchableOpacity>
             )}
-            <Text style={styles.managerName}>{roomManager?.displayName}</Text>
-            <View style={styles.managerBadge}>
-              <Text style={styles.managerBadgeText}>MASA YÖNETİCİSİ</Text>
-            </View>
-          </View>
+          </RoomHostStage>
         ) : null}
 
-        <View style={styles.participantGrid}>
+        <Text accessibilityRole="header" style={[styles.roomInsetContent, styles.roomSectionTitle]}>Katılımcılar</Text>
+        <View style={[styles.roomInsetContent, styles.participantGrid]}>
           {!isAdmin && (localAudienceEntry || localFallbackAudienceEntry) ? (
             <TrackCard
               key="local-self"
@@ -3952,6 +4186,13 @@ const RoomView = ({ item, embedded = false }: any) => {
                 localFallbackAudienceEntry?.roomUser
               }
               displayName="Sen"
+              anonymousAvatar={isAnonymousSession}
+              displayUser={localAudienceEntry?.roomUser || localFallbackAudienceEntry?.roomUser}
+              displayParticipant={localAudienceEntry?.participant || participantsByIdentity.get(String(item?.userId || ""))}
+              premiumUser={isAnonymousSession ? null : getRoomParticipantPremium(
+                localAudienceEntry?.participant || participantsByIdentity.get(String(item?.userId || "")),
+                localAudienceEntry?.roomUser || localFallbackAudienceEntry?.roomUser,
+              )}
               avatarUrl={
                 localAudienceEntry?.avatarUrl ||
                 localFallbackAudienceEntry?.avatarUrl
@@ -3966,10 +4207,9 @@ const RoomView = ({ item, embedded = false }: any) => {
             .map((entry, index) => (
               <TrackCard
                 key={`${entry?.participant?.identity || "p"}-${index}`}
-                onPress={(participant: any) => {
-                  const participantIdentity = String(
-                    entry?.participant?.identity || "",
-                  ).trim();
+                onPress={() => {
+                  const participant = entry.participant;
+                  const participantIdentity = String(participant?.identity || "").trim();
                   const participantName = String(entry?.participant?.name || "")
                     .trim()
                     .toLowerCase();
@@ -3979,7 +4219,7 @@ const RoomView = ({ item, embedded = false }: any) => {
                     .toLowerCase();
                   if (
                     (currentUserId && participantIdentity === currentUserId) ||
-                    (currentUsername && participantName === currentUsername)
+                    (!isAnonymousSession && currentUsername && participantName === currentUsername)
                   ) {
                     return;
                   }
@@ -3989,6 +4229,7 @@ const RoomView = ({ item, embedded = false }: any) => {
                     metadata: participant?.metadata,
                     displayName: entry.displayName,
                     avatarUrl: entry.avatarUrl,
+                    anonymousAvatar: entry.anonymousAvatar,
                     roomUser: entry.roomUser || null,
                     persistent_mic: entry?.roomUser?.persistent_mic || false,
                   });
@@ -3997,6 +4238,11 @@ const RoomView = ({ item, embedded = false }: any) => {
                 isAdmin={entry.isAdminFlag === 1}
                 item={entry.trackRef}
                 displayName={entry.displayName}
+                displayUser={entry.roomUser}
+                displayParticipant={entry.participant}
+                anonymousAvatar={entry.anonymousAvatar}
+                insetAnonymousAvatar={isRoomAdmin}
+                premiumUser={getRoomParticipantPremium(entry.participant, entry.roomUser)}
                 avatarUrl={entry.avatarUrl}
                 handRaised={
                   pendingMicRequestKeys.has(
@@ -4019,12 +4265,15 @@ const RoomView = ({ item, embedded = false }: any) => {
                 key={`fallback-${entry?.id || index}`}
                 onPress={(participant: any) => {
                   if (entry?.isSelf) return;
+                  const liveParticipant = participantsByIdentity.get(entry.id);
                   setSelectedParticipant({
                     ...participant,
-                    identity: participant?.identity,
-                    metadata: participant?.metadata,
+                    identity: liveParticipant?.identity || participant?.identity,
+                    name: liveParticipant?.name || participant?.name,
+                    metadata: liveParticipant?.metadata || participant?.metadata,
                     displayName: entry.displayName,
                     avatarUrl: entry.avatarUrl,
+                    anonymousAvatar: entry.anonymousAvatar,
                     roomUser: entry.roomUser || null,
                     persistent_mic: entry?.roomUser?.persistent_mic || false,
                   });
@@ -4033,6 +4282,11 @@ const RoomView = ({ item, embedded = false }: any) => {
                 isAdmin={entry.isAdminFlag === 1}
                 item={entry.roomUser}
                 displayName={entry.displayName}
+                displayUser={entry.roomUser}
+                displayParticipant={participantsByIdentity.get(entry.id)}
+                anonymousAvatar={entry.anonymousAvatar}
+                insetAnonymousAvatar={isRoomAdmin}
+                premiumUser={getRoomParticipantPremium(participantsByIdentity.get(entry.id), entry.roomUser)}
                 avatarUrl={entry.avatarUrl}
               />
             ))}
@@ -4042,11 +4296,11 @@ const RoomView = ({ item, embedded = false }: any) => {
       <BottomBar
         onOpenQuestion={openQuestion}
         unseenQuestionCount={unseenQuestionCount}
-        setShowQuestion={setShowQuestion}
         localParticipant={
           tracks.find((t) => t.participant?.isLocal)?.participant
         }
         onChat={toggleChat}
+        recentChatMessages={recentChatMessages}
         onOpenPoll={openPoll}
         onOpenDonate={() => setShowDonate(true)}
         onLeaveRoom={leaveRoom}
@@ -4064,13 +4318,16 @@ const RoomView = ({ item, embedded = false }: any) => {
         joinRequestsCount={joinRequests.length}
         micRequestPending={micRequestPending}
         micRequestRejected={micRequestRejected}
-        setMicRequestPending={setMicRequestPending}
+        micRequestWithdrawing={micRequestWithdrawing}
+        onMicRequestSent={markMicRequestPending}
+        onWithdrawMicRequest={withdrawMicRequest}
         setMicRequestRejected={setMicRequestRejected}
         onOpenMicRequests={() => setShowMicAdmin(true)}
         onOpenJoinRequests={() => setShowJoinRequestsAdmin(true)}
         onOpenSurveyBuilder={() => setSurvetVisible(true)}
         hasActiveSurvey={hasActiveSurvey}
-        onOpenDonationHistory={() => setShowDonationHistory(true)}
+        onOpenDonationHistory={openDonationHistory}
+        unseenDonationCount={unseenDonationCount}
         onOpenInviteSearch={() => {
           setInviteQuery("");
           setShowInviteSearch(true);
@@ -4082,7 +4339,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         visible={showChat}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowChat(false)}
+        onRequestClose={toggleChat}
       >
         <ChatUI
           messages={messages}
@@ -4100,7 +4357,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         visible={showPoll}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowPoll(false)}
+        onRequestClose={closePoll}
       >
         {showPoll && (
           <PollModal
@@ -4120,45 +4377,45 @@ const RoomView = ({ item, embedded = false }: any) => {
             resultsOnly={pollResultsOnly}
           />
         )}
-        <Modal
-          visible={showEndedSurveyResults}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setShowEndedSurveyResults(false)}
-        >
-          {showEndedSurveyResults && endedSurveyData ? (
-            <PollModal
-              votes={endedSurveyVotes}
-              totalVotesCount={endedSurveyVotes.reduce(
-                (sum, count) => sum + Number(count || 0),
-                0,
-              )}
-              socket={socket}
-              username={item?.username}
-              selectedOption={"submitted"}
-              setSelectedOption={setSelectedOption}
-              data={endedSurveyData}
-              anim={pollAnim}
-              onClose={() => setShowEndedSurveyResults(false)}
-              isAdmin={false}
-              onEndSurvey={null}
-              resultsOnly
-            />
-          ) : null}
-        </Modal>
+      </Modal>
+      <Modal
+        visible={showEndedSurveyResults}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowEndedSurveyResults(false)}
+      >
+        {showEndedSurveyResults && endedSurveyData ? (
+          <PollModal
+            votes={endedSurveyVotes}
+            totalVotesCount={endedSurveyVotes.reduce(
+              (sum, count) => sum + Number(count || 0),
+              0,
+            )}
+            socket={socket}
+            username={item?.username}
+            selectedOption={"submitted"}
+            setSelectedOption={setSelectedOption}
+            data={endedSurveyData}
+            anim={pollAnim}
+            onClose={() => setShowEndedSurveyResults(false)}
+            isAdmin={false}
+            onEndSurvey={null}
+            resultsOnly
+          />
+        ) : null}
       </Modal>
       <Modal
         visible={showQuestion}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowQuestion(false)}
+        onRequestClose={closeQuestion}
       >
         <AskQuestionModal
           item={item}
           anim={questionAnim}
-          onClose={() => setShowQuestion(false)}
+          onClose={closeQuestion}
           questions={questionFeed}
-          setQuestions={setQuestionFeed}
+          onQuestionSent={appendQuestionToFeed}
           isAdmin={isAdmin}
         />
       </Modal>
@@ -4186,7 +4443,8 @@ const RoomView = ({ item, embedded = false }: any) => {
         key={`info-${infoNonce}`}
         title={infoTitle}
         actionLabel={infoActionLabel}
-        avatarUri={infoAvatar}
+        avatarUri={typeof infoAvatar === "string" ? infoAvatar : undefined}
+        compactAvatarSource={infoAvatar === SHADOW_GHOST_ICON ? SHADOW_GHOST_ICON : undefined}
         hideAccent={infoHideAccent}
         visible={showInfo}
         onHide={() => {
@@ -4214,8 +4472,9 @@ const RoomView = ({ item, embedded = false }: any) => {
       />
       <DonationHistoryModal
         visible={showDonationHistory}
-        onClose={() => setShowDonationHistory(false)}
-        loading={donationHistoryLoading}
+        onClose={closeDonationHistory}
+        loading={roomDonations.isLoading}
+        error={roomDonations.isError}
         donations={donationHistory}
       />
 
@@ -4228,6 +4487,7 @@ const RoomView = ({ item, embedded = false }: any) => {
           onClose={() => setShowMicAdmin(false)}
           onApprove={async (request) => {
             const requestKey = getMicRequestIdentityKey(request);
+            if (closedMicRequestKeysRef.current.has(requestKey)) return;
             if (requestKey) {
               closedMicRequestKeysRef.current.add(
                 String(requestKey).trim().toLowerCase(),
@@ -4245,6 +4505,7 @@ const RoomView = ({ item, embedded = false }: any) => {
               username,
               userId: identity || null,
               identity: identity || null,
+              request_key: request?.request_key,
               roomId: item.roomId,
               persistent: false,
             };
@@ -4271,6 +4532,7 @@ const RoomView = ({ item, embedded = false }: any) => {
           }}
           onApprovePermanent={async (request) => {
             const requestKey = getMicRequestIdentityKey(request);
+            if (closedMicRequestKeysRef.current.has(requestKey)) return;
             if (requestKey) {
               closedMicRequestKeysRef.current.add(
                 String(requestKey).trim().toLowerCase(),
@@ -4288,6 +4550,7 @@ const RoomView = ({ item, embedded = false }: any) => {
               username,
               userId: identity || null,
               identity: identity || null,
+              request_key: request?.request_key,
               roomId: item.roomId,
               persistent: true,
             };
@@ -4314,6 +4577,7 @@ const RoomView = ({ item, embedded = false }: any) => {
           }}
           onReject={async (request) => {
             const requestKey = getMicRequestIdentityKey(request);
+            if (closedMicRequestKeysRef.current.has(requestKey)) return;
             if (requestKey) {
               closedMicRequestKeysRef.current.add(
                 String(requestKey).trim().toLowerCase(),
@@ -4331,6 +4595,7 @@ const RoomView = ({ item, embedded = false }: any) => {
               username,
               userId: identity || null,
               identity: identity || null,
+              request_key: request?.request_key,
               roomId: item.roomId,
             };
             setMicRequestLoadingKey(requestKey || username);
@@ -4383,12 +4648,10 @@ const RoomView = ({ item, embedded = false }: any) => {
         onRequestClose={() => setShowRoomInfo(false)}
       >
         <View style={styles.roomInfoOverlay}>
-          <TouchableWithoutFeedback onPress={() => setShowRoomInfo(false)}>
-            <View style={styles.roomInfoBackdrop} />
-          </TouchableWithoutFeedback>
-          <SafeAreaView style={styles.roomInfoSheet} edges={["bottom"]}>
-            <View style={styles.roomInfoHandleWrap}>
-              <View style={styles.roomInfoHandle} />
+          <RoomSheetBackdrop onClose={() => setShowRoomInfo(false)} style={styles.roomInfoBackdrop} />
+          <SafeAreaView style={styles.roomInfoSheet} edges={["bottom"]} accessibilityViewIsModal>
+            <View style={styles.roomInfoSheetHeader}>
+              <RoomSheetHeader title="Oda bilgileri" onClose={() => setShowRoomInfo(false)} />
             </View>
 
             <ScrollView
@@ -4442,7 +4705,7 @@ const RoomView = ({ item, embedded = false }: any) => {
                   )}
                   <View style={styles.roomInfoModeratorMeta}>
                     <Text style={styles.roomInfoModeratorName}>
-                      {roomManager?.displayName || "Masa Yöneticisi"}
+                      {managerDisplayName}
                     </Text>
                     <View style={styles.roomInfoModeratorStatus}>
                       <View style={styles.roomInfoModeratorStatusDot} />
@@ -4651,6 +4914,7 @@ const RoomView = ({ item, embedded = false }: any) => {
 };
 
 const ParticipantProfileAction = ({ participant, onClose }: any) => {
+  const { minimizeRoomSession } = useRoomSession();
   const destination = getRoomParticipantProfile(participant);
   if (!destination) return null;
   return (
@@ -4660,6 +4924,7 @@ const ParticipantProfileAction = ({ participant, onClose }: any) => {
       accessibilityLabel="Profilini gör"
       onPress={() => {
         onClose?.();
+        minimizeRoomSession();
         requestAnimationFrame(() => router.push(destination as any));
       }}
     >
@@ -4684,11 +4949,13 @@ const ManagerActionsModal = ({
   onClose,
 }: any) => {
   const insets = useSafeAreaInsets();
+  const { minimizeRoomSession } = useRoomSession();
   const [showRedListModal, setShowRedListModal] = useState(false);
   const [redListReason, setRedListReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const participantName = String(
+  const anonymousParticipant = isAnonymousRoomParticipant(participant, participant?.roomUser);
+  const participantName = anonymousParticipant ? "Rumuz" : String(
     participant?.displayName ||
       participant?.name ||
       participant?.username ||
@@ -4813,19 +5080,15 @@ const ManagerActionsModal = ({
         onRequestClose={onClose}
       >
         <View style={styles.overlay}>
-          <View style={styles.participantcard}>
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
+          <RoomSheetBackdrop onClose={onClose} />
+          <View style={styles.participantcard} accessibilityViewIsModal>
+            <RoomSheetHeader title="Profil işlemleri" onClose={onClose} />
             <View style={styles.participantheader}>
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.participantCloseBtn}
-              >
-                <Feather name="x" size={18} color="#64748b" />
-              </TouchableOpacity>
-
               <View style={styles.participantavatarShell}>
-                <View style={styles.participantavatar}>
-                  {participantAvatarUrl ? (
+                <View style={[styles.participantavatar, anonymousParticipant && styles.participantGhostBackground]}>
+                  {anonymousParticipant ? (
+                    <Image source={SHADOW_GHOST_ICON} style={styles.participantGhostIcon} resizeMode="contain" accessible={false} />
+                  ) : participantAvatarUrl ? (
                     <Image
                       source={{ uri: participantAvatarUrl }}
                       style={styles.participantAvatarImage}
@@ -4881,6 +5144,7 @@ const ManagerActionsModal = ({
               style={[styles.actionKick, styles.redListAction]}
               onPress={() => {
                 onClose?.();
+                if (managerUserId) minimizeRoomSession();
                 openReportPage("room", managerUserId, { roomId: String(roomId || ""), roomTitle: String(roomTitle || ""), name: participantName, username: managerUsername });
               }}
             >
@@ -4932,7 +5196,8 @@ const ParticipantAdminModal = ({
   const [showRedListModal, setShowRedListModal] = useState(false);
   const [redListReason, setRedListReason] = useState("");
   const [submittingRedList, setSubmittingRedList] = useState(false);
-  const participantName = String(
+  const anonymousParticipant = isAnonymousRoomParticipant(participant, participant?.roomUser);
+  const participantName = anonymousParticipant ? "Rumuz" : String(
     participant?.displayName ||
       participant?.name ||
       participant?.identity ||
@@ -5100,19 +5365,15 @@ const ParticipantAdminModal = ({
         onRequestClose={onClose}
       >
         <View style={styles.overlay}>
-          <View style={styles.participantcard}>
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
+          <RoomSheetBackdrop onClose={onClose} />
+          <View style={styles.participantcard} accessibilityViewIsModal>
+            <RoomSheetHeader title="Katılımcı işlemleri" onClose={onClose} />
             <View style={styles.participantheader}>
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.participantCloseBtn}
-              >
-                <Feather name="x" size={18} color="#64748b" />
-              </TouchableOpacity>
-
               <View style={styles.participantavatarShell}>
-                <View style={styles.participantavatar}>
-                  {participantAvatarUrl ? (
+                <View style={[styles.participantavatar, anonymousParticipant && styles.participantGhostBackground]}>
+                  {anonymousParticipant ? (
+                    <Image source={SHADOW_GHOST_ICON} style={styles.participantGhostIcon} resizeMode="contain" accessible={false} />
+                  ) : participantAvatarUrl ? (
                     <Image
                       source={{ uri: participantAvatarUrl }}
                       style={styles.participantAvatarImage}
@@ -5217,7 +5478,7 @@ const ParticipantAdminModal = ({
         transparent
         animationType="slide"
         visible={showRedListModal}
-        onRequestClose={() => setShowRedListModal(false)}
+        onRequestClose={() => { if (!submittingRedList) setShowRedListModal(false); }}
       >
         <KeyboardAvoidingView
           style={styles.reportKeyboardWrap}
@@ -5225,19 +5486,18 @@ const ParticipantAdminModal = ({
           keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
         >
           <View style={styles.reportOverlay}>
-            <TouchableOpacity
-              style={styles.reportBackdrop}
-              activeOpacity={1}
-              onPress={() => setShowRedListModal(false)}
-            />
+            <RoomSheetBackdrop onClose={() => setShowRedListModal(false)} disabled={submittingRedList} />
             <View
               style={[
                 styles.reportCard,
                 { paddingBottom: Math.max(insets.bottom, 18) + 4 },
               ]}
             >
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
-              <Text style={styles.reportTitle}>Kırmızı Listeye Ekle</Text>
+              <RoomSheetHeader
+                title="Kırmızı listeye ekle"
+                onClose={() => setShowRedListModal(false)}
+                disabled={submittingRedList}
+              />
               <Text style={styles.reportText}>
                 Bu kullanıcı için açıklama yaz. Bildirim admin panelindeki
                 kırmızı listelere düşecek.
@@ -5295,13 +5555,21 @@ const MicRequestsAdminModal = ({
     );
   });
 
+  const close = () => {
+    if (!loadingKey) onClose();
+  };
+
   return (
-    <Modal transparent animationType="slide">
+    <Modal transparent animationType="slide" onRequestClose={close}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
-          {/* HEADER */}
-          <AppHeader title="Mikrofon İstekleri" showBack onBackPress={onClose} rightContent={uniqueRequests.length > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{uniqueRequests.length}</Text></View> : null} />
+        <RoomSheetBackdrop onClose={close} disabled={Boolean(loadingKey)} />
+        <View style={styles.modalCard} accessibilityViewIsModal>
+          <RoomSheetHeader
+            title="Mikrofon istekleri"
+            subtitle={uniqueRequests.length ? `${uniqueRequests.length} bekleyen istek` : undefined}
+            onClose={close}
+            disabled={Boolean(loadingKey)}
+          />
 
           {/* CONTENT */}
           {uniqueRequests.length === 0 ? (
@@ -5414,12 +5682,21 @@ const JoinRequestsAdminModal = ({
       ) === index,
   );
 
+  const close = () => {
+    if (!loadingKey) onClose();
+  };
+
   return (
-    <Modal transparent animationType="slide">
+    <Modal transparent animationType="slide" onRequestClose={close}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
-          <AppHeader title="Katılım İstekleri" showBack onBackPress={onClose} rightContent={uniqueRequests.length > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{uniqueRequests.length}</Text></View> : null} />
+        <RoomSheetBackdrop onClose={close} disabled={Boolean(loadingKey)} />
+        <View style={styles.modalCard} accessibilityViewIsModal>
+          <RoomSheetHeader
+            title="Katılım istekleri"
+            subtitle={uniqueRequests.length ? `${uniqueRequests.length} bekleyen istek` : undefined}
+            onClose={close}
+            disabled={Boolean(loadingKey)}
+          />
 
           {uniqueRequests.length === 0 ? (
             <View style={styles.emptyState}>
@@ -5429,13 +5706,7 @@ const JoinRequestsAdminModal = ({
           ) : (
             <ScrollView showsVerticalScrollIndicator={false}>
               {uniqueRequests.map((req: any, index: number) => {
-                const isAnonymousRequest =
-                  req?.is_anonymous === true ||
-                  req?.is_anonymous === 1 ||
-                  req?.is_anonymous === "1" ||
-                  req?.isAnonim === true ||
-                  req?.isAnonim === 1 ||
-                  req?.isAnonim === "1";
+                const isAnonymousRequest = isAnonymousRoomRequest(req);
                 const displayName = isAnonymousRequest
                   ? "Rumuz"
                   : req?.username ||
@@ -5454,7 +5725,7 @@ const JoinRequestsAdminModal = ({
                     style={styles.requestCard}
                   >
                     <View style={styles.userRow}>
-                      <RequestAvatar request={req} label={displayName} />
+                      <RequestAvatar request={req} label={displayName} compactAnonymous />
 
                       <View style={{ flex: 1 }}>
                         <Text style={styles.username}>{displayName}</Text>
@@ -5509,14 +5780,13 @@ const JoinRequestsAdminModal = ({
   );
 };
 
-const RequestAvatar = ({ request, label }: any) => {
-  const isAnonymousRequest =
-    request?.is_anonymous === true ||
-    request?.is_anonymous === 1 ||
-    request?.is_anonymous === "1" ||
-    request?.isAnonim === true ||
-    request?.isAnonim === 1 ||
-    request?.isAnonim === "1";
+const isAnonymousRoomRequest = (request: any) =>
+  [request?.is_anonymous, request?.isAnonim, request?.is_anonim]
+    .some(flag => [true, 1, "1"].includes(flag));
+
+const RequestAvatar = ({ request, label, compactAnonymous = false }: any) => {
+  const isAnonymousRequest = isAnonymousRoomRequest(request);
+  const compact = isAnonymousRequest && compactAnonymous;
   const requestUsername = String(
     request?.username ||
       request?.name ||
@@ -5550,11 +5820,11 @@ const RequestAvatar = ({ request, label }: any) => {
   );
 
   return (
-    <View style={styles.avatarMic}>
+    <View style={[styles.avatarMic, compact && styles.requestGhostAvatar]}>
       {isAnonymousRequest ? (
         <Image
           source={SHADOW_GHOST_ICON}
-          style={styles.avatarMicImage}
+          style={compact ? styles.requestGhostImage : styles.avatarMicImage}
           resizeMode="contain"
         />
       ) : imageUrl ? (
@@ -5674,6 +5944,11 @@ const getMicRequestDisplayName = (request: any) =>
   ).trim();
 
 const pruneMicRequests = (requests: any[] = [], payload: any = {}) => {
+  const entries = Array.isArray(requests) ? requests : [];
+  if (payload.request_key) {
+    const requestKey = getMicRequestIdentityKey(payload);
+    return entries.filter(entry => getMicRequestIdentityKey(entry) !== requestKey);
+  }
   const targetKey = String(getMicRequestIdentityKey(payload) || "")
     .trim()
     .toLowerCase();
@@ -5696,7 +5971,7 @@ const pruneMicRequests = (requests: any[] = [], payload: any = {}) => {
     .trim()
     .toLowerCase();
 
-  return (Array.isArray(requests) ? requests : []).filter((entry: any) => {
+  return entries.filter((entry: any) => {
     const entryKey = String(getMicRequestIdentityKey(entry) || "")
       .trim()
       .toLowerCase();
@@ -5862,62 +6137,52 @@ const TrackCard = ({
   onPress,
   displayName,
   avatarUrl,
+  premiumUser,
+  displayUser,
+  displayParticipant,
+  anonymousAvatar = false,
+  insetAnonymousAvatar = false,
   large = false,
   highlightSelf = false,
   handRaised = false,
 }: any) => {
+  const [failedAvatar, setFailedAvatar] = useState("");
   const pulse = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(1)).current;
   const trackParticipant = isTrackReference(item) ? item.participant : null;
+  const avatarParticipant = displayParticipant || trackParticipant;
+  const isAnonymousParticipant = anonymousAvatar ||
+    isAnonymousRoomParticipant(avatarParticipant, displayUser || (trackParticipant ? null : item));
   const fallbackIdentity =
     String(
       item?.username || item?.identity || item?.id || displayName || "",
     ).trim() || "user";
-  const talking = trackParticipant?.audioLevel > 0.04;
-  const micEnabled = !!trackParticipant?.isMicrophoneEnabled;
+  const { micEnabled, speaking: talking } = useParticipantVoice(trackParticipant);
   const showHandRaised = !large && !micEnabled && !isAdmin && handRaised;
-  const showMutedBadge = !!trackParticipant && !micEnabled && !showHandRaised;
+  const participantLabel = isAnonymousParticipant && !highlightSelf
+    ? "Rumuz"
+    : displayName || avatarParticipant?.name || avatarParticipant?.identity || fallbackIdentity;
 
   useEffect(() => {
-    if (!talking) {
-      Animated.parallel([
-        Animated.timing(pulse, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-      return;
-    }
+    pulse.setValue(0);
+    if (!talking) return;
 
-    const loop = Animated.loop(
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(pulse, {
-            toValue: 1,
-            duration: 600,
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulse, {
-            toValue: 0,
-            duration: 0,
-            useNativeDriver: true,
-          }),
-        ]),
+    const breathe = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 740, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 740, useNativeDriver: true }),
       ]),
+      { resetBeforeIteration: false }
     );
-
-    loop.start();
-    return () => loop.stop();
-  }, [talking]);
+    breathe.start();
+    return () => breathe.stop();
+  }, [pulse, talking]);
 
   return (
-    <Animated.View
+    <View
       style={[
         styles.card,
         large ? styles.cardLarge : null,
         highlightSelf ? styles.cardSelf : null,
-        { transform: [{ scale }] },
       ]}
     >
       <View
@@ -5926,92 +6191,50 @@ const TrackCard = ({
           large ? styles.avatarWrapCardLarge : null,
         ]}
       >
-        {talking ? (
-          <>
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.avatarPulseRing,
-                large ? styles.avatarPulseRingLarge : null,
-                {
-                  opacity: pulse.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.45, 0],
-                  }),
-                  transform: [
-                    {
-                      scale: pulse.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [1, 1.32],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.avatarPulseRingSecondary,
-                large ? styles.avatarPulseRingSecondaryLarge : null,
-                {
-                  opacity: pulse.interpolate({
-                    inputRange: [0, 0.5, 1],
-                    outputRange: [0, 0.26, 0],
-                  }),
-                  transform: [
-                    {
-                      scale: pulse.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [1, 1.48],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-          </>
-        ) : null}
-        {/* MİKROFON ICON */}
-        <Animated.View style={styles.avatarTalkingWrap}>
+        {talking && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.avatarPulseRing,
+              large && styles.avatarPulseRingLarge,
+              {
+                opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0.25] }),
+                transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.065] }) }],
+              },
+            ]}
+          />
+        )}
+        <View style={styles.avatarTalkingWrap}>
           <TouchableOpacity
+            accessibilityLabel={talking ? `${participantLabel}, konuşuyor` : participantLabel}
             onPress={() => {
               onPress?.(trackParticipant || item);
             }}
             style={[
               styles.avatar,
               large ? styles.avatarLarge : null,
-              !large && talking ? styles.avatarTalking : styles.avatarIdle,
-              talking ? styles.avatarTalkingGlow : null,
+              styles.avatarIdle,
               highlightSelf ? styles.avatarSelf : null,
+              isAnonymousParticipant && styles.participantGhostBackground,
+              talking ? styles.avatarTalking : null,
             ]}
           >
-            {(() => {
+            {isAnonymousParticipant ? (
+              <Image
+                source={SHADOW_GHOST_ICON}
+                style={insetAnonymousAvatar ? styles.participantGhostIconInset : styles.participantGhostIcon}
+                resizeMode="contain"
+                accessible={false}
+              />
+            ) : (() => {
               let meta = {};
               try {
-                meta = JSON.parse(trackParticipant?.metadata || "{}");
+                meta = typeof avatarParticipant?.metadata === "string"
+                  ? JSON.parse(avatarParticipant.metadata)
+                  : avatarParticipant?.metadata || {};
               } catch (e) {
                 meta = {};
               }
-              const isAnonymousParticipant =
-                item?.isAnonim === true ||
-                item?.isAnonim === 1 ||
-                item?.isAnonim === "1" ||
-                item?.is_anonymous === true ||
-                item?.is_anonymous === 1 ||
-                item?.is_anonymous === "1" ||
-                item?.anonymousAvatar === true ||
-                item?.anonymousAvatar === 1 ||
-                item?.anonymousAvatar === "1" ||
-                meta?.isAnonim === true ||
-                meta?.isAnonim === 1 ||
-                meta?.isAnonim === "1" ||
-                meta?.is_anonymous === true ||
-                meta?.is_anonymous === 1 ||
-                meta?.is_anonymous === "1" ||
-                meta?.anonymousAvatar === true ||
-                meta?.anonymousAvatar === 1 ||
-                meta?.anonymousAvatar === "1";
               const imageUrl = toAbsoluteMedia(
                 avatarUrl ||
                   item?.profile_image ||
@@ -6024,31 +6247,28 @@ const TrackCard = ({
                   meta.avatar_url ||
                   meta.profileImage,
               );
-              if (isAnonymousParticipant) {
-                return (
-                  <Image
-                    source={SHADOW_GHOST_ICON}
-                    style={{ width: "100%", height: "100%", borderRadius: 999 }}
-                    resizeMode="contain"
-                  />
-                );
-              }
-              if (imageUrl) {
+              if (imageUrl && imageUrl !== failedAvatar) {
                 return (
                   <Image
                     source={{ uri: imageUrl }}
+                    onError={() => setFailedAvatar(imageUrl)}
                     style={{ width: "100%", height: "100%", borderRadius: 999 }}
                   />
                 );
               }
               return (
                 <Text style={styles.initials}>
-                  {fallbackIdentity.substring(0, 2).toLocaleUpperCase("tr-TR")}
+                  {getAvatarInitials(displayName || fallbackIdentity)}
                 </Text>
               );
             })()}
           </TouchableOpacity>
-        </Animated.View>
+        </View>
+        {talking && !large && (
+          <View style={styles.speakingBadge} accessible={false} importantForAccessibility="no-hide-descendants">
+            <Text style={styles.speakingBadgeText}>Konuşuyor</Text>
+          </View>
+        )}
         {showHandRaised ? (
           <View style={styles.handRaisedBadge}>
             <MaterialIcons
@@ -6058,34 +6278,76 @@ const TrackCard = ({
             />
           </View>
         ) : null}
-        {showMutedBadge ? (
-          <View
-            style={[styles.mutedBadge, large ? styles.mutedBadgeLarge : null]}
-          >
-            <MaterialIcons name="mic-off" size={large ? 14 : 10} color="#fff" />
-          </View>
-        ) : null}
       </View>
 
       {!large ? (
-        <Text style={[styles.name, highlightSelf ? styles.nameSelf : null]}>
-          {displayName ||
-            trackParticipant?.name ||
-            trackParticipant?.identity ||
-            fallbackIdentity}
-        </Text>
+        <View style={[styles.participantNameRow, styles.audienceNameRow]}>
+          <Text numberOfLines={2} style={[styles.name, styles.participantNameLabel, highlightSelf && styles.nameSelf]}>
+            {formatRoomParticipantName(
+              participantLabel,
+              avatarParticipant,
+              displayUser,
+            )}
+          </Text>
+          <PremiumBadge user={isAnonymousParticipant ? null : premiumUser} size={11} />
+        </View>
       ) : null}
-    </Animated.View>
+    </View>
   );
 };
 
 // ============================================================
 // ------------------------ BOTTOM BAR -------------------------
 // ============================================================
+function RecentRoomChatMessage({ message }: { message: any }) {
+  const entrance = useRef(new Animated.Value(0)).current;
+  const sender = String(message.sender || "").trim();
+  const anonymousFlags = [true, 1, "1"];
+  const anonymous = sender === "Rumuz" || anonymousFlags.includes(message.is_anonim) || anonymousFlags.includes(message.is_anonymous);
+  const name = anonymous ? "Rumuz" : sender || "Katılımcı";
+
+  useEffect(() => {
+    const animation = Animated.timing(entrance, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entrance]);
+
+  return (
+    <Animated.View style={[
+      styles.recentChatRow,
+      {
+        opacity: entrance,
+        transform: [{ translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [5, 0] }) }],
+      },
+    ]}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {anonymous ? (
+          <Image source={SHADOW_GHOST_ICON} style={styles.recentChatAvatar} />
+        ) : (
+          <AvatarWithFallback
+            uri={getUserProfileImage(message)}
+            label={name}
+            style={styles.recentChatAvatar}
+          />
+        )}
+      </View>
+      <View style={styles.recentChatCopy}>
+        <Text numberOfLines={1} style={styles.recentChatSender}>{name}</Text>
+        <Text numberOfLines={1} style={styles.recentChatLine}>{String(message.message).trim()}</Text>
+      </View>
+    </Animated.View>
+  );
+}
+
 const BottomBar = ({
   newMessageCounter,
   localParticipant,
   onChat,
+  recentChatMessages,
   onOpenPoll,
   onOpenDonate,
   isNewMessage,
@@ -6104,7 +6366,9 @@ const BottomBar = ({
   joinRequestsCount,
   micRequestPending,
   micRequestRejected,
-  setMicRequestPending,
+  micRequestWithdrawing,
+  onMicRequestSent,
+  onWithdrawMicRequest,
   setMicRequestRejected,
   onOpenMicRequests,
   onOpenJoinRequests,
@@ -6112,8 +6376,17 @@ const BottomBar = ({
   hasActiveSurvey,
   onOpenInviteSearch,
   onOpenDonationHistory,
+  unseenDonationCount = 0,
 }: any) => {
   const [micRequestVisible, setMicRequestVisible] = useState(false);
+  const [showManagement, setShowManagement] = useState(false);
+  const pendingRequests = (Number(joinRequestsCount) || 0) + (Number(micRequestsCount) || 0);
+  const managementCount = pendingRequests + unseenQuestionCount + unseenDonationCount;
+  const managementSummary = [
+    pendingRequests > 0 && `${pendingRequests} bekleyen istek`,
+    unseenQuestionCount > 0 && `${unseenQuestionCount} yeni soru`,
+    unseenDonationCount > 0 && `${unseenDonationCount} yeni bağış`,
+  ].filter(Boolean).join(", ");
 
   const toggleMic = async () => {
     if (!localParticipant) return;
@@ -6128,6 +6401,14 @@ const BottomBar = ({
   };
 
   const canUseMicWithoutRequest = isAdmin || allowMic || persistentMicAccess;
+  const handleMicPress = () => {
+    if (micRequestWithdrawing) return;
+    if (canUseMicWithoutRequest) return toggleMic();
+    if (micRequestPending) return onWithdrawMicRequest();
+    if (!muted) return toggleMic();
+    setMicRequestRejected(false);
+    setMicRequestVisible(true);
+  };
 
   const liveMicEnabled =
     typeof localParticipant?.isMicrophoneEnabled === "boolean"
@@ -6138,120 +6419,109 @@ const BottomBar = ({
 
   return (
     <View style={styles.bottomDock}>
-      {isAdmin ? (
+      {isAdmin && showManagement && (
         <View style={styles.adminToolsStack}>
-          <View style={styles.adminToolsRow}>
-            <TouchableOpacity
-              style={styles.adminToolBtn}
-              onPress={onOpenInviteSearch}
-            >
-              <MaterialIcons name="person-search" size={16} color="#A34A38" />
-              <Text style={styles.adminToolText}>Kişi Ara</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.adminToolBtn}
-              onPress={hasActiveSurvey ? onOpenPoll : onOpenSurveyBuilder}
-            >
-              <Feather
-                name={hasActiveSurvey ? "bar-chart-2" : "plus-square"}
-                size={16}
-                color={hasActiveSurvey ? "#2563EB" : "#2F613F"}
-              />
-              <Text style={styles.adminToolText}>
-                {hasActiveSurvey ? "Sonuçları Gör" : "Anket Oluştur"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.adminToolsRow}>
-            <TouchableOpacity
-              style={styles.adminToolBtn}
-              onPress={onOpenJoinRequests}
-            >
-              <MaterialIcons name="groups" size={16} color="#2563EB" />
-              <Text style={styles.adminToolText}>Katılım İstekleri</Text>
-              {joinRequestsCount > 0 ? (
-                <View style={styles.badge2}>
-                  <Text style={styles.badgeText}>
-                    {joinRequestsCount > 99 ? "99+" : joinRequestsCount}
-                  </Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.adminToolBtn}
-              onPress={onOpenMicRequests}
-            >
-              <Entypo name="mic" size={16} color="#2F613F" />
-              <Text style={styles.adminToolText}>Mikrofon İstekleri</Text>
-              {micRequestsCount > 0 ? (
-                <View style={styles.badge2}>
-                  <Text style={styles.badgeText}>
-                    {micRequestsCount > 99 ? "99+" : micRequestsCount}
-                  </Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-          </View>
+          <RoomSheetHeader
+            title="Masa yönetimi"
+            subtitle={managementSummary || undefined}
+            onClose={() => setShowManagement(false)}
+          />
+          <ScrollView
+            style={styles.managementScroll}
+            contentContainerStyle={styles.managementGrid}
+            keyboardShouldPersistTaps="handled"
+          >
+            {([
+              [
+                { label: "Katılım istekleri", icon: "people-outline", count: joinRequestsCount, onPress: onOpenJoinRequests },
+                { label: "Mikrofon istekleri", icon: "mic-outline", count: micRequestsCount, onPress: onOpenMicRequests },
+              ],
+              [
+                { label: "Kişi ara", icon: "person-add-outline", count: 0, onPress: onOpenInviteSearch },
+                { label: hasActiveSurvey ? "Anket sonuçları" : "Anket oluştur", icon: "bar-chart-outline", count: 0, onPress: hasActiveSurvey ? onOpenPoll : onOpenSurveyBuilder },
+              ],
+              [
+                { label: "Sorular", icon: "help-circle-outline", count: unseenQuestionCount, onPress: onOpenQuestion },
+                { label: "Bağışlar", icon: "heart-outline", count: unseenDonationCount, onPress: onOpenDonationHistory },
+              ],
+            ] as const).map((row, index) => (
+              <View key={row[0].icon} style={styles.managementRow}>
+                {row.map(({ label, icon, count, onPress }) => (
+                  <TouchableOpacity
+                    key={icon}
+                    accessibilityRole="button"
+                    accessibilityLabel={count > 0 ? `${label}, ${count} yeni` : label}
+                    style={[
+                      styles.adminToolBtn,
+                      index === 0 ? styles.adminRequests : index === 1 ? styles.adminActivities : styles.adminCommunity,
+                    ]}
+                    onPress={() => {
+                      setShowManagement(false);
+                      onPress?.();
+                    }}
+                  >
+                    <View style={styles.adminToolIcon}>
+                      <Ionicons
+                        name={icon}
+                        size={16}
+                        color={index === 0 ? ROOM_COLORS.action : index === 1 ? "#2F5C4C" : "#774B62"}
+                      />
+                    </View>
+                    <Text style={styles.adminToolText}>{label}</Text>
+                    {count > 0 && <Text style={styles.managementCount}>{count > 99 ? "99+" : count}</Text>}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ))}
+          </ScrollView>
         </View>
-      ) : null}
+      )}
 
-      <View
-        style={[
-          styles.bottomActionsRow,
-          !isAdmin ? styles.bottomActionsRowStatic : null,
-        ]}
-      >
+      {recentChatMessages.length > 0 && (
         <TouchableOpacity
-          style={[
-            styles.bottomActionChip,
-            !isAdmin ? styles.bottomActionChipStatic : null,
-          ]}
-          onPress={onOpenQuestion}
+          accessibilityRole="button"
+          accessibilityHint="Oda sohbetini açar"
+          activeOpacity={0.75}
+          onPress={onChat}
+          style={styles.recentChatPreview}
         >
-          <View
-            style={[
-              styles.bottomActionIconBubble,
-              { backgroundColor: "#A34A38" },
-            ]}
-          >
-            <MaterialIcons name="question-mark" size={14} color="#fff" />
+          <View style={styles.recentChatLines}>
+            {recentChatMessages.map((message: any) => (
+              <RecentRoomChatMessage
+                key={message.client_message_id || message.id || `${message.sender}-${message.created_at}-${message.message}`}
+                message={message}
+              />
+            ))}
           </View>
-          <Text style={[styles.bottomActionText, { color: "#A34A38" }]}>
-            {isAdmin ? "Soruları Gör" : "Soru Sor"}
-          </Text>
-          {unseenQuestionCount > 0 ? (
-            <View style={styles.badge2}>
-              <Text style={styles.badgeText}>
-                {unseenQuestionCount > 99 ? "99+" : unseenQuestionCount}
-              </Text>
-            </View>
-          ) : null}
+          <Ionicons name="chevron-forward" size={15} color={ROOM_COLORS.muted} />
         </TouchableOpacity>
+      )}
 
-        {isAdmin ? (
+      {!isAdmin && (
+        <View style={styles.bottomActionsRow}>
           <TouchableOpacity
+            accessibilityRole="button"
             style={[styles.bottomActionChip, styles.bottomActionChipStatic]}
-            onPress={onOpenDonationHistory}
+            onPress={onOpenQuestion}
           >
-            <View
-              style={[
-                styles.bottomActionIconBubble,
-                { backgroundColor: "#10B981" },
-              ]}
-            >
-              <MaterialIcons name="volunteer-activism" size={14} color="#fff" />
+            <View style={[styles.bottomActionIconBubble, { backgroundColor: ROOM_COLORS.tint }]}>
+              <MaterialIcons name="question-mark" size={14} color={PRIMARY} />
             </View>
-            <Text style={[styles.bottomActionText, { color: "#10B981" }]}>
-              Bağışları Gör
-            </Text>
+            <Text style={styles.bottomActionText}>Soru Sor</Text>
+            {unseenQuestionCount > 0 ? (
+              <View style={styles.badge2}>
+                <Text style={styles.badgeText}>
+                  {unseenQuestionCount > 99 ? "99+" : unseenQuestionCount}
+                </Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
-        ) : null}
 
-        {!isAdmin ? (
           <TouchableOpacity
+            accessibilityRole="button"
             style={[
               styles.bottomActionChip,
-              !isAdmin ? styles.bottomActionChipStatic : null,
+              styles.bottomActionChipStatic,
               !hasActiveSurvey ? styles.bottomActionChipDisabled : null,
             ]}
             onPress={onOpenPoll}
@@ -6260,128 +6530,140 @@ const BottomBar = ({
             <View
               style={[
                 styles.bottomActionIconBubble,
-                { backgroundColor: hasActiveSurvey ? "#3B82F6" : "#CBD5E1" },
+                { backgroundColor: hasActiveSurvey ? "#E7EDF0" : "#EEEFEE" },
               ]}
             >
-              <MaterialIcons name="bar-chart" size={14} color="#fff" />
+              <MaterialIcons name="bar-chart" size={14} color={hasActiveSurvey ? "#354C58" : "#687279"} />
             </View>
             <Text
               style={[
                 styles.bottomActionText,
-                { color: hasActiveSurvey ? "#3B82F6" : "#94A3B8" },
+                { color: hasActiveSurvey ? "#354C58" : "#687279" },
               ]}
             >
               Anket
             </Text>
           </TouchableOpacity>
-        ) : null}
 
-        {!isAdmin && (
           <TouchableOpacity
+            accessibilityRole="button"
             style={[styles.bottomActionChip, styles.bottomActionChipStatic]}
             onPress={onOpenDonate}
           >
             <View
               style={[
                 styles.bottomActionIconBubble,
-                { backgroundColor: "#EF4444" },
+                { backgroundColor: ROOM_COLORS.tint },
               ]}
             >
-              <MaterialIcons name="volunteer-activism" size={14} color="#fff" />
+              <MaterialIcons name="volunteer-activism" size={14} color={PRIMARY} />
             </View>
-            <Text style={[styles.bottomActionText, { color: "#EF4444" }]}>
+            <Text style={styles.bottomActionText}>
               Bağış
             </Text>
           </TouchableOpacity>
-        )}
 
-        {isAdmin ? null : !canUseMicWithoutRequest ? (
-          <TouchableOpacity
-            style={[styles.bottomActionChip, styles.bottomActionChipStatic]}
-            onPress={() => {
-              if (!muted || canUseMicWithoutRequest) {
-                toggleMic();
-                return;
-              }
-              if (micRequestPending) {
-                return;
-              }
-              setMicRequestRejected(false);
-              setMicRequestVisible(true);
-            }}
-          >
-            <View
-              style={[
-                styles.bottomActionIconBubble,
-                { backgroundColor: "#A34A38" },
-              ]}
+          {!canUseMicWithoutRequest ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[styles.bottomActionChip, styles.bottomActionChipStatic]}
+              disabled={micRequestWithdrawing}
+              accessibilityLabel={micRequestPending ? "El kaldırma isteğini geri al" : "El kaldır"}
+              accessibilityState={{ disabled: micRequestWithdrawing, busy: micRequestWithdrawing }}
+              onPress={handleMicPress}
             >
-              <MaterialIcons name="front-hand" size={14} color="#fff" />
-            </View>
-            <Text style={[styles.bottomActionText, { color: "#A34A38" }]}>
-              {micRequestRejected
-                ? "Reddedildi"
-                : micRequestPending
-                  ? "Bekleniyor"
-                  : "El Kaldır"}
-            </Text>
-            {micRequestPending ? (
-              <View style={styles.badge2}>
-                <Text style={styles.badgeText}>!</Text>
+              <View
+                style={[
+                  styles.bottomActionIconBubble,
+                  { backgroundColor: ROOM_COLORS.tint },
+                ]}
+              >
+                <MaterialIcons name="front-hand" size={14} color={PRIMARY} />
               </View>
-            ) : null}
-          </TouchableOpacity>
-        ) : null}
-      </View>
+              <Text style={styles.bottomActionText}>
+                {micRequestRejected
+                  ? "Reddedildi"
+                  : micRequestPending
+                    ? (micRequestWithdrawing ? "Geri alınıyor" : "Geri Al")
+                    : "El Kaldır"}
+              </Text>
+              {micRequestPending ? (
+                <View style={styles.badge2}>
+                  <Text style={styles.badgeText}>!</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      )}
 
       <View style={styles.composerRow}>
-        <TouchableOpacity style={styles.composerInput} onPress={onChat}>
-          <Text style={styles.composerPlaceholder}>Bir mesaj yazın...</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.composerSendBtn} onPress={onChat}>
-          <Ionicons name="paper-plane" size={20} color="#fff" />
-          {newMessageCounter > 0 ? (
-            <View style={styles.composerUnreadBadge}>
-              <Text style={styles.composerUnreadBadgeText}>
-                {newMessageCounter > 99 ? "99+" : newMessageCounter}
-              </Text>
-            </View>
-          ) : null}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={newMessageCounter > 0
+            ? `Sohbeti aç, ${newMessageCounter} yeni mesaj`
+            : "Sohbeti aç"}
+          style={[styles.dockAction, styles.chatAction]}
+          onPress={onChat}
+        >
+          <View style={styles.composerChatIcon}>
+            <Ionicons name="chatbubble-ellipses-outline" size={18} color="#FFFFFF" />
+            {newMessageCounter > 0 ? (
+              <View style={styles.composerUnreadBadge}>
+                <Text style={styles.composerUnreadBadgeText}>
+                  {newMessageCounter > 99 ? "99+" : newMessageCounter}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.chatActionLabel}>Sohbet</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={
-            micButtonIsMuted
-              ? styles.roundMutedMicButton
-              : styles.roundMicButton
-          }
-          onPress={async () => {
-            if (item?.isAdmin == 1) {
-              toggleMic();
-              return;
-            }
-            if (canUseMicWithoutRequest) {
-              toggleMic();
-              return;
-            }
-            if (micRequestPending) {
-              return;
-            }
-            if (muted && !allowMic && !isAdmin) {
-              setMicRequestRejected(false);
-              setMicRequestVisible(true);
-              return;
-            }
-            toggleMic();
-          }}
+          accessibilityRole="button"
+          accessibilityLabel={canUseMicWithoutRequest
+            ? (micButtonIsMuted ? "Mikrofonu aç" : "Mikrofonu kapat")
+            : (micRequestPending ? "El kaldırma isteğini geri al" : "Mikrofon isteği gönder")}
+          accessibilityState={{ disabled: micRequestWithdrawing, busy: micRequestWithdrawing }}
+          disabled={micRequestWithdrawing}
+          style={[styles.dockAction, micButtonIsMuted ? styles.micActionMuted : styles.micActionActive]}
+          onPress={handleMicPress}
         >
           <Ionicons
-            name={micButtonIsMuted ? "mic-off" : "mic"}
-            size={26}
-            color="#fff"
+            name={canUseMicWithoutRequest ? (micButtonIsMuted ? "mic-off" : "mic") : "hand-left-outline"}
+            size={18}
+            color={micButtonIsMuted ? "#493B37" : "#24604C"}
           />
+          <View style={styles.micActionCopy}>
+            <Text style={[styles.micActionLabel, !micButtonIsMuted && styles.micActionLabelActive]}>
+              {canUseMicWithoutRequest ? "Mikrofon" : micRequestPending ? "Geri al" : "Söz iste"}
+            </Text>
+            {canUseMicWithoutRequest || micRequestPending ? (
+              <Text style={[styles.micActionDetail, !micButtonIsMuted && styles.micActionLabelActive]}>
+                {canUseMicWithoutRequest ? (micButtonIsMuted ? "Kapalı" : "Açık") : (micRequestWithdrawing ? "Geri alınıyor" : "İstek bekliyor")}
+              </Text>
+            ) : null}
+          </View>
         </TouchableOpacity>
+        {isAdmin && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showManagement }}
+            accessibilityLabel={managementSummary ? `Masa yönetimi, ${managementSummary}` : "Masa yönetimi"}
+            onPress={() => setShowManagement(open => !open)}
+            style={[styles.dockAction, styles.managementToggle, showManagement && styles.managementToggleActive]}
+          >
+            <View style={styles.composerChatIcon}>
+              <Ionicons name="options-outline" size={18} color={ROOM_COLORS.action} />
+              {managementCount > 0 && (
+                <View style={styles.composerUnreadBadge}>
+                  <Text style={styles.composerUnreadBadgeText}>{managementCount > 99 ? "99+" : managementCount}</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.managementToggleText}>Yönet</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {micRequestVisible && (
@@ -6389,10 +6671,7 @@ const BottomBar = ({
           item={item}
           onClose={() => setMicRequestVisible(false)}
           username={item?.username}
-          onSent={() => {
-            setMicRequestRejected(false);
-            setMicRequestPending(true);
-          }}
+          onSent={onMicRequestSent}
         />
       )}
     </View>
@@ -6444,9 +6723,7 @@ const InviteSearchModal = ({
       onRequestClose={onClose}
     >
       <View style={styles.sheetOverlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.sheetBackdrop} />
-        </TouchableWithoutFeedback>
+        <RoomSheetBackdrop onClose={onClose} />
         <View
           style={[
             styles.inviteSheet,
@@ -6460,13 +6737,8 @@ const InviteSearchModal = ({
               : null,
           ]}
         >
-          <View style={styles.sheetHandle} />
-          <View style={styles.inviteSheetHeader}>
-            <Text style={styles.inviteSheetTitle}>Kişi Ara</Text>
-            <TouchableOpacity onPress={onClose} style={styles.sheetCloseBtn}>
-              <Feather name="x" size={20} color="#64748B" />
-            </TouchableOpacity>
-          </View>
+          <RoomSheetHeader title="Kişi ara" onClose={onClose} />
+
           <Text style={styles.inviteSheetSub}>
             Takipçilerin aşağıda direkt listelenir. Üstteki arama alanıyla
             filtreleyip sağdan davet gönderebilirsin.
@@ -6606,6 +6878,7 @@ const MicrophoneRequestModal = ({ onClose, username, item, onSent }: any) => {
       micRequest: true,
       created_at: new Date().toLocaleTimeString().slice(0, 5),
     };
+    if (!onSent?.(payload)) return;
     try {
       const client = getAblyClient();
       const channel = client.channels.get(`room:mic:${item.roomId}`);
@@ -6613,7 +6886,6 @@ const MicrophoneRequestModal = ({ onClose, username, item, onSent }: any) => {
       const liveRoomChannel = client.channels.get(`room:live:${item.roomId}`);
       safeAblyPublish(liveRoomChannel, "room_message.created", payload);
     } catch {}
-    onSent?.();
     onClose();
   };
 
@@ -6624,29 +6896,28 @@ const MicrophoneRequestModal = ({ onClose, username, item, onSent }: any) => {
           flex: 1,
           justifyContent: "flex-end",
           alignItems: "center",
-          backgroundColor: "rgba(0,0,0,0.4)",
+          backgroundColor: ROOM_COLORS.scrim,
         }}
       >
+        <RoomSheetBackdrop onClose={onClose} />
         <View
           style={{
             width: "100%",
             maxWidth: 560,
             paddingBottom: 36,
-            backgroundColor: "#fff",
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            ...ROOM_SHEET,
             padding: 20,
           }}
         >
-          <Text style={{ fontSize: 20, fontWeight: "700", marginBottom: 10 }}>
-            Konuşma İzni İste
-          </Text>
+          <RoomSheetHeader title="Konuşma izni iste" onClose={onClose} />
 
           <Text
             style={{
-              backgroundColor: "#E5F4E8",
+              backgroundColor: ROOM_COLORS.tint,
+              color: ROOM_COLORS.text,
+              lineHeight: 21,
               padding: 12,
-              borderRadius: 8,
+              borderRadius: 14,
               marginBottom: 20,
             }}
           >
@@ -6661,26 +6932,26 @@ const MicrophoneRequestModal = ({ onClose, username, item, onSent }: any) => {
               onPress={onClose}
               style={{
                 padding: 14,
-                backgroundColor: "#eee",
+                backgroundColor: ROOM_COLORS.tint,
                 borderRadius: 12,
                 width: "48%",
                 alignItems: "center",
               }}
             >
-              <Text>İptal</Text>
+              <Text style={{ color: ROOM_COLORS.text, fontWeight: "600" }}>İptal</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={sendRequest}
               style={{
                 padding: 14,
-                backgroundColor: "#A34A38",
+                backgroundColor: ROOM_COLORS.action,
                 borderRadius: 12,
                 width: "48%",
                 alignItems: "center",
               }}
             >
-              <Text style={{ color: "#fff" }}>İzni Gönder</Text>
+              <Text style={{ color: "#fff", fontWeight: "700" }}>İsteği gönder</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -6711,12 +6982,16 @@ const DonationModal = ({
       (entry) => String(entry.amount) === String(selectedAmount),
     ) || donationPackages[0];
 
+  const close = () => {
+    if (!loading) onClose();
+  };
+
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <KeyboardAvoidingView
         style={styles.chatBackdrop}
@@ -6726,7 +7001,10 @@ const DonationModal = ({
         <TouchableOpacity
           style={styles.chatBackdropPress}
           activeOpacity={1}
-          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Paneli kapat"
+          disabled={loading}
+          onPress={close}
         />
         <View
           style={[
@@ -6734,15 +7012,7 @@ const DonationModal = ({
             { paddingBottom: Math.max(insets.bottom, 20) + 8 },
           ]}
         >
-          <View style={styles.chatHandle} />
-          <View style={styles.donationHeader}>
-            <Text style={styles.donationTitle}>
-              Masa Yöneticisine Destek Ol
-            </Text>
-            <TouchableOpacity style={styles.chatCloseBtn} onPress={onClose}>
-              <Feather name="x" size={20} color="#64748b" />
-            </TouchableOpacity>
-          </View>
+          <RoomSheetHeader title="Masa yöneticisine destek ol" onClose={close} disabled={loading} />
 
           <View style={styles.donationAmounts}>
             {donationPackages.map((entry) => {
@@ -6817,6 +7087,7 @@ const DonationHistoryModal = ({
   visible,
   onClose,
   loading,
+  error,
   donations,
 }: any) => {
   const insets = useSafeAreaInsets();
@@ -6829,40 +7100,30 @@ const DonationHistoryModal = ({
       onRequestClose={onClose}
     >
       <View style={styles.sheetOverlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.sheetBackdrop} />
-        </TouchableWithoutFeedback>
+        <RoomSheetBackdrop onClose={onClose} />
         <View
           style={[
             styles.donationHistorySheet,
             { paddingBottom: Math.max(insets.bottom, 18) + 6 },
           ]}
         >
-          <View style={styles.sheetHandle} />
-          <View style={styles.donationHistoryHeader}>
-            <View>
-              <Text style={styles.donationHistoryTitle}>Bağışlar</Text>
-              <Text style={styles.donationHistorySubtitle}>
-                Oda içindeki destek ödemeleri
-              </Text>
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.sheetCloseBtn}>
-              <Feather name="x" size={20} color="#64748B" />
-            </TouchableOpacity>
-          </View>
+          <RoomSheetHeader title="Bağışlar" subtitle="Oda içindeki destek ödemeleri" onClose={onClose} />
 
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.donationHistoryContent}
           >
-            {loading ? (
+            {error && (
+              <Text style={styles.donationHistoryEmptyText}>Kayıtlı bağışlar yüklenemedi.</Text>
+            )}
+            {loading && donations.length === 0 ? (
               <View style={styles.donationHistoryEmptyState}>
                 <ActivityIndicator color="#A34A38" />
                 <Text style={styles.donationHistoryEmptyTitle}>
                   Bağışlar yükleniyor...
                 </Text>
               </View>
-            ) : donations.length === 0 ? (
+            ) : donations.length === 0 && !error ? (
               <View style={styles.donationHistoryEmptyState}>
                 <MaterialIcons
                   name="volunteer-activism"
@@ -6879,8 +7140,10 @@ const DonationHistoryModal = ({
             ) : (
               donations.map((entry: any) => (
                 <View key={entry.id} style={styles.donationHistoryCard}>
-                  <View style={styles.donationHistoryAvatar}>
-                    {entry?.donorAvatar ? (
+                  <View style={[styles.donationHistoryAvatar, entry.is_anonymous && styles.participantGhostBackground]}>
+                    {entry.is_anonymous ? (
+                      <Image source={SHADOW_GHOST_ICON} style={styles.participantGhostIcon} resizeMode="contain" accessible={false} />
+                    ) : entry.donorAvatar ? (
                       <Image
                         source={{ uri: entry.donorAvatar }}
                         style={styles.donationHistoryAvatarImage}
@@ -6928,10 +7191,13 @@ const AskQuestionModal = ({
   onClose,
   item,
   questions,
-  setQuestions,
+  onQuestionSent,
   isAdmin,
 }: any) => {
   const [question, setQuestion] = useState("");
+  const [sendingQuestion, setSendingQuestion] = useState(false);
+  const sendingQuestionRef = useRef(false);
+  const pendingQuestion = useRef<{ message: string; id: string } | null>(null);
   const insets = useSafeAreaInsets();
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const scrollRef = useRef<any>(null);
@@ -6963,51 +7229,30 @@ const AskQuestionModal = ({
     return () => clearTimeout(timer);
   }, [questions?.length, keyboardOffset]);
 
-  const sendQuestion = () => {
-    if (!question.trim()) return;
+  const sendQuestion = async () => {
+    const message = question.trim();
+    if (!message || sendingQuestionRef.current) return;
+    sendingQuestionRef.current = true;
+    setSendingQuestion(true);
 
-    const senderName = String(
-      item?.username || item?.name || "Kullanıcı",
-    ).trim();
-    const createdAt = new Date().toLocaleTimeString().slice(0, 5);
-    const clientQuestionId = `question-${senderName}-${Date.now()}`;
-
-    const questionPayload = {
-      roomId: item.roomId,
-      question: question.trim(),
-      sender: senderName,
-      username: senderName,
-      user: senderName,
-      name: senderName,
-      requester: senderName,
-      requester_name: senderName,
-      userId: item?.userId || null,
-      profile_image: item?.profileImage || "",
-      avatar_url: item?.profileImage || "",
-      type: "question",
-      message_type: "question",
-      client_question_id: clientQuestionId,
-      created_at: createdAt,
-    };
-
-    const normalizedQuestion = normalizeQuestionEntry(
-      questionPayload,
-      item?.username,
-    );
-    setQuestions((prev: any) => {
-      const exists = prev.some(
-        (entry: any) => String(entry?.id) === normalizedQuestion.id,
-      );
-      return exists ? prev : [...prev, normalizedQuestion];
-    });
+    if (pendingQuestion.current?.message !== message) {
+      pendingQuestion.current = { message, id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}` };
+    }
 
     try {
-      const client = getAblyClient();
-      const channel = client.channels.get(`room:live:${item.roomId}`);
-      safeAblyPublish(channel, "room_question.created", questionPayload);
-    } catch {}
-
-    setQuestion("");
+      const { data } = await apiClient.post(`/rooms/${item.roomId}/questions`, {
+        question: message,
+        client_question_id: pendingQuestion.current.id,
+      });
+      pendingQuestion.current = null;
+      onQuestionSent(data);
+      setQuestion(current => current.trim() === message ? "" : current);
+    } catch (error: any) {
+      Alert.alert("Soru gönderilemedi", error?.response?.data?.message || "Lütfen tekrar dene.");
+    } finally {
+      sendingQuestionRef.current = false;
+      setSendingQuestion(false);
+    }
   };
 
   return (
@@ -7016,26 +7261,20 @@ const AskQuestionModal = ({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.pollBackground} />
-        </TouchableWithoutFeedback>
+        <RoomSheetBackdrop onClose={onClose} style={styles.pollBackground} />
 
-        <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <View pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
           <View
             style={[
               styles.questionCardFixed,
               keyboardOffset > 0 ? { marginBottom: keyboardOffset } : null,
             ]}
           >
-            <View style={styles.pollHandle} />
-            <View style={styles.pollHeader}>
-              <Text style={styles.questionSheetTitle}>
-                {isAdmin ? "Sorular" : "Soru Sor"}
-              </Text>
-              <TouchableOpacity onPress={onClose} style={styles.pollCloseBtn}>
-                <Feather name="x" size={18} color="#64748b" />
-              </TouchableOpacity>
-            </View>
+            <RoomSheetHeader
+              title={isAdmin ? "Sorular" : "Soru sor"}
+              subtitle={isAdmin ? undefined : "Sorunuzu sadece masa yöneticisi görecektir."}
+              onClose={onClose}
+            />
 
             <ScrollView
               ref={scrollRef}
@@ -7046,7 +7285,7 @@ const AskQuestionModal = ({
                 scrollRef.current?.scrollToEnd?.({ animated: true })
               }
             >
-              {questions?.map((entry: any) =>
+              {questions?.filter((entry: any) => isAdmin || entry?.mine).map((entry: any) =>
                 entry?.mine ? (
                   <View key={entry.id} style={styles.questionMineWrap}>
                     <Text style={styles.questionMineLabel}>SENİN SORUN</Text>
@@ -7076,6 +7315,7 @@ const AskQuestionModal = ({
                 <TextInput
                   style={styles.questionInputFixed}
                   placeholder="Sorunuzu yazın..."
+                  maxLength={1000}
                   placeholderTextColor={"#94a3b8"}
                   value={question}
                   onChangeText={setQuestion}
@@ -7083,10 +7323,13 @@ const AskQuestionModal = ({
                 <TouchableOpacity
                   style={[
                     styles.questionSendFab,
-                    !question.trim() && styles.questionSendFabDisabled,
+                    (!question.trim() || sendingQuestion) && styles.questionSendFabDisabled,
                   ]}
                   onPress={sendQuestion}
-                  disabled={!question.trim()}
+                  disabled={!question.trim() || sendingQuestion}
+                  accessibilityRole="button"
+                  accessibilityLabel="Soruyu gönder"
+                  accessibilityState={{ busy: sendingQuestion }}
                 >
                   <Ionicons name="send" size={18} color="#fff" />
                 </TouchableOpacity>
@@ -7133,26 +7376,15 @@ const PollModal = ({
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.pollBackground} />
-      </TouchableWithoutFeedback>
+      <RoomSheetBackdrop onClose={onClose} style={styles.pollBackground} />
 
-      <View style={styles.pollCard}>
-        <View style={styles.pollHandle} />
+      <View style={styles.pollCard} accessibilityViewIsModal>
+        <RoomSheetHeader title={resultsOnly ? "Anket sonuçları" : "Anketler"} onClose={onClose} />
         <ScrollView
           style={{ maxHeight: 420 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
         >
-          <View style={styles.pollHeader}>
-            <View style={styles.pollHeaderLeft}>
-              <MaterialIcons name="poll" size={22} color="#A34A38" />
-              <Text style={styles.pollSheetTitle}>Anketler</Text>
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.pollCloseBtn}>
-              <Feather name="x" size={18} color="#0f172a" />
-            </TouchableOpacity>
-          </View>
           {hasPoll ? (
             <>
               <Text style={styles.pollTitle}>{question?.title}</Text>
@@ -7381,25 +7613,21 @@ const ChatUI = ({
         <TouchableOpacity
           style={styles.chatBackdropPress}
           activeOpacity={1}
+          accessibilityRole="button"
+          accessibilityLabel="Paneli kapat"
           onPress={onClose}
         />
-        <View style={[styles.chatSheet, { paddingBottom: 0 }]}>
-          <View style={styles.chatHandle} />
-          <View style={styles.chatHeader}>
-            <View style={{ width: 42 }} />
-            <Text style={styles.chatTitle}>Grup Sohbeti</Text>
-            <TouchableOpacity style={styles.chatCloseBtn} onPress={onClose}>
-              <Feather name="x" size={22} color="#7a7a7a" />
-            </TouchableOpacity>
+        <View style={styles.chatSheet} accessibilityViewIsModal>
+          <View style={styles.roomInfoSheetHeader}>
+            <RoomSheetHeader title="Oda sohbeti" subtitle="Odadaki herkesle yazış" onClose={onClose} />
           </View>
-          <View style={styles.chatDivider} />
 
           <View style={styles.chatContentWrap}>
-            <View style={styles.chatStartChip}>
-              <Text style={styles.chatStartChipText}>
-                Sohbet başladı {roomStartTime ? `• ${roomStartTime}` : ""}
-              </Text>
-            </View>
+            {roomStartTime ? (
+              <View style={styles.chatStartChip}>
+                <Text style={styles.chatStartChipText}>{roomStartTime} · Sohbet başladı</Text>
+              </View>
+            ) : null}
 
             {chatMessages.length === 0 ? (
               <View style={styles.emptyStateContainer}>
@@ -7526,13 +7754,14 @@ const ChatUI = ({
             ]}
           >
             <TextInput
-              style={formFieldStyle(styles.input, false)}
-              placeholder="Mesajınızı buraya yazın..."
-              placeholderTextColor={"#9ca3af"}
+              style={formFieldStyle(styles.chatInput, false)}
+              accessibilityLabel="Mesaj yaz"
+              placeholder="Mesaj yaz…"
+              placeholderTextColor="#766862"
               value={input}
               onChangeText={setInput}
             />
-            <TouchableOpacity style={styles.chatSendFab} onPress={sendMessage}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mesaj gönder" style={[styles.chatSendFab, !input.trim() && styles.chatSendInactive]} disabled={!input.trim()} onPress={sendMessage}>
               <Ionicons name="send" size={20} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -7549,14 +7778,14 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   permissionText: {
     marginTop: 8,
-    color: "#1f2937",
+    color: ROOM_COLORS.text,
     fontWeight: "600",
     textAlign: "center",
     paddingHorizontal: 24,
   },
   permissionBtn: {
     marginTop: 14,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 999,
@@ -7666,13 +7895,13 @@ const styles = StyleSheet.create({
     width: "48%",
     height: 48,
     borderRadius: 22,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: ROOM_COLORS.tint,
   },
   loadingChip: {
     width: "31%",
     height: 42,
     borderRadius: 20,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: ROOM_COLORS.tint,
   },
   loadingComposerRow: {
     flexDirection: "row",
@@ -7690,70 +7919,104 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: ROOM_COLORS.border,
     marginLeft: 10,
   },
   loadingLabel: {
     textAlign: "center",
     marginTop: 14,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     fontSize: 13,
     fontWeight: "700",
   },
-  container: { flex: 1, backgroundColor: "#F8F8F8" },
+  roomChrome: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: ROOM_COLORS.canvas },
+  roomTopBarShell: {
+    backgroundColor: ROOM_COLORS.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: ROOM_COLORS.border,
+  },
   roomTopBar: {
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
-    backgroundColor: "#f8f6f6",
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
   },
-  roomTitleWrap: {
-    flex: 1,
-    justifyContent: "center",
-    paddingRight: 10,
-  },
-  topActionsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  header: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#0f172a",
-  },
-  subHeader: {
-    fontSize: 10,
-    fontWeight: "500",
-    color: "#94a3b8",
-    marginTop: 2,
-  },
+  roomTitleWrap: { flex: 1, minWidth: 0, gap: 4 },
+  roomKindRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  roomKind: { flexShrink: 1, color: ROOM_COLORS.accent, fontSize: 12, fontWeight: "700" },
+  roomTitle: { color: ROOM_COLORS.text, fontSize: 22, fontWeight: "800" },
+  topActionsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  roomInfoButton: { width: 44, height: 44, backgroundColor: ROOM_COLORS.canvas },
   leaveBtnTop: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    minHeight: 44,
+    minWidth: 52,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fef2f2",
-    marginLeft: 6,
+    backgroundColor: ROOM_COLORS.clayWash,
   },
   minimizeBtnTop: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    flexDirection: "row",
+    gap: 4,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    marginLeft: 6,
+    backgroundColor: ROOM_COLORS.canvas,
   },
-  leaveBtnTopText: {
-    color: "#ef4444",
+  minimizeBtnTopText: {
+    color: ROOM_COLORS.action,
     fontWeight: "700",
     fontSize: 12,
+  },
+  leaveBtnTopText: {
+    color: ROOM_COLORS.action,
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  privacyNoticeOverlay: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+    backgroundColor: ROOM_COLORS.scrim,
+  },
+  privacyNoticeCard: {
+    width: "100%",
+    maxWidth: 360,
+    alignItems: "center",
+    gap: 16,
+    padding: 22,
+    borderRadius: 22,
+    backgroundColor: ROOM_COLORS.surface,
+  },
+  privacyNoticeTitle: {
+    color: ROOM_COLORS.text,
+    fontSize: 17,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  privacyNoticeButton: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: ROOM_COLORS.accent,
+  },
+  privacyNoticeButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
   },
   leaveConfirmOverlay: {
     ...StyleSheet.absoluteFill,
@@ -7762,17 +8025,16 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     paddingHorizontal: 0,
 
-    padding: 0, paddingBottom: 0, backgroundColor: "rgba(15,23,42,0.28)",
+    padding: 0, paddingBottom: 0,
   },
   leaveConfirmBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(15,23,42,0.42)",
+    backgroundColor: ROOM_COLORS.scrim,
   },
   leaveConfirmCard: {
+    ...ROOM_SHEET,
     width: "100%",
     maxWidth: 560,
-    borderRadius: 0,
-    backgroundColor: "#FFFFFF",
     paddingHorizontal: 20,
     paddingVertical: 24,
     shadowColor: "#000",
@@ -7781,7 +8043,7 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     elevation: 0,
 
-    maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
+    maxHeight: "88%", alignSelf: "center", paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
   leaveConfirmIconWrap: {
     width: 56,
@@ -7836,7 +8098,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 52,
     borderRadius: 18,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -7864,10 +8126,19 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     textAlign: "center",
   },
-  roomScrollContent: {
+  roomScrollContent: { paddingTop: 16, paddingBottom: 24 },
+  roomScrollWithManager: { paddingTop: 0 },
+  roomInsetContent: {
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 300,
+  },
+  roomSectionTitle: {
+    marginTop: 6,
+    color: ROOM_COLORS.text,
+    fontSize: 16,
+    fontWeight: "700",
   },
   roomInfoOverlay: {
     flex: 1,
@@ -7875,33 +8146,24 @@ const styles = StyleSheet.create({
   },
   roomInfoBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: ROOM_COLORS.scrim,
   },
   roomInfoSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     maxHeight: "78%",
   },
-  roomInfoHandleWrap: {
-    alignItems: "center",
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
+  roomInfoSheetHeader: { paddingHorizontal: 18, paddingTop: 10 },
   roomInfoScrollContent: {
     paddingHorizontal: 18,
     paddingBottom: 8,
   },
-  roomInfoHandle: {
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: "#E2E8F0",
-  },
   roomInfoBanner: {
     height: 62,
     borderRadius: 18,
-    backgroundColor: "rgba(181,82,57,0.12)",
+    backgroundColor: ROOM_COLORS.tint,
     marginBottom: 12,
     marginTop: 4,
     alignItems: "center",
@@ -7915,7 +8177,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "rgba(181,82,57,0.15)",
+    backgroundColor: ROOM_COLORS.tintStrong,
   },
   roomInfoBannerOrbBottom: {
     position: "absolute",
@@ -7924,19 +8186,19 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "rgba(181,82,57,0.10)",
+    backgroundColor: ROOM_COLORS.canvas,
   },
   roomInfoTitle: {
     fontSize: 18,
     fontWeight: "900",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
     textAlign: "center",
     paddingHorizontal: 16,
   },
   roomInfoDescription: {
     fontSize: 12,
     fontWeight: "500",
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     lineHeight: 19,
     marginBottom: 14,
   },
@@ -7947,7 +8209,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   roomInfoTagChip: {
-    backgroundColor: "rgba(181,82,57,0.10)",
+    backgroundColor: ROOM_COLORS.canvas,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 9,
@@ -7957,15 +8219,15 @@ const styles = StyleSheet.create({
   roomInfoTagText: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
   roomInfoModeratorCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: ROOM_COLORS.tint,
     borderRadius: 18,
     padding: 13,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: ROOM_COLORS.tint,
   },
   roomInfoSectionEyebrow: {
     fontSize: 10,
@@ -7995,12 +8257,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: "#A34A38",
+    borderColor: ROOM_COLORS.accent,
   },
   roomInfoModeratorAvatarFallbackText: {
     fontSize: 13,
     fontWeight: "800",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
   roomInfoModeratorMeta: {
     flex: 1,
@@ -8013,11 +8275,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
   },
   roomInfoFavoriteBtnActive: {
-    backgroundColor: "rgba(181,82,57,0.12)",
-    borderColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.tint,
+    borderColor: ROOM_COLORS.accent,
   },
   roomInfoModeratorName: {
     fontSize: 14,
@@ -8078,12 +8340,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   roomInfoRulesCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: ROOM_COLORS.tint,
     borderRadius: 16,
     padding: 13,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: ROOM_COLORS.tint,
   },
   roomInfoRuleRow: {
     flexDirection: "row",
@@ -8137,9 +8399,9 @@ const styles = StyleSheet.create({
     color: "#EF4444",
   },
   roomInfoCloseBtn: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: ROOM_COLORS.tint,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 22,
     alignItems: "center",
     marginTop: 10,
     marginBottom: 2,
@@ -8174,7 +8436,7 @@ const styles = StyleSheet.create({
   liveInfoText: {
     fontSize: 12,
     fontWeight: "800",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
   },
   liveMetaPill: {
     flexDirection: "row",
@@ -8188,42 +8450,96 @@ const styles = StyleSheet.create({
   liveMetaText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
   },
   managerWrap: {
-    alignItems: "center",
-    marginBottom: 22,
+    marginBottom: 20,
+    backgroundColor: ROOM_COLORS.stage,
   },
+  managerRow: {
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  stageDecoration: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: "hidden",
+  },
+  stageOrbitOuter: {
+    position: "absolute",
+    right: -48,
+    top: -65,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    borderWidth: 1,
+    borderColor: "#FFFFFF26",
+  },
+  stageOrbitInner: {
+    position: "absolute",
+    right: -26,
+    top: -42,
+    width: 146,
+    height: 146,
+    borderRadius: 73,
+    borderWidth: 1,
+    borderColor: "#FFFFFF30",
+  },
+  stageMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+    paddingRight: 8,
+  },
+  hostVoiceStatus: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 4,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: "#5122183B",
+  },
+  hostVoiceStatusSpeaking: { backgroundColor: "#D9F2E6" },
+  hostVoiceDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#2E775E" },
+  hostVoiceText: { fontSize: 11, fontWeight: "600", color: "#FFF5EF", flexShrink: 1 },
+  hostVoiceTextSpeaking: { color: "#205543" },
   staticManagerCard: {
-    width: 164,
+    width: 90,
     alignItems: "center",
     justifyContent: "center",
   },
   staticManagerAvatarShell: {
-    width: 140,
-    height: 140,
-    borderRadius: 999,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 3,
-    borderColor: "#D8E1EF",
-    backgroundColor: "#FFFFFF",
+    borderWidth: 2,
+    borderColor: "#E8AE9B",
   },
   staticManagerAvatar: {
-    width: 132,
-    height: 132,
-    borderRadius: 999,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
   },
   staticManagerAvatarFallback: {
-    width: 132,
-    height: 132,
-    borderRadius: 999,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#C97863",
+    backgroundColor: "#975749",
   },
   staticManagerAvatarInitials: {
-    fontSize: 34,
+    fontSize: 26,
     fontWeight: "800",
     color: "#FFFFFF",
   },
@@ -8247,36 +8563,35 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 13,
     lineHeight: 20,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     textAlign: "center",
   },
   managerName: {
-    marginTop: 14,
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#1f2937",
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
   managerBadge: {
-    marginTop: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#E8F9EE",
-    borderWidth: 1,
-    borderColor: "#B8E7C8",
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    borderRadius: 8,
+    backgroundColor: "#FFFFFF1A",
   },
   managerBadgeText: {
-    color: "#22c55e",
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.6,
+    flexShrink: 1,
+    color: "#FFE6DB",
+    fontSize: 11,
+    fontWeight: "700",
   },
   participantGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 12,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 12,
   },
   hostAbsentBanner: {
     marginBottom: 14,
@@ -8299,7 +8614,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   hostAbsentTimer: {
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
     fontSize: 16,
     fontWeight: "800",
     minWidth: 52,
@@ -8307,22 +8622,26 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    width: 80,
-    borderRadius: 14,
+    width: "31%",
+    borderRadius: 16,
+    backgroundColor: ROOM_COLORS.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: ROOM_COLORS.border,
     alignItems: "center",
-    paddingVertical: 8,
-    marginBottom: 14,
+    paddingHorizontal: 5,
+    paddingVertical: 7,
   },
   cardLarge: {
-    width: 180,
+    width: 90,
     alignSelf: "center",
-    marginBottom: 0,
-    paddingVertical: 6,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    paddingVertical: 2,
   },
 
   activeBorder: { borderColor: "#000", borderWidth: 3 },
   cardSelf: {
-    width: 85,
+    borderColor: "#D8A294",
   },
 
   avatar: {
@@ -8334,28 +8653,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     overflow: "hidden",
   },
+  participantGhostBackground: {
+    backgroundColor: ROOM_COLORS.stage,
+  },
+  participantGhostIcon: {
+    width: "65%",
+    height: "65%",
+  },
+  participantGhostIconInset: {
+    width: 40,
+    height: 40,
+  },
   avatarIdle: {
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
   },
   avatarTalking: {
-    borderWidth: 3,
-    borderColor: "#16C47F",
+    borderWidth: 2,
+    borderColor: "#2C917A",
   },
   avatarTalkingWrap: {
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarTalkingGlow: {
-    shadowColor: "#16C47F",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    elevation: 10,
-  },
   avatarSelf: {
     borderWidth: 3,
-    borderColor: "#A34A38",
+    borderColor: ROOM_COLORS.accent,
   },
   avatarWrapCard: {
     position: "relative",
@@ -8365,15 +8688,15 @@ const styles = StyleSheet.create({
     height: 72,
   },
   avatarWrapCardLarge: {
-    width: 156,
-    height: 156,
+    width: 90,
+    height: 90,
   },
   avatarLarge: {
-    width: 132,
-    height: 132,
-    borderRadius: 66,
-    borderWidth: 4,
-    borderColor: "#22c55e",
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 2,
+    borderColor: "#E8AE9B",
   },
   avatarPulseRing: {
     position: "absolute",
@@ -8381,39 +8704,41 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: 36,
     borderWidth: 2,
-    borderColor: "rgba(22,196,127,0.9)",
+    borderColor: "#2C917A",
   },
   avatarPulseRingLarge: {
-    width: 148,
-    height: 148,
-    borderRadius: 74,
+    borderColor: "#B8F0D6",
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     borderWidth: 3,
   },
-  avatarPulseRingSecondary: {
-    position: "absolute",
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 2,
-    borderColor: "rgba(22,196,127,0.52)",
-  },
-  avatarPulseRingSecondaryLarge: {
-    width: 164,
-    height: 164,
-    borderRadius: 82,
-    borderWidth: 2.5,
-  },
 
+  speakingBadge: {
+    position: "absolute",
+    bottom: 1,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: "#D9F2E6",
+  },
+  speakingBadgeText: { color: "#205543", fontSize: 10, fontWeight: "700" },
   initials: { color: "#fff", fontWeight: "800", fontSize: 20 },
+  participantNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    maxWidth: "100%",
+  },
+  participantNameLabel: { flexShrink: 1 },
+  audienceNameRow: { marginTop: 5 },
   name: {
-    marginTop: 5,
     fontSize: 11,
     fontWeight: "500",
     textAlign: "center",
-    color: "#64748b",
+    color: ROOM_COLORS.muted,
   },
   nameSelf: {
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
     fontWeight: "700",
     fontSize: 12,
   },
@@ -8424,86 +8749,122 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: "#FBBF24",
+    backgroundColor: ROOM_COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
     borderColor: "#fff",
-  },
-  mutedBadge: {
-    position: "absolute",
-    top: 2,
-    right: 2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "#EF4444",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#fff",
-  },
-  mutedBadgeLarge: {
-    top: 4,
-    right: 4,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 2.5,
   },
   bottomDock: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#f8f6f6",
-    paddingHorizontal: 14,
+    flexShrink: 0,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: ROOM_COLORS.border,
+    paddingHorizontal: 12,
     paddingTop: 10,
-    paddingBottom: 6,
+    paddingBottom: 8,
+    gap: 8,
   },
-  bottomActionsRow: {
+  recentChatPreview: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 12,
-    paddingTop: 6,
-    paddingRight: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: ROOM_COLORS.canvas,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: ROOM_COLORS.border,
   },
-  bottomActionsRowStatic: {
-    width: "100%",
-    paddingRight: 0,
-    justifyContent: "space-between",
+  recentChatLines: { flex: 1, minWidth: 0, gap: 5 },
+  recentChatRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  recentChatAvatar: { width: 26, height: 26, borderRadius: 13, backgroundColor: ROOM_COLORS.clayWash },
+  recentChatCopy: { flex: 1, minWidth: 0 },
+  recentChatLine: { color: ROOM_COLORS.muted, fontSize: 12 },
+  recentChatSender: { color: ROOM_COLORS.text, fontSize: 12, fontWeight: "700" },
+  managementToggle: { backgroundColor: ROOM_COLORS.clayWash },
+  managementToggleActive: {
+    backgroundColor: "#F1D4C9",
+  },
+  managementToggleText: {
+    flexShrink: 1,
+    color: ROOM_COLORS.action,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  managementCount: {
+    backgroundColor: ROOM_COLORS.action,
+    color: "#FFFFFF",
+    borderRadius: 8,
+    overflow: "hidden",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  bottomActionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
   },
   bottomActionsScroll: {
     flexGrow: 0,
   },
-  adminToolsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
   adminToolsStack: {
-    gap: 8,
-    marginBottom: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: ROOM_COLORS.border,
+    backgroundColor: ROOM_COLORS.sheet,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  managementScroll: {
+    flexGrow: 0,
+    maxHeight: 178,
+  },
+  managementGrid: {
+    gap: 6,
+  },
+  managementRow: {
+    flexDirection: "row",
+    gap: 6,
   },
   adminToolBtn: {
     flex: 1,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#fff",
-    paddingHorizontal: 10,
-    paddingVertical: 11,
+    minWidth: 0,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: ROOM_COLORS.canvas,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: ROOM_COLORS.border,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
     flexDirection: "row",
     alignItems: "center",
+    gap: 5,
+  },
+  adminRequests: { backgroundColor: ROOM_COLORS.clayWash, borderColor: "#EED8CF" },
+  adminActivities: { backgroundColor: ROOM_COLORS.sageWash, borderColor: "#DCE9E2" },
+  adminCommunity: { backgroundColor: ROOM_COLORS.roseWash, borderColor: "#EBDDE4" },
+  adminToolIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    position: "relative",
+    backgroundColor: "#FFFFFFB3",
   },
   adminToolText: {
-    color: "#1f2937",
-    fontSize: 11,
-    fontWeight: "700",
+    flex: 1,
+    color: ROOM_COLORS.text,
+    fontSize: 12,
+    fontWeight: "600",
   },
   adminToolBadge: {
     position: "absolute",
@@ -8513,7 +8874,7 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -8523,80 +8884,73 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   bottomActionChip: {
-    borderRadius: 20,
-    backgroundColor: "#fff",
-    paddingLeft: 4,
-    paddingRight: 12,
-    paddingVertical: 4,
-    flexShrink: 0,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: ROOM_COLORS.canvas,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
+    gap: 5,
     position: "relative",
   },
   bottomActionChipStatic: {
-    flex: 1,
-    minWidth: 0,
-    paddingRight: 8,
-    paddingLeft: 8,
+    flexGrow: 1,
   },
   bottomActionChipDisabled: {
-    backgroundColor: "#F8FAFC",
-    shadowOpacity: 0,
-    elevation: 0,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    backgroundColor: "#F5F4F3",
   },
   bottomActionIconBubble: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   bottomActionText: {
+    color: "#533B34",
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: "700",
   },
   composerRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "stretch",
     gap: 8,
   },
-  composerInput: {
+  dockAction: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f1f5f9",
-    borderRadius: 14,
-    paddingLeft: 14,
-    paddingRight: 4,
-    height: 46,
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 13,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
   },
-  composerPlaceholder: {
-    flex: 1,
-    fontSize: 13,
-    color: "#94a3b8",
-    fontWeight: "500",
+  chatAction: { backgroundColor: ROOM_COLORS.stage },
+  composerChatIcon: {
+    position: "relative",
+  },
+  chatActionLabel: {
+    flexShrink: 1,
+    fontSize: 11,
+    color: "#FFFFFF",
+    fontWeight: "700",
   },
   sheetOverlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(15,23,42,0.35)",
-  },
-  sheetBackdrop: {
-    flex: 1,
+    backgroundColor: ROOM_COLORS.scrim,
   },
   inviteSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 20,
@@ -8608,33 +8962,15 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 999,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: ROOM_COLORS.handle,
     marginBottom: 14,
-  },
-  inviteSheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  inviteSheetTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
   },
   inviteSheetSub: {
     marginTop: 6,
     fontSize: 13,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     lineHeight: 19,
     marginBottom: 14,
-  },
-  sheetCloseBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
   },
   inviteErrorText: {
     marginTop: 10,
@@ -8644,7 +8980,7 @@ const styles = StyleSheet.create({
   },
   inviteListLabel: {
     marginTop: 14,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.4,
@@ -8664,7 +9000,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 15,
     fontWeight: "700",
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     textAlign: "center",
    ...EMPTY_TITLE },
   inviteEmptyText: {
@@ -8714,7 +9050,7 @@ const styles = StyleSheet.create({
   inviteName: {
     fontSize: 14,
     fontWeight: "800",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
   },
   inviteUsername: {
     marginTop: 3,
@@ -8727,7 +9063,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 12,
     paddingHorizontal: 12,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -8746,16 +9082,6 @@ const styles = StyleSheet.create({
   },
   inviteBtnTextSent: {
     color: "#22C55E",
-  },
-  composerSendBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    backgroundColor: "#cbd5e1",
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    overflow: "visible",
   },
   composerUnreadBadge: {
     position: "absolute",
@@ -8776,22 +9102,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
   },
-  roundMicButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#2F613F",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  roundMutedMicButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FF3B30",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  micActionActive: { backgroundColor: ROOM_COLORS.sageWash },
+  micActionMuted: { backgroundColor: "#F4F0ED" },
+  micActionCopy: { flexShrink: 1 },
+  micActionLabel: { fontSize: 11, fontWeight: "700", color: "#493B37" },
+  micActionDetail: { fontSize: 10, fontWeight: "500", color: "#69544E" },
+  micActionLabelActive: { color: "#24604C" },
 
   // CHAT PANEL
   chatPanel: {
@@ -8807,43 +9123,34 @@ const styles = StyleSheet.create({
   chatBackdrop: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.25)",
+    backgroundColor: ROOM_COLORS.scrim,
   },
   chatBackdropPress: {
     flex: 1,
   },
   chatSheet: {
-    height: "82%",
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
+    height: "88%",
     paddingTop: 10,
-    paddingBottom: 12,
-    display: "flex",
-    position: "relative",
+    overflow: "hidden",
   },
   chatContentWrap: {
     flex: 1,
     minHeight: 0,
+    backgroundColor: ROOM_COLORS.sheet,
+    paddingTop: 12,
   },
   donationSheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
-  },
-  donationHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 18,
-  },
-  donationTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
   },
   donationAmounts: {
     flexDirection: "row",
@@ -8855,12 +9162,12 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
     backgroundColor: "#fff",
     alignItems: "center",
   },
   donationAmountBtnActive: {
-    borderColor: "#A34A38",
+    borderColor: ROOM_COLORS.accent,
     backgroundColor: "#FFF7F4",
   },
   donationCoinBadge: {
@@ -8869,19 +9176,19 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
     overflow: "hidden",
-    shadowColor: "#0F172A",
+    shadowColor: ROOM_COLORS.text,
     shadowOpacity: 0.08,
     shadowRadius: 10,
     elevation: 4,
   },
   donationCoinBadgeActive: {
     transform: [{ scale: 1.04 }],
-    borderColor: "#A34A38",
+    borderColor: ROOM_COLORS.accent,
     shadowOpacity: 0.14,
   },
   donationCoinImage: {
@@ -8892,56 +9199,40 @@ const styles = StyleSheet.create({
   donationAmountText: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
     fontFamily: Platform.OS === "ios" ? "Comic Sans MS" : "cursive",
   },
   donationAmountTextActive: {
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
   donationAmountSubtext: {
     marginTop: 6,
     fontSize: 12,
     fontWeight: "700",
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     fontFamily: Platform.OS === "ios" ? "Comic Sans MS" : "cursive",
   },
   donationAmountSubtextActive: {
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
   donationInput: {
     height: 52,
     borderRadius: 16,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: ROOM_COLORS.tint,
     paddingHorizontal: 16,
     marginBottom: 18,
     fontSize: 14,
     fontWeight: "600",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
   },
   donationHistorySheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     paddingHorizontal: 20,
     paddingTop: 12,
     maxHeight: "72%",
-  },
-  donationHistoryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: 12,
-  },
-  donationHistoryTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  donationHistorySubtitle: {
-    marginTop: 4,
-    fontSize: 13,
-    color: "#64748B",
-    fontWeight: "600",
   },
   donationHistoryContent: {
     paddingBottom: 12,
@@ -8957,14 +9248,14 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 16,
     fontWeight: "800",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
     textAlign: "center",
    ...EMPTY_TITLE },
   donationHistoryEmptyText: {
     marginTop: 8,
     fontSize: 13,
     lineHeight: 20,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     textAlign: "center",
    ...EMPTY_DESCRIPTION },
   donationHistoryCard: {
@@ -8973,7 +9264,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
     backgroundColor: "#fff",
   },
   donationHistoryAvatar: {
@@ -9002,13 +9293,13 @@ const styles = StyleSheet.create({
   donationHistoryName: {
     fontSize: 14,
     fontWeight: "800",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
   },
   donationHistoryRoom: {
     marginTop: 3,
     fontSize: 12,
     fontWeight: "600",
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
   },
   donationHistoryDate: {
     marginTop: 5,
@@ -9025,39 +9316,10 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#10B981",
   },
-  chatHandle: {
-    width: 56,
-    height: 8,
-    borderRadius: 8,
-    backgroundColor: "#d5d9df",
-    alignSelf: "center",
-    marginBottom: 10,
-  },
 
-  chatHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  chatCloseBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chatTitle: { fontSize: 20, fontWeight: "800", color: "#1f2937" },
-  chatDivider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-    marginBottom: 12,
-  },
   chatStartChip: {
     alignSelf: "center",
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F3EBE6",
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -9096,17 +9358,19 @@ const styles = StyleSheet.create({
 
   msgAvatarImage: { width: 32, height: 32, borderRadius: 16 },
 
-  msgInitials: { color: "#A34A38", fontWeight: "800", fontSize: 11 },
+  msgInitials: { color: ROOM_COLORS.accent, fontWeight: "800", fontSize: 11 },
 
   msgName: {
     fontWeight: "700",
     fontSize: 11,
-    color: "#64748b",
+    color: ROOM_COLORS.muted,
     marginBottom: 5,
   },
   msgBubble: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: ROOM_COLORS.border,
+    borderRadius: 18,
     borderTopLeftRadius: 4,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -9115,32 +9379,32 @@ const styles = StyleSheet.create({
   msgTime: {
     fontWeight: "400",
     fontSize: 10,
-    color: "#CBD5E1",
+    color: ROOM_COLORS.muted,
     marginTop: 4,
     marginLeft: 4,
   },
-  msgText: { color: "#1f2937", fontSize: 14, lineHeight: 21 },
+  msgText: { color: ROOM_COLORS.text, fontSize: 14, lineHeight: 21 },
   mineWrap: {
     alignItems: "flex-end",
     marginTop: 2,
   },
   mineBubble: {
     maxWidth: "76%",
-    backgroundColor: "#A34A3810",
+    backgroundColor: ROOM_COLORS.clayWash,
     borderRadius: 20,
     borderTopRightRadius: 4,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   mineText: {
-    color: "#1f2937",
+    color: ROOM_COLORS.text,
     fontSize: 14,
     lineHeight: 21,
   },
   mineTime: {
     marginTop: 4,
     marginRight: 2,
-    color: "#CBD5E1",
+    color: ROOM_COLORS.muted,
     fontSize: 10,
   },
   chatSystemWrap: {
@@ -9172,7 +9436,7 @@ const styles = StyleSheet.create({
   },
   chatSystemTime: {
     fontSize: 10,
-    color: "#CBD5E1",
+    color: ROOM_COLORS.muted,
     marginTop: 4,
   },
 
@@ -9185,25 +9449,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: ROOM_COLORS.border,
     backgroundColor: "#fff",
   },
 
-  input: {
-    height: 52,
-    backgroundColor: "#F1F5F9",
-    borderRadius: 20,
-    paddingHorizontal: 18,
+  chatInput: {
+    minHeight: 48,
+    color: ROOM_COLORS.text,
+    backgroundColor: "#F3EBE6",
+    borderRadius: 16,
+    paddingHorizontal: 14,
     flex: 1,
   },
   chatSendFab: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
   },
+
+  chatSendInactive: { opacity: 0.5 },
 
   // POLL MODAL
   pollOverlay: {
@@ -9218,57 +9485,25 @@ const styles = StyleSheet.create({
 
   pollBackground: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.3)",
+    backgroundColor: ROOM_COLORS.scrim,
   },
 
   pollCard: {
+    ...ROOM_SHEET,
     width: "100%",
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    maxWidth: 600,
+    alignSelf: "center",
     padding: 22,
     maxHeight: 520,
     bottom: 0,
     position: "absolute",
   },
-  pollHandle: {
-    width: 48,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: "#E2E8F0",
-    alignSelf: "center",
-    marginBottom: 12,
-  },
 
-  pollHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  pollHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  pollSheetTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  pollCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   pollTag: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
 
   pollTitle: {
@@ -9276,7 +9511,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 20,
     lineHeight: 24,
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
   },
 
   pollOptionCard: {
@@ -9285,12 +9520,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     padding: 16,
     borderRadius: 16,
-    borderWidth: 2,
-    borderColor: "#F1F5F9",
-    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: ROOM_COLORS.border,
+    backgroundColor: ROOM_COLORS.surface,
   },
   pollOptionCardActive: {
-    borderColor: "#A34A38",
+    borderColor: ROOM_COLORS.accent,
     backgroundColor: "#fff",
   },
   pollOptionFill: {
@@ -9323,7 +9558,7 @@ const styles = StyleSheet.create({
   optionLabel: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
   },
   pollResultMeta: {
     flexDirection: "row",
@@ -9341,7 +9576,7 @@ const styles = StyleSheet.create({
     color: "#94A3B8",
   },
   pollPercentTextActive: {
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
 
   totalVotes: {
@@ -9353,7 +9588,7 @@ const styles = StyleSheet.create({
   },
 
   sendVoteBtn: {
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     paddingVertical: 14,
     borderRadius: 12,
     marginTop: 16,
@@ -9402,19 +9637,19 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     zIndex: 300,
 
-    padding: 0, paddingHorizontal: 0, paddingBottom: 0, backgroundColor: "rgba(15,23,42,0.28)",
+    padding: 0, paddingHorizontal: 0, paddingBottom: 0, backgroundColor: ROOM_COLORS.scrim,
   },
 
   questionBg: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: ROOM_COLORS.scrim,
     left: 0,
     top: 0,
   },
 
   questionCard: {
+    ...ROOM_SHEET,
     width: "85%",
-    backgroundColor: "#fff",
     borderRadius: 18,
     padding: 20,
   },
@@ -9447,9 +9682,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   questionCardFixed: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
     padding: 22,
     height: "50%",
   },
@@ -9460,13 +9696,8 @@ const styles = StyleSheet.create({
   questionInputFixed: {
     flex: 1,
     fontSize: 14,
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
     fontWeight: "500",
-  },
-  questionSheetTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
   },
   questionFeedList: {
     paddingTop: 8,
@@ -9480,13 +9711,13 @@ const styles = StyleSheet.create({
   questionMineLabel: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
     marginRight: 8,
     letterSpacing: 0.5,
   },
   questionMineBubble: {
     maxWidth: "85%",
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     padding: 14,
     borderRadius: 20,
     borderTopRightRadius: 4,
@@ -9509,34 +9740,34 @@ const styles = StyleSheet.create({
   },
   questionOtherBubble: {
     maxWidth: "85%",
-    backgroundColor: "#F8F9FA",
+    backgroundColor: ROOM_COLORS.canvas,
     padding: 14,
     borderRadius: 20,
     borderTopLeftRadius: 4,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: ROOM_COLORS.tint,
   },
   questionOtherText: {
     fontSize: 14,
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
     lineHeight: 21,
   },
   questionInputBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F8F9FA",
+    backgroundColor: ROOM_COLORS.canvas,
     borderRadius: 20,
     paddingLeft: 18,
     paddingRight: 5,
     height: 52,
     borderTopWidth: 1,
-    borderTopColor: "#F8F9FA",
+    borderTopColor: ROOM_COLORS.canvas,
   },
   questionSendFab: {
     width: 40,
     height: 40,
     borderRadius: 14,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -9573,7 +9804,7 @@ const styles = StyleSheet.create({
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
+    backgroundColor: ROOM_COLORS.scrim,
     justifyContent: "flex-end",
     alignItems: "stretch",
 
@@ -9581,10 +9812,9 @@ const styles = StyleSheet.create({
   },
 
   modalCard: {
+    ...ROOM_SHEET,
     width: "100%",
     maxHeight: "88%",
-    backgroundColor: "#fff",
-    borderRadius: 0,
     padding: 18,
 
     shadowColor: "#000",
@@ -9593,7 +9823,7 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 0,
 
-    maxWidth: 560, alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
+    maxWidth: 560, alignSelf: "center", paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
 
   modalHeader: {
@@ -9636,8 +9866,10 @@ const styles = StyleSheet.create({
    ...EMPTY_DESCRIPTION },
 
   requestCard: {
-    backgroundColor: "#F6F8F7",
-    borderRadius: 16,
+    backgroundColor: ROOM_COLORS.surface,
+    borderColor: ROOM_COLORS.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
     padding: 14,
     marginBottom: 12,
   },
@@ -9652,7 +9884,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
@@ -9662,6 +9894,17 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
     borderRadius: 21,
+  },
+
+  requestGhostAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+
+  requestGhostImage: {
+    width: 23,
+    height: 23,
   },
 
   avatarText: {
@@ -9697,7 +9940,7 @@ const styles = StyleSheet.create({
   requestLoadingText: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
   },
   requestBtnDisabled: {
     opacity: 0.55,
@@ -9755,7 +9998,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
+    backgroundColor: ROOM_COLORS.scrim,
     justifyContent: "flex-end",
     alignItems: "stretch",
 
@@ -9768,17 +10011,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
 
-  participantCloseBtn: {
-    position: "absolute",
-    top: -2,
-    right: -2,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   participantavatarShell: {
     width: 86,
     height: 86,
@@ -9792,7 +10024,7 @@ const styles = StyleSheet.create({
   participantusername: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#111827",
+    color: ROOM_COLORS.text,
     textAlign: "center",
   },
 
@@ -9800,7 +10032,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
@@ -9831,35 +10063,34 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.6,
     textTransform: "uppercase",
-    color: "#A34A38",
+    color: ROOM_COLORS.accent,
     marginBottom: 6,
   },
   participantSubtext: {
     marginTop: 8,
     fontSize: 13,
     lineHeight: 19,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     textAlign: "center",
     paddingHorizontal: 10,
   },
 
   participantcard: {
+    ...ROOM_SHEET,
     width: "100%",
-    backgroundColor: "#fff",
-    borderRadius: 0,
     padding: 24,
     shadowColor: "#000",
     shadowOpacity: 0,
     shadowRadius: 20,
     elevation: 0,
 
-    maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
+    maxWidth: 560, maxHeight: "88%", alignSelf: "center", paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0,
   },
 
   actionMute: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFF7ED",
+    backgroundColor: ROOM_COLORS.canvas,
     paddingVertical: 15,
     paddingHorizontal: 14,
     borderRadius: 18,
@@ -9885,7 +10116,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#FDE7C7",
+    backgroundColor: ROOM_COLORS.tint,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -9899,7 +10130,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   actionTitle: {
-    color: "#111827",
+    color: ROOM_COLORS.text,
     fontSize: 15,
     fontWeight: "700",
   },
@@ -9908,13 +10139,13 @@ const styles = StyleSheet.create({
   },
   actionCaption: {
     marginTop: 2,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     fontSize: 12,
     fontWeight: "500",
   },
   reportOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
+    backgroundColor: ROOM_COLORS.scrim,
     justifyContent: "flex-end",
     alignItems: "stretch",
     paddingHorizontal: 0,
@@ -9924,14 +10155,10 @@ const styles = StyleSheet.create({
   reportKeyboardWrap: {
     flex: 1,
   },
-  reportBackdrop: {
-    ...StyleSheet.absoluteFill,
-  },
   reportCard: {
+    ...ROOM_SHEET,
     width: "100%",
     maxWidth: 560,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 0,
     paddingHorizontal: 20,
     paddingTop: 10,
     maxHeight: "88%",
@@ -9940,18 +10167,12 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 0,
 
-    alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 36, marginBottom: 0,
-  },
-  reportTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#111827",
-    marginBottom: 8,
+    alignSelf: "center", paddingBottom: 36, marginBottom: 0,
   },
   reportText: {
     fontSize: 13,
     lineHeight: 20,
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     marginBottom: 14,
   },
   reportInput: {
@@ -9959,10 +10180,10 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: "#E5E7EB",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: ROOM_COLORS.tint,
     paddingHorizontal: 14,
     paddingVertical: 14,
-    color: "#111827",
+    color: ROOM_COLORS.text,
     fontSize: 14,
     textAlignVertical: "top",
   },
@@ -10009,7 +10230,7 @@ const styles = StyleSheet.create({
   },
 
   cancelText: {
-    color: "#64748B",
+    color: ROOM_COLORS.muted,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -10045,7 +10266,7 @@ const styles = StyleSheet.create({
    ...EMPTY_DESCRIPTION },
 
   emptyButton: {
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     paddingVertical: 10,
     paddingHorizontal: 22,
     borderRadius: 24,
@@ -10064,7 +10285,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -4,
     right: -6,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -10081,7 +10302,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -6,
     right: -6,
-    backgroundColor: "#A34A38",
+    backgroundColor: ROOM_COLORS.accent,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -10096,7 +10317,7 @@ const styles = StyleSheet.create({
   },
   paymentModalContainer: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: ROOM_COLORS.sheet,
   },
   paymentModalHeader: {
     paddingHorizontal: 16,
@@ -10108,10 +10329,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   paymentModalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F4EAE6",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: ROOM_COLORS.tint,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -10120,10 +10341,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 18,
     fontWeight: "800",
-    color: "#1f2937",
+    color: ROOM_COLORS.text,
   },
   paymentModalSpacer: {
-    width: 36,
+    width: 44,
   },
   paymentWebLoading: {
     flex: 1,
@@ -10134,7 +10355,7 @@ const styles = StyleSheet.create({
   paymentWebLoadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: "#64748b",
+    color: ROOM_COLORS.muted,
     fontWeight: "600",
   },
   paymentStatusOverlay: {

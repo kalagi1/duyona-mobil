@@ -134,6 +134,7 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/videos/{video}/progress', [CourseController::class, 'saveProgress']);
     Route::get('/certificates', [CertificateController::class, 'index']);
     Route::get('/earnings/summary', [EarningsController::class, 'summary']);
+    Route::get('/earnings/room-donations', [EarningsController::class, 'roomDonations']);
     Route::get('/room-managers', [\App\Http\Controllers\Api\FavoriteRoomManagerController::class, 'index']);
     Route::put('/room-managers/{manager}/favorite', [\App\Http\Controllers\Api\FavoriteRoomManagerController::class, 'store'])->whereNumber('manager');
     Route::delete('/room-managers/{manager}/favorite', [\App\Http\Controllers\Api\FavoriteRoomManagerController::class, 'destroy'])->whereNumber('manager');
@@ -272,6 +273,8 @@ Route::middleware(['auth:sanctum', 'check.status'])->group(function () {
     Route::post('/rooms/{roomId}/end', [RoomController::class, 'endRoom']);
     Route::get('/rooms/{roomId}/messages', [RoomMessageController::class, 'index']);
     Route::post('/rooms/{roomId}/messages', [RoomMessageController::class, 'store']);
+    Route::get('/rooms/{roomId}/questions', [RoomController::class, 'questions']);
+    Route::post('/rooms/{roomId}/questions', [RoomController::class, 'sendQuestion']);
     Route::post('/rooms/token', [LivekitTokenController::class, 'token']);
     Route::get('/ably/token', [AblyTokenController::class, 'token']);
     Route::get('/shadow/match/status', [ShadowMatchController::class, 'status']);

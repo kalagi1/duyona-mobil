@@ -3,6 +3,7 @@ import { openReportPage } from "../src/lib/reportNavigation";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 import Modal from "./AppModal";
 
 const PRIMARY = "#A34A38";
@@ -12,6 +13,7 @@ export default function ProfileActionMenu({
   onClose,
   onBlock,
   reportUserId,
+  storyUserId,
   blockLabel = "Engelle",
 }) {
 
@@ -38,6 +40,19 @@ export default function ProfileActionMenu({
   return (
     <>
       <MenuBottomSheet visible={visible} onClose={closeAll} title="Profil Seçenekleri" showCancel>
+            {visible && storyUserId ? (
+              <ProfileStoryControls
+                key={storyUserId}
+                userId={storyUserId}
+                renderTrigger={({ busy, onPress }) => (
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Hikâye ayarları"
+                    accessibilityState={{ busy, disabled: busy }} style={styles.menuRow} disabled={busy} onPress={onPress}>
+                    <Ionicons name="options-outline" size={18} color="#1F2937" />
+                    <Text style={styles.menuText}>{busy ? "Yükleniyor…" : "Hikâye ayarları"}</Text>
+                  </TouchableOpacity>
+                )}
+              />
+            ) : null}
             <TouchableOpacity
               style={styles.menuRow}
               onPress={() => {

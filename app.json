@@ -7,7 +7,15 @@
     "icon": "./assets/images/duyona-universal-app-icon.png",
     "scheme": "duyonaexpo2",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "tr": {
+        "ios": {
+          "CFBundleDisplayName": "Duyona"
+        }
+      }
+    },
     "ios": {
+      "associatedDomains": ["applinks:api.duyona.com"],
       "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": false,
       "entitlements": {
@@ -17,6 +25,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "tr",
+        "CFBundleLocalizations": ["tr"],
         "CFBundleURLTypes": [
           {
             "CFBundleURLSchemes": [
@@ -63,6 +73,14 @@
       "buildNumber": "15"
     },
     "android": {
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [{ "scheme": "https", "host": "api.duyona.com", "pathPrefix": "/public/share/" }]
+        }
+      ],
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -99,6 +117,7 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-secure-store", { "faceIDPermission": false }],
       [
         "expo-splash-screen",
         {

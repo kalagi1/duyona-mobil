@@ -38,7 +38,9 @@ class PostCommentController extends Controller
 
     public function index(Request $request, Post $post)
     {
-        abort_unless(Post::whereKey($post->id)->visibleTo((int) $request->user()->id)->exists(), 404);
+        $viewerId = (int) $request->user()->id;
+        abort_unless(Post::whereKey($post->id)->visibleTo($viewerId)->exists(), 404);
+        $ownsPost = (int) $post->user_id === $viewerId;
         $comments = PostComment::query()
             ->where('post_id', $post->id)
             ->whereNull('parent_id')
@@ -53,7 +55,7 @@ class PostCommentController extends Controller
             ->get();
 
         return response()->json(
-            $comments->map(fn (PostComment $comment) => $this->serializeComment($comment, $request))
+            $comments->map(fn (PostComment $comment) => $this->serializeComment($comment, $request, $ownsPost))
         );
     }
 
@@ -233,7 +235,9 @@ class PostCommentController extends Controller
 
     public function destroy(Request $request, PostComment $comment)
     {
-        if ((int) $comment->user_id !== (int) $request->user()->id) {
+        $viewerId = (int) $request->user()->id;
+        if ((int) $comment->user_id !== $viewerId &&
+            !Post::whereKey($comment->post_id)->where('user_id', $viewerId)->exists()) {
             return response()->json(['message' => 'Bu yorumu silme yetkiniz yok.'], 403);
         }
 
@@ -306,9 +310,9 @@ class PostCommentController extends Controller
         ]);
     }
 
-    private function serializeComment(PostComment $comment, Request $request): array
+    private function serializeComment(PostComment $comment, Request $request, bool $ownsPost = false): array
     {
-        $replyItems = $this->serializeFlatReplies($comment, $request);
+        $replyItems = $this->serializeFlatReplies($comment, $request, $ownsPost);
         $replyCount = max(
             (int) ($comment->replies_count ?? 0),
             max(0, $this->countCommentTree($comment) - 1),
@@ -319,6 +323,7 @@ class PostCommentController extends Controller
             'id' => (int) $comment->id,
             'post_id' => (int) $comment->post_id,
             'user_id' => (int) $comment->user_id,
+            'can_delete' => $ownsPost || (int) $comment->user_id === (int) $request->user()->id,
             'parent_id' => $comment->parent_id ? (int) $comment->parent_id : null,
             'body' => (string) $comment->body,
             'comment' => (string) $comment->body,
@@ -352,7 +357,7 @@ class PostCommentController extends Controller
         return $paths;
     }
 
-    private function serializeFlatReplies(PostComment $comment, Request $request): array
+    private function serializeFlatReplies(PostComment $comment, Request $request, bool $ownsPost): array
     {
         $comment->loadMissing([
             'replies.user:id,name,username,profile_image,avatar_url',
@@ -373,6 +378,7 @@ class PostCommentController extends Controller
                 'id' => (int) $reply->id,
                 'post_id' => (int) $reply->post_id,
                 'user_id' => (int) $reply->user_id,
+                'can_delete' => $ownsPost || (int) $reply->user_id === (int) $request->user()->id,
                 'parent_id' => $comment->id,
                 'body' => (string) $reply->body,
                 'comment' => (string) $reply->body,
@@ -396,7 +402,7 @@ class PostCommentController extends Controller
                 'childs' => [],
             ];
 
-            foreach ($this->serializeFlatReplies($reply, $request) as $nestedReply) {
+            foreach ($this->serializeFlatReplies($reply, $request, $ownsPost) as $nestedReply) {
                 $nestedReply['parent_id'] = (int) $comment->id;
                 $items[] = $nestedReply;
             }

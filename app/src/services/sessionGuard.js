@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { clearActiveAccount, getAccountRevision } from "./accountSessions";
 import { queryClient } from "../lib/queryClient";
 
 export const FORCED_LOGOUT_NOTICE_KEY = "@duyona_forced_logout_notice_v1";
@@ -38,27 +39,30 @@ export const consumeForcedLogoutNotice = async () => {
   }
 };
 
-export const forceLogout = async (notice = null) => {
+export function resetSessionData(profile = null) {
+  teardownHandlers.forEach(handler => {
+    try {
+      handler();
+    } catch {
+      // Teardown of one service must not prevent other services from resetting.
+    }
+  });
+  queryClient.clear();
+  if (profile) queryClient.setQueryData(["profile"], profile);
+}
+
+export const forceLogout = async (notice = null, revision = getAccountRevision()) => {
   if (isForcingLogout) return;
   isForcingLogout = true;
 
   try {
+    if (!await clearActiveAccount(revision, resetSessionData)) return;
     if (notice) {
       await AsyncStorage.setItem(FORCED_LOGOUT_NOTICE_KEY, JSON.stringify(notice));
     } else {
       await AsyncStorage.removeItem(FORCED_LOGOUT_NOTICE_KEY);
     }
-
-    await AsyncStorage.multiRemove(["token", "access_token", "refresh_token", "user"]);
-    teardownHandlers.forEach((handler) => {
-      try {
-        handler();
-      } catch {
-        // ignore teardown errors
-      }
-    });
-    queryClient.clear();
-    emitForcedLogout(notice);
+    if (getAccountRevision() === revision + 1) emitForcedLogout(notice);
   } finally {
     isForcingLogout = false;
   }

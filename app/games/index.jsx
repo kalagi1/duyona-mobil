@@ -61,7 +61,7 @@ const GAME_CARDS = [
 ];
 
 const PLAY_HINTS = {
-  "son-yaprak": "Dokunarak başla · Mikrofon gerekmez",
+  "son-yaprak": "Nefes ritmini koru ve yaprağı dengele",
   sudoku: "Bir hücre seç, ardından sayıya dokun",
   snake: "Yön tuşlarıyla veya kaydırarak oyna",
   "2048": "Aynı sayıları kaydırarak birleştir",

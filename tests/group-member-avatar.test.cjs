@@ -27,6 +27,7 @@ test('group avatars use the current profile photo and normalize storage paths', 
 
 test('message history retains sender photos instead of dropping the API field', async () => {
   const service = load('app/src/services/directMessages.js', {
+    './accountSessions': { getAccountRevision: () => 0, isCurrentAccountRevision: revision => revision === 0 },
     '../lib/messageAvatar': avatars, '../lib/mediaUrl': { resolveMediaUrl: value => value },
     '../lib/messageReply': { replyFields: () => ({}) }, '../config/api': config,
     '@react-native-async-storage/async-storage': {}, '../lib/queryClient': {}, './queryOptions': {},
@@ -38,6 +39,29 @@ test('message history retains sender photos instead of dropping the API field', 
   assert.equal(page.items[0].senderUsername, 'deniz2');
   assert.equal(page.items[0].senderRole, 'psychologist');
   assert.equal(page.items[0].mine, false);
+});
+
+test('local conversation history is isolated for two accounts on the same device', async () => {
+  const storage = new Map([['dm_local_messages_local-2-3', JSON.stringify([
+    { senderId: '2', text: 'from account 2' },
+    { senderId: '3', text: 'from account 3' },
+  ])]]);
+  const service = load('app/src/services/directMessages.js', {
+    './accountSessions': { getAccountRevision: () => 0, isCurrentAccountRevision: revision => revision === 0 },
+    '../lib/messageAvatar': avatars, '../lib/mediaUrl': { resolveMediaUrl: value => value },
+    '../lib/messageReply': { replyFields: () => ({}) }, '../config/api': config,
+    '@react-native-async-storage/async-storage': {
+      getItem: async key => storage.get(key) ?? null,
+      setItem: async (key, value) => { storage.set(key, value); },
+    },
+    '../lib/queryClient': {}, './queryOptions': {}, '../lib/apiClient': {},
+  });
+  const conversationId = 'local-2-3';
+  await service.sendMessage({ conversationId, myUserId: '2', text: 'new message from account 2' });
+  const second = await service.fetchMessagesPage({ conversationId, myUserId: '2' });
+  const third = await service.fetchMessagesPage({ conversationId, myUserId: '3' });
+  assert.deepEqual(second.items.map(item => item.text), ['from account 2', 'new message from account 2']);
+  assert.deepEqual(third.items.map(item => item.text), ['from account 3']);
 });
 
 test('new group member picker renders the photo with an initials fallback', () => {

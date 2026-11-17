@@ -44,6 +44,7 @@ export default function useCommentMenuActions(postId, options = {}) {
     },
     onSuccess: (result) => {
       onCommentCountChange?.(-Math.max(1, result?.deleted_count || 1), { post_id: postId, id: result?.comment_id });
+      void queryClient.invalidateQueries({ queryKey: commentQueryKeys.postComments(postId) });
       onDeleteSuccess?.(result);
     },
     onError: (error, _variables, context) => {

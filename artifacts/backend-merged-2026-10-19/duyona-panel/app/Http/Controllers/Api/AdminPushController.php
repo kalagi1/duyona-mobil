@@ -125,8 +125,11 @@ class AdminPushController extends Controller
             return response()->json(['message' => 'Bu kullanıcının kayıtlı cihazı yok (uygulamaya giriş yapıp bildirim izni vermeli).'], 422);
         }
 
-        $push->sendPushToUser((int) $user->id, $data['title'], $data['body'], [], true);
+        $accepted = $push->sendPushToUser((int) $user->id, $data['title'], $data['body'], [], true);
+        if (!$accepted) {
+            return response()->json(['message' => 'Bildirim sağlayıcısı gönderimi onaylamadı. Cihaz kaydını ve bildirim ayarlarını kontrol edin.'], 502);
+        }
 
-        return response()->json(['status' => 'sent', 'user' => $user->name ?? $user->username, 'devices' => $deviceCount]);
+        return response()->json(['status' => 'sent', 'user' => $user->name ?? $user->username, 'devices' => $deviceCount, 'accepted' => $accepted]);
     }
 }

@@ -47,6 +47,11 @@ final class StoryFilterPreview: ExpoView, AVCaptureVideoDataOutputSampleBufferDe
  private func applyVideoFilter(){
   guard let item=player.currentItem,let p=parameters else{return}
   item.videoComposition=AVVideoComposition(asset:item.asset,applyingCIFiltersWithHandler:{request in request.finish(with:p.apply(request.sourceImage),context:nil)})
+  if player.rate == 0 {
+   // Refresh the displayed frame when the editor changes a paused video's look.
+   let time=player.currentTime()
+   if time.isValid && time.seconds.isFinite { player.seek(to:time,toleranceBefore:.zero,toleranceAfter:.zero) }
+  }
  }
  func setPaused(_ value:Bool){stopped=value;if value{player.pause()}else if window != nil{player.play()};onState(["ready":player.currentItem?.status == .readyToPlay,"error":player.currentItem?.status == .failed,"playing":player.rate != 0])}
  func setVolume(_ value:Double){player.volume=Float(max(0,min(1,value)))}

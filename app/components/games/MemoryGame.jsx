@@ -4,11 +4,12 @@ import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-ic
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Image, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fetchGameBestScore, syncGameBestScore } from "../../src/services/gameScores";
 
 const PRIMARY = "#A34A38";
+const DUYONA_LOGO = require("../../assets/images/logo_only_image.png");
 const SYMBOLS = [
   { icon: "leaf-outline", label: "Yaprak", set: "ion" },
   { icon: "moon-outline", label: "Ay", set: "ion" },
@@ -108,10 +109,7 @@ function MemoryCard({ symbol, matched, revealed, position, cellSize, flipAnim, s
           end={{ x: 1, y: 1 }}
           style={[styles.cardFaceInner, styles.cardBack]}
         >
-          <View style={[styles.backMark, { width: cellSize * 0.46, height: cellSize * 0.46, borderRadius: cellSize * 0.23 }]}>
-            <Text style={[styles.questionMark, { fontSize: Math.round(cellSize * 0.32) }]}>?</Text>
-          </View>
-          <Text maxFontSizeMultiplier={1.2} style={[styles.cardStateLabel, styles.cardBackLabel, { fontSize: Math.max(7, Math.min(10, cellSize * 0.12)) }]}>KAPALI</Text>
+          <Image source={DUYONA_LOGO} resizeMode="contain" style={{ width: cellSize * 0.68, height: cellSize * 0.4 }} />
         </LinearGradient>
       </Animated.View>
 
@@ -145,10 +143,6 @@ function MemoryCard({ symbol, matched, revealed, position, cellSize, flipAnim, s
               <Ionicons name={symbol.icon} size={Math.round(cellSize * 0.36)} color={matched ? "#35634F" : PRIMARY} />
             )}
           </View>
-          {matched && <View style={[styles.matchBadge, { width: Math.max(16, cellSize * 0.23), height: Math.max(16, cellSize * 0.23) }]}>
-            <Ionicons name="checkmark" size={Math.max(12, Math.round(cellSize * 0.17))} color="#FFFFFF" />
-          </View>}
-          <Text maxFontSizeMultiplier={1.2} style={[styles.cardStateLabel, matched && styles.cardMatchedLabel, { fontSize: Math.max(7, Math.min(10, cellSize * 0.12)) }]}>{matched ? "EŞLEŞTİ" : "AÇIK"}</Text>
         </LinearGradient>
       </Animated.View>
     </TouchableOpacity>
@@ -659,16 +653,10 @@ const styles = StyleSheet.create({
     borderColor: "#F5DDCF",
   },
   cardBack: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#9D91B0" },
-  backMark: { alignItems: "center", justifyContent: "center", backgroundColor: "#F9F5FD", borderWidth: 1, borderColor: "#C8BBD9", marginBottom: 8 },
-  questionMark: { fontWeight: "800", color: "#685A87" },
   cardFront: { borderWidth: 1.5, borderColor: "#D6A48C" },
-  symbolFrame: { alignItems: "center", justifyContent: "center", backgroundColor: "#FFF8F2", borderWidth: 1, borderColor: "#E5C1AC", marginBottom: 8 },
+  symbolFrame: { alignItems: "center", justifyContent: "center", backgroundColor: "#FFF8F2", borderWidth: 1, borderColor: "#E5C1AC" },
   symbolFrameMatched: { backgroundColor: "#F4FBF6", borderColor: "#91B7A2" },
   cardFaceInnerMatched: { borderWidth: 2, borderColor: "#4E816B" },
-  cardStateLabel: { position: "absolute", bottom: 5, color: "#854A35", fontWeight: "800", letterSpacing: 0.4 },
-  cardBackLabel: { color: "#685A87" },
-  cardMatchedLabel: { color: "#35634F" },
-  matchBadge: { position: "absolute", top: 4, right: 4, borderRadius: 999, backgroundColor: "#4E816B", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#FFFFFF" },
   confettiPiece: {
     position: "absolute",
     top: -20,

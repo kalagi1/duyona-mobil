@@ -41,7 +41,7 @@ function createRenderer(width = 390, mode = 'Açık', mocks = {}) {
       if (name.includes('/hooks/useQuotedPostPreview')) return { default: post => ({ post, pending: false, failed: false }), __esModule: true };
       if (name.includes('/services/reposts')) return { isRepostPending: () => false, subscribeReposts: () => () => {}, setReposted: async () => {} };
       if (name.includes('/lib/safeNavigation')) return { useIsFocused: () => false };
-      if (name.includes('/lib/visiblePostVideo')) return { registerPostVideo: () => () => {}, suspendPostVideos: () => () => {} };
+      if (name.includes('/lib/visiblePostVideo')) return { registerPostVideo: () => () => {}, selectPostVideo: () => {}, suspendPostVideos: () => () => {} };
       if (name.endsWith('/ZoomableMedia')) return { default: ({ children }) => children, __esModule: true };
       if (name === 'expo-video') return { VideoView: RN.View, useVideoPlayer: () => ({}) };
       if (name === 'expo') return { useEvent: (player, type, initial) => initial };

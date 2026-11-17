@@ -43,3 +43,22 @@ test('new stickers never replace earlier ones; object budget still allows edits/
  state=editHistory(state,{type:'delete-layer',id:first.id});assert.equal(state.present.layers.length,19);
  state=editHistory(state,{type:'undo'});assert.equal(state.present.layers.length,20);
 });
+
+test('plain typed @ usernames resolve to real profile IDs without altering text or UTF-16 offsets',async()=>{
+ const {resolveTypedMentions,unlinkedMentions}=load('editor/mentions.ts');
+ const text='🙂 Merhaba @deniz,\n@Sena @deniz';const calls=[];
+ const mentions=await resolveTypedMentions(text,[],async name=>{calls.push(name);return[{id:'8',username:'denizli'},{id:name.toLowerCase()==='deniz'?'2':'3',username:name.toLowerCase()}];});
+ assert.deepEqual(calls,['deniz','Sena']);assert.equal(validMentions(text,mentions),true);
+ assert.deepEqual(mentions.map(m=>m.userId),['2','3','2']);
+ assert.deepEqual(mentionSegments(text,mentions).filter(s=>s.mention).map(s=>s.text),['@deniz','@Sena','@deniz']);
+ assert.equal(unlinkedMentions('mail@deniz.com veya @@deniz').length,0);
+ const layer={...newText(),text,mentions};
+ assert.deepEqual(parseInteractions(publicationInteractions({...createComposition('typed-mention',background),layers:[layer]})),[layer]);
+});
+test('typed mention lookup refuses partial usernames, preserves confirmed identities and never guesses a target',async()=>{
+ const {resolveTypedMentions}=load('editor/mentions.ts');
+ await assert.rejects(()=>resolveTypedMentions('@deniz',[],async()=>[{id:'5',username:'denizli'}]),/bulunamadı/);
+ const linked=insertMention('@',[],{start:0,end:1},{id:'42',username:'deniz'});
+ const result=await resolveTypedMentions(linked.text,linked.mentions,async()=>{throw Error('Should not look up an existing target');});
+ assert.equal(result[0].userId,'42');
+});

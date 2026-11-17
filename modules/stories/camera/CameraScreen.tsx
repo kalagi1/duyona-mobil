@@ -1,3 +1,4 @@
+import StoryProgress from '../ui/StoryProgress';
 import GridIcon from '../ui/GridIcon';
 import StoryActionSheet, { type StoryActionMenu } from '../ui/StoryActionSheet';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -68,6 +69,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
   const [timerSeconds, setTimerSeconds] = useState<3 | 10>(3), [countdown, setCountdown] = useState<number | null>(null);
   const countdownControl = useRef<ReturnType<typeof createCameraCountdown> | null>(null);
   const starting = useRef(false), generation = useRef(0);
+  const [processingFraction,setProcessingFraction]=useState<number>();
   const [startingUI, setStartingUI] = useState(false), [processingLabel, setProcessingLabel] = useState('');
   const recordingRecipe = useRef<CameraRecipe>({ mode: 'video', speed: 1 }), recoveryId = useRef<string | undefined>(undefined);
   const [recordingLimit, setRecordingLimit] = useState(60);
@@ -186,7 +188,12 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
         if (!camera.current) throw new Error('Kamera hazır değil.');
         const videoFilter=filterRef.current;
         const recipe = recordingRecipe.current;
-        const result = await camera.current.recordAsync({ maxDuration: recipe.mode === 'boomerang' ? 2 : recipe.speed === .5 ? 30 : 60, codec: 'avc1' });
+        // Native maxDuration is a backstop; stop explicitly for short Boomerang clips.
+        const recording = camera.current.recordAsync({ maxDuration: recipe.mode === 'boomerang' ? 2 : recipe.speed === .5 ? 30 : 60, codec: 'avc1' });
+        const deadline = recipe.mode === 'boomerang' ? setTimeout(()=>controller.current?.stop(),2000) : undefined;
+        let result;
+        try { result=await recording; }
+        finally { if(deadline!==undefined)clearTimeout(deadline); }
         if (!result?.uri) throw new Error('Video kaydedilemedi.');
         return { filter:videoFilter, id: `video-${Date.now()}`, ...(await inspectVideo(result.uri)) };
       },
@@ -195,8 +202,8 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
         if(!draft) {
           const recipe = recordingRecipe.current;
           if (asset.kind === 'video' && (recipe.mode === 'boomerang' || recipe.speed !== 1)) {
-            setProcessingLabel(recipe.mode === 'boomerang' ? 'Boomerang hazırlanıyor…' : 'Video hızı işleniyor…');
-            try { return await processCameraCapture(asset, recipe, draftOwner, recoveryId.current, id => { recoveryId.current = id; }); }
+            setProcessingFraction(0);setProcessingLabel(recipe.mode === 'boomerang' ? 'Boomerang hazırlanıyor…' : 'Video hızı işleniyor…');
+            try { return await processCameraCapture(asset, recipe, draftOwner, recoveryId.current, id => { recoveryId.current = id; },setProcessingFraction); }
             catch (error) { throw new Error(`${error instanceof Error ? error.message : 'Video işlenemedi.'} Orijinal kayıt taslakta korunuyor.`); }
             finally { setProcessingLabel(''); }
           }
@@ -381,7 +388,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
     </View>}
     <View style={[styles.top, { top: captureTop + 14, left: captureLeft + 14, right: captureLeft + 14 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı kapat" onPress={close} disabled={busy} style={styles.icon}><Ionicons name="close" size={31} color={busy ? '#777' : '#fff'} /></Pressable>
-      {capture.status === 'recording' && <View style={styles.timer}><View style={styles.dot} /><Text style={styles.white}>{`${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed) % 60).padStart(2, '0')} / ${recordingLimit} sn`}</Text></View>}
+      {capture.status === 'recording' && <View pointerEvents="none" style={[styles.timer,{position:'absolute',top:52,left:0,right:0,alignSelf:'center',justifyContent:'center'}]}><View style={styles.dot} /><Text style={styles.white}>{`${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed) % 60).padStart(2, '0')} / ${recordingLimit} sn`}</Text></View>}
       <Pressable accessibilityRole="button" accessibilityLabel="Kamera ayarları" accessibilityState={{expanded:settingsOpen}} disabled={busy} onPress={()=>setSettingsOpen(open=>!open)} style={styles.icon}><Ionicons name="settings-outline" size={26}/></Pressable>
 
     </View>
@@ -419,14 +426,14 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
       {capture.hasPendingMedia ? <Pressable onPress={() => void controller.current?.retrySave()}><Text style={styles.retry}>Kaydetmeyi yeniden dene</Text></Pressable> : capture.status === 'error' || (!ready && permission?.granted) ? <Pressable onPress={() => { setCameraError(null); setMountKey(k => k + 1); }}><Text style={styles.retry}>Yeniden dene</Text></Pressable> : microphone && !microphone.granted && !microphone.canAskAgain ? <Pressable onPress={() => void Linking.openSettings()}><Text style={styles.retry}>Ayarları aç</Text></Pressable> : null}
     </View>}
     {filtersOpen && !busy && <FilterSwipe value={filter} onChange={setFilter} style={{position:'absolute',left:captureLeft,top:captureTop+64,width:captureWidth,height:Math.max(0,captureHeight-190)}}/>}
-    {filtersOpen && !busy && <ScrollView keyboardShouldPersistTaps="handled" style={{position:'absolute',left:8,right:8,bottom:height-(captureTop+captureHeight-104)+12,maxHeight:Math.max(160,captureHeight-140),zIndex:20}}><FilterControls uri={filterThumbnail} value={filter} onChange={setFilter} onClose={()=>setFiltersOpen(false)}/></ScrollView>}
+    {filtersOpen && !busy && <View style={{position:'absolute',left:captureLeft+4,width:captureWidth-8,top:captureTop+captureHeight-210,zIndex:20}}><FilterControls uri={filterThumbnail} value={filter} onChange={setFilter} onClose={()=>setFiltersOpen(false)}/></View>}
     <View style={[styles.bottom, { top: captureTop + captureHeight - 104, left:captureLeft+24,right:captureLeft+24 }]}>
       {layout&&undoCell>=0?<Pressable accessibilityRole="button" accessibilityLabel="Son kareyi geri al" disabled={busy} onPress={()=>{void changeLayout(d=>({...d,selected:undoCell,slots:d.slots.map((slot,i)=>i===undoCell?null:slot)})).then(next=>{if(next)setCapturedCells(cells=>cells.filter(i=>i!==undoCell));});}} style={styles.icon}><Ionicons name="arrow-undo" size={25}/></Pressable>:<View style={styles.icon}/>}
       <Pressable accessibilityRole="button" accessibilityLabel={countdown !== null ? 'Geri sayımı iptal et' : capture.status === 'recording' ? 'Kaydı durdur' : layoutComplete ? 'Layout tamamla' : layout ? 'Seçili karoya fotoğraf çek' : captureMode === 'normal' ? 'Fotoğraf çek; video için basılı tut' : `${MODE_LABELS[captureMode]} çekimini başlat`} disabled={!permission?.granted || !!layout && !layoutComplete && cameraCell === null || busy && capture.status !== 'recording' && countdown === null && !startingUI && !preparing} onPressIn={() => { held.current = true; longPress.current = false; }} onLongPress={() => { if (captureMode === 'normal') void beginVideo('normal'); }} delayLongPress={280} onPressOut={() => { held.current = false; if (longPress.current && captureMode === 'normal') controller.current?.stop(); }} onPress={()=>layoutComplete?void completeLayout():shutterPress()} style={[styles.shutter, capture.status === 'recording' && styles.shutterRecording, (!ready || preparing) && { opacity: .45 }]}>
         {capture.status === 'recording' && <Svg pointerEvents="none" width={100} height={100} style={{ position:'absolute',left:-11,top:-11,transform:[{rotate:'-90deg'}] }}><Circle cx={50} cy={50} r={47} fill="none" stroke="#ffffff44" strokeWidth={3}/><Circle cx={50} cy={50} r={47} fill="none" stroke={STORY_BRAND_COLOR} strokeWidth={3} strokeDasharray={`${2*Math.PI*47}`} strokeDashoffset={2*Math.PI*47*(1-Math.min(1,elapsed/recordingLimit))}/></Svg>}
         {capture.status === 'photo' || capture.status === 'saving' || preparing || startingUI ? <ActivityIndicator color="white" /> : <View style={[styles.shutterFill, capture.status === 'recording' && styles.stopFill]}>{!layout&&capture.status!=='recording'&&(captureMode==='boomerang'?<Text style={{color:'#111',fontSize:38,lineHeight:42}}>∞</Text>:captureMode==='hands-free'?<Ionicons name="play" size={28} color="#111"/>:captureMode==='timer'?<Text style={{color:'#111',fontSize:22,fontWeight:'500'}}>{timerSeconds}</Text>:null)}{layout&&capture.status!=='recording'&&(layoutComplete?<Ionicons name="checkmark" size={34} color="#111"/>:<GridIcon frames={visibleFrames} size={34} color="#111"/>)}</View>}
       </Pressable>
-      <View style={styles.icon}/>
+      {!layout && filtersAvailable() ? <Pressable accessibilityRole="button" accessibilityLabel="Filtreleri seç" accessibilityState={{expanded:filtersOpen}} disabled={busy||!ready} onPress={()=>{storyHaptic();setSettingsOpen(false);setFiltersOpen(open=>!open);}} style={styles.icon}><Ionicons name="color-filter-outline" size={26} color="white"/></Pressable> : <View style={styles.icon}/>}
 
     </View>
 
@@ -450,7 +457,7 @@ function AccountWorkspace({ draftOwner }: { draftOwner: number }) {
 
     {!layout&&captureMode!=='normal'&&!busy&&<View pointerEvents="none" style={{position:'absolute',top:captureTop+captureHeight-132,left:0,right:0,alignItems:'center'}}><Text style={{color:'#ffffffbb',fontSize:11}}>{captureMode==='boomerang'?'2 sn · Boomerang':captureMode==='hands-free'?'Başlatmak ve durdurmak için dokun':`${timerSeconds} sn sonra fotoğraf`}</Text></View>}
     {countdown !== null && <View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><Text accessibilityLiveRegion="assertive" style={{color:'white',fontSize:100,fontWeight:'600',textShadowColor:'#0008',textShadowRadius:15}}>{countdown}</Text></View>}
-    {!!processingLabel && <View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',backgroundColor:'#0006',gap:12}]}><ActivityIndicator color="white"/><Text style={styles.white}>{processingLabel}</Text></View>}
+    {!!processingLabel && <View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',backgroundColor:'#0006',padding:24}]}><StoryProgress label={processingLabel} fraction={processingFraction} detail="Çekimin hazırlanıyor"/></View>}
   </View>;
 }
 const styles = StyleSheet.create({

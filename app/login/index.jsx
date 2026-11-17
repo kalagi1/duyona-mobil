@@ -2,10 +2,11 @@ import { formContainerStyle } from "../src/theme/formInput";
 import AgreementModal from "../components/AgreementModal";
 import { getLoginLegalContent } from "../src/lib/legalContent";
 import AuthBrandIntro from "../components/auth/AuthBrandIntro";
+import { AppBackButton } from "../components/AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
@@ -16,6 +17,7 @@ import {
 import AppAlert from "../components/AppAlert";
 import AuthOtpModal from "../components/auth/AuthOtpModal";
 import { fetchPublicAuthBranding } from "../src/services/siteContentService";
+import { carrySharedContent, sharedContentAfterLogin } from "../src/lib/shareLinks";
 import * as authService from "../src/services/authService";
 
 const PRIMARY = "#A34A38";
@@ -102,9 +104,13 @@ function AuthInput({
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { from } = useLocalSearchParams();
+  const params = useLocalSearchParams();
+  const { from } = params;
+  const addingAccount = params.add_account === "1";
+  const loginRequest = useRef(null);
+  useEffect(() => () => loginRequest.current?.abort(), []);
   const [legalSheet, setLegalSheet] = useState(null);
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(addingAccount && typeof params.account_username === "string" ? params.account_username : "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -165,21 +171,29 @@ export default function LoginScreen() {
   }, [forgotVisible]);
 
   const startLogin = async () => {
+    if (loginRequest.current) return;
     if (!identifier.trim() || !password.trim()) {
       setError("E-posta adresini veya kullanıcı adını ve şifreni gir.");
       return;
     }
 
+    const request = new AbortController();
+    loginRequest.current = request;
     setLoading(true);
     setError("");
 
     try {
-      await authService.login(identifier.trim(), password);
-      router.replace("/");
+      await authService.login(identifier.trim(), password, addingAccount ? { signal: request.signal, addingAccount } : undefined);
+      if (addingAccount && request.signal.aborted) return;
+      if (addingAccount && router.canGoBack()) router.back();
+      else router.replace(sharedContentAfterLogin(params) || "/");
     } catch (err) {
-      setError(err?.response?.data?.message || "Giriş yapılamadı.");
+      if (!request.signal.aborted) {
+        setError(err?.code === "ACCOUNT_STORAGE_UNAVAILABLE" ? err.message : err?.response?.data?.message || "Giriş yapılamadı.");
+      }
     } finally {
-      setLoading(false);
+      loginRequest.current = null;
+      if (!request.signal.aborted) setLoading(false);
     }
   };
 
@@ -321,9 +335,10 @@ export default function LoginScreen() {
           contentContainerStyle={[
             styles.scroll,
             {
-              paddingTop: 24,
+              paddingTop: addingAccount ? 12 : 24,
               paddingBottom: Math.max(insets.bottom, 12),
             },
+            addingAccount && styles.addAccountScroll,
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={
@@ -332,7 +347,8 @@ export default function LoginScreen() {
           automaticallyAdjustKeyboardInsets={false}
           showsVerticalScrollIndicator={false}
         >
-          <AuthBrandIntro branding={authBranding} title="Giriş Yap" />
+          {addingAccount && <AppBackButton onPress={() => router.canGoBack() ? router.back() : router.replace("/")} disabled={loading} />}
+          <AuthBrandIntro branding={authBranding} />
 
           <View style={styles.formInner}>
             <AuthInput
@@ -371,15 +387,17 @@ export default function LoginScreen() {
               <View style={styles.buttonArrow}><Ionicons name="arrow-forward" size={20} color="#fff" /></View>
             </TouchableOpacity>
 
-            <Text style={styles.helperText}>
-              Hesabın yok mu?{" "}
-              <Text
-                style={styles.helperLink}
-                onPress={() => router.push("/register")}
-              >
-                Kayıt Ol
+            {!addingAccount && (
+              <Text style={styles.helperText}>
+                Hesabın yok mu?{" "}
+                <Text
+                  style={styles.helperLink}
+                  onPress={() => router.push({ pathname: "/register", params: carrySharedContent(params) })}
+                >
+                  Kayıt Ol
+                </Text>
               </Text>
-            </Text>
+            )}
 
             <Text style={styles.terms}>
               Devam ederek{" "}
@@ -628,6 +646,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: BG,
   },
+  addAccountScroll: { justifyContent: "flex-start" },
   subtitle: {
     fontSize: 12,
     fontWeight: "500",

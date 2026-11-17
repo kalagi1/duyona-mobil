@@ -6,12 +6,12 @@ import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useImperativeHandle, type Ref } from 'react';
 import { AppState, StyleSheet } from 'react-native';
-export type VideoControl = { seek: (seconds: number) => void; toggle: () => void; pause: () => void; restart: () => void; clock: () => { time: number; playing: boolean } | null };
+export type VideoControl = { seek: (seconds: number) => void; toggle: () => void; play: () => void; pause: () => void; restart: () => void; clock: () => { time: number; playing: boolean } | null };
 export type VideoState = Readonly<{ ready: boolean; playing: boolean; error: boolean }>;
 function OriginalVideo({ uri, muted, volume = 1, controlRef, onState }: { uri: string; muted: boolean; volume?: number; controlRef: Ref<VideoControl>; onState: (value: VideoState) => void }) {
   const player = useVideoPlayer({ uri }, value => { value.loop = true; value.muted = muted; value.volume = volume; value.audioMixingMode = 'mixWithOthers'; value.staysActiveInBackground = false; if (AppState.currentState === 'active') value.play(); });
   const pause = useCallback(() => { try { player.pause(); } catch { /* Expo may already have released the native player. */ } }, [player]);
-  useImperativeHandle(controlRef, () => ({ seek: seconds => { try { player.pause(); player.currentTime = seconds; } catch { /* Native release. */ } }, toggle: () => { try { if (player.playing) player.pause(); else if (AppState.currentState === 'active') player.play(); } catch { /* Navigation may have released the player. */ } }, pause, restart: () => { try { player.currentTime = 0; if (AppState.currentState === 'active') player.play(); } catch { /* Native release. */ } }, clock: () => { try { return { time: player.currentTime, playing: player.playing && player.status === 'readyToPlay' }; } catch { return null; } } }), [player, pause]);
+  useImperativeHandle(controlRef, () => ({ seek: seconds => { try { player.pause(); player.currentTime = seconds; } catch { /* Native release. */ } }, toggle: () => { try { if (player.playing) player.pause(); else if (AppState.currentState === 'active') player.play(); } catch { /* Navigation may have released the player. */ } }, play: () => { try { if (AppState.currentState === 'active') player.play(); } catch { /* Native release. */ } }, pause, restart: () => { try { player.currentTime = 0; if (AppState.currentState === 'active') player.play(); } catch { /* Native release. */ } }, clock: () => { try { return { time: player.currentTime, playing: player.playing && player.status === 'readyToPlay' }; } catch { return null; } } }), [player, pause]);
   useEffect(() => {
     try {
       // The Expo player deliberately exposes mutable native audio properties.
@@ -38,7 +38,7 @@ function FilteredVideo({uri,muted,volume=1,filter,controlRef,onState}:{uri:strin
  const [seekTime, setSeekTime] = useState<number>();
  const [restartToken,setRestartToken]=useState(0);
  const [paused,setPaused]=useState(false),[active,setActive]=useState(AppState.currentState==='active');
- useImperativeHandle(controlRef,()=>({seek: seconds => { setPaused(true); setSeekTime(seconds); }, toggle:()=>setPaused(v=>!v),pause:()=>setPaused(true),restart:()=>{setPaused(false);setRestartToken(v=>v+1);},clock:()=>audioTimeline.current}),[]);
+ useImperativeHandle(controlRef,()=>({seek: seconds => { setPaused(true); setSeekTime(seconds); }, toggle:()=>setPaused(v=>!v),play:()=>setPaused(false),pause:()=>setPaused(true),restart:()=>{setPaused(false);setRestartToken(v=>v+1);},clock:()=>audioTimeline.current}),[]);
  useEffect(()=>{const sub=AppState.addEventListener('change',s=>setActive(s==='active'));return()=>sub.remove();},[]);
  useFocusEffect(useCallback(()=>()=>setPaused(true),[]));
  return <NativePreview volume={volume} onClock={event=>{audioTimeline.current=event.nativeEvent;onState({...nativeState.current,playing:event.nativeEvent.playing});}} sourceUri={uri} muted={muted} restartToken={restartToken} {...(seekTime === undefined ? {} : { seekTime })} paused={paused||!active} filterJSON={JSON.stringify(filterParameters(filter))} style={StyleSheet.absoluteFill} onState={event=>{nativeState.current=event.nativeEvent;onState(event.nativeEvent);}}/>;

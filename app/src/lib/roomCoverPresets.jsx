@@ -3,6 +3,8 @@ import Svg, {
   Circle,
   Defs,
   Ellipse,
+  FeGaussianBlur,
+  Filter,
   G,
   LinearGradient,
   Mask,
@@ -497,6 +499,7 @@ export function RoomCoverArt({
   presetKey,
   style,
   borderRadius = 0,
+  blurRadius = 0,
   width = "100%",
   height = "100%",
 }) {
@@ -504,7 +507,15 @@ export function RoomCoverArt({
   const uid = String(reactId).replace(/[^a-zA-Z0-9_-]/g, "");
   const preset = parseRoomCoverPreset(presetKey) || ROOM_COVER_PRESETS[0];
   const bgId = `${uid}-bg`;
+  const blurId = `${uid}-blur`;
   const stops = preset.colors;
+  const art = (
+    <>
+      <Rect x="0" y="0" width="320" height="130" rx={borderRadius} ry={borderRadius} fill={`url(#${bgId})`} />
+      <Scene scene={preset.scene} uid={uid} />
+      <DepthOverlay id={`${uid}-d`} />
+    </>
+  );
 
   return (
     <Svg
@@ -515,6 +526,11 @@ export function RoomCoverArt({
       style={style}
     >
       <Defs>
+        {blurRadius > 0 && (
+          <Filter id={blurId}>
+            <FeGaussianBlur stdDeviation={blurRadius} />
+          </Filter>
+        )}
         <LinearGradient id={bgId} x1="0.1" y1="0" x2="0.9" y2="1">
           {stops.map((color, index) => (
             <Stop
@@ -525,17 +541,7 @@ export function RoomCoverArt({
           ))}
         </LinearGradient>
       </Defs>
-      <Rect
-        x="0"
-        y="0"
-        width="320"
-        height="130"
-        rx={borderRadius}
-        ry={borderRadius}
-        fill={`url(#${bgId})`}
-      />
-      <Scene scene={preset.scene} uid={uid} />
-      <DepthOverlay id={`${uid}-d`} />
+      {blurRadius > 0 ? <G filter={`url(#${blurId})`}>{art}</G> : art}
     </Svg>
   );
 }

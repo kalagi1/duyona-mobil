@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { ROOM_COLORS } from "../src/theme/roomAppearance";
 
 const duyonaLogo = require("../../assets/images/duyona-logo.png");
 
-export default function InfoCard({ visible, onHide, title, actionLabel, onAction, avatarUri, hideAccent = false }) {
+export default function InfoCard({ visible, onHide, title, actionLabel, onAction, avatarUri, compactAvatarSource, hideAccent = false }) {
   const slideAnim = useRef(new Animated.Value(-140)).current;
   const dragY = useRef(new Animated.Value(0)).current;
   const content = typeof title === "string" ? title : String(title || "");
@@ -86,8 +87,10 @@ export default function InfoCard({ visible, onHide, title, actionLabel, onAction
     >
       <View style={styles.card}>
         {!hideAccent ? (
-          <View style={styles.accent}>
-            {avatarUri ? (
+          <View style={[styles.accent, compactAvatarSource && styles.compactAccent]}>
+            {compactAvatarSource ? (
+              <Image source={compactAvatarSource} style={styles.compactAvatar} resizeMode="contain" />
+            ) : avatarUri ? (
               <Image source={{ uri: avatarUri }} style={styles.avatarImage} resizeMode="cover" />
             ) : (
               <Image source={duyonaLogo} style={styles.accentLogo} resizeMode="contain" />
@@ -152,6 +155,17 @@ const styles = StyleSheet.create({
   accentLogo: {
     width: 26,
     height: 26,
+  },
+  compactAccent: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: ROOM_COLORS.joinRequestAvatar,
+    borderColor: ROOM_COLORS.joinRequestAvatar,
+  },
+  compactAvatar: {
+    width: 23,
+    height: 23,
   },
   avatarImage: {
     width: "100%",

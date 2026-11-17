@@ -67,3 +67,5 @@ require __DIR__.'/push-panel.php';
 
 // Temporary live-room seed tool (admin only).
 require __DIR__.'/demo-live-room.php';
+
+require __DIR__.'/share-links.php';

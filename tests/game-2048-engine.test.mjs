@@ -85,6 +85,17 @@ test('all 256 four-cell lines conserve tile values in every direction and repeat
       const moved=slideBoard(board,dir);
       assert.equal(sum(moved.board),sum(board));
       assert.ok(moved.board.flat().filter(Boolean).length<=board.flat().filter(Boolean).length);
+      const arrived = emptyBoard();
+      const sources = new Set();
+      for (const { fromRow, fromCol, toRow, toCol, value } of moved.tileMoves) {
+        sources.add(`${fromRow},${fromCol}`);
+        assert.equal(board[fromRow][fromCol], value);
+        if (dir === 'left' || dir === 'right') assert.equal(fromRow, toRow);
+        else assert.equal(fromCol, toCol);
+        arrived[toRow][toCol] += value;
+      }
+      assert.equal(sources.size, board.flat().filter(Boolean).length);
+      assert.deepEqual(arrived, moved.board);
       const initial=game(board);
       assert.deepEqual(moveGame(initial,dir,random),moveGame(initial,dir,random));
     }

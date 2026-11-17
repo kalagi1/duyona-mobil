@@ -278,12 +278,11 @@ export default function AgendaDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <AppHeader title="Gündem" showBack onBackPress={() => router.back()} bordered={false}
-        contentStyle={styles.headerCompact} leftSlotStyle={styles.headerCompact} rightSlotStyle={styles.headerCompact}
-        rightIcon="create-outline" onRightPress={openShareChooser} />
+        contentStyle={styles.headerCompact} leftSlotStyle={styles.headerCompact} rightSlotStyle={styles.headerCompact} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 100 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 16 }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => load({ silent: true })} tintColor={PRIMARY} />
         }
@@ -410,15 +409,6 @@ export default function AgendaDetailScreen() {
         ))}
       </MenuBottomSheet>
 
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel="Bu gündemde paylaşım oluştur"
-        style={[styles.fab, { bottom: Math.max(insets.bottom, 16) }]}
-        activeOpacity={0.9}
-        onPress={openShareChooser}
-      >
-        <Ionicons name="add" size={28} color="#fff" />
-      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -463,21 +453,6 @@ const styles = StyleSheet.create({
   agendaBadge: { color: PRIMARY, fontSize: 12, fontWeight: "600", flex: 1 },
   agendaCount: { fontSize: 12, color: "#8A909C" },
   emptyText: { textAlign: "center", color: "#8A909C", fontSize: 13, lineHeight: 20 , ...EMPTY_DESCRIPTION },
-  fab: {
-    position: "absolute",
-    right: 16,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 5,
-  },
 
   postMenuTitle: { fontSize: 18, fontWeight: "800", color: "#111827", marginBottom: 10 },
   postMenuItem: { minHeight: 48, paddingVertical: 12, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#F0F1F4" },

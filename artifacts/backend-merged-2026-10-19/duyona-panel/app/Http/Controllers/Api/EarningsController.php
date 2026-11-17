@@ -14,6 +14,70 @@ use Illuminate\Support\Carbon;
 
 class EarningsController extends Controller
 {
+    public function roomDonations(Request $request)
+    {
+        $validated = $request->validate(['room_id' => ['sometimes', 'required', 'string', 'max:255']]);
+        $roomId = $validated['room_id'] ?? null;
+
+        [$roomPayments, $storeRoomPayments] = $this->roomDonationPayments((int) $request->user()->id);
+        $donations = $roomPayments->toBase()->concat($storeRoomPayments)
+            ->sortByDesc('paid_at')
+            ->map(function ($payment) {
+                $meta = $this->donationMetadata($payment);
+                $isStorePayment = $payment instanceof PremiumPayment;
+                $isAnonymous = in_array($meta['is_anonymous'] ?? false, [true, 1, '1'], true);
+
+                return [
+                    'id' => ($isStorePayment ? 'store-' : 'paytr-') . $payment->id,
+                    'room_id' => isset($meta['room_id']) ? (string) $meta['room_id'] : null,
+                    'room_title' => $meta['room_title'] ?? 'Grup Seansı',
+                    'is_anonymous' => $isAnonymous,
+                    'donor_name' => $isAnonymous ? 'Rumuz' : ($payment->user?->name ?? 'Rumuz Bağışçı'),
+                    'donor_avatar' => $isAnonymous ? null : ($meta['donor_avatar'] ?? $payment->user?->profile_image ?? $payment->user?->avatar_url),
+                    'amount' => (float) ($meta['duyu_amount'] ?? ($isStorePayment ? $payment->amount : $payment->amount_paid)),
+                    'paid_at' => $payment->paid_at?->toIso8601String(),
+                ];
+            })
+            ->filter(fn ($donation) => $roomId === null || $donation['room_id'] === $roomId)
+            ->values();
+
+        return response()->json(['donations' => $donations]);
+    }
+
+    private function roomDonationPayments(int $userId): array
+    {
+        $roomPayments = PaytrPaymentSession::query()
+            ->where('psychologist_id', $userId)
+            ->where('payment_type', 'room_donation')
+            ->where('status', 'paid')
+            ->with('user')
+            ->get();
+
+        $storeRoomPayments = PremiumPayment::query()
+            ->where('status', 'paid')
+            ->where('plan_code', 'like', 'room_donation_%')
+            ->where('meta->room_owner_user_id', $userId)
+            ->with('user')
+            ->get();
+
+        return [$roomPayments, $storeRoomPayments];
+    }
+
+    private function donationMetadata(PaytrPaymentSession|PremiumPayment $payment): array
+    {
+        if ($payment instanceof PremiumPayment) {
+            return $payment->meta ?? [];
+        }
+
+        $prefix = '__room_donation__';
+        if (is_string($payment->note) && str_starts_with($payment->note, $prefix)) {
+            $meta = json_decode(substr($payment->note, strlen($prefix)), true);
+            return is_array($meta) ? $meta : [];
+        }
+
+        return [];
+    }
+
     /**
      * Oturum sahibi kullanıcının kazançlarını döndürür.
      * Masa yöneticisi: oda bağışı ödemeleri
@@ -23,21 +87,6 @@ class EarningsController extends Controller
     {
         $user = $request->user();
         $userId = (int) $user->id;
-
-        // Oda bağışı ödemeleri
-        $roomPayments = PaytrPaymentSession::query()
-            ->where('psychologist_id', $userId)
-            ->where('payment_type', 'room_donation')
-            ->where('status', 'paid')
-            ->orderByDesc('paid_at')
-            ->get();
-
-        $storeRoomPayments = PremiumPayment::query()
-            ->where('status', 'paid')
-            ->where('plan_code', 'like', 'room_donation_%')
-            ->where('meta->room_owner_user_id', $userId)
-            ->orderByDesc('paid_at')
-            ->get();
 
         // Randevu ödemeleri (psikolog)
         $appointmentPayments = PaytrPaymentSession::query()
@@ -54,6 +103,7 @@ class EarningsController extends Controller
             ->orderByDesc('paid_at')
             ->get();
 
+        [$roomPayments, $storeRoomPayments] = $this->roomDonationPayments($userId);
         $tumOdemeler = $roomPayments
             ->merge($storeRoomPayments)
             ->merge($appointmentPayments)
@@ -153,13 +203,7 @@ class EarningsController extends Controller
 
         // Son işlemler — maksimum 50
         $islemler = $tumOdemeler->take(50)->map(function ($s) use ($payoutsByAppointment, $kesintiOf, $komisyonOraniOf, $odemeTutari) {
-            $meta = [];
-            if ($s instanceof PremiumPayment) {
-                $meta = $s->meta ?? [];
-            } elseif (is_string($s->note) && str_starts_with($s->note, '__room_donation__')) {
-                $payload = substr($s->note, strlen('__room_donation__'));
-                $meta = json_decode($payload, true) ?? [];
-            }
+            $meta = $this->donationMetadata($s);
             $isAppointment = !($s instanceof PremiumPayment) && $s->payment_type === 'appointment';
             $payout = $isAppointment ? $payoutsByAppointment->get($s->appointment_id) : null;
             return [

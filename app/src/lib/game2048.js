@@ -11,35 +11,48 @@ const coordinates = (direction, line, index) => {
 };
 
 export const slideLine = (line) => {
-  const values = line.filter(value => value !== 0);
-  const result = [], merged = [];
+  const tiles = line.map((value, index) => ({ value, index })).filter(tile => tile.value !== 0);
+  const result = [], merged = [], sources = [];
   let score = 0;
-  for (let i = 0; i < values.length; i++) {
-    if (i + 1 < values.length && values[i] === values[i + 1]) {
-      const value = values[i] * 2;
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+    const neighbor = tiles[i + 1];
+    if (tile.value === neighbor?.value) {
+      const value = tile.value * 2;
       merged.push(result.length);
       result.push(value);
+      sources.push([tile.index, neighbor.index]);
       score += value;
       i++; // A tile produced by this move cannot merge again in the same move.
-    } else result.push(values[i]);
+    } else {
+      result.push(tile.value);
+      sources.push([tile.index]);
+    }
   }
   while (result.length < GRID_SIZE) result.push(0);
-  return { values: result, merged, score };
+  return { values: result, merged, score, sources };
 };
 
 export const slideBoard = (board, direction) => {
-  if (!['left', 'right', 'up', 'down'].includes(direction)) return { board, changed: false, score: 0, mergedCells: [] };
-  const next = emptyBoard(), mergedCells = [];
+  if (!['left', 'right', 'up', 'down'].includes(direction)) return { board, changed: false, score: 0, mergedCells: [], tileMoves: [] };
+  const next = emptyBoard(), mergedCells = [], tileMoves = [];
   let score = 0;
   for (let line = 0; line < GRID_SIZE; line++) {
     const cells = Array.from({ length: GRID_SIZE }, (_, index) => coordinates(direction, line, index));
     const moved = slideLine(cells.map(([row, col]) => board[row][col]));
     cells.forEach(([row, col], index) => { next[row][col] = moved.values[index]; });
     moved.merged.forEach(index => { const [row, col] = cells[index]; mergedCells.push({ row, col }); });
+    moved.sources.forEach((sources, target) => {
+      const [toRow, toCol] = cells[target];
+      sources.forEach(source => {
+        const [fromRow, fromCol] = cells[source];
+        tileMoves.push({ fromRow, fromCol, toRow, toCol, value: board[fromRow][fromCol] });
+      });
+    });
     score += moved.score;
   }
   const changed = next.some((row, r) => row.some((value, c) => value !== board[r][c]));
-  return { board: next, changed, score, mergedCells };
+  return { board: next, changed, score, mergedCells, tileMoves };
 };
 
 export const spawnTile = (board, random) => {
@@ -71,7 +84,7 @@ export const moveGame = (game, direction, random) => {
   const justWon = !game.hasWon && spawned.board.some(row => row.some(value => value >= WINNING_VALUE));
   return { ...game, board: spawned.board, score, bestScore: Math.max(game.bestScore, score), moves: game.moves + 1,
     hasWon: game.hasWon || justWon, status: justWon ? 'won' : canMove(spawned.board) ? 'playing' : 'lost',
-    lastGain: move.score, spawnedCell: spawned.spawnedCell, mergedCells: move.mergedCells };
+    lastGain: move.score, spawnedCell: spawned.spawnedCell, mergedCells: move.mergedCells, tileMoves: move.tileMoves };
 };
 
 export const continueGame = game => game.status === 'won'

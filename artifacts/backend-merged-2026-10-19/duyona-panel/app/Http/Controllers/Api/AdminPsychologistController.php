@@ -19,7 +19,6 @@ use App\Models\UserNotification;
 use App\Services\NetgsmSmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -450,9 +449,7 @@ class AdminPsychologistController extends Controller
         ], $tokens);
 
         try {
-            Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])->post('https://exp.host/--/api/v2/push/send', $messages);
+            app(\App\Services\ExpoPushService::class)->dispatchMessages($messages);
         } catch (\Throwable $e) {
             // Sessizce geç, bildirim kayıtları DB'de zaten duruyor.
         }

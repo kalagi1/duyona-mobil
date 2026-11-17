@@ -13,6 +13,7 @@ function renderer(width=390,extra={}){return createRenderer(width,'Açık',{
  '../components/PremiumBadge':{isPremiumActive:()=>false},
  '../src/services/applePremiumService':{syncApplePremiumProfile:async()=>null},
  '../src/services/sessionGuard':{},
+ '../src/services/authService':{logout:async()=>null},
  '../src/services/pushNotifications':{DEFAULT_NOTIFICATION_SETTINGS:{push:true,messages:true,social:true,rooms:true,roomReminders:true,psychology:false,marketing:false,webInfo:false,marketingFrequency:'off'},fetchNotificationSettings:async()=>({}),syncNotificationSettings:async()=>{}},
  '../src/services/queryOptions':{queryKeys:{profile:()=>['profile']}},
  '../src/lib/queryClient':{queryClient:{},clearAppQueryCache(){}},

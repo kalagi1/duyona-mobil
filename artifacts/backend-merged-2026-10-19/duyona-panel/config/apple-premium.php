@@ -1,9 +1,15 @@
 <?php
+
+$privateKeyPath = trim((string) env('APPLE_IAP_PRIVATE_KEY_PATH'));
+if ($privateKeyPath !== '' && !preg_match('~^(?:[/\\\\]|[A-Za-z]:[/\\\\])~', $privateKeyPath)) {
+    $privateKeyPath = base_path($privateKeyPath);
+}
+
 return [
     'bundle_id' => env('APPLE_BUNDLE_ID', 'com.duyonaPsyApp'),
     'issuer_id' => env('APPLE_IAP_ISSUER_ID'),
     'key_id' => env('APPLE_IAP_KEY_ID'),
-    'private_key_path' => env('APPLE_IAP_PRIVATE_KEY_PATH'),
+    'private_key_path' => $privateKeyPath,
     'allow_sandbox' => env('APPLE_IAP_ALLOW_SANDBOX', false),
     'root_certificate' => resource_path('certificates/AppleRootCA-G3.pem'),
     // Existing purchases made before migration can be claimed once using a signed receipt.

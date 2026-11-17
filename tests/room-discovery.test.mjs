@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterDiscoveryRooms, sortUpcomingRooms, isOpenDemoRoom } from '../app/src/lib/roomDiscovery.js';
+import { classifyDiscoveryRooms, filterDiscoveryRooms, sortUpcomingRooms, isOpenDemoRoom } from '../app/src/lib/roomDiscovery.js';
 
 const now = Date.parse('2026-11-01T10:00:00Z');
 test('upcoming discovery orders nearest future first and retains waiting sessions', () => {
@@ -36,4 +36,16 @@ test('only explicitly marked, unexpired demo rooms may be shown without particip
   assert.equal(isOpenDemoRoom({ ...demo, is_ended: true }, now), false);
   assert.equal(isOpenDemoRoom({ ...demo, is_demo: false }, now), false);
   assert.equal(isOpenDemoRoom({ ...demo, demo_expires_at: 'invalid' }, now), false);
+});
+
+test('shared room feed deduplicates live rooms and keeps future rooms out of the live fallback', () => {
+  const now = Date.parse('2026-11-09T11:00:00Z');
+  const active = { id: 1, participant_count: 2 };
+  const future = { id: 2, participant_count: 1, scheduled_at: '2026-11-09T13:00:00Z' };
+  const ended = { id: 3, participant_count: 3, is_ended: true };
+  const due = { id: 4, participant_count: 1, room_mode: 'planned', scheduled_at: '2026-11-09T10:00:00Z' };
+  const rooms = classifyDiscoveryRooms([active, due, ended], [future, due], now);
+  assert.deepEqual(rooms.liveRooms, [active, due]);
+  assert.deepEqual(rooms.scheduledRooms, [future]);
+  assert.deepEqual(classifyDiscoveryRooms([], [future], now).liveRooms, []);
 });

@@ -2,19 +2,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const {load}=require('./runtime.cjs');
 const {storyFrame,STORY_UI}=load('config.ts');
-function component(file,props){
- let cursor=0;const hooks=[];
+function component(file,props,platform='android'){
+ let cursor=0;const hooks=[],haptics=[];
  const react={useRef:v=>{const i=cursor++;return hooks[i]??(hooks[i]={current:v});},useState:v=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof v==='function'?v():v;return[hooks[i],next=>{hooks[i]=typeof next==='function'?next(hooks[i]):next;}];},useEffect(){}};
- const jsx=(type,props)=>({type,props}),rn={StyleSheet:{create:v=>v,absoluteFill:{position:'absolute',top:0,bottom:0,left:0,right:0}}};
+ const jsx=(type,props)=>({type,props}),rn={Platform:{OS:platform},StyleSheet:{create:v=>v,absoluteFill:{position:'absolute',top:0,bottom:0,left:0,right:0}}};
  for(const n of ['View','Text','TextInput','Modal','Pressable','ScrollView'])rn[n]=n;
  const deps={'../ui/GridIcon':{__esModule:true,default:'GridIcon'},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'./StoryIcon':{__esModule:true,default:'Icon'},react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:30,bottom:34})},'@expo/vector-icons':{Ionicons:'Icon'},'../config':load('config.ts'),'../collage/draft':load('collage/draft.ts'),'../filters/FilteredPhoto':{__esModule:true,default:'Photo'},'../editor/TransformSurface':{__esModule:true,default:'TransformSurface'},'../export/native':{},'./model':load('filters/model.ts'),'./FilteredPhoto':{__esModule:true,default:'Photo'}};
- deps['../feedback/haptics']={storyHaptic(){}};
+ deps['../feedback/haptics']={storyHaptic(){haptics.push(true);}};
  deps['./colors']=load('editor/colors.ts');
  deps['expo-linear-gradient']={LinearGradient:'Gradient'};
+ deps['expo-image-manipulator']={};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>{assert.ok(name in deps,name);return deps[name];},m,m.exports);
  const flat=n=>Array.isArray(n)?n.flatMap(flat):!n||typeof n!=='object'?[]:[n,...flat(n.props?.children)];
- return {render(name){cursor=0;return flat((name?m.exports[name]:m.exports.default)(props));}};
+ return {haptics,render(name){cursor=0;return flat((name?m.exports[name]:m.exports.default)(props));}};
 }
 test('custom color picker accepts exact HEX and exposes hue plus saturation controls',()=>{
  const changes=[],props={color:'#FFFFFF',onColor:value=>{props.color=value;changes.push(value);}};
@@ -70,18 +71,30 @@ test('shared action menu dismisses before executing selection and preserves nest
  assert.equal(action.props.accessibilityState.selected,true);action.props.onPress();assert.deepEqual(calls,['close','select']);
  props.disabled=true;assert.equal(c.render().find(n=>n.props?.accessibilityLabel==='Galeri').props.disabled,true);
 });
-test('inline filter selection wraps in both directions and preserves existing adjustments',()=>{
+test('circular filter choices show selection and preserve adjustments without a modal',()=>{
  const model=load('filters/model.ts'),changes=[],props={value:{...model.ORIGINAL,intensity:.7},onChange:v=>{props.value=v;changes.push(v);},onClose(){}};
  const c=component('filters/FilterControls.tsx',props);
- c.render().find(n=>n.props?.accessibilityLabel==='Önceki filtre').props.onPress();
+ c.render().find(n=>n.props?.accessibilityLabel==='Siyah beyaz filtresi').props.onPress();
  assert.equal(changes.at(-1).preset,'B&W');assert.equal(changes.at(-1).intensity,.7);
- const nodes=c.render();assert.ok(!nodes.some(n=>n.type==='Modal'||n.type==='ScrollView'));
- const selector=nodes.find(n=>n.props?.accessibilityRole==='adjustable');
- assert.equal(selector.props.accessibilityValue.text,'B&W');
- selector.props.onAccessibilityAction({nativeEvent:{actionName:'increment'}});
+ const nodes=c.render();assert.ok(!nodes.some(n=>n.type==='Modal'));
+ assert.ok(nodes.some(n=>n.type==='ScrollView'&&n.props.horizontal));
+ assert.equal(nodes.find(n=>n.props?.accessibilityLabel==='Siyah beyaz filtresi').props.accessibilityState.selected,true);
+ nodes.find(n=>n.props?.accessibilityLabel==='Orijinal filtresi').props.onPress();
  assert.equal(changes.at(-1).preset,'Natural');assert.equal(changes.at(-1).intensity,.7);
 });
 
+test('scrolling the filter strip applies the centered look immediately with one haptic per change',()=>{
+ const model=load('filters/model.ts'),changes=[],props={value:{...model.ORIGINAL},onChange:v=>{props.value=v;changes.push(v);},onClose(){}};
+ const c=component('filters/FilterControls.tsx',props);
+ const strip=c.render().find(node=>node.props?.testID==='story-filter-strip');
+ const event=x=>({nativeEvent:{contentOffset:{x}}});
+ strip.props.onScroll(event(74));assert.equal(changes.length,0);
+ strip.props.onScrollBeginDrag();strip.props.onScroll(event(74));
+ assert.equal(changes.at(-1).preset,'Warm');assert.equal(c.haptics.length,1);
+ strip.props.onScroll(event(75));assert.equal(c.haptics.length,1);
+ strip.props.onScroll(event(148));assert.equal(changes.at(-1).preset,'Cool');assert.equal(c.haptics.length,2);
+ strip.props.onMomentumScrollEnd(event(148));assert.equal(c.haptics.length,2);
+});
 test('canvas swipes change filters while vertical and multi-finger gestures do not',()=>{
  const model=load('filters/model.ts'),changes=[],props={value:model.ORIGINAL,onChange:v=>changes.push(v),style:{}};
  const c=component('filters/FilterSwipe.tsx',props);
@@ -94,4 +107,24 @@ test('canvas swipes change filters while vertical and multi-finger gestures do n
  surface.props.onResponderGrant(event(100,100));surface.props.onResponderRelease(event(100,200));
  surface.props.onResponderGrant(event(100,100));surface.props.onResponderMove(event(20,100,2));surface.props.onResponderRelease(event(20,100));
  assert.equal(changes.length,2);
+});
+
+test('progress exposes real percentages, clamps invalid ranges and keeps unknown stages indeterminate',()=>{
+ const props={label:'Yükleniyor',fraction:.42};
+ const c=component('ui/StoryProgress.tsx',props);
+ let bar=c.render().find(n=>n.props?.accessibilityRole==='progressbar');
+ assert.equal(bar.props.accessibilityValue.now,42);
+ props.fraction=2;assert.equal(c.render().find(n=>n.props?.accessibilityRole==='progressbar').props.accessibilityValue.now,100);
+ props.fraction=NaN;bar=c.render().find(n=>n.props?.accessibilityRole==='progressbar');
+ assert.equal(bar.props.accessibilityValue.now,undefined);assert.equal(bar.props.accessibilityValue.text,'Yükleniyor');
+});
+
+test('iOS waits for native action sheet dismissal before launching the photo picker and ignores double taps',()=>{
+ const calls=[],props={menu:{title:'Fotoğraf',actions:[{text:'Galeri',onPress:()=>calls.push('picker')}]},onClose:()=>calls.push('close')};
+ const c=component('ui/StoryActionSheet.tsx',props,'ios');
+ c.render().find(n=>n.props?.accessibilityLabel==='Galeri').props.onPress();
+ assert.deepEqual(calls,[]);assert.equal(c.render().find(n=>n.type==='Modal').props.visible,false);
+ c.render().find(n=>n.props?.accessibilityLabel==='Galeri').props.onPress();
+ c.render().find(n=>n.type==='Modal').props.onDismiss();assert.deepEqual(calls,['close','picker']);
+ c.render().find(n=>n.type==='Modal').props.onDismiss();assert.deepEqual(calls,['close','picker']);
 });

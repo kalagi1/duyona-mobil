@@ -19,11 +19,10 @@ import {
 } from "react-native-safe-area-context";
 import { isPremiumActive as hasPremiumProfile } from "../components/PremiumBadge";
 import AppHeader from "../components/AppHeader";
-import apiClient from "../src/lib/apiClient";
-import { clearAppQueryCache } from "../src/lib/queryClient";
+import { logout } from "../src/services/authService";
+import { Alert } from "../src/lib/feedback/store";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { syncApplePremiumProfile } from "../src/services/applePremiumService";
-import { unregisterPushToken } from "../src/services/pushNotifications";
 
 const PRIMARY = "#A34A38";
 const SETTINGS_BG = SETTINGS.background;
@@ -31,6 +30,7 @@ const SETTING_DETAILS = {
   "/profile/edit": "Adın, fotoğrafın ve kendinden bahsettiklerin",
   "/profile/account": "Giriş bilgilerini yönet",
   "/profile/notification-settings": "Nelerden haberdar olacağını seç",
+  "/profile/donation-history": "Odalarında aldığın bağışları gör",
   "/profile/close-friends": "Paylaşmak istediğin küçük çevren",
   "/profile/privacy": "Profil ve hikâye görünürlüğün",
   "/profile/blocked-users": "Bağlantılarını ve sınırlarını yönet",
@@ -40,7 +40,7 @@ const SETTING_DETAILS = {
   "/profile/archived-posts": "Kendine sakladığın gönderiler",
   "/story/archive": "Geçmiş hikâyelerine göz at",
 };
-const SETTING_ICONS = { person: "person-outline", mail: "key-outline", notifications: "notifications-outline", "person-add": "people-outline", bookmark: "bookmark-outline", archive: "archive-outline", "event-seat": "ticket-outline", star: "star-outline", lock: "shield-checkmark-outline", block: "ban-outline", "person-remove": "person-remove-outline", help: "help-buoy-outline", description: "document-text-outline", info: "information-circle-outline" };
+const SETTING_ICONS = { person: "person-outline", mail: "key-outline", notifications: "notifications-outline", "person-add": "people-outline", bookmark: "bookmark-outline", archive: "archive-outline", "event-seat": "ticket-outline", star: "star-outline", favorite: "heart-outline", lock: "shield-checkmark-outline", block: "ban-outline", "person-remove": "person-remove-outline", help: "help-buoy-outline", description: "document-text-outline", info: "information-circle-outline" };
 const PENDING_TAB_KEY = "@duyona_pending_tab_redirect";
 const IOS_MARKETPLACE_DISABLED = Platform.OS === "ios";
 
@@ -89,6 +89,7 @@ const SETTINGS_SECTIONS = [
   {
     title: "İçeriklerim",
     items: [
+      { icon: "favorite", label: "Geçmiş Bağışlarım", route: "/profile/donation-history" },
       {
         icon: "bookmark",
         label: "Kaydedilen Gönderiler",
@@ -138,24 +139,6 @@ const SETTINGS_SECTIONS = [
     ],
   },
 ];
-
-async function logout() {
-  try {
-    await apiClient.post("/logout");
-  } catch {
-    // ignore
-  }
-
-  await unregisterPushToken();
-  await AsyncStorage.multiRemove([
-    "token",
-    "access_token",
-    "refresh_token",
-    "user",
-  ]);
-  clearAppQueryCache();
-  router.replace("/login");
-}
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -298,7 +281,15 @@ export default function SettingsScreen() {
     if (logoutLoading) return;
     setLogoutLoading(true);
     try {
-      await logout();
+      const nextUser = await logout();
+      setShowLogoutModal(false);
+      if (nextUser) {
+        if (router.canDismiss()) router.dismissAll();
+        router.replace("/");
+      }
+    } catch {
+      setShowLogoutModal(false);
+      Alert.alert("Çıkış yapılamadı", "Lütfen tekrar dene.");
     } finally {
       setLogoutLoading(false);
     }
@@ -433,7 +424,7 @@ export default function SettingsScreen() {
             </View>
             <Text style={styles.logoutTitle}>Çıkış yapmak istiyor musun?</Text>
             <Text style={styles.logoutDesc}>
-              Hesabından çıkarsan tekrar giriş yapman gerekir.
+              Bu hesabı tekrar kullanmak için yeniden giriş yapman gerekir.
             </Text>
             <TouchableOpacity
               style={[

@@ -26,7 +26,7 @@ class NotificationController extends Controller
             $rows=(clone $query)->when($cursor,fn($q)=>$q->where('id','<',$cursor))->orderByDesc('id')->limit(100)->get();
             foreach($rows as $notification){
                 $cursor=$notification->id;
-                if($this->isServiceNotification($notification)||$this->isStaleFollowRequest($notification,(int)$request->user()->id))continue;
+                if($this->isHiddenNotification($notification)||$this->isStaleFollowRequest($notification,(int)$request->user()->id))continue;
                 $safe=app(\App\Services\StoryNotifications::class)->project($notification,(int)$request->user()->id);
                 if($safe)$notifications[]=$safe;
                 if(count($notifications)>=$limit)break;
@@ -41,7 +41,7 @@ class NotificationController extends Controller
     }
     public function unreadCount(Request $request){
         $count=0;
-        UserNotification::where('user_id',$request->user()->id)->where('is_read',false)->orderBy('id')->chunkById(200,function($rows)use(&$count,$request){foreach($rows as$n)if(!$this->isServiceNotification($n)&&!$this->isStaleFollowRequest($n,(int)$request->user()->id)&&app(\App\Services\StoryNotifications::class)->project($n,(int)$request->user()->id))$count++;});
+        UserNotification::where('user_id',$request->user()->id)->where('is_read',false)->orderBy('id')->chunkById(200,function($rows)use(&$count,$request){foreach($rows as$n)if(!$this->isHiddenNotification($n)&&!$this->isStaleFollowRequest($n,(int)$request->user()->id)&&app(\App\Services\StoryNotifications::class)->project($n,(int)$request->user()->id))$count++;});
         return response()->json(['unread_count'=>$count,'owner_id'=>(int)$request->user()->id]);
     }
 
@@ -75,15 +75,18 @@ class NotificationController extends Controller
         return response()->json(['status'=>'ok']);
     }
 
-    private function isServiceNotification(UserNotification $notification): bool
+    private function isHiddenNotification(UserNotification $notification): bool
     {
         $type = strtolower((string) data_get($notification->data, 'type', ''));
-        if(in_array($type,\App\Services\StoryNotifications::TYPES,true))return false;
+        if ($type === 'post_repost' || in_array($type, \App\Services\StoryNotifications::TYPES, true)) {
+            return false;
+        }
         $text = strtolower(trim(
             (string) $notification->title . ' ' . (string) $notification->body
         ));
 
         return in_array($type, [
+            'room_join_request_approved',
             'appointment_created',
             'appointment_cancelled',
             'appointment_reminder',

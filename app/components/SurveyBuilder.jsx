@@ -1,47 +1,50 @@
+import { ROOM_COLORS, ROOM_SHEET } from "../src/theme/roomAppearance";
 import { formFieldStyle } from "../src/theme/formInput";
-import AppHeader from "./AppHeader";
+import { RoomSheetHeader } from "./RoomSheetControls";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Dimensions, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getAblyClient } from "../src/services/ablyClient";
 
-const PRIMARY = "#8B5CF6";
-const SCREEN_HEIGHT = Dimensions.get("window").height;
+const PRIMARY = ROOM_COLORS.accent;
 
 export default function SurveyBuilder({ closeModel, socket, roomId, onPublished }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const scrollRef = useRef(null);
+  const scrollOffset = useRef(0);
+  const viewportHeight = useRef(0);
+  const revealFrame = useRef(null);
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   const filledOptions = useMemo(() => options.filter((item) => item.trim()), [options]);
   const canPublish = question.trim().length > 0 && filledOptions.length >= 2;
-  const sheetMaxHeight = Math.round(SCREEN_HEIGHT * 0.86);
-  const keyboardLift =
-    Platform.OS === "ios" && keyboardOffset > 0
-      ? Math.max(0, keyboardOffset - insets.bottom)
-      : 0;
-  const sheetBottomOffset = keyboardOffset > 0 ? keyboardLift : 0;
 
-  useEffect(() => {
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+  const revealFocusedInput = useCallback(() => {
+    if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current);
+    revealFrame.current = requestAnimationFrame(() => {
+      revealFrame.current = null;
+      const scroll = scrollRef.current;
+      const content = scroll?.getInnerViewRef();
+      const input = TextInput.State.currentlyFocusedInput();
+      if (!content || !input || viewportHeight.current <= 0) return;
 
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardOffset(Math.max(0, event.endCoordinates?.height || 0));
+      input.measureLayout(content, (_x, y, _width, inputHeight) => {
+        if (scrollRef.current !== scroll || TextInput.State.currentlyFocusedInput() !== input) return;
+        const offset = scrollOffset.current;
+        const offsetForBottom = y + inputHeight + 8 - viewportHeight.current;
+        const offsetForTop = y - 8;
+        const target = Math.max(0, Math.min(offsetForTop, Math.max(offset, offsetForBottom)));
+        if (Math.abs(target - offset) > 1) scroll.scrollTo({ y: target, animated: true });
+      }, () => {});
     });
+  }, []);
 
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardOffset(0);
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
+  useEffect(() => () => {
+    if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current);
   }, []);
 
   const updateOption = (index, value) => {
@@ -93,40 +96,38 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
   };
 
   return (
-    <View style={styles.chatBackdrop}>
-      <TouchableOpacity style={styles.chatBackdropPress} activeOpacity={1} onPress={() => closeModel(false)} />
-      <View style={styles.safeArea}>
-        <View
-          style={[
-            styles.sheet,
-            {
-              bottom: sheetBottomOffset,
-              maxHeight: sheetMaxHeight,
-            },
-          ]}
-        >
-          <View style={styles.handle} />
-
-          <AppHeader title="Anket Oluştur" showBack onBackPress={() => closeModel(false)} />
-          <View style={styles.divider} />
-
-          <View style={styles.infoChip}>
-            <Text style={styles.infoChipText}>Sorunu ve seçeneklerini ekleyerek anketi yayınla</Text>
+    <KeyboardAvoidingView style={styles.chatBackdrop} behavior="padding">
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Paneli kapat" style={styles.chatBackdropPress} activeOpacity={1} onPress={() => closeModel(false)} />
+      <View pointerEvents="box-none" style={[styles.safeArea, { paddingTop: insets.top }]}>
+        <View style={[styles.sheet, { maxHeight: Math.round(height * 0.86) }]} accessibilityViewIsModal>
+          <View style={styles.sheetHeader}>
+            <RoomSheetHeader title="Anket oluştur" onClose={() => closeModel(false)} />
           </View>
 
           <ScrollView
             ref={scrollRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            onLayout={({ nativeEvent }) => {
+              viewportHeight.current = nativeEvent.layout.height;
+              revealFocusedInput();
+            }}
+            onScroll={({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={16}
             style={styles.contentScroll}
             contentContainerStyle={styles.content}
           >
+            <View style={styles.infoChip}>
+              <MaterialIcons name="bar-chart" size={20} color={PRIMARY} />
+              <Text style={styles.infoChipText}>Bir soru yaz ve en az iki seçenek ekle.</Text>
+            </View>
             <Text style={styles.label}>Soru</Text>
             <TextInput
               value={question}
               onChangeText={setQuestion}
+              onFocus={revealFocusedInput}
               placeholder="Anket sorusunu yazın..."
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={ROOM_COLORS.muted}
               style={formFieldStyle(styles.input, false)}
             />
 
@@ -139,8 +140,9 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
                 <TextInput
                   value={option}
                   onChangeText={(value) => updateOption(index, value)}
+                  onFocus={revealFocusedInput}
                   placeholder={`Seçenek ${index + 1}`}
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={ROOM_COLORS.muted}
                   style={formFieldStyle(styles.optionInput, false)}
                 />
                 {options.length > 2 ? (
@@ -180,43 +182,30 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
           </View>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   chatBackdrop: {
     flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.25)",
+    backgroundColor: ROOM_COLORS.scrim,
   },
   chatBackdropPress: {
-    flex: 1,
-  },
-  safeArea: {
     ...StyleSheet.absoluteFill,
   },
+  safeArea: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
   sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...ROOM_SHEET,
     paddingTop: 10,
-    paddingBottom: 0,
-    minHeight: 320,
+    flexShrink: 1,
     overflow: "hidden",
     flexDirection: "column",
   },
-  handle: {
-    width: 56,
-    height: 8,
-    borderRadius: 8,
-    backgroundColor: "#D5D9DF",
-    alignSelf: "center",
-    marginBottom: 10,
-  },
+  sheetHeader: { paddingHorizontal: 20 },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -240,21 +229,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  divider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-    marginBottom: 12,
-  },
   infoChip: {
-    alignSelf: "center",
-    backgroundColor: "#F1F5F9",
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: ROOM_COLORS.tint,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 16,
   },
   infoChipText: {
-    color: "#64748B",
+    flex: 1,
+    color: ROOM_COLORS.text,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -270,24 +256,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: ROOM_COLORS.tint,
     backgroundColor: "#fff",
   },
   label: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#475569",
+    color: ROOM_COLORS.muted,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: "#F8F6F6",
+    backgroundColor: ROOM_COLORS.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
     marginBottom: 14,
   },
   optionRow: {
@@ -300,7 +286,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#8B5CF614",
+    backgroundColor: ROOM_COLORS.tintStrong,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -311,14 +297,14 @@ const styles = StyleSheet.create({
   },
   optionInput: {
     flex: 1,
-    backgroundColor: "#F8F6F6",
+    backgroundColor: ROOM_COLORS.surface,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: "#0F172A",
+    color: ROOM_COLORS.text,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: ROOM_COLORS.border,
   },
   addOptionRow: {
     flexDirection: "row",
@@ -334,8 +320,9 @@ const styles = StyleSheet.create({
   },
   publishBtn: {
     backgroundColor: PRIMARY,
-    borderRadius: 99,
-    paddingVertical: 14,
+    borderRadius: 16,
+    minHeight: 48,
+    paddingVertical: 12,
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "center",
@@ -343,7 +330,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   publishBtnDisabled: {
-    backgroundColor: "#CBD5E1",
+    backgroundColor: ROOM_COLORS.handle,
   },
   publishText: {
     fontSize: 15,

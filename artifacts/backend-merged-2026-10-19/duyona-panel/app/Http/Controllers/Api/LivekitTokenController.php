@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\LivekitSetting;
 use App\Models\Room;
+use App\Models\RoomJoinRequest;
 use App\Models\UserNotification;
 use App\Services\ExpoPushService;
 use Illuminate\Support\Carbon;
@@ -40,8 +41,6 @@ class LivekitTokenController extends Controller
         $user = $request->user();
         $identity = (string) $user->id;
         $name = $data['display_name'] ?? $user->name;
-        $avatar = $user->avatar_url ? url('/storage/' . $user->avatar_url) : null;
-        $profileImage = $user->profile_image ? url('/storage/' . $user->profile_image) : null;
         $room = Room::query()
             ->select(['room_id', 'user_id', 'id', 'created_at', 'is_ended', 'ended_reason', 'owner_left_at'])
             ->where('room_id', $data['room_id'])
@@ -54,19 +53,40 @@ class LivekitTokenController extends Controller
             ? max(1, $room->demoExpiresAt()->getTimestamp() - now()->getTimestamp())
             : ($settings->token_ttl ?? 3600);
         $isAdmin = $room && (int) $room->user_id === (int) $user->id ? 1 : 0;
+        $approvedRequest = $room && !$isAdmin
+            ? RoomJoinRequest::query()
+                ->where('room_id', $room->id)
+                ->where('requester_id', $user->id)
+                ->where('status', 'approved')
+                ->first(['is_anonymous'])
+            : null;
+        $anonymousDisplayName = strcasecmp(trim((string) $name), 'Rumuz') === 0;
+        $isAnonymous = $approvedRequest?->is_anonymous ?? $anonymousDisplayName;
+        if ($isAnonymous) {
+            $name = 'Rumuz';
+        } elseif ($anonymousDisplayName) {
+            $name = $user->name;
+        }
+        $participantMetadata = $isAnonymous ? [] : [
+            'avatar_url' => $user->avatar_url ? url('/storage/' . $user->avatar_url) : null,
+            'profile_image' => $user->profile_image ? url('/storage/' . $user->profile_image) : null,
+            'role' => $user->role,
+            'is_premium' => (bool) $user->is_premium,
+            'premium_until' => $user->premium_until?->toIso8601String(),
+        ];
 
         $options = (new AccessTokenOptions())
             ->setIdentity($identity)
             ->setName($name)
             ->setTtl($ttl)
             ->setMetadata(json_encode([
-                'avatar_url' => $avatar,
-                'profile_image' => $profileImage,
                 'isAdmin' => $isAdmin,
+                'is_anonymous' => $isAnonymous,
+                ...$participantMetadata,
             ]));
 
         $token = (new AccessToken($settings->api_key, $settings->api_secret, $options))
-            ->setGrant((new VideoGrant())->setRoomJoin(true)->setRoomName($data['room_id']))
+            ->setGrant((new VideoGrant())->setRoomJoin(true)->setRoomName($data['room_id'])->setCanUpdateOwnMetadata(false))
             ->toJwt();
 
         $this->notifyOtherParticipantIfAppointmentRoom($data['room_id'], $user->id);
@@ -74,6 +94,8 @@ class LivekitTokenController extends Controller
         return response()->json([
             'token' => $token,
             'ws_url' => $settings->ws_url,
+            'is_anonymous' => $isAnonymous,
+            'display_name' => $name,
         ]);
     }
 

@@ -30,3 +30,43 @@ test('published poetry and notes pass exact editor text to the renderer at diffe
   }
  }
 });
+
+test('published poems retain the editor palette and body typography in both feed themes', () => {
+  const body = 'Birinci dize\n\nİkinci dize #şiir';
+  const layout = {
+    color: '#F1E9DA', canvasBgColor: '#1B2432', align: 'right',
+    fontFamily: 'StorySerif', fontWeight: '400', fontStyle: 'italic',
+    fontSize: 21, lineHeight: 32, letterSpacing: 0.1,
+  };
+
+  const themeBackground = /background-color:rgba\(27,36,50,1(?:\.0+)?\)/;
+  for (const mode of ['Açık', 'Koyu']) {
+    const renderedText = [];
+    const Hashtag = props => {
+      renderedText.push(props);
+      return React.createElement(RN.Text, { style: props.style }, props.text);
+    };
+    const r = createRenderer(390, mode, {
+      '../HashtagText': { __esModule: true, default: Hashtag },
+      './HashtagText': { __esModule: true, default: Hashtag },
+    });
+    const { buildTextPostCaption, buildTextPostLayoutAppearance } = r.load('app/src/lib/textPostLayout.js');
+    const Card = r.load('app/components/FeedPostCard.jsx').default;
+    const caption = buildTextPostCaption({ category: 'poem', title: 'Başlık', source: 'Yazar', body, layout });
+    const post = { id: 42, caption, title: 'Başlık', text_category: 'poem' };
+    const html = renderToStaticMarkup(React.createElement(Card, { post }));
+    assert.match(html, themeBackground);
+    const poem = renderedText.find(props => props.text === body);
+    const style = RN.StyleSheet.flatten(poem.style);
+    const { textStyle } = buildTextPostLayoutAppearance(layout);
+    for (const [property, value] of Object.entries(textStyle)) {
+      assert.equal(style[property], value, property);
+    }
+    assert.equal(RN.StyleSheet.flatten(poem.hashtagStyle).color, layout.color);
+
+    const legacy = renderToStaticMarkup(React.createElement(Card, {
+      post: { ...post, caption: '[Şiir]\n\nBaşlık\n\nKaynak: Yazar\n\n' + body },
+    }));
+    assert.doesNotMatch(legacy, themeBackground);
+  }
+});

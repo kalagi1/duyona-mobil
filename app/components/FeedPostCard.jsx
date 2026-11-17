@@ -14,10 +14,12 @@ import PostHeader from "./feed/PostHeader";
 
 import  { RepostBanner } from "./RepostAction";
 import { createAudioPlayer } from "expo-audio";
-import { onPlaybackStatus } from "../src/lib/audioCompat";
+import { useIsFocused } from "../src/lib/safeNavigation";
+import { activatePostAudio, onPlaybackStatus, stopAndRemoveAudioPlayer } from "../src/lib/audioCompat";
 import { router, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   Image,
 
 
@@ -27,7 +29,7 @@ import {
 import AvatarQuickActionsModal from "./AvatarQuickActionsModal";
 
 
-import { formatQuotedThoughtText, resolvePostContentType } from "../src/lib/postClassification";
+import { resolvePostContentType } from "../src/lib/postClassification";
 import { buildTextPostLayoutAppearance, parseTextPostCaption } from "../src/lib/textPostLayout";
 import { parseBookMeta } from "../src/lib/bookNote";
 
@@ -174,10 +176,15 @@ function FeedPostState({
   initialMediaIndex = 0,
 }) {
   const styles = useFeedStyles(baseStyles);
-  const { width: viewportWidth } = useWindowDimensions();
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const [rowWidth, setRowWidth] = useState(Math.min(viewportWidth, FEED.maxWidth));
   const geometry = feedGeometry(Math.min(viewportWidth, rowWidth));
   const POST_MEDIA_THUMB_WIDTH = Math.min(viewportWidth / 2, geometry.content);
+  const avatarRight = (viewportWidth - geometry.row) / 2 + geometry.inset + FEED.avatar;
+  const videoFrameStyle = {
+    width: Math.max(0, viewportWidth - avatarRight - 10),
+    marginLeft: -FEED.avatarGap,
+  };
   const handleHashtagPress = useCallback((hashtag) => {
     const normalized = String(hashtag || "").trim().replace(/^#+/, "");
     if (!normalized) return;
@@ -188,6 +195,8 @@ function FeedPostState({
   }, []);
 
   const soundRef = useRef(null);
+  const postViewRef = useRef(null);
+  const isFocused = useIsFocused();
   const requestedAspectRef = useRef({});
   const playStartPathnameRef = useRef(null);
   const activePathname = usePathname();
@@ -207,29 +216,50 @@ function FeedPostState({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [seekPreviewSec, setSeekPreviewSec] = useState(null);
-  const [expanded, setExpanded] = useState(false);
-  const [truncated, setTruncated] = useState(false);
   const [avatarActionsOpen, setAvatarActionsOpen] = useState(false);
-  // Sesli gonderi calarken baska bir ekrana gecince ses arka planda calmaya
-  // devam ediyordu. Calmaya basladigimiz route degisirse durdur.
+  const stopPostSound = useCallback(() => {
+    const player = soundRef.current;
+    soundRef.current = null;
+    stopAndRemoveAudioPlayer(player);
+    setPlaying(false);
+    setElapsedSec(0);
+    setDurationSec(0);
+    setSeekPreviewSec(null);
+  }, []);
+
   useEffect(() => {
-    if (!playing) return;
-    if (
-      playStartPathnameRef.current &&
-      activePathname !== playStartPathnameRef.current
-    ) {
-      if (soundRef.current) {
-        try {
-          soundRef.current.remove();
-        } catch {}
-        soundRef.current = null;
-      }
-      setPlaying(false);
-      setElapsedSec(0);
-      setDurationSec(0);
-      setSeekPreviewSec(null);
+    const player = soundRef.current;
+    if (!playing || !player) return;
+    if (!isFocused || activePathname !== playStartPathnameRef.current) {
+      stopPostSound();
+      return;
     }
-  }, [activePathname, playing]);
+
+    let measurementStarted = null;
+    const measureVisibility = () => {
+      if (measurementStarted !== null) {
+        if (Date.now() - measurementStarted >= 360) stopPostSound();
+        return;
+      }
+      measurementStarted = Date.now();
+      postViewRef.current?.measureInWindow((_x, y, width, height) => {
+        measurementStarted = null;
+        if (soundRef.current !== player) return;
+        if (height <= 0 || width <= 0 || y + height <= 0 || y >= viewportHeight) {
+          stopPostSound();
+        }
+      });
+    };
+    const timer = setInterval(measureVisibility, 180);
+    const appState = AppState.addEventListener("change", state => {
+      if (state !== "active") stopPostSound();
+    });
+    measureVisibility();
+    return () => {
+      clearInterval(timer);
+      appState.remove();
+    };
+  }, [activePathname, isFocused, playing, stopPostSound, viewportHeight]);
   const normalizedPost = useMemo(
     () => ({
       ...inputPost,
@@ -255,10 +285,14 @@ function FeedPostState({
   );
   const post = normalizedPost;
 
-  const mediaList = Array.isArray(normalizedPost?.media) ? normalizedPost.media : [];
-  const firstMedia = mediaList[0];
   const postVideoPath = normalizedPost?.video_path || normalizedPost?.video_url;
   const postVideoUrl = postVideoPath ? mediaUrl(String(postVideoPath)) : null;
+  // The API also lists the post's video in media, which is rendered as a photo gallery here.
+  const mediaList = normalizedPost.media.filter(item => {
+    const path = typeof item === "string" ? item : item?.path || item?.url;
+    return !postVideoUrl || typeof path !== "string" || mediaUrl(path) !== postVideoUrl;
+  });
+  const firstMedia = mediaList[0];
   const postAudioUrl = resolvePostAudioUrl(normalizedPost);
   const hasPostAudio = Boolean(postAudioUrl);
   const audioTitle = resolvePostAudioTitle(normalizedPost);
@@ -280,30 +314,11 @@ function FeedPostState({
   const specialBookCoverUrl =
     specialPostType === "book" && firstMedia ? mediaUrl(firstMedia?.path || firstMedia?.url) : null;
   const hasSpecialBookCover = Boolean(specialBookCoverUrl);
-  const poemTextAlign = textPostLayoutAppearance?.layout?.align || "left";
   const bookMeta = useMemo(
     () => parseBookMeta(textPostLayoutAppearance?.layout),
     [textPostLayoutAppearance?.layout],
   );
-  const primaryTextBody = String(
-    specialPostParts?.body ||
-      (resolvedPostType === "thought"
-        ? formatQuotedThoughtText(cleanDisplayCaption, resolvedPostType).replace(/^“|”$/g, "")
-        : formatQuotedThoughtText(cleanDisplayCaption, resolvedPostType)) ||
-      ""
-  );
-  const collapsedLineLimit = resolvedPostType === "thought" ? 4 : 5;
-  const forceShowReadMore =
-    primaryTextBody.split(/\r?\n/).length > collapsedLineLimit ||
-    primaryTextBody.length > 220;
-  const poemForceShowReadMore =
-    specialPostType === "poem" &&
-    (primaryTextBody.length > 120 || primaryTextBody.split(/\r?\n/).length > 4);
   const isTextOnlyPost = (mediaList.length === 0 && !postVideoUrl) || hasSpecialBookCover;
-  const shouldShowReadMore =
-    specialPostType === "poem"
-      ? poemForceShowReadMore || truncated || forceShowReadMore
-      : truncated || forceShowReadMore;
   const commentsClosed =
     normalizedPost?.comments_closed === true ||
     normalizedPost?.comments_closed === 1 ||
@@ -368,10 +383,9 @@ function FeedPostState({
 
   useEffect(() => {
     return () => {
-      if (soundRef.current) {
-        try { soundRef.current.remove(); } catch {}
-        soundRef.current = null;
-      }
+      const player = soundRef.current;
+      soundRef.current = null;
+      stopAndRemoveAudioPlayer(player);
     };
   }, []);
 
@@ -400,22 +414,13 @@ function FeedPostState({
     if (!musicUrl) return;
 
     try {
-      if (playing && soundRef.current) {
-        try { soundRef.current.remove(); } catch {}
-        soundRef.current = null;
-        setPlaying(false);
-        setElapsedSec(0);
-        setDurationSec(0);
-        setSeekPreviewSec(null);
+      if (soundRef.current) {
+        stopPostSound();
         return;
       }
 
-      if (soundRef.current) {
-        try { soundRef.current.remove(); } catch {}
-        soundRef.current = null;
-      }
-
       const player = createAudioPlayer({ uri: musicUrl });
+      soundRef.current = player;
       player.loop = false;
       player.volume = 1;
       player.muted = false;
@@ -424,48 +429,35 @@ function FeedPostState({
       setDurationSec(fallbackDuration);
 
       onPlaybackStatus(player, (playbackStatus) => {
-        if (!playbackStatus?.isLoaded) return;
+        if (soundRef.current !== player || !playbackStatus?.isLoaded) return;
         const nextElapsed = Math.floor(playbackStatus.currentTime || 0);
         const nextDuration = Math.floor(playbackStatus.duration || 0);
         setElapsedSec(nextElapsed);
         if (nextDuration > 0) setDurationSec(nextDuration);
-        if (playbackStatus.didJustFinish) {
-          setPlaying(false);
-          setElapsedSec(0);
-          setDurationSec(0);
-          setSeekPreviewSec(null);
-          if (soundRef.current === player) {
-            try { player.remove(); } catch {}
-            soundRef.current = null;
-          }
-        }
+        if (playbackStatus.didJustFinish) stopPostSound();
       });
 
-      soundRef.current = player;
       playStartPathnameRef.current = activePathname;
+      activatePostAudio(player, stopPostSound);
       player.play();
       setPlaying(true);
     } catch {
-      setPlaying(false);
-      setElapsedSec(0);
-      setDurationSec(0);
-      setSeekPreviewSec(null);
+      stopPostSound();
     }
   };
 
   const seekPostSound = useCallback(async (ratio) => {
-    if (!soundRef.current) return;
+    const player = soundRef.current;
+    if (!player) return;
     const total = Math.max(resolvePostAudioDurationSec(post), durationSec);
     if (total <= 0) return;
     const nextElapsed = Math.max(0, Math.min(total, Math.round(total * ratio)));
     setElapsedSec(nextElapsed);
     setSeekPreviewSec(nextElapsed);
     try {
-      soundRef.current.pause();
-      await soundRef.current.seekTo(nextElapsed);
-      if (playing) {
-        soundRef.current.play();
-      }
+      player.pause();
+      await player.seekTo(nextElapsed);
+      if (soundRef.current === player && playing) player.play();
     } catch {
       // ignore seek errors
     } finally {
@@ -479,27 +471,16 @@ function FeedPostState({
 
   const openPostMedia = (index, target) => {
     const item = mediaList[index];
-    const path = index === "video" ? post.video_path || post.video_url : typeof item === "string" ? item : item?.path || item?.url;
+    const path = typeof item === "string" ? item : item?.path || item?.url;
     if (!path) return;
     onBeforeOpenMedia?.();
-    if (soundRef.current) {
-      try { soundRef.current.remove(); } catch {}
-      soundRef.current = null;
-      setPlaying(false);
-    }
-    openMedia({ postId: post.id, path, kind: index === "video" ? "video" : undefined }, target);
+    if (soundRef.current) stopPostSound();
+    openMedia({ postId: post.id, path }, target);
   };
-
-  const updateTruncatedState = useCallback((lineCount, limit) => {
-    setTruncated((prev) => {
-      if (lineCount > limit) return true;
-      return prev;
-    });
-  }, []);
 
   return (
     <>
-    <PostShell onPress={detail ? undefined : openPostDetail} inset={geometry.inset}
+    <PostShell viewRef={postViewRef} onPress={detail ? undefined : openPostDetail} inset={geometry.inset}
       onLayout={event => { setRowWidth(event.nativeEvent.layout.width); onLayout?.(event); }}>
       <RepostBanner post={post} />
       <View style={styles.postBody}>
@@ -527,6 +508,7 @@ function FeedPostState({
         resolvedPostType={resolvedPostType}
         handleHashtagPress={handleHashtagPress}
         postVideoUrl={postVideoUrl}
+        videoFrameStyle={videoFrameStyle}
         normalizedPost={normalizedPost}
         mediaList={mediaList}
         hasSpecialBookCover={hasSpecialBookCover}
@@ -552,13 +534,7 @@ function FeedPostState({
         textPostLayoutAppearance={textPostLayoutAppearance}
         specialPostParts={specialPostParts}
         specialBookCoverUrl={specialBookCoverUrl}
-        poemTextAlign={poemTextAlign}
-        expanded={expanded}
-        updateTruncatedState={updateTruncatedState}
-        shouldShowReadMore={shouldShowReadMore}
-        setExpanded={setExpanded}
         bookMeta={bookMeta}
-        truncated={truncated}
         spoilerRevealed={spoilerRevealed}
         setSpoilerRevealed={setSpoilerRevealed}
         hashtags={hashtags}

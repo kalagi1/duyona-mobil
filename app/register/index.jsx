@@ -2,11 +2,11 @@ import { formContainerStyle } from "../src/theme/formInput";
 import AuthBrandIntro from "../components/auth/AuthBrandIntro";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { carrySharedContent } from "../src/lib/shareLinks";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  findNodeHandle,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -63,6 +63,8 @@ const PRIVACY_MODAL_CONTENT = `Bu Gizlilik Politikası, Duyona üzerinde işlene
 9. Duyona verileri korumak için teknik ve idari güvenlik önlemleri uygular.
 10. Politika gerektiğinde güncellenebilir.`;
 
+const USERNAME_FORMAT_HINT = "Sadece A–Z harfleri, rakam, alt çizgi (_) ve nokta (.) kullanabilirsin.";
+
 function Field({
   icon,
   label,
@@ -71,17 +73,19 @@ function Field({
   value,
   onChangeText,
   onFieldFocus,
-  onFieldLayout,
-  inputRef,
+  onFieldBlur,
   secureTextEntry = false,
   keyboardType = "default",
+  autoCorrect,
+  errorText,
   containerStyle,
 }) {
+  const fieldRef = useRef(null);
   const [focused, setFocused] = useState(false);
   const [show, setShow] = useState(false);
 
   return (
-    <View style={[styles.inputBlock, containerStyle]} onLayout={onFieldLayout}>
+    <View ref={fieldRef} collapsable={false} style={[styles.inputBlock, containerStyle]}>
       {label ? (
         <View style={styles.inputLabelRow}>
           <Text style={styles.inputLabel}>{label}</Text>
@@ -98,7 +102,6 @@ function Field({
           style={styles.inputIcon}
         />
         <TextInput
-          ref={inputRef}
           style={styles.input}
           accessibilityLabel={label}
           placeholder={placeholder}
@@ -108,11 +111,15 @@ function Field({
           secureTextEntry={secureTextEntry && !show}
           keyboardType={keyboardType}
           autoCapitalize="none"
+          autoCorrect={autoCorrect}
           onFocus={() => {
             setFocused(true);
-            onFieldFocus?.();
+            onFieldFocus(fieldRef.current);
           }}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            onFieldBlur(fieldRef.current);
+          }}
         />
         {secureTextEntry ? (
           <TouchableOpacity
@@ -129,6 +136,7 @@ function Field({
           </TouchableOpacity>
         ) : null}
       </View>
+      {errorText ? <Text accessibilityLiveRegion="polite" style={styles.fieldErrorText}>{errorText}</Text> : null}
     </View>
   );
 }
@@ -167,30 +175,14 @@ const appendRegisterField = (formData, key, value) => {
   formData.append(key, normalized);
 };
 
-const getFieldRevealOffset = (fieldKey, keyboardAware = false) => {
-  const isPasswordField =
-    fieldKey === "password" || fieldKey === "confirmPassword";
-
-  if (keyboardAware) {
-    if (Platform.OS === "android") {
-      return isPasswordField ? 320 : 200;
-    }
-    return isPasswordField ? 420 : 300;
-  }
-
-  if (Platform.OS === "android") {
-    return isPasswordField ? 150 : 90;
-  }
-  return isPasswordField ? 180 : 110;
-};
-
 export default function RegisterScreen() {
+  const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const scrollViewRef = useRef(null);
-  const inputRefs = useRef({});
-  const activeFieldKeyRef = useRef(null);
-  const fieldPositionsRef = useRef({});
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const activeFieldRef = useRef(null);
+  const scrollOffsetRef = useRef(0);
+  const keyboardTopRef = useRef(null);
+  const revealFrameRef = useRef(null);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -232,10 +224,12 @@ export default function RegisterScreen() {
   const legalModalAccepted =
     legalModalType === "privacy" ? privacyAccepted : termsAccepted;
 
+  const usernameFormatError = /[^A-Za-z0-9_.]/.test(username) ? USERNAME_FORMAT_HINT : "";
   const isReady = useMemo(() => {
     return (
       name.trim() &&
-      username.trim() &&
+      username &&
+      !usernameFormatError &&
       email.trim() &&
       password.trim() &&
       confirmPassword.trim() &&
@@ -250,82 +244,50 @@ export default function RegisterScreen() {
     privacyAccepted,
     termsAccepted,
     username,
+    usernameFormatError,
   ]);
 
-  const registerFieldLayout = useCallback(
-    (fieldKey) => (event) => {
-      fieldPositionsRef.current[fieldKey] = event?.nativeEvent?.layout?.y || 0;
-    },
-    [],
-  );
+  const revealFocusedField = useCallback(() => {
+    const scroll = scrollViewRef.current;
+    const field = activeFieldRef.current;
+    const viewport = scroll?.getNativeScrollRef();
+    const content = scroll?.getInnerViewRef();
+    if (!field || !viewport || !content) return;
 
-  const scrollToField = useCallback((fieldKey, keyboardAware = false) => {
-    if (!fieldKey) return;
+    viewport.measureInWindow((_x, top, _width, height) => {
+      if (activeFieldRef.current !== field) return;
+      const keyboardTop = keyboardTopRef.current ?? Keyboard.metrics()?.screenY ?? Infinity;
+      const visibleHeight = Math.min(height, keyboardTop - top);
+      if (visibleHeight <= 0) return;
 
-    const y = fieldPositionsRef.current[fieldKey];
-    if (typeof y !== "number") return;
-
-    const revealOffset = getFieldRevealOffset(fieldKey, keyboardAware);
-    const targetY = Math.max(0, y - revealOffset);
-    scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      // The field's position is relative to the full scroll content, even in a nested row.
+      field.measureLayout(content, (_left, y, _fieldWidth, fieldHeight) => {
+        if (activeFieldRef.current !== field || scrollViewRef.current !== scroll || fieldHeight <= 0) return;
+        const currentOffset = Math.max(0, scrollOffsetRef.current);
+        const offsetForBottom = y + fieldHeight + 16 - visibleHeight;
+        const offsetForTop = y - 8;
+        const target = Math.max(0, Math.min(offsetForTop, Math.max(currentOffset, offsetForBottom)));
+        if (Math.abs(target - currentOffset) > 1) scroll.scrollTo({ y: target, animated: true });
+      });
+    });
   }, []);
 
-  const scrollInputIntoView = useCallback(
-    (fieldKey) => {
-      if (!fieldKey) return;
-      if (Platform.OS === "android") {
-        scrollToField(fieldKey, true);
-        return;
-      }
-      const inputInstance = inputRefs.current[fieldKey];
-      const inputHandle = findNodeHandle(inputInstance);
-      if (!inputHandle) {
-        scrollToField(fieldKey, true);
-        return;
-      }
+  const scheduleFieldReveal = useCallback(() => {
+    if (revealFrameRef.current !== null) cancelAnimationFrame(revealFrameRef.current);
+    revealFrameRef.current = requestAnimationFrame(() => {
+      revealFrameRef.current = null;
+      revealFocusedField();
+    });
+  }, [revealFocusedField]);
 
-      const responder =
-        scrollViewRef.current?.getScrollResponder?.() || scrollViewRef.current;
+  const handleFieldFocus = (field) => {
+    activeFieldRef.current = field;
+    scheduleFieldReveal();
+  };
 
-      responder?.scrollResponderScrollNativeHandleToKeyboard?.(
-        inputHandle,
-        getFieldRevealOffset(fieldKey, true),
-        true,
-      );
-    },
-    [scrollToField],
-  );
-
-  const registerInputRef = useCallback(
-    (fieldKey) => (instance) => {
-      inputRefs.current[fieldKey] = instance;
-    },
-    [],
-  );
-
-  const handleFieldFocus = useCallback(
-    (fieldKey) => {
-      activeFieldKeyRef.current = fieldKey;
-      requestAnimationFrame(() => {
-        if (keyboardVisible) {
-          scrollInputIntoView(fieldKey);
-          return;
-        }
-        scrollToField(fieldKey, false);
-      });
-      if (!keyboardVisible) {
-        setTimeout(
-          () => {
-            if (activeFieldKeyRef.current === fieldKey) {
-              scrollInputIntoView(fieldKey);
-            }
-          },
-          Platform.OS === "ios" ? 180 : 260,
-        );
-      }
-    },
-    [keyboardVisible, scrollInputIntoView, scrollToField],
-  );
+  const handleFieldBlur = (field) => {
+    if (activeFieldRef.current === field) activeFieldRef.current = null;
+  };
 
   const openLegalModal = useCallback((type) => {
     setLegalModalType(type);
@@ -350,35 +312,31 @@ export default function RegisterScreen() {
   }, [legalModalType]);
 
   useEffect(() => {
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-
-    const showSub = Keyboard.addListener(showEvent, () => {
-      setKeyboardVisible(true);
-      const activeFieldKey = activeFieldKeyRef.current;
-      if (activeFieldKey) {
-        const delay = Platform.OS === "ios" ? 60 : 100;
-        setTimeout(() => {
-          scrollInputIntoView(activeFieldKey);
-          if (Platform.OS === "android") {
-            requestAnimationFrame(() => {
-              scrollInputIntoView(activeFieldKey);
-            });
-          }
-        }, delay);
+    const handleKeyboardFrame = (event) => {
+      keyboardTopRef.current = event.endCoordinates.screenY;
+      scheduleFieldReveal();
+    };
+    const show = Keyboard.addListener("keyboardDidShow", handleKeyboardFrame);
+    const resize = Platform.OS === "ios"
+      ? Keyboard.addListener("keyboardDidChangeFrame", handleKeyboardFrame)
+      : null;
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardTopRef.current = null;
+      if (revealFrameRef.current !== null) {
+        cancelAnimationFrame(revealFrameRef.current);
+        revealFrameRef.current = null;
       }
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardVisible(false);
     });
 
     return () => {
-      showSub.remove();
-      hideSub.remove();
+      show.remove();
+      resize?.remove();
+      hide.remove();
+      if (revealFrameRef.current !== null) cancelAnimationFrame(revealFrameRef.current);
+      revealFrameRef.current = null;
+      activeFieldRef.current = null;
     };
-  }, [scrollInputIntoView, scrollToField]);
+  }, [scheduleFieldReveal]);
 
   useEffect(() => {
     setAgreementAccepted(false);
@@ -409,6 +367,7 @@ export default function RegisterScreen() {
   }, []);
 
   const validateForm = () => {
+    if (usernameFormatError) return usernameFormatError;
     if (!isReady) return "Zorunlu alanları doldur.";
     if (!termsAccepted) return "Kullanım Koşulları'nı onaylamalısın.";
     if (!privacyAccepted) return "Gizlilik Politikası'nı onaylamalısın.";
@@ -458,7 +417,7 @@ export default function RegisterScreen() {
   const submitRegisterForm = useCallback(async () => {
     const formData = new FormData();
     formData.append("name", name.trim());
-    formData.append("username", username.trim());
+    formData.append("username", username);
     formData.append("email", email.trim());
     formData.append("password", password);
 
@@ -495,7 +454,7 @@ export default function RegisterScreen() {
       jsonFallback: async () => {
         const body = {
           name: name.trim(),
-          username: username.trim(),
+          username: username,
           email: email.trim(),
           password,
           role: accountType,
@@ -557,18 +516,18 @@ export default function RegisterScreen() {
     try {
       await apiClient.post("/check-register", {
         name: name.trim(),
-        username: username.trim(),
+        username: username,
         email: email.trim(),
         password,
       });
       await apiClient.post("/check-username", {
-        username: username.trim(),
+        username: username,
       });
       await submitRegisterForm();
       trackRegistration(accountType);
       router.replace({
         pathname: "/login",
-        params: { from: "register" },
+        params: { from: "register", ...carrySharedContent(params) },
       });
     } catch (err) {
       setError(formatApiErrorMessage(err, "Kayıt tamamlanamadı. Lütfen tekrar dene."));
@@ -583,12 +542,15 @@ export default function RegisterScreen() {
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={0}
+          enabled={Platform.OS === "android"}
+          behavior="height"
         >
           <ScrollView
             ref={scrollViewRef}
             style={styles.scrollView}
+            onLayout={scheduleFieldReveal}
+            onScroll={({ nativeEvent }) => { scrollOffsetRef.current = nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={16}
             contentContainerStyle={[
               styles.scrollContent,
               {
@@ -601,10 +563,11 @@ export default function RegisterScreen() {
             nestedScrollEnabled
             keyboardShouldPersistTaps="always"
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
-            automaticallyAdjustKeyboardInsets={false}
+            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+            contentInsetAdjustmentBehavior="never"
             showsVerticalScrollIndicator={false}
           >
-            <AuthBrandIntro branding={authBranding} title="Kayıt Ol" />
+            <AuthBrandIntro branding={authBranding} />
 
             <View style={styles.formInner}>
               <View style={styles.fieldRow}>
@@ -614,9 +577,8 @@ export default function RegisterScreen() {
                   placeholder="Ad Soyad"
                   value={name}
                   onChangeText={setName}
-                  onFieldFocus={() => handleFieldFocus("name")}
-                  onFieldLayout={registerFieldLayout("name")}
-                  inputRef={registerInputRef("name")}
+                  onFieldFocus={handleFieldFocus}
+                  onFieldBlur={handleFieldBlur}
                   containerStyle={styles.fieldHalf}
                 />
                 <Field
@@ -625,9 +587,10 @@ export default function RegisterScreen() {
                   placeholder="rumuz"
                   value={username}
                   onChangeText={setUsername}
-                  onFieldFocus={() => handleFieldFocus("username")}
-                  onFieldLayout={registerFieldLayout("username")}
-                  inputRef={registerInputRef("username")}
+                  autoCorrect={false}
+                  errorText={usernameFormatError}
+                  onFieldFocus={handleFieldFocus}
+                  onFieldBlur={handleFieldBlur}
                   containerStyle={styles.fieldHalf}
                 />
               </View>
@@ -638,9 +601,8 @@ export default function RegisterScreen() {
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
-                onFieldFocus={() => handleFieldFocus("email")}
-                onFieldLayout={registerFieldLayout("email")}
-                inputRef={registerInputRef("email")}
+                onFieldFocus={handleFieldFocus}
+                onFieldBlur={handleFieldBlur}
               />
               <View style={styles.fieldRow}>
                 <Field
@@ -649,9 +611,8 @@ export default function RegisterScreen() {
                   placeholder="••••••"
                   value={password}
                   onChangeText={setPassword}
-                  onFieldFocus={() => handleFieldFocus("password")}
-                  onFieldLayout={registerFieldLayout("password")}
-                  inputRef={registerInputRef("password")}
+                  onFieldFocus={handleFieldFocus}
+                  onFieldBlur={handleFieldBlur}
                   secureTextEntry
                   containerStyle={styles.fieldHalf}
                 />
@@ -661,9 +622,8 @@ export default function RegisterScreen() {
                   placeholder="••••••"
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
-                  onFieldFocus={() => handleFieldFocus("confirmPassword")}
-                  onFieldLayout={registerFieldLayout("confirmPassword")}
-                  inputRef={registerInputRef("confirmPassword")}
+                  onFieldFocus={handleFieldFocus}
+                  onFieldBlur={handleFieldBlur}
                   secureTextEntry
                   containerStyle={styles.fieldHalf}
                 />
@@ -707,9 +667,8 @@ export default function RegisterScreen() {
                   value={taxNumber}
                   onChangeText={setTaxNumber}
                   keyboardType="number-pad"
-                  onFieldFocus={() => handleFieldFocus("taxNumber")}
-                  onFieldLayout={registerFieldLayout("taxNumber")}
-                  inputRef={registerInputRef("taxNumber")}
+                  onFieldFocus={handleFieldFocus}
+                  onFieldBlur={handleFieldBlur}
                 />
               ) : null}
 
@@ -995,6 +954,7 @@ const styles = StyleSheet.create({
   inputIcon: { marginRight: 10 },
   input: { flex: 1, minWidth: 0, fontSize: 15, color: "#121826", paddingVertical: 14 },
   eyeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  fieldErrorText: { color: "#B42318", fontSize: 12, lineHeight: 17, marginTop: 4 },
   errorText: {
     backgroundColor: "#FDECEC",
     color: "#B42318",

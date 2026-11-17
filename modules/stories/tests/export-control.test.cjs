@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 function control(renderExport, save) {
   const states = []; let onAppState;
-  const deps = {
+  const deps = {'../ui/StoryProgress':{__esModule:true,default:'StoryProgress'},
     react: { useRef: current => ({ current }), useState: initial => [initial, value => states.push(value)], useEffect: effect => effect() },
     'react/jsx-runtime': {},
     'react-native': { StyleSheet: { create: value => value }, AppState: { addEventListener: (_, callback) => { onAppState = callback; return { remove() {} }; } } },

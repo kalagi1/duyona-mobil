@@ -67,20 +67,16 @@ test('anonymous poetry does not expose the profile name in the fallback author',
   assert.ok(!html.includes('Deniz Yılmaz')); assert.match(html,/Rumuz/);
 });
 
-test('image and video taps open media without triggering post navigation', () => {
+test('an image tap opens media without triggering post navigation', () => {
   const r = createRenderer();
   const Card = r.load('app/components/FeedPostCard.jsx').default;
   let stopped = 0, beforeOpen = 0;
-  for (const media of [{media:[{path:'photo.jpg'}]}, {video_path:'clip.mp4'}]) {
-    renderToStaticMarkup(r.React.createElement(Card, {post:{...fixture,...media},onBeforeOpenMedia:()=>beforeOpen++}));
-  }
-  for (const label of ['Görseli aç', 'Videoyu tam ekran akışta aç']) {
-    const action = r.interactions.find(props => props.accessibilityLabel === label);
-    assert.ok(action, label);
-    action.onPress({stopPropagation(){stopped++;}});
-  }
-  assert.equal(stopped, 2);
-  assert.equal(beforeOpen, 2);
+  renderToStaticMarkup(r.React.createElement(Card, {post:{...fixture, media:[{path:'photo.jpg'}]},onBeforeOpenMedia:()=>beforeOpen++}));
+  const action = r.interactions.find(props => props.accessibilityLabel === 'Görseli aç');
+  assert.ok(action);
+  action.onPress({stopPropagation(){stopped++;}});
+  assert.equal(stopped, 1);
+  assert.equal(beforeOpen, 1);
   assert.deepEqual(r.calls, []);
 });
 
@@ -132,25 +128,6 @@ test('video first render uses metadata or cached dimensions without a guessed fr
   assert.match(render({ uri: 'landscape.mp4', width: 1920, height: 1080 }), /aspect-ratio:1.7777777777777777/);
 });
 
-test('shared post cards retain half-screen video sizing in lists and detail for both video URL fields', () => {
-  for (const viewport of [320, 390, 600]) {
-    const r = createRenderer(viewport);
-    const Card = r.load('app/components/FeedPostCard.jsx').default;
-    for (const field of ['video_path', 'video_url']) {
-      for (const detail of [false, true]) {
-        const html = renderToStaticMarkup(r.React.createElement(Card, {
-          detail,
-          post: { ...fixture, [field]: 'https://example.test/portrait.mp4', video_width: 1080, video_height: 1920 },
-        }));
-        assert.match(html, /Videoyu tam ekran akışta aç/);
-        const videoStyle = html.match(/style="([^"]*aspect-ratio:0\.5625[^"]*)"/)?.[1];
-        assert.ok(videoStyle);
-        assert.match(videoStyle, new RegExp(`width:${viewport / 2}px(?:;|$)`));
-      }
-    }
-  }
-});
-
 test('decoded video dimensions override square post metadata and determine frame height', () => {
   const r = createRenderer();
   const Video = r.load('app/components/PostVideo.jsx').default;
@@ -164,4 +141,98 @@ test('decoded video dimensions override square post metadata and determine frame
   assert.ok(videoStyle);
   assert.match(videoStyle, /height:320px/);
   assert.match(videoStyle, /width:180px/);
+});
+
+test('post videos in lists and detail start at the avatar edge and end 10 dp from the screen edge', () => {
+  for (const [viewport, avatarRight] of [[320, 54], [390, 58], [768, 112]]) {
+    const width = viewport - avatarRight - 10;
+    const r = createRenderer(viewport);
+    const Card = r.load('app/components/FeedPostCard.jsx').default;
+    for (const detail of [false, true]) {
+      for (const [field, videoWidth, videoHeight] of [['video_path', 900, 1600], ['video_url', 1600, 900]]) {
+        const html = renderToStaticMarkup(r.React.createElement(Card, {
+          detail,
+          post: { ...fixture, caption: 'Video açıklaması', [field]: 'clip.mp4', video_width: videoWidth, video_height: videoHeight },
+        }));
+        const style = html.match(/style="([^"]*aspect-ratio:[^"]*)"/)?.[1];
+        assert.ok(style);
+        assert.ok(style.split(';').includes(`width:${width}px`));
+        assert.ok(style.split(';').includes(`height:${width / (videoWidth / videoHeight)}px`));
+        assert.ok(style.split(';').includes('margin-left:-10px'));
+        assert.match(html, /Videoyu oynat/);
+        assert.doesNotMatch(html, /Videoyu tam ekran/);
+        assert.ok(html.indexOf('Video açıklaması') < html.indexOf('Videoyu oynat'));
+      }
+    }
+  }
+});
+
+test('tapping a post video starts inline playback without opening the viewer or post detail', () => {
+  const played = [];
+  const r = createRenderer(390, 'Açık', {
+    '../src/lib/visiblePostVideo': {
+      registerPostVideo: () => () => {},
+      selectPostVideo: ref => played.push(ref),
+    },
+  });
+  const Card = r.load('app/components/FeedPostCard.jsx').default;
+  renderToStaticMarkup(r.React.createElement(Card, {
+    post: { ...fixture, video_url: 'clip.mp4', video_width: 1600, video_height: 900 },
+  }));
+  let propagationStopped = false;
+  const button = r.interactions.find(item => item.accessibilityLabel === 'Videoyu oynat');
+  button.onPress({ stopPropagation: () => { propagationStopped = true; } });
+  assert.equal(played.length, 1);
+  assert.equal(propagationStopped, true);
+  assert.deepEqual(r.calls, []);
+});
+
+test('a manually selected video takes over inline playback until it scrolls away', () => {
+  const r = createRenderer(390, 'Açık', {
+    'react-native': {
+      AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+      Dimensions: { get: () => ({ width: 390, height: 844 }) },
+    },
+  });
+  const { registerPostVideo, selectPostVideo } = r.load('app/src/lib/visiblePostVideo.js');
+  const active = new Set();
+  const track = name => playing => playing ? active.add(name) : active.delete(name);
+  const frame = readY => ({ current: { measureInWindow: callback => callback(60, readY(), 300, 180) } });
+  let secondTop = 710;
+  const first = frame(() => 320);
+  const second = frame(() => secondTop);
+  const removeFirst = registerPostVideo(first, track('first'));
+  const removeSecond = registerPostVideo(second, track('second'));
+  try {
+    assert.deepEqual([...active], ['first']);
+    selectPostVideo(second);
+    assert.deepEqual([...active], ['second']);
+    registerPostVideo(frame(() => 900), track('outside'))();
+    assert.deepEqual([...active], ['second']);
+    secondTop = 900;
+    registerPostVideo(frame(() => 900), track('outside'))();
+    assert.deepEqual([...active], ['first']);
+  } finally {
+    removeFirst();
+    removeSecond();
+  }
+});
+
+test('feed video does not reserve a photo slot for its duplicate media entry', () => {
+  const r = createRenderer();
+  const Card = r.load('app/components/FeedPostCard.jsx').default;
+  const path = 'storage/posts_video/clip.mp4';
+  const video = { ...fixture, video_path: path, video_width: 1920, video_height: 1080 };
+  const render = media => renderToStaticMarkup(r.React.createElement(Card, { post: { ...video, media } }));
+
+  const videoOnly = render([{ path }]);
+  assert.match(videoOnly, /Videoyu oynat/);
+  assert.doesNotMatch(videoOnly, /Görseli aç/);
+  assert.match(videoOnly, /Beğen/);
+
+  const withPhoto = render([{ path: 'https://example.test/' + path }, { path: 'photo.jpg', width: 1200, height: 800 }]);
+  assert.match(withPhoto, /Görseli aç/);
+  const photo = r.interactions.find(item => item.accessibilityLabel === 'Görseli aç');
+  assert.equal(r.RN.StyleSheet.flatten(photo.style).aspectRatio, 1.5);
+  assert.doesNotMatch(withPhoto, /Görsel 2/);
 });

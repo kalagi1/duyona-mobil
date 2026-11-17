@@ -47,3 +47,31 @@ export function mentionSegments(text: string, mentions: readonly TextMention[] =
   if (offset < text.length) result.push({ text: text.slice(offset) });
   return result;
 }
+
+export function unlinkedMentions(text:string,mentions:readonly TextMention[]=[]){
+  const tokens:{start:number;end:number;username:string}[]=[];
+  const pattern=/(^|[^\p{L}\p{N}_.@-])@([\p{L}\p{N}_.-]{1,50})(?![\p{L}\p{N}_.-])/gu;
+  for(const match of text.matchAll(pattern)){
+    const start=match.index!+match[1].length,end=start+match[2].length+1;
+    if(!mentions.some(m=>m.start===start&&m.end===end))tokens.push({start,end,username:match[2]});
+  }
+  return tokens;
+}
+export async function resolveTypedMentions(text:string,mentions:readonly TextMention[],lookup:(username:string)=>Promise<readonly {id:string;username:string}[]>){
+  const tokens=unlinkedMentions(text,mentions);
+  if(tokens.length+mentions.length>MAX_TEXT_MENTIONS)throw new Error('Bir metne en fazla 8 kişi ekleyebilirsin.');
+  const resolved=[...mentions],users=new Map<string,{id:string;username:string}>();
+  for(const token of tokens){
+    const key=token.username.toLowerCase();let user=users.get(key);
+    if(!user){
+      const matches=await lookup(token.username);
+      user=matches.find(item=>item.username.toLowerCase()===key&&/^[1-9]\d{0,14}$/.test(item.id));
+      if(!user)throw new Error(`@${token.username} bulunamadı. Kullanıcı adını kontrol et veya arama listesinden seç.`);
+      users.set(key,user);
+    }
+    resolved.push({...token,userId:user.id});
+  }
+  resolved.sort((a,b)=>a.start-b.start);
+  if(!validMentions(text,resolved))throw new Error('Kişi etiketleri doğrulanamadı. Kullanıcıyı yeniden seç.');
+  return resolved;
+}

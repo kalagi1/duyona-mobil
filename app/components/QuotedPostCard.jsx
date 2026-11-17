@@ -7,7 +7,7 @@ import { parseTextPostCaption } from "../src/lib/textPostLayout";
 import QuotedPostMedia from "./QuotedPostMedia";
 import useQuotedPostPreview from "../src/hooks/useQuotedPostPreview";
 
-export default function QuotedPostCard({ post: preview, disabled = false }) {
+export default function QuotedPostCard({ post: preview, disabled = false, fullWidthVideo = false }) {
   const { post, pending, failed, retry } = useQuotedPostPreview(preview);
   const styles = useFeedStyles(baseStyles);
   const caption = parseTextPostCaption(post?.caption).text;
@@ -46,7 +46,7 @@ export default function QuotedPostCard({ post: preview, disabled = false }) {
         </View> : null}
       </> : <Text style={styles.unavailable}>Bu gönderi artık görüntülenemiyor.</Text>}
     </TouchableOpacity>
-    {post ? <QuotedPostMedia style={styles.mediaWrap} post={post} disabled={disabled} onOpen={event => openPost(event, post.id)} /> : null}
+    {post ? <QuotedPostMedia style={styles.mediaWrap} post={post} disabled={disabled} fullWidthVideo={fullWidthVideo} onOpen={event => openPost(event, post.id)} /> : null}
     {isQuote ? source?.id ? (
       <View style={styles.sourceSection}>
         <TouchableOpacity disabled={disabled} hitSlop={6} activeOpacity={0.75} style={styles.sourceRow}
@@ -59,7 +59,7 @@ export default function QuotedPostCard({ post: preview, disabled = false }) {
           </View>
           <Ionicons name="chevron-forward" size={15} color="#8A909C" />
         </TouchableOpacity>
-        <QuotedPostMedia post={source} disabled={disabled} onOpen={event => openPost(event, source.id)} />
+        <QuotedPostMedia post={source} disabled={disabled} fullWidthVideo={fullWidthVideo} onOpen={event => openPost(event, source.id)} />
         {hasEarlier ? <TouchableOpacity disabled={disabled} activeOpacity={0.75} style={styles.chainLink}
           accessibilityRole="button" accessibilityLabel="Önceki alıntıları gör"
           onPress={event => openPost(event, source.id)}>

@@ -6,16 +6,41 @@ const ts = require('typescript');
 const React = require('react');
 const { createRenderer } = require('./helpers/feed-render.cjs');
 
-function destination(params) {
+function profileRoute(params, sessionUser) {
+  let activeUserId;
+  let loadAccount;
+  let onAccountChange;
+  const cleanups = [];
   const r = createRenderer(390, 'Açık', {
-    react: { ...React, useMemo: fn => fn() },
-    'expo-router': { useLocalSearchParams: () => params },
+    react: {
+      ...React,
+      useMemo: fn => fn(),
+      useState: () => [activeUserId, value => { activeUserId = value; }],
+      useEffect: effect => { loadAccount = effect; },
+    },
+    'expo-router': { Redirect: 'Redirect', useLocalSearchParams: () => params },
     'expo-status-bar': { StatusBar: 'StatusBar' },
     '../src/lib/safeNavigation': { useIsFocused: () => false },
     '../components/ProfileScreen': { __esModule: true, default: 'ProfileScreen' },
+    '../components/ProfileLoadingScreen': { __esModule: true, default: 'ProfileLoadingScreen' },
+    '../src/services/accountSessions': {
+      getAccountRevision: () => 0,
+      isCurrentAccountRevision: revision => revision === 0,
+      readActiveAccount: async () => ({ user: sessionUser }),
+      subscribeActiveAccount: listener => { onAccountChange = listener; return () => cleanups.push(listener); },
+    },
   });
-  const route = r.load('app/appointment/detail.jsx').default();
-  return route.props.children.find(child => child?.type === 'ProfileScreen');
+  const render = r.load('app/appointment/detail.jsx').default;
+  return {
+    render,
+    async load() {
+      const cleanup = loadAccount();
+      await new Promise(resolve => setImmediate(resolve));
+      return cleanup;
+    },
+    switchTo: user => onAccountChange(user),
+    cleanups,
+  };
 }
 function initializer(name) {
   const source = fs.readFileSync('app/components/ProfileScreen.jsx', 'utf8');
@@ -33,7 +58,7 @@ function evaluate(source, context) {
   return module.exports;
 }
 test('ID-only Story mentions resolve through the user profile API and use fetched identity', async () => {
-  const route = destination({ id: '16' });
+  const route = await destination({ id: '16' });
   assert.equal(route.props.profileRole, 'user');
   const calls = [], person = { id: 16, role: 'user', name: 'Zehra Sena', full_name: 'Zehra Sena', username: 'zehra', profile_image: 'photos/zehra.jpg' };
   let profile;
@@ -51,13 +76,31 @@ test('ID-only Story mentions resolve through the user profile API and use fetche
   assert.equal(profile.name, 'Zehra Sena'); assert.equal(profile.username, 'zehra');
   assert.equal(profile.profile_image, 'photos/zehra.jpg');
 });
-test('comment mention identity is retained while loading and each user gets separate screen state', () => {
-  const first = destination({ id: '16', name: 'Zehra Sena', username: '@zehra', avatar_url: 'photos/16.jpg' });
+async function destination(params) {
+  const route = profileRoute(params, { id: 7 });
+  route.render();
+  await route.load();
+  return route.render().props.children.find(child => child?.type === 'ProfileScreen');
+}
+
+test('comment mention identity is retained while loading and each user gets separate screen state', async () => {
+  const first = await destination({ id: '16', name: 'Zehra Sena', username: '@zehra', avatar_url: 'photos/16.jpg' });
   assert.equal(first.props.initialProfile.username, 'zehra');
   assert.equal(first.props.initialProfile.full_name, 'Zehra Sena');
   assert.equal(first.props.initialProfile.avatar_url, 'photos/16.jpg');
-  assert.notEqual(first.key, destination({ id: '17' }).key);
-  assert.equal(destination({ id: '18', role: 'psychologist' }).props.profileRole, 'psychologist');
+  assert.notEqual(first.key, (await destination({ id: '17' })).key);
+  assert.equal((await destination({ id: '18', role: 'psychologist' })).props.profileRole, 'psychologist');
+});
+test('the active user never renders as an external profile and enters the bottom bar profile route', async () => {
+  const own = profileRoute({ id: '16', role: 'user' }, { id: 16 });
+  assert.equal(own.render().type, 'ProfileLoadingScreen');
+  const cleanup = await own.load();
+  assert.equal(own.render().type, 'Redirect');
+  assert.equal(own.render().props.href, '/profile');
+  own.switchTo({ id: 17 });
+  assert.equal(own.render().props.children[1].props.profileId, '16');
+  cleanup();
+  assert.equal(own.cleanups.length, 1);
 });
 test('profile avatar resolves relative storage paths and preserves external URLs', () => {
   const { resolveMediaUrl } = createRenderer().load('app/src/lib/mediaUrl.js');

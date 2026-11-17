@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
 import { Platform } from "react-native";
 import { API_CONFIG } from "../config/api";
+import { getAccountRevision, isCurrentAccountRevision, refreshCurrentAccount } from "../services/accountSessions";
 import { forceLogout } from "../services/sessionGuard";
 
 const apiClient = axios.create({
@@ -10,13 +11,11 @@ const apiClient = axios.create({
   headers: {},
 });
 
-let isRefreshing = false;
-let refreshQueue = [];
+const refreshes = new Map();
 
 const PUBLIC_ENDPOINT_PATTERNS = [
   "/login",
   "/login/google",
-  "/logout",
   "/register",
   "/send-sms",
   "/check-code",
@@ -30,16 +29,45 @@ const PUBLIC_ENDPOINT_PATTERNS = [
   "/refresh-token",
 ];
 
-const resolveRefreshQueue = (error, token = null) => {
-  refreshQueue.forEach(({ resolve, reject }) => {
-    if (error) {
-      reject(error);
-    } else {
-      resolve(token);
+function accountChanged() {
+  return Object.assign(new Error("Aktif hesap değişti"), { code: "ACCOUNT_CHANGED" });
+}
+
+async function refreshActiveSession(revision, failedAuthorization) {
+  const updated = await refreshCurrentAccount(revision, async current => {
+    if (current && failedAuthorization !== `Bearer ${current.accessToken}`) return null;
+    if (!current?.refreshToken) throw Object.assign(new Error("Oturum sona erdi"), { code: "SESSION_EXPIRED" });
+    const refreshClient = axios.create({ baseURL: API_CONFIG.BASE_URL, timeout: API_CONFIG.TIMEOUT });
+    const { data } = await refreshClient.post("/refresh-token", { refresh_token: current.refreshToken }, {
+      headers: { Authorization: `Bearer ${current.accessToken}` },
+    });
+    const accessToken = data?.access_token || data?.token;
+    if (!accessToken || (data?.user && String(data.user.id) !== String(current.user.id))) {
+      throw new Error("Token yenileme başarısız");
     }
+    return { accessToken, refreshToken: data?.refresh_token || current.refreshToken };
   });
-  refreshQueue = [];
-};
+  if (!updated) throw accountChanged();
+}
+
+function refreshOnce(revision, failedAuthorization) {
+  if (refreshes.has(revision)) return refreshes.get(revision);
+  const promise = refreshActiveSession(revision, failedAuthorization).catch(async error => {
+    const status = error?.response?.status;
+    const data = error?.response?.data;
+    const invalidRefresh = status === 401 && (
+      ["REFRESH_TOKEN_INVALID", "REFRESH_TOKEN_EXPIRED"].includes(data?.code)
+      || ["Refresh token geçersiz.", "Refresh token süresi dolmuş."].includes(data?.message)
+    );
+    const accountRestricted = status === 403 && ["banned", "suspended"].includes(data?.status);
+    if (error?.code === "SESSION_EXPIRED" || invalidRefresh || accountRestricted) {
+      await forceLogout(accountRestricted ? { title: "Oturum kapatıldı", message: data.message } : null, revision);
+    }
+    throw error;
+  }).finally(() => refreshes.delete(revision));
+  refreshes.set(revision, promise);
+  return promise;
+}
 
 const shouldSkipAuth = (config) => {
   const url = String(config?.url || "");
@@ -68,9 +96,15 @@ apiClient.interceptors.request.use(async (config) => {
   const url = String(config?.url || "");
   if (isPublicEndpoint(url)) return config;
 
+  const revision = config._accountRevision ?? getAccountRevision();
+  config._accountRevision = revision;
+  if (!isCurrentAccountRevision(revision)) throw accountChanged();
+
   const token =
     (await AsyncStorage.getItem("access_token")) ||
     (await AsyncStorage.getItem("token"));
+
+  if (!isCurrentAccountRevision(revision)) throw accountChanged();
 
   if (!token) {
     const authError = new Error("Authentication required");
@@ -86,107 +120,21 @@ apiClient.interceptors.request.use(async (config) => {
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error?.config || {};
-    const status = error?.response?.status;
-    const reqUrl = String(originalRequest?.url || "");
-
-    if (error?.code === "AUTH_REQUIRED") {
-      return Promise.reject(error);
+  response => {
+    const revision = response.config._accountRevision;
+    if (revision !== undefined && !isCurrentAccountRevision(revision)) throw accountChanged();
+    return response;
+  },
+  async error => {
+    const request = error?.config;
+    const revision = request?._accountRevision;
+    if (revision === undefined || !isCurrentAccountRevision(revision) || error?.response?.status !== 401 || request._retry) {
+      throw error;
     }
 
-    if (__DEV__) {
-      console.log("AXIOS ERROR FULL:", {
-        message: error?.message,
-        code: error?.code,
-        status,
-        data: error?.response?.data,
-        headers: error?.response?.headers,
-        url: reqUrl,
-      });
-    }
-
-    const isAuthEndpoint = reqUrl.includes("/login") || reqUrl.includes("/refresh-token");
-
-    if (status !== 401 || originalRequest._retry || isAuthEndpoint) {
-      return Promise.reject(error);
-    }
-
-    const refreshToken = await AsyncStorage.getItem("refresh_token");
-    if (!refreshToken) {
-      await forceLogout();
-      return Promise.reject(error);
-    }
-
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        refreshQueue.push({
-          resolve: (newToken) => {
-            originalRequest.headers = originalRequest.headers || {};
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-            resolve(apiClient(originalRequest));
-          },
-          reject,
-        });
-      });
-    }
-
-    originalRequest._retry = true;
-    isRefreshing = true;
-
-    try {
-      const currentAccessToken =
-        (await AsyncStorage.getItem("access_token")) ||
-        (await AsyncStorage.getItem("token"));
-
-      const refreshClient = axios.create({
-        baseURL: API_CONFIG.BASE_URL,
-        timeout: API_CONFIG.TIMEOUT,
-      });
-
-      const refreshRes = await refreshClient.post(
-        "/refresh-token",
-        { refresh_token: refreshToken },
-        {
-          headers: currentAccessToken
-            ? { Authorization: `Bearer ${currentAccessToken}` }
-            : undefined,
-        }
-      );
-
-      const newAccessToken = refreshRes?.data?.access_token || refreshRes?.data?.token;
-      const newRefreshToken = refreshRes?.data?.refresh_token || refreshToken;
-
-      if (!newAccessToken) {
-        throw new Error("Token yenileme başarısız");
-      }
-
-      const toSave = [
-        ["token", newAccessToken],
-        ["access_token", newAccessToken],
-        ["refresh_token", newRefreshToken],
-      ];
-
-      if (refreshRes?.data?.user) {
-        toSave.push(["user", JSON.stringify(refreshRes.data.user)]);
-      }
-
-      await AsyncStorage.multiSet(toSave);
-
-      resolveRefreshQueue(null, newAccessToken);
-
-      originalRequest.headers = originalRequest.headers || {};
-      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-      return apiClient(originalRequest);
-    } catch (refreshError) {
-      await forceLogout();
-      resolveRefreshQueue(refreshError, null);
-      return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
-    }
+    request._retry = true;
+    await refreshOnce(revision, request.headers.Authorization);
+    return apiClient(request);
   }
 );
 

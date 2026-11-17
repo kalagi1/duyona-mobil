@@ -36,6 +36,8 @@ const scaleSize = (size: number, width: number) => Math.round(size * Math.min(wi
 export type PillNavTab = {
   key: string;
   label: string;
+  onLongPress?: () => void;
+  longPressLabel?: string;
   renderIcon: (state: { active: boolean; color: string; size: number }) => React.ReactNode;
 };
 
@@ -102,7 +104,19 @@ function PillNavItem({
   }, [active, duration, p]);
 
   return (
-    <TouchableOpacity style={[styles.item, { minWidth: rs(40), height: Math.max(44, rs(40)), paddingHorizontal: rs(8) }]} onPress={onPress} activeOpacity={0.7} accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected: active }}>
+    <TouchableOpacity
+      style={[styles.item, { minWidth: rs(40), height: Math.max(44, rs(40)), paddingHorizontal: rs(8) }]}
+      onPress={onPress}
+      onLongPress={tab.onLongPress}
+      activeOpacity={0.7}
+      accessibilityRole="tab"
+      accessibilityLabel={tab.label}
+      accessibilityState={{ selected: active }}
+      accessibilityActions={tab.longPressLabel ? [{ name: 'longpress', label: tab.longPressLabel }] : undefined}
+      onAccessibilityAction={tab.onLongPress ? event => {
+        if (event.nativeEvent.actionName === 'longpress') tab.onLongPress?.();
+      } : undefined}
+    >
       {tab.renderIcon({ active, color: active ? activeColor : inactiveColor, size: iconSize })}
 
       <Animated.View

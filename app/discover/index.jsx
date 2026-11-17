@@ -1,5 +1,4 @@
 import MainTabRedirect from "../components/MainTabRedirect";
-import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -64,14 +63,6 @@ function DiscoverScreenContent({ embedded = false }) {
           <Text numberOfLines={1} style={styles.searchPlaceholder}>Kişi, uzman veya #hashtag ara</Text>
           <View style={styles.searchArrow}><Ionicons name="arrow-forward" size={16} color={PRIMARY} /></View>
         </TouchableOpacity>
-
-        <View style={styles.banner}>
-          <Image
-            source={require("../../assets/images/kesfet-banner.png")}
-            style={styles.bannerImage} contentFit="contain" contentPosition="center"
-            accessible accessibilityLabel="Duyona. Fikirlerini paylaş, benzer ruhlarla buluş. Düşün, paylaş, keşfet, bağlan."
-          />
-        </View>
 
         <View style={styles.sectionHeading}>
           <Text style={styles.sectionTitle}>İyi gelen keşifler</Text>
@@ -139,9 +130,7 @@ const styles = StyleSheet.create({
   searchEntry: { ...SEARCH_FIELD_STYLE, marginBottom: 20 },
   searchPlaceholder: { flex: 1, minWidth: 0, fontSize: 12, color: SEARCH_COLORS.placeholder, paddingVertical: 10 },
   searchArrow: SEARCH_ACTION_STYLE,
-  banner: { alignSelf: "stretch", aspectRatio: 1884 / 835, borderRadius: 22, overflow: "hidden", backgroundColor: "#F3DFCF" },
-  bannerImage: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
-  sectionHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 26, marginBottom: 13 },
+  sectionHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 13 },
   sectionTitle: { color: "#382C27", fontSize: 19, fontWeight: "600", letterSpacing: -0.5 },
   sectionMark: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   popularCard: { minHeight: 124, padding: 18, borderRadius: 22, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 12 },

@@ -1,17 +1,10 @@
-import { Platform, Share } from "react-native";
-import { Alert } from "./feedback/store";
+import { shareContent } from "./shareContent";
+import { contentShareUrl } from "./shareLinks";
 
 export function postShareUrl(postId, media) {
-  const query = `id=${encodeURIComponent(postId)}` + (media ? `&media=${media.kind}&media_index=${media.index || 0}` : '');
-  if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.location.origin}/post/detail?${query}`;
-  return `duyonaexpo2://post/detail?${query}`;
+  return contentShareUrl("post", postId, media);
 }
 
-export async function sharePost(post, media) {
-  const url = postShareUrl(post.id, media);
-  try {
-    await Share.share(Platform.OS === 'ios'
-      ? { title: 'Gönderiyi paylaş', message: 'Duyona gönderisi', url }
-      : { title: 'Gönderiyi paylaş', message: `Duyona gönderisi\n${url}` });
-  } catch { Alert.alert('Paylaşım', 'Paylaşım açılamadı. Lütfen tekrar deneyin.'); }
+export function sharePost(post, media) {
+  return shareContent("post", post?.id, { title: "Gönderiyi paylaş", message: "Duyona gönderisi", media });
 }

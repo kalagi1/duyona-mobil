@@ -154,7 +154,7 @@ export default function PlannedRoomsScreen() {
           roomId: room.room_id,
           profileImage: user?.profile_image || user?.avatar_url || "",
         },
-      });
+      }, "index");
       router.replace("/");
     } catch (err) {
       Alert.alert("Hata", err?.response?.data?.message || "Oda başlatılamadı.");

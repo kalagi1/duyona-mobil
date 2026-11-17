@@ -81,4 +81,12 @@ class ApplePremiumTest extends TestCase
     public function test_missing_keys_block_purchase_before_charging():void {
         config(['apple-premium.key_id'=>null]);$this->postJson('/api/premium/apple/start',['plan'=>'monthly'])->assertStatus(503);Http::assertNothingSent();
     }
+
+    public function test_readable_file_without_an_apple_signing_key_blocks_purchase_before_charging(): void
+    {
+        config(['apple-premium.private_key_path' => $this->signer->rootFile]);
+
+        $this->postJson('/api/premium/apple/start', ['plan' => 'monthly'])->assertServiceUnavailable();
+        Http::assertNothingSent();
+    }
 }

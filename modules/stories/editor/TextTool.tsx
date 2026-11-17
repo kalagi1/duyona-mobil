@@ -9,7 +9,7 @@ import { FONT_IDS, type TextLayer } from './tools';
 import ColorPalette from './ColorPalette';
 import { fontStyle } from './fonts';
 import { ObjectContent } from './SceneObject';
-import { activeMention, changeMentionText, insertMention } from './mentions';
+import { activeMention, changeMentionText, insertMention, unlinkedMentions, resolveTypedMentions } from './mentions';
 import { searchMentionUsers, type MentionUser } from '../stickers/mentionUsers';
 const FONT_NAMES = ['Klasik', 'Modern', 'Serif', 'Daktilo', 'El yazısı'];
 export function Swatches({ color, onColor }: { color: string; onColor: (color: string) => void }) {
@@ -26,10 +26,13 @@ export default function TextTool({ initial, width, top, onDraftChange, onDone, o
   const [inputHeight, setInputHeight] = useState(52);
   const [selection, setSelection] = useState({ start: initial.text.length, end: initial.text.length });
   const [result, setResult] = useState<{ query: string; items: MentionUser[]; error?: string } | null>(null);
+  const [resolving,setResolving]=useState(false);
+  const resolveJob=useRef<AbortController|null>(null);
+  useEffect(()=>()=>resolveJob.current?.abort(),[]);
   const [retry, setRetry] = useState(0), [notice, setNotice] = useState('');
   const cancelRef=useRef<()=>void>(()=>{});
   const cancelDraft=()=>{
-    const discard=()=>{Keyboard.dismiss();onCancel();};
+    const discard=()=>{resolveJob.current?.abort();Keyboard.dismiss();onCancel();};
     if(JSON.stringify(draft)===JSON.stringify(initial)){discard();return;}
     Alert.alert('Metin düzenlemesini kapat?', 'Kaydetmek için Bitti’ye dokunabilirsin.', [
       {text:'Devam et',style:'cancel'}, {text:'Değişiklikleri bırak',style:'destructive',onPress:discard},
@@ -59,18 +62,28 @@ export default function TextTool({ initial, width, top, onDraftChange, onDone, o
       requestAnimationFrame(() => input.current?.setNativeProps({ selection: { start: next.caret, end: next.caret } }));
     } catch (error) { setNotice((error as Error).message); }
   }
+  async function complete(){
+    if(resolveJob.current||!draft.text.trim())return;
+    if(!unlinkedMentions(draft.text,draft.mentions).length){onDone(draft);return;}
+    const abort=new AbortController();resolveJob.current=abort;setResolving(true);setNotice('');
+    try{
+      const mentions=await resolveTypedMentions(draft.text,draft.mentions||[],name=>searchMentionUsers(name,abort.signal));
+      if(!abort.signal.aborted)onDone({...draft,mentions});
+    }catch(error){if(!abort.signal.aborted)setNotice((error as Error).message||'Etiketler doğrulanamadı. Yeniden dene.');}
+    finally{if(resolveJob.current===abort)resolveJob.current=null;if(!abort.signal.aborted)setResolving(false);}
+  }
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[s.root, { ...(canvasColor?{backgroundColor:canvasColor}:{}), paddingTop: Math.max(insets.top, Math.min(top, insets.top + 8)) }]}>
     <View style={s.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Metni iptal et" onPress={cancelDraft} style={s.icon}><Ionicons name="close" color="white" size={26} /></Pressable>
       {onCanvasColor&&<Pressable accessibilityRole="button" accessibilityLabel="Story arka plan rengini seç" onPress={()=>{setColorTarget('canvas');setTray('colors');}} style={s.icon}><View style={{width:28,height:28,borderRadius:14,borderWidth:2,borderColor:'white',backgroundColor:canvasColor}}/></Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel="Metni tamamla" disabled={!draft.text.trim()} onPress={() => onDone(draft)} style={s.done}><Text style={[s.label, { opacity: draft.text.trim() ? 1 : .3, fontWeight: '700' }]}>Bitti</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Metni tamamla" disabled={!draft.text.trim()||resolving} onPress={()=>void complete()} style={s.done}><Text style={[s.label, { opacity: draft.text.trim() ? 1 : .3, fontWeight: '700' }]}>{resolving?'Kontrol ediliyor…':'Bitti'}</Text></Pressable>
     </View>
     <View accessibilityRole="adjustable" accessibilityLabel="Metin boyutu" accessibilityValue={{ min: 25, max: 130, now: Math.round(draft.fontSize * 1000) }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={event => patch({ fontSize: Math.max(.025, Math.min(.13, draft.fontSize + (event.nativeEvent.actionName === 'increment' ? .005 : -.005))) })} onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderGrant={event => patch({ fontSize: .025 + .105 * (1 - Math.max(0, Math.min(180, event.nativeEvent.locationY)) / 180) })} onResponderMove={event => patch({ fontSize: .025 + .105 * (1 - Math.max(0, Math.min(180, event.nativeEvent.locationY)) / 180) })} style={s.verticalSize}><View pointerEvents="none" style={s.verticalTrack} /><View pointerEvents="none" style={[s.sizeKnob, { top: (1 - (draft.fontSize - .025) / .105) * 180 - 10 }]} /></View>
     <ScrollView style={s.stage} keyboardShouldPersistTaps="always" contentContainerStyle={s.stageContent}>
       <Text accessible={false} pointerEvents="none" allowFontScaling={false} onLayout={event => { const next=Math.max(52,Math.ceil(event.nativeEvent.layout.height)+4);setInputHeight(previous=>previous===next?previous:next); }} style={[fontStyle(draft.fontId), { position: 'absolute', opacity: 0, width: width * draft.width, fontSize: draft.fontSize * width, paddingHorizontal: width * 8 / 390, paddingVertical: width * 5 / 390 }]}>{draft.text + '\u200b'}</Text>
       <View style={{ width: width * draft.width }}>
         {!!draft.background && <View pointerEvents="none" style={StyleSheet.absoluteFill}><ObjectContent layer={{ ...draft, color: 'transparent' }} width={width} height={width * 16 / 9} /></View>}
-      <TextInput ref={input} allowFontScaling={false} autoFocus multiline scrollEnabled={false} submitBehavior="newline" returnKeyType="default" autoCorrect={false} autoCapitalize="none" onSelectionChange={event => setSelection(event.nativeEvent.selection)} maxLength={800} placeholder="Bir şeyler yaz…" placeholderTextColor="#ffffff77" accessibilityLabel="Story metni" value={draft.text} onChangeText={text => {
+      <TextInput editable={!resolving} ref={input} allowFontScaling={false} autoFocus multiline scrollEnabled={false} submitBehavior="newline" returnKeyType="default" autoCorrect={false} autoCapitalize="none" onSelectionChange={event => setSelection(event.nativeEvent.selection)} maxLength={800} placeholder="Bir şeyler yaz…" placeholderTextColor="#ffffff77" accessibilityLabel="Story metni" value={draft.text} onChangeText={text => {
         const next = changeMentionText(draft.text, text, draft.mentions); patch({ text, mentions: next.mentions }); setSelection({ start: next.caret, end: next.caret }); setNotice('');
       }} style={[fontStyle(draft.fontId), s.textInput, { width: width * draft.width, height: inputHeight, fontSize: draft.fontSize * width, textAlign: draft.alignment, color: draft.color, backgroundColor: 'transparent', paddingHorizontal: width * 8 / 390, paddingVertical: width * 5 / 390 }]} />
       </View>
@@ -78,7 +91,7 @@ export default function TextTool({ initial, width, top, onDraftChange, onDone, o
     {!!(notice || validationError) && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice || validationError}</Text>}
     {mention ? <View style={[s.suggestions, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={s.searchTitle}><Text style={s.caption}>Kişi etiketle</Text>{loading && <ActivityIndicator color="#B55239" size="small" />}</View>
-      <FlatList keyboardShouldPersistTaps="always" data={items} keyExtractor={item => item.id} style={{ maxHeight: 156 }} renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`@${item.username} etiketle`} onPress={() => choose(item)} style={s.person}>
+      <FlatList keyboardShouldPersistTaps="always" data={items} keyExtractor={item => item.id} style={{ maxHeight: 156 }} renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`@${item.username} etiketle`} disabled={resolving} onPress={() => choose(item)} style={s.person}>
         <StoryUserAvatar user={item} size={38}/>
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={s.personHandle}>@{item.username}</Text><Text numberOfLines={1} style={s.personName}>{item.name}</Text></View><Ionicons name="add" color="white" size={22} />
       </Pressable>} ListEmptyComponent={!loading ? <Text style={s.notice}>{error || (query ? 'Kullanıcı bulunamadı.' : 'Kullanıcı adını yazmaya başla.')}</Text> : null} />

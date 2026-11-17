@@ -1,5 +1,7 @@
+import { getAccountRevision, isCurrentAccountRevision } from "./accountSessions";
 import { isStoryNotification, storyNotificationRoute } from "../lib/storyNotification";
 import { getPostNotificationRoute } from "../lib/postNotification";
+import { getRoomJoinApprovalRoute } from "../lib/roomNotification";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import { Linking, Platform } from "react-native";
@@ -48,7 +50,7 @@ const notificationCategory = data => {
   if (type.includes("psychology") || type.includes("daily_content") || type === "heart_message") return "psychology";
   if (type.includes("web_info")) return "webInfo";
   if (type.includes("campaign") || type.includes("announcement") || type.includes("reengagement")) return "marketing";
-  if (type.includes("like") || type.includes("comment") || type.includes("follow") || type.includes("mention")) return "social";
+  if (type === "post_repost" || type.includes("like") || type.includes("comment") || type.includes("follow") || type.includes("mention")) return "social";
   return null;
 };
 export const shouldPresentInAppNotification = async notification => {
@@ -73,7 +75,6 @@ Notifications.setNotificationHandler({
 });
 const PUSH_TOKEN_KEY = "expo_push_token";
 const DEVICE_ID_KEY = "push_device_id";
-const PUSH_TOKEN_SYNCED_KEY = "expo_push_token_synced";
 const ANDROID_NOTIFICATION_CHANNELS = [{
   id: "default",
   name: "Genel Bildirimler",
@@ -97,6 +98,9 @@ let lastPresenceState = null;
 let lastPresenceSentAt = 0;
 let registerPushPromise = null;
 let syncPushPromise = null;
+let lastSyncedToken = null;
+let lastSyncedRevision = null;
+let refreshPushPromise = Promise.resolve();
 const configureAndroidNotificationChannels = async () => {
   if (Platform.OS !== "android") return;
   await Promise.all(ANDROID_NOTIFICATION_CHANNELS.map(channel => Notifications.setNotificationChannelAsync(channel.id, channel)));
@@ -113,6 +117,41 @@ const configureNotificationCategories = async () => {
 const getProjectId = () => {
   return Constants?.expoConfig?.extra?.eas?.projectId || Constants?.easConfig?.projectId || Constants?.expoConfig?.extra?.projectId || undefined;
 };
+async function fetchExpoPushToken(options) {
+  let timeout;
+  try {
+    const response = await Promise.race([
+      Notifications.getExpoPushTokenAsync(options),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Expo push token timeout")), 12000);
+      })
+    ]);
+    return response?.data || null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+const firebaseToken = devicePushToken =>
+  Platform.OS === "android" && devicePushToken?.type === "android" &&
+  typeof devicePushToken.data === "string" && /^[A-Za-z0-9_:-]{1,251}$/.test(devicePushToken.data)
+    ? `fcm:${devicePushToken.data}`
+    : null;
+
+export function refreshPushToken(devicePushToken) {
+  const revision = getAccountRevision();
+  const projectId = getProjectId();
+  if (!devicePushToken?.data || (!projectId && !firebaseToken(devicePushToken))) return;
+
+  refreshPushPromise = refreshPushPromise.then(async () => {
+    await registerPushPromise;
+    const token = firebaseToken(devicePushToken) || await fetchExpoPushToken({ projectId, devicePushToken });
+    if (!token) return;
+    await sendPushTokenToBackend(token, revision);
+  }).catch(error => {
+    console.log("Push token yenilenemedi:", error?.message);
+  });
+  return refreshPushPromise;
+}
 export async function registerForPushNotifications() {
   if (registerPushPromise) {
     return registerPushPromise;
@@ -141,22 +180,18 @@ export async function registerForPushNotifications() {
 
       // "Seninleyiz" destek mesajlari: yerel, 2-3 gunde bir (sunucu gerektirmez)
       import("./heartReminders").then(mod => mod.scheduleHeartNotifications()).catch(() => {});
+      if (Platform.OS === "android") {
+        const token = firebaseToken(await Notifications.getDevicePushTokenAsync());
+        if (token) return token;
+      }
       const projectId = getProjectId();
       if (!projectId) {
         console.log("Push: projectId bulunamadı. app.json extra.eas.projectId gerekiyor.");
         return null;
       }
       const storedToken = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
-      const tokenResponse = await Promise.race([Notifications.getExpoPushTokenAsync({
-        projectId
-      }), new Promise((_, reject) => setTimeout(() => reject(new Error("Expo push token timeout")), 12000))]);
-      const token = tokenResponse?.data || null;
-      console.log("Push token üretildi:", token);
-      if (token) {
-        await AsyncStorage.setItem(PUSH_TOKEN_KEY, token);
-        return token;
-      }
-      return storedToken;
+      const token = await fetchExpoPushToken({ projectId });
+      return token || storedToken;
     } catch (err) {
       const storedToken = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
       console.log("Push token alınamadı:", err?.message || err);
@@ -227,6 +262,14 @@ export async function fetchNotificationSettings() {
 export const getRouteFromNotification = notificationResponse => {
   const data = notificationResponse?.notification?.request?.content?.data || notificationResponse?.request?.content?.data || {};
   if (isStoryNotification(data)) return storyNotificationRoute(data);
+  const approvalRoute = getRoomJoinApprovalRoute(data);
+  if (approvalRoute) return approvalRoute;
+  const screenPath = String(data?.screen_path || "").trim();
+  if (/^\/(home|rooms|notifications|discover\/updates)$/.test(screenPath)) {
+    return {
+      pathname: screenPath
+    };
+  }
   const roomId = String(data?.room_id || data?.roomId || data?.target_room_id || "");
   const roomType = String(data?.type || data?.notification_type || "").toLowerCase();
   if (roomType === "heart_message") {
@@ -330,12 +373,6 @@ export async function handleNotificationResponseAction(response) {
     await Linking.openURL(webUrl);
     return true;
   }
-  const screenPath = String(data?.screen_path || "").trim();
-  if (/^\/(home|rooms|notifications|discover\/updates)$/.test(screenPath)) {
-    return {
-      pathname: screenPath
-    };
-  }
   const actionId = String(response?.actionIdentifier || "");
   if (actionId !== ROOM_REMINDER_ACTION_ID) {
     return false;
@@ -361,41 +398,48 @@ async function getOrCreateDeviceId() {
   await AsyncStorage.setItem(DEVICE_ID_KEY, generated);
   return generated;
 }
-export async function sendPushTokenToBackend(token) {
-  if (!token) return;
-  if (syncPushPromise) {
-    return syncPushPromise;
-  }
-  try {
-    const lastSynced = await AsyncStorage.getItem(PUSH_TOKEN_SYNCED_KEY);
-    if (lastSynced === token) {
-      return;
-    }
-    syncPushPromise = (async () => {
+export async function sendPushTokenToBackend(token, revision = getAccountRevision()) {
+  const usesFirebase = Platform.OS === "android" && typeof token === "string" && /^fcm:[A-Za-z0-9_:-]{1,251}$/.test(token);
+  if (!usesFirebase && (typeof token !== "string" || !/^(ExpoPushToken|ExponentPushToken)\[[A-Za-z0-9_-]+\]$/.test(token))) return;
+
+  const sync = Promise.resolve(syncPushPromise).then(async () => {
+    try {
+      if (!isCurrentAccountRevision(revision) || (lastSyncedRevision === revision && lastSyncedToken === token)) return;
+
+      const deviceId = await getOrCreateDeviceId();
+      if (!isCurrentAccountRevision(revision)) return;
+      const registration = {
+        platform: Platform.OS,
+        device_id: deviceId,
+        app_state: "active"
+      };
+      let registeredToken = token;
       try {
-        const deviceId = await getOrCreateDeviceId();
-        console.log("Push token backend'e gönderiliyor:", token);
         await apiClient.post("/devices/register", {
-          expo_push_token: token,
-          platform: Platform.OS,
-          device_id: deviceId,
-          app_state: "active"
+          ...registration,
+          ...(usesFirebase ? { fcm_push_token: token.slice(4) } : { expo_push_token: token })
         });
-        await syncNotificationSettings({
-          ...(await readNotificationSettings()),
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul"
-        });
-        await AsyncStorage.setItem(PUSH_TOKEN_SYNCED_KEY, token);
-        console.log("Push token backend'e kaydedildi.");
-      } catch (err) {
-        console.log("Push token kaydedilemedi:", err?.response?.data || err?.message);
-      } finally {
-        syncPushPromise = null;
+      } catch (error) {
+        if (!usesFirebase || ![409, 422].includes(error?.response?.status)) throw error;
+        const projectId = getProjectId();
+        if (!projectId) return;
+        registeredToken = await fetchExpoPushToken({ projectId, devicePushToken: { type: "android", data: token.slice(4) } });
+        if (!isCurrentAccountRevision(revision) || !registeredToken || (lastSyncedRevision === revision && registeredToken === lastSyncedToken)) return;
+        await apiClient.post("/devices/register", { ...registration, expo_push_token: registeredToken });
       }
-    })();
-    await syncPushPromise;
-  } catch (err) {
-    console.log("Push token senkronizasyonu atlandı:", err?.message || err);
+      if (!isCurrentAccountRevision(revision)) return;
+      await AsyncStorage.setItem(PUSH_TOKEN_KEY, registeredToken);
+      lastSyncedToken = registeredToken;
+      lastSyncedRevision = revision;
+    } catch (error) {
+      console.log("Push token kaydedilemedi:", error?.message);
+    }
+  });
+  syncPushPromise = sync;
+  try {
+    await sync;
+  } finally {
+    if (syncPushPromise === sync) syncPushPromise = null;
   }
 }
 export async function updateDevicePresence(appState) {
@@ -417,18 +461,21 @@ export async function updateDevicePresence(appState) {
     // endpoint yoksa veya kullanıcı giriş yapmamışsa sessiz geç
   }
 }
-export async function unregisterPushToken() {
+export async function unregisterPushToken(accessToken) {
   try {
+    await refreshPushPromise;
+    await syncPushPromise;
     const token = await getStoredPushToken();
     if (!token) return;
-    await apiClient.post("/devices/unregister", {
-      expo_push_token: token
-    });
+    const options = accessToken ? { skipAuth: true, headers: { Authorization: `Bearer ${accessToken}` } } : undefined;
+    await apiClient.post("/devices/unregister", { expo_push_token: token }, options);
   } catch {
     // ignore
   } finally {
     await AsyncStorage.removeItem(PUSH_TOKEN_KEY);
-    await AsyncStorage.removeItem(PUSH_TOKEN_SYNCED_KEY);
+    lastSyncedToken = null;
+    lastSyncedRevision = null;
+    lastPresenceState = null;
   }
 }
 export async function scheduleTaskReminderNotification({

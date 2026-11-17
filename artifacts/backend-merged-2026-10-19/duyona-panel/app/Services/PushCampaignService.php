@@ -30,7 +30,7 @@ class PushCampaignService
                     ->whereColumn('user_notification_preferences.user_id','user_device_tokens.user_id')
                     ->where('push_enabled',true)->where('marketing_enabled',true)))
             ->whereNotNull('expo_push_token')->distinct()->pluck('expo_push_token')
-            ->filter(fn ($token) => preg_match('/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/D', $token))
+            ->filter(fn ($token) => ExpoPushService::isExpoToken($token) || FirebasePushService::isToken($token))
             ->values()->all();
     }
 
@@ -99,19 +99,33 @@ class PushCampaignService
         return $this->locked($id, function ($state, $save) use ($adminId) {
             abort_unless($state, 404); abort_unless($state['admin_id'] === $adminId, 403);
             $indexes = [];
+            $firebaseIndexes = [];
             foreach ($state['devices'] as $index => $device) {
-                if ($device['status'] === 'pending') $indexes[] = $index;
-                if (count($indexes) === 100) break;
+                if ($device['status'] !== 'pending') continue;
+                if (FirebasePushService::isToken($device['token'])) {
+                    if (count($firebaseIndexes) < 3) $firebaseIndexes[] = $index;
+                } elseif (count($indexes) < 100) {
+                    $indexes[] = $index;
+                }
+                if (count($indexes) === 100 && count($firebaseIndexes) === 3) break;
             }
-            if (!$indexes) return $this->summary($state);
+            if (!$indexes && !$firebaseIndexes) return $this->summary($state);
             // Persist before the network call. A crash/timeout must not resend the same batch.
-            foreach ($indexes as $i) $state['devices'][$i]['status'] = 'uncertain';
+            foreach (array_merge($indexes, $firebaseIndexes) as $i) $state['devices'][$i]['status'] = 'uncertain';
             $save($state);
-            $messages = array_map(fn ($i) => [
+            $message = fn ($i) => [
                 'to'=>$state['devices'][$i]['token'], 'title'=>$state['title'], 'body'=>$state['body'],
                 'sound'=>'default', 'priority'=>'high', 'ttl'=>86400,
                 'data'=>['type'=>'app_announcement', 'campaign_id'=>$state['id']],
-            ], $indexes);
+            ];
+            $firebase = app(FirebasePushService::class);
+            foreach ($firebaseIndexes as $i) {
+                $state['devices'][$i] = array_merge($state['devices'][$i], $firebase->send($message($i)));
+            }
+            $save($state);
+            if (!$indexes) return $this->summary($state);
+
+            $messages = array_map($message, $indexes);
             try {
                 $response = Http::acceptJson()->asJson()->connectTimeout(5)->timeout(15)
                     ->post('https://exp.host/--/api/v2/push/send', $messages);

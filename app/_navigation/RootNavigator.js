@@ -1,70 +1,45 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer, NavigationIndependentTree } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
-
 import { View } from "react-native";
 import LoginScreen from "../login";
 import Tabs from "../_pages/Tabs";
-import { registerForPushNotifications, sendPushTokenToBackend } from "../src/services/pushNotifications";
+import {
+  getAccountRevision, isCurrentAccountRevision, readActiveAccount, subscribeActiveAccount,
+} from "../src/services/accountSessions";
 
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
-  const [loading, setLoading] = useState(true);
-  const [isAuth, setIsAuth] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
+  const [account, setAccount] = useState(null);
+
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const user = await AsyncStorage.getItem("user");
-        setIsAuth(!!user);
-      } catch (e) {
-        setIsAuth(false);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkAuth();
-
-
-    const getUser = async () => {
-      const userData = await AsyncStorage.getItem("user");
-      if (userData) {
-        setCurrentUser(JSON.parse(userData));
-      }
-    };
-    getUser();
+    let mounted = true;
+    const update = user => setAccount({ id: user?.id ? String(user.id) : null });
+    const unsubscribe = subscribeActiveAccount(update);
+    const revision = getAccountRevision();
+    readActiveAccount()
+      .then(session => {
+        if (mounted && isCurrentAccountRevision(revision)) update(session?.user);
+      })
+      .catch(() => {
+        if (mounted && isCurrentAccountRevision(revision)) update(null);
+      });
+    return () => { mounted = false; unsubscribe(); };
   }, []);
 
-  useEffect(() => {
-    const registerPush = async () => {
-      if (!isAuth) return;
-      const pushToken = await registerForPushNotifications();
-      if (pushToken) {
-        await sendPushTokenToBackend(pushToken);
-      }
-    };
-
-    registerPush();
-  }, [isAuth]);
-
-  if (loading) return null; // Splash ekleyebilirsin
-
+  if (!account) return null;
   return (
     <View style={{ flex: 1 }}>
-      <NavigationContainer independent>
-        <Stack.Navigator screenOptions={{headerShown : false, gestureEnabled: false, fullScreenGestureEnabled: false}}>
-          {isAuth ? (
-            // Kullanıcı giriş yapmış → Tabs ekranı
-            <Stack.Screen name="Dashboard" component={Tabs} options={{headerShown : false}} />
-          ) : (
-            // Giriş yapmamış → Login ekranı
-            <Stack.Screen name="login" component={LoginScreen} options={{headerShown : false}} />
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
+      <NavigationIndependentTree>
+        <NavigationContainer>
+          <Stack.Navigator key={account.id || "guest"} screenOptions={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false }}>
+            {account.id
+              ? <Stack.Screen name="Dashboard" component={Tabs} />
+              : <Stack.Screen name="login" component={LoginScreen} />}
+          </Stack.Navigator>
+        </NavigationContainer>
+      </NavigationIndependentTree>
     </View>
   );
 }

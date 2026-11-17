@@ -139,7 +139,10 @@ final class StoryEncoder {
     let boomGenerator: AVAssetImageGenerator? = boomerang ? asset.map { AVAssetImageGenerator(asset: $0) } : nil
     boomGenerator?.appliesPreferredTrackTransform = true
     boomGenerator?.maximumSize = CGSize(width: 1920, height: 1920)
-    boomGenerator?.requestedTimeToleranceBefore = .zero; boomGenerator?.requestedTimeToleranceAfter = .zero
+    // Camera timestamps need not land on exact 1/30 boundaries (29.97/variable fps).
+    // Choose the closest source frame while keeping the output cadence fixed at 30 fps.
+    boomGenerator?.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 30)
+    boomGenerator?.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 30)
     let seconds = duration.seconds
     guard seconds.isFinite, seconds > 0 else { throw StoryExportError("Video süresi geçersiz.") }
     let preferred = try await sourceVideo?.load(.preferredTransform) ?? .identity
@@ -203,7 +206,7 @@ final class StoryEncoder {
             var background: CIImage?; let time: CMTime
             if let boomImage, let placement = plan.transform {
               time = CMTime(value: Int64(frame), timescale: 30)
-              background = placed(boomImage, size: canvas.size, transform: placement, contain: false)
+              background = placed(plan.filter?.apply(boomImage) ?? boomImage, size: canvas.size, transform: placement, contain: false)
             } else if let videoOut {
               let sample: CMSampleBuffer
               if plan.cameraEffect != nil {

@@ -33,6 +33,31 @@ test('menu search navigates to matching real destinations and clearing restores 
   assert.ok(!buttons().some(n => /Terapi|Randevularım|İptal Süreçlerim/.test(n.props.accessibilityLabel)));
 });
 
+test('confirming logout closes the settings stack and opens home when a saved account becomes active', async () => {
+  let cursor = 0;
+  const slots = [], navigated = [];
+  const Screen = renderer(390, {
+    react: { ...React, useCallback: fn => fn, useState(initial) {
+      const index = cursor++;
+      if (!(index in slots)) slots[index] = initial;
+      return [slots[index], value => { slots[index] = value; }];
+    } },
+    '../src/services/authService': { logout: async () => ({ id: 2 }) },
+    'expo-router': { router: {
+      canDismiss: () => true,
+      dismissAll: () => navigated.push('dismiss'),
+      replace: route => navigated.push(route),
+    } },
+  }).load('app/profile/menu.jsx').default;
+  const flatten = node => Array.isArray(node) ? node.flatMap(flatten) : !node?.props ? [] : [node, ...flatten(node.props.children)];
+  const render = () => { cursor = 0; return flatten(Screen()); };
+  render().find(node => node.props.accessibilityLabel === 'Çıkış Yap').props.onPress();
+  const confirm = render().find(node => node.props.onPress && node.props.children?.props?.children === 'Evet, Çıkış Yap');
+  await confirm.props.onPress();
+  assert.deepEqual(navigated, ['dismiss', '/']);
+  assert.equal(render().find(node => node.props.onRequestClose)?.props.visible, false);
+});
+
 test('redesigned settings pages render real controls and content at narrow and wide widths', () => {
   for (const width of [320, 390, 768]) {
     for (const [page, required] of [['menu', 'Yakın Arkadaşlar'], ['account', 'E-posta doğrulama'], ['notification-settings', 'Anlık Bildirimler'], ['privacy', 'Hikâye yanıtları'], ['help-center', 'İletişim Kanalları'], ['terms', 'Kullanım Koşulları'], ['about', 'Hakkımızda'], ['delete-account', 'Hesabımı sil'], ['privacy-policy', 'Kişisel Verilerin Korunması']]) {

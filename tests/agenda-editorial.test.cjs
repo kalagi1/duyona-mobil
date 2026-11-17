@@ -75,10 +75,17 @@ test('detail page renders the editorial intro and keeps all share destinations',
     '../src/services/archivedPosts': { saveArchivedPost() {} },
   });
   const Screen = r.load('app/agenda/[id].jsx').default;
+  const [header] = Screen().props.children;
+  assert.equal(header.props.rightIcon, undefined);
+  assert.equal(header.props.onRightPress, undefined);
   const render = () => { cursor = 0; return renderToStaticMarkup(React.createElement(Screen)); };
   const html = render();
   assert.ok(html.includes(agenda.title)); assert.ok(html.includes('5 Kasım 2026')); assert.ok(html.includes('Toplum'));
-  r.interactions.find(p => p.accessibilityLabel === 'Bu gündemde paylaşım oluştur').onPress();
+  assert.ok(!r.interactions.some(p => p.accessibilityLabel === 'Bu gündemde paylaşım oluştur'));
+  const shareCard = r.interactions.find(p => React.Children.toArray(p.children)
+    .some(child => child.props?.children === 'Sen de düşünceni paylaş'));
+  assert.ok(shareCard);
+  shareCard.onPress();
   render();
   const shareActions = r.interactions.filter(p => p.style?.minHeight === 72);
   assert.equal(shareActions.length, 3);

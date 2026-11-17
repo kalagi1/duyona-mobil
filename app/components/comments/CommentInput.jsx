@@ -1,7 +1,7 @@
 import { formContainerStyle } from "../../src/theme/formInput";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarWithFallback from "../AvatarWithFallback";
 import { mediaUrl } from "../../src/services/commentsService";
@@ -20,8 +20,10 @@ export default function CommentInput({
   onPickPhoto,
   onRemovePhoto,
   isPickingPhoto = false,
+  keyboardVisible = false,
 }) {
   const insets = useSafeAreaInsets();
+  const paddingBottom = Platform.OS === "android" && keyboardVisible ? 6 : Math.max(insets.bottom, 10);
   const trimmedValue = String(value || "").trim();
   const canSend = Boolean(trimmedValue || attachment?.uri) && !isSubmitting && !isPickingPhoto;
   const avatarUri = mediaUrl(
@@ -45,7 +47,7 @@ export default function CommentInput({
     "Sen";
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View style={[styles.wrap, { paddingBottom }]}>
       {attachment?.uri ? (
         <View style={styles.photoPreviewRow}>
           <Image source={{ uri: attachment.uri }} style={styles.photoPreview} />

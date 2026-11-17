@@ -6,18 +6,18 @@ const babel = require('@babel/core');
 const React = require('react');
 const RN = require('react-native-web');
 
-function load(file, mocks) {
+function load(file, mocks, timers = globalThis) {
   const { code } = babel.transformSync(fs.readFileSync(file, 'utf8'), {
     filename: file, babelrc: false, configFile: false,
     plugins: [...(file.endsWith('.tsx') ? [['@babel/plugin-transform-typescript', { isTSX: true }]] : []),
       ['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'],
   });
   const mod = { exports: {} };
-  vm.runInThisContext('(function(require,module,exports){' + code + '\n})')(name => {
+  vm.runInThisContext('(function(require,module,exports,setInterval,clearInterval){' + code + '\n})')(name => {
     if (name in mocks) return mocks[name];
     if (name === 'react/jsx-runtime') return require(name);
     return new Proxy({ __esModule: true, default: 'Mock' }, { get: (obj, key) => key in obj ? obj[key] : () => null });
-  }, mod, mod.exports);
+  }, mod, mod.exports, timers.setInterval, timers.clearInterval);
   return mod.exports;
 }
 const shallowReact = { ...React, useState: init => [typeof init === 'function' ? init() : init, () => {}],
@@ -30,23 +30,37 @@ function nodes(node, predicate, result = []) {
   return result;
 }
 
-test('home owns its safe top with the header outside explicitly bounded scrolling content', () => {
-  for (const top of [0, 20, 47, 59]) {
-    const Home = load('app/home/index.jsx', {
+function renderHome(top, overrides = {}, timers) {
+  const Home = load('app/home/index.jsx', {
+      '../src/lib/floatingNavigationLayout': load('app/src/lib/floatingNavigationLayout.js', {}),
       react: shallowReact,
       'react-native': { ...RN, ScrollView: 'Scroll', View: 'View', AppState: { currentState: 'active' } },
       'expo-router': { useLocalSearchParams: () => ({}), usePathname: () => '/home', router: {} },
       'react-native-safe-area-context': { SafeAreaView: 'Safe', useSafeAreaInsets: () => ({ top, bottom: 34 }) },
       '../src/lib/safeNavigation': { useNavigation: () => null, useFocusEffect() {} },
-      '../src/hooks/useFeedHeaderScroll': { useFeedHeaderScroll: () => ({ style: { height: 52 }, onScroll() {} }) },
+      '../src/hooks/useFeedHeaderScroll': { useFeedHeaderScroll: () => assert.fail('The home wordmark must stay visible while scrolling') },
       '../src/hooks/useAppQueries': { useUserBlocksQuery: () => ({ data: [] }) },
+      '../src/services/notificationSync': { notificationSnapshot: () => ({ unreadCount: 0 }) },
       '../src/constants/heartMessages': { DEFAULT_HEART_MESSAGES: [] },
       '../src/theme/header': { HEADER_BUTTON_SHAPE: {} },
       '../src/lib/blockedUsers': { filterBlockedPosts: posts => posts },
       'react-native-gesture-handler': { State: {}, PinchGestureHandler: 'Pinch' },
-    }).default;
-    const embedded = Home({ embedded: true });
-    const root = embedded.type(embedded.props);
+    ...overrides,
+  }, timers).default;
+  const embedded = Home({ embedded: true });
+  return embedded.type(embedded.props);
+}
+
+const findGreeting = root => nodes(root, node => node.type?.name === 'HomeHeaderGreeting')[0];
+
+test('home starts on the Keşfet feed', () => {
+  const [tabs] = nodes(renderHome(47), node => node.props.tabs?.some(tab => tab.key === 'for_you'));
+  assert.equal(tabs.props.activeTab, 'discover');
+});
+
+test('home owns its safe top with the header outside explicitly bounded scrolling content', () => {
+  for (const top of [0, 20, 47, 59]) {
+    const root = renderHome(top);
     assert.equal(root.type, 'Safe');
     assert.deepEqual(root.props.edges, ['top']);
     const header = root.props.children.find(child => child?.type === 'View');
@@ -56,11 +70,74 @@ test('home owns its safe top with the header outside explicitly bounded scrollin
     assert.equal(nodes(scrolls[0], n => n === header).length, 0);
     assert.equal(RN.StyleSheet.flatten(header.props.style).flexShrink, 0);
     assert.equal(RN.StyleSheet.flatten(header.props.style).overflow, 'hidden');
+    const greeting = findGreeting(header);
+    const wordmarks = nodes(greeting.type(greeting.props), n => n.type === RN.Text && n.props.children === 'Duyona');
+    assert.equal(wordmarks.length, 1);
+    assert.equal(wordmarks[0].props.numberOfLines, 1);
+    assert.equal(wordmarks[0].props.adjustsFontSizeToFit, true);
+    assert.equal(RN.StyleSheet.flatten(wordmarks[0].props.style).flexShrink, 1);
     assert.equal(scrolls[0].props.contentInsetAdjustmentBehavior, 'never');
     assert.equal(scrolls[0].props.automaticallyAdjustContentInsets, false);
     assert.equal(scrolls[0].props.automaticallyAdjustsScrollIndicatorInsets, false);
     assert.equal(RN.StyleSheet.flatten(scrolls[0].props.style).overflow, 'hidden');
   }
+});
+
+test('home alternates the wordmark and personalized greeting every three seconds and stops on blur', () => {
+  let inGreeting = false, showGreeting = false, enter, interval, appStateListener, motionListener, opacity;
+  const animations = [];
+  const root = renderHome(0, {
+    react: {
+      ...shallowReact,
+      useState: initial => inGreeting
+        ? [showGreeting, update => { showGreeting = typeof update === 'function' ? update(showGreeting) : update; }]
+        : shallowReact.useState(initial),
+      useRef: initial => inGreeting ? (opacity ??= { current: initial }) : { current: initial },
+    },
+    '../src/lib/safeNavigation': { useNavigation: () => null, useFocusEffect: callback => { enter = callback; } },
+    'react-native': {
+      ...RN, ScrollView: 'Scroll', View: 'View',
+      AppState: { currentState: 'active', addEventListener: (_, callback) => {
+        appStateListener = callback; return { remove: () => { appStateListener = null; } };
+      } },
+      AccessibilityInfo: {
+        isReduceMotionEnabled: async () => false,
+        addEventListener: (_, callback) => {
+          motionListener = callback; return { remove: () => { motionListener = null; } };
+        },
+      },
+      Animated: {
+        ...RN.Animated,
+        timing: (_, options) => ({ start(callback) { animations.push(options.toValue); callback?.({ finished: true }); } }),
+      },
+    },
+  }, {
+    setInterval: (callback, delay) => { assert.equal(delay, 3000); interval = callback; return callback; },
+    clearInterval: callback => { if (interval === callback) interval = null; },
+  });
+  const heading = findGreeting(root).type;
+  inGreeting = true;
+  const label = () => heading({ user: { full_name: '  Deniz Yılmaz  ' } }).props.children.props.children;
+  assert.equal(label(), 'Duyona');
+  const leave = enter();
+  interval();
+  assert.equal(label(), 'İyi geceler, Deniz');
+  interval();
+  assert.equal(label(), 'Duyona');
+  assert.deepEqual(animations, [0, 1, 0, 1]);
+  motionListener(true);
+  interval();
+  assert.equal(label(), 'İyi geceler, Deniz');
+  assert.deepEqual(animations, [0, 1, 0, 1]);
+  appStateListener('background');
+  assert.equal(interval, null);
+  assert.equal(label(), 'Duyona');
+  appStateListener('active');
+  assert.equal(typeof interval, 'function');
+  leave();
+  assert.equal(interval, null);
+  assert.equal(appStateListener, null);
+  assert.equal(motionListener, null);
 });
 
 test('tab switches do not change shared top padding; the rooms tab owns its safe top', () => {

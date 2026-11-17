@@ -1,12 +1,12 @@
 /* global __dirname */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const {load}=require('./runtime.cjs');
-function fixture(){
+function fixture({search}={}){
  let cursor=0;const hooks=[],alerts=[],done=[],cancelled=[],dismissed=[],layoutEffects=[];
  const react={useRef:value=>{const i=cursor++;return hooks[i]??(hooks[i]={current:value});},useState:value=>{const i=cursor++;if(!(i in hooks))hooks[i]=typeof value==='function'?value():value;return[hooks[i],value=>{hooks[i]=typeof value==='function'?value(hooks[i]):value;}];},useEffect(){},useLayoutEffect:fn=>layoutEffects.push(fn)};
  const jsx=(type,props)=>({type,props});const rn={Alert:{alert:(...args)=>alerts.push(args)},Keyboard:{dismiss:()=>dismissed.push(true)},StyleSheet:{create:x=>x,absoluteFill:{}},Platform:{OS:'ios'},BackHandler:{addEventListener:()=>({remove(){}})}};
  for(const name of ['ActivityIndicator','FlatList','KeyboardAvoidingView','Pressable','ScrollView','Text','TextInput','View'])rn[name]=name;
- const deps={'../ui/StoryUserAvatar':{__esModule:true,default:'Avatar'},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'expo-image':{Image:'Image'},'expo-linear-gradient':{LinearGradient:'Gradient'},'@expo/vector-icons':{Ionicons:'Icon'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:47,bottom:34})},'./ColorPalette':{__esModule:true,default:'ColorPalette'},'./tools':load('editor/tools.ts'),'./fonts':{fontStyle:()=>({})},'./SceneObject':{ObjectContent:'ObjectContent'},'./mentions':load('editor/mentions.ts'),'../stickers/mentionUsers':{searchMentionUsers:async()=>{throw Error('Unexpected network');}}};
+ const deps={'../ui/StoryUserAvatar':{__esModule:true,default:'Avatar'},'../ui/StoryIcon':{__esModule:true,default:'Icon'},'../config':load('config.ts'),react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':rn,'expo-image':{Image:'Image'},'expo-linear-gradient':{LinearGradient:'Gradient'},'@expo/vector-icons':{Ionicons:'Icon'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:47,bottom:34})},'./ColorPalette':{__esModule:true,default:'ColorPalette'},'./tools':load('editor/tools.ts'),'./fonts':{fontStyle:()=>({})},'./SceneObject':{ObjectContent:'ObjectContent'},'./mentions':load('editor/mentions.ts'),'../stickers/mentionUsers':{searchMentionUsers:search|| (async()=>{throw Error('Unexpected network');})}};
  const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../editor/TextTool.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>{if(!(name in deps))throw Error(name);return deps[name];},m,m.exports);
  const props={initial:{...load('editor/tools.ts').newText(),text:'Özgün metin',transform:{x:.3,y:.4,scale:1.4,rotation:.1}},width:390,top:55,onDone:v=>done.push(v),onCancel:()=>cancelled.push(true)};
@@ -42,4 +42,20 @@ test('closing changed text asks before discard and keeps the draft until explici
 test('at-sign mode appears without forcing a controlled selection onto native TextInput',()=>{
  const f=fixture();f.find('Story metni').onChangeText('Merhaba\n@');
  const tree=f.render();assert.ok(tree.some(n=>n.props?.children==='Kişi etiketle'));assert.ok(!('selection'in f.find('Story metni')));
+});
+
+test('typing a plain @username and finishing saves a linked mention even without selecting a suggestion',async()=>{
+ const f=fixture({search:async()=>[{id:'42',username:'deniz',name:'Deniz'}]});
+ f.find('Story metni').onChangeText('Merhaba @deniz');f.find('Metni tamamla').onPress();
+ assert.equal(f.find('Metni tamamla').disabled,true);assert.equal(f.find('Story metni').editable,false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.done.length,1);assert.equal(f.done[0].text,'Merhaba @deniz');
+ assert.deepEqual(f.done[0].mentions,[{start:8,end:14,username:'deniz',userId:'42'}]);
+});
+test('unresolved typed mentions remain editable and do not silently publish unlinked text',async()=>{
+ const f=fixture({search:async()=>[{id:'5',username:'denizli'}]});
+ f.find('Story metni').onChangeText('@deniz');f.find('Metni tamamla').onPress();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.done.length,0);assert.equal(f.find('Story metni').editable,true);
+ assert.ok(f.render().some(n=>typeof n.props?.children==='string'&&n.props.children.includes('@deniz bulunamadı')));
 });

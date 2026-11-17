@@ -57,7 +57,7 @@ export default function GlobalCreateButton({
   const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
   const [open, setOpen] = useState(false);
   const {
-    buttonBottom: bottom
+    buttonBottom: bottom, buttonSize = 56, buttonRight = 16
   } = floatingNavigationLayout({
     width,
     bottomInset: insets.bottom,
@@ -94,9 +94,9 @@ export default function GlobalCreateButton({
 
   return <>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Paylaşım oluştur" activeOpacity={0.8} style={[styles.button, {
-      bottom
+      bottom, width:buttonSize,height:buttonSize,borderRadius:buttonSize/2,right:buttonRight
     }]} onPress={() => setOpen(true)}>
-        <MaterialIcons name="add" size={30} color="#FFFFFF" />
+        <MaterialIcons name="add" size={29} color="#FFFFFF" />
       </TouchableOpacity>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => close()}>
         <View style={styles.overlay}>
@@ -104,7 +104,7 @@ export default function GlobalCreateButton({
           <ScrollView style={[styles.menuPanel, {
           width: Math.min(width - 32, 304),
           top: insets.top + 12,
-          bottom: bottom + 74
+          bottom: bottom + buttonSize + 12
         }]} contentContainerStyle={styles.menuList} showsVerticalScrollIndicator={false}>
             {FAB_MENU_ITEMS.map(item => <TouchableOpacity key={item.route} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={item.subtitle} activeOpacity={0.78} style={styles.menuItem} onPress={() => close(item.route)}>
                 <View style={styles.iconTile}><Ionicons name={item.icon} size={22} color={PRIMARY} /></View>
@@ -116,7 +116,7 @@ export default function GlobalCreateButton({
               </TouchableOpacity>)}
           </ScrollView>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Paylaşım menüsünü kapat" activeOpacity={0.8} style={[styles.button, {
-          bottom
+          bottom, width:buttonSize,height:buttonSize,borderRadius:buttonSize/2,right:buttonRight
         }]} onPress={() => close()}>
             <Ionicons name="close" size={27} color="#FFFFFF" />
           </TouchableOpacity>
@@ -128,20 +128,20 @@ const styles = StyleSheet.create({
   button: {
     position: "absolute",
     right: 16,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: PRIMARY,
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
+    shadowOpacity: 0.16,
+    shadowRadius: 7,
     shadowOffset: {
       width: 0,
-      height: 6
+      height: 3
     },
-    elevation: 15,
+    elevation: 5,
     zIndex: 1001
   },
   overlay: {

@@ -28,6 +28,7 @@ import GlobalCreateButton from "../components/GlobalCreateButton";
 import HomeTasksScreen from "../home/index";
 import { FloatingPillNav } from "../components/FloatingPillNav";
 import ProfileTabAvatar from "../components/ProfileTabAvatar";
+import AccountSwitcher from "../components/AccountSwitcher";
 
 function resolveProfilePhotoUrl(profile: any): string | null {
   return resolveMediaUrl(profile?.profile_image || profile?.avatar_url);
@@ -145,6 +146,7 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const { data: profile, isPending, isError } = useQuery(profileQueryOptions());
   const [storedProfile, setStoredProfile] = useState<any>(null);
   const [storageReady, setStorageReady] = useState(false);
+  const [accountsVisible, setAccountsVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -166,6 +168,10 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const tabs = state.routes.map((route) => ({
     key: route.key,
     label: TAB_LABELS[route.name] || route.name,
+    ...(route.name === "Profile" && {
+      onLongPress: () => setAccountsVisible(true),
+      longPressLabel: "Hesap değiştir",
+    }),
     renderIcon: ({ color, size }: { active: boolean; color: string; size: number }) => (
       <NavVisual routeName={route.name} focused={false} tintOverride={color} iconSize={size} photoUri={photoUri} profilePending={profilePending} />
     ),
@@ -174,26 +180,31 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const activeKey = state.routes[state.index]?.key;
 
   return (
-    <FloatingPillNav
-      tabs={tabs}
-      labelMaxWidth={0}
-      activeKey={activeKey}
-      onTabPress={(key) => {
-        const route = state.routes.find((r) => r.key === key);
-        if (!route) return;
-        const index = state.routes.indexOf(route);
-        const isFocused = state.index === index;
-        const event = navigation.emit({
-          type: "tabPress",
-          target: route.key,
-          canPreventDefault: true,
-        });
+    <>
+      <FloatingPillNav
+        tabs={tabs}
+        labelMaxWidth={0}
+        activeKey={activeKey}
+        onTabPress={(key) => {
+          const route = state.routes.find((r) => r.key === key);
+          if (!route) return;
+          const index = state.routes.indexOf(route);
+          const isFocused = state.index === index;
+          const event = navigation.emit({
+            type: "tabPress",
+            target: route.key,
+            canPreventDefault: true,
+          });
 
-        if (!isFocused && !event.defaultPrevented) {
-          navigation.navigate(route.name, route.params);
-        }
-      }}
-    />
+          if (!isFocused && !event.defaultPrevented) {
+            navigation.navigate(route.name, route.params);
+          }
+        }}
+      />
+      {accountsVisible && (
+        <AccountSwitcher onClose={() => setAccountsVisible(false)} onOpenProfile={() => navigation.navigate("Profile")} />
+      )}
+    </>
   );
 }
 
@@ -243,7 +254,7 @@ export default function Tabs() {
         <Tab.Screen name="Compass">
           {() => (
             <SwipeableTabScreen routeName="Compass">
-              <SafeAreaView edges={["top"]} style={styles.swipeScreen}>
+              <SafeAreaView edges={["top"]} style={styles.roomsScreen}>
                 <CallRooms embedded />
               </SafeAreaView>
             </SwipeableTabScreen>
@@ -279,6 +290,10 @@ const styles = StyleSheet.create({
   },
   swipeScreen: {
     flex: 1,
+  },
+  roomsScreen: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
   },
   navItem: {
     flex: 1,

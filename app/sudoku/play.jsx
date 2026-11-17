@@ -38,7 +38,8 @@ export default function SudokuPlayScreen() {
   const [gameSpace, setGameSpace] = useState({ width: 0, height: 0 });
   const landscape = gameSpace.width > gameSpace.height;
   const boardSize = Math.max(0, Math.min(boardSpace.width, boardSpace.height, 480));
-  const cellFontSize = Math.min(22, boardSize / 9 * 0.55);
+  // Android's text layout requires a positive font size before onLayout runs.
+  const cellFontSize = Math.max(1, Math.min(22, boardSize / 9 * 0.55));
   const noteLineHeight = Math.max(1, (boardSize - 10) / 9 - 4) / 3;
   const measureSpace = (setter) => ({ nativeEvent: { layout: { width, height } } }) => {
     setter(prev => prev.width === width && prev.height === height ? prev : { width, height });
