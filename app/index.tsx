@@ -8,7 +8,7 @@ import {
 } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, createContext, useContext, type ComponentProps } from "react";
 import {
   Animated,
   Easing,
@@ -17,7 +17,7 @@ import {
   NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
-  Text,
+  Text as RNText,
   TouchableOpacity,
   View,
   useWindowDimensions,
@@ -29,6 +29,13 @@ import RootNavigator from "./_navigation/RootNavigator";
 const FIRST_OPEN_KEY = "@duyona_first_open_completed";
 const PRIMARY = "#a34a38";
 const BG = "#FFFFFF";
+
+// Telefonda buyuk yazi secilince tanitim duzeni dagilmasin: metinler en fazla
+// %20 buyur, gorseldeki ornek kartlar (sabit olculu) hic buyumez.
+const MaxFontScale = createContext(1.2);
+function Text(props: ComponentProps<typeof RNText>) {
+  return <RNText maxFontSizeMultiplier={useContext(MaxFontScale)} {...props} />;
+}
 const gentle = Easing.bezier(0.25, 0.1, 0.25, 1);
 const breathe = Easing.bezier(0.37, 0, 0.63, 1);
 
@@ -103,12 +110,13 @@ function AnimatedTextSection({
     <View style={styles.textSection}>
       <Animated.Text
         accessibilityRole="header"
+        maxFontSizeMultiplier={1.2}
         style={[styles.title, brandName && styles.welcomeTitle, { opacity: titleFade, transform: [{ translateY: titleSlide }] }]}
       >
         {brandName ? <Text style={styles.titleBrand}>{brandName}</Text> : null}
         {title}
       </Animated.Text>
-      <Animated.Text style={[styles.desc, { opacity: descFade, transform: [{ translateY: descSlide }] }]}>
+      <Animated.Text maxFontSizeMultiplier={1.2} style={[styles.desc, { opacity: descFade, transform: [{ translateY: descSlide }] }]}>
         {desc}
       </Animated.Text>
     </View>
@@ -525,7 +533,7 @@ const SLIDES = [
 
 function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
   const { width: W, height: screenHeight } = useWindowDimensions();
-  const heroHeight = Math.min(402, Math.max(300, Math.round(screenHeight * 0.43)));
+  const heroHeight = Math.min(440, Math.max(300, Math.round(screenHeight * 0.48)));
   const scrollRef = useRef<ScrollView>(null);
   const [page, setPage] = useState(0);
   const [btnScale] = useState(() => new Animated.Value(1));
@@ -592,7 +600,9 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
               <View style={[styles.heroCanvas, { transform: [{ scale: heroHeight / 402 }] }]}>
               <View pointerEvents="none" style={[styles.heroGlow, i === 1 && styles.heroGlowSage, i === 2 && styles.heroGlowLilac]} />
               <View pointerEvents="none" style={styles.heroRing} />
-              <AnimatedSlideContent isActive={page === i}>{slideComponents[i]}</AnimatedSlideContent>
+              <MaxFontScale.Provider value={1}>
+                <AnimatedSlideContent isActive={page === i}>{slideComponents[i]}</AnimatedSlideContent>
+              </MaxFontScale.Provider>
               </View>
             </View>
             <AnimatedTextSection isActive={page === i} title={slide.title} brandName={slide.brandName} desc={slide.desc} />
@@ -620,7 +630,6 @@ function FirstOpenOnboarding({ onFinish }: { onFinish: () => void }) {
             }}
           >
             <Text style={styles.primaryBtnText}>{page === SLIDES.length - 1 ? "Başla" : "Devam Et"}</Text>
-            <View style={styles.buttonArrow}><Ionicons name="arrow-forward" size={20} color="#fff" /></View>
           </TouchableOpacity>
         </Animated.View>
 
@@ -669,11 +678,11 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
-  headerIdentity: { flexDirection: "row", alignItems: "center", gap: 6 },
+  headerIdentity: { flexDirection: "row", alignItems: "center", gap: 6, transform: [{ translateY: 10 }] },
   brandIdentity: { flexDirection: "row", alignItems: "center", gap: 6 },
   brandLogo: { width: 56, height: 56 },
   brandWordmark: { fontFamily: "TanPearl", fontWeight: "400", fontSize: 17, lineHeight: 30, color: PRIMARY, includeFontPadding: false, paddingHorizontal: 4, paddingVertical: 2 },
-  slide: { flexGrow: 1, paddingBottom: 12, width: "100%", maxWidth: 520, alignSelf: "center" },
+  slide: { flexGrow: 1, justifyContent: "flex-end", paddingBottom: 4, width: "100%", maxWidth: 520, alignSelf: "center" },
   hero: { marginTop: 4, justifyContent: "center", overflow: "hidden" },
   heroCanvas: { height: 402, width: "100%" },
   heroGlow: { position: "absolute", width: 310, height: 310, borderRadius: 155, backgroundColor: "#F3E5DC", alignSelf: "center", top: 38 },
@@ -696,13 +705,13 @@ const styles = StyleSheet.create({
   iconChip: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#FAF3EF", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
   iconChipText: { fontSize: 11, fontWeight: "600", color: PRIMARY },
   textSection: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
-  title: { fontSize: 28, lineHeight: 38, letterSpacing: -0.5, fontWeight: "700", color: "#121826", marginBottom: 12 },
+  title: { fontSize: 28, lineHeight: 38, letterSpacing: -0.5, fontWeight: "700", color: "#121826", marginBottom: 12, textAlign: "center" },
   welcomeTitle: { fontFamily: "Roboto-Medium", fontSize: 25, lineHeight: 38, fontWeight: "400", letterSpacing: -0.2 },
-  titleBrand: { color: PRIMARY, fontFamily: "TanPearl", fontSize: 28, letterSpacing: 0 },
-  desc: { fontSize: 14, color: "#667085", lineHeight: 22 },
+  titleBrand: { color: PRIMARY, fontFamily: "TanPearl", fontWeight: "400", fontSize: 28, letterSpacing: 0 },
+  desc: { fontSize: 14, color: "#667085", lineHeight: 22, textAlign: "center" },
   dotsRow: { flexDirection: "row", justifyContent: "center", gap: 6, paddingBottom: 12 },
   footer: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
-  primaryBtn: { minHeight: 52, flexDirection: "row", backgroundColor: PRIMARY, borderRadius: 18, paddingVertical: 10, paddingLeft: 22, paddingRight: 12, alignItems: "center", justifyContent: "space-between", shadowColor: PRIMARY, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 3 },
+  primaryBtn: { minHeight: 52, flexDirection: "row", backgroundColor: PRIMARY, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 22, alignItems: "center", justifyContent: "center", shadowColor: PRIMARY, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 3 },
   primaryBtnText: { color: "#fff", fontWeight: "700", fontSize: 16 },
   buttonArrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#FFFFFF1F", alignItems: "center", justifyContent: "center" },
   skipBtn: { minHeight: 44, alignItems: "center", justifyContent: "center" },

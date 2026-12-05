@@ -11,6 +11,6 @@ export default function AuthBrandIntro({ branding }) {
 
 const styles = StyleSheet.create({
   container: { alignItems: "center", marginBottom: 28 },
-  logo: { width: 88, height: 72 },
+  logo: { width: 124, height: 102 },
   wordmark: { minWidth: 132, fontFamily: "TanPearl", fontWeight: "400", fontSize: 26, lineHeight: 40, color: "#A34A38", includeFontPadding: false, textAlign: "center", paddingHorizontal: 8 },
 });

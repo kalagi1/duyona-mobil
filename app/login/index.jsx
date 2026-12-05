@@ -2,6 +2,7 @@ import { formContainerStyle } from "../src/theme/formInput";
 import AgreementModal from "../components/AgreementModal";
 import { getLoginLegalContent } from "../src/lib/legalContent";
 import AuthBrandIntro from "../components/auth/AuthBrandIntro";
+import GoogleLogo from "../components/auth/GoogleLogo";
 import { AppBackButton } from "../components/AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -19,9 +20,11 @@ import AuthOtpModal from "../components/auth/AuthOtpModal";
 import { fetchPublicAuthBranding } from "../src/services/siteContentService";
 import { carrySharedContent, sharedContentAfterLogin } from "../src/lib/shareLinks";
 import * as authService from "../src/services/authService";
+import { loginWithApple } from "../src/services/appleAuth";
+import { loginWithGoogle } from "../src/services/googleAuth";
 
 const PRIMARY = "#A34A38";
-const BG = "#FFFFFF";
+const BG = "#FAFAF9";
 
 export const unstable_settings = {
   headerShown: false,
@@ -197,6 +200,24 @@ export default function LoginScreen() {
     }
   };
 
+  // Hesap ekleme akisinda gosterilmez.
+  const startSocialLogin = async (signIn, provider) => {
+    if (loginRequest.current) return;
+    const request = new AbortController();
+    loginRequest.current = request;
+    setLoading(true);
+    setError("");
+    try {
+      if (await signIn()) router.replace(sharedContentAfterLogin(params) || "/");
+    } catch (err) {
+      console.warn(`${provider} girisi:`, err?.code, err?.message);
+      setError(err?.response?.data?.message || `${provider} ile giriş yapılamadı.`);
+    } finally {
+      loginRequest.current = null;
+      setLoading(false);
+    }
+  };
+
   const openForgotPassword = () => {
     setForgotIdentifier("");
     setForgotError("");
@@ -328,14 +349,14 @@ export default function LoginScreen() {
       <StatusBar style="dark" backgroundColor={BG} translucent={false} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={0}
       >
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
-              paddingTop: addingAccount ? 12 : 24,
+              paddingTop: addingAccount ? 12 : 48,
               paddingBottom: Math.max(insets.bottom, 12),
             },
             addingAccount && styles.addAccountScroll,
@@ -384,8 +405,31 @@ export default function LoginScreen() {
               <Text style={styles.primaryBtnText}>
                 {loading ? "Giriş Yapılıyor..." : "Giriş Yap"}
               </Text>
-              <View style={styles.buttonArrow}><Ionicons name="arrow-forward" size={20} color="#fff" /></View>
             </TouchableOpacity>
+
+            {!addingAccount && (
+              <TouchableOpacity
+                style={[styles.googleBtn, loading && styles.primaryBtnDisabled]}
+                onPress={() => startSocialLogin(loginWithGoogle, "Google")}
+                disabled={loading}
+                accessibilityRole="button"
+              >
+                <GoogleLogo />
+                <Text style={styles.googleBtnText}>Google ile devam et</Text>
+              </TouchableOpacity>
+            )}
+
+            {Platform.OS === "ios" && !addingAccount && (
+              <TouchableOpacity
+                style={[styles.appleBtn, loading && styles.primaryBtnDisabled]}
+                onPress={() => startSocialLogin(loginWithApple, "Apple")}
+                disabled={loading}
+                accessibilityRole="button"
+              >
+                <Ionicons name="logo-apple" size={20} color="#fff" />
+                <Text style={styles.appleBtnText}>Apple ile devam et</Text>
+              </TouchableOpacity>
+            )}
 
             {!addingAccount && (
               <Text style={styles.helperText}>
@@ -643,7 +687,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     flexGrow: 1,
     paddingHorizontal: 24,
-    justifyContent: "center",
+    justifyContent: "flex-start",
     backgroundColor: BG,
   },
   addAccountScroll: { justifyContent: "flex-start" },
@@ -664,7 +708,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   inputLabel: { fontSize: 13, fontWeight: "600", color: "#344054" },
-  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#F8F9FB", borderRadius: 16, borderWidth: 1, borderColor: "#E4E7EC", paddingHorizontal: 14, minHeight: 54 },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: "#E7E5E4", paddingHorizontal: 14, minHeight: 54 },
   inputWrapFocused: { borderColor: PRIMARY, backgroundColor: "#FFFAF8" },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, minWidth: 0, fontSize: 15, color: "#121826", paddingVertical: 14 },
@@ -688,6 +732,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   primaryBtn: { minHeight: 52, borderRadius: 18, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: 20, paddingVertical: 12, marginTop: 12 },
+  googleBtn: { minHeight: 52, borderRadius: 18, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E7E5E4", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 20 },
+  googleBtnText: { color: "#344054", fontSize: 15, fontWeight: "700" },
+  appleBtn: { minHeight: 52, borderRadius: 18, backgroundColor: "#000", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 20 },
+  appleBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   primaryBtnDisabled: {
     opacity: 0.7,
   },

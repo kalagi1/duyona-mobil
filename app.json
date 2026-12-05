@@ -15,9 +15,12 @@
       }
     },
     "ios": {
-      "associatedDomains": ["applinks:api.duyona.com"],
+      "associatedDomains": [
+        "applinks:api.duyona.com"
+      ],
       "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "entitlements": {
         "aps-environment": "production"
       },
@@ -26,7 +29,9 @@
       },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "tr",
-        "CFBundleLocalizations": ["tr"],
+        "CFBundleLocalizations": [
+          "tr"
+        ],
         "CFBundleURLTypes": [
           {
             "CFBundleURLSchemes": [
@@ -77,8 +82,17 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "category": ["BROWSABLE", "DEFAULT"],
-          "data": [{ "scheme": "https", "host": "api.duyona.com", "pathPrefix": "/public/share/" }]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "api.duyona.com",
+              "pathPrefix": "/public/share/"
+            }
+          ]
         }
       ],
       "googleServicesFile": "./google-services.json",
@@ -117,7 +131,12 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-secure-store", { "faceIDPermission": false }],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -187,7 +206,8 @@
           "microphonePermission": "Videolarına ses kaydetmek ve sesli görüşmeler yapmak için mikrofon erişimi gerekir.",
           "recordAudioAndroid": true
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "experiments": {
       "typedRoutes": true,

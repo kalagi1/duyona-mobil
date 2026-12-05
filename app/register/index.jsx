@@ -30,7 +30,7 @@ import { getPsychologistAgreementPreview } from "../src/services/agreementServic
 import { fetchPublicAuthBranding } from "../src/services/siteContentService";
 
 const PRIMARY = "#A34A38";
-const BG = "#FFFFFF";
+const BG = "#FAFAF9";
 const ACCOUNT_TYPES = [
   { key: "user", label: "Kullanıcı" },
   { key: "psychologist", label: "Psikolog" },
@@ -949,7 +949,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#98A2B3",
   },
-  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#F8F9FB", borderRadius: 16, borderWidth: 1, borderColor: "#E4E7EC", paddingHorizontal: 14, minHeight: 54 },
+  inputWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: "#E7E5E4", paddingHorizontal: 14, minHeight: 54 },
   inputWrapFocused: { borderColor: PRIMARY, backgroundColor: "#FFFAF8" },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, minWidth: 0, fontSize: 15, color: "#121826", paddingVertical: 14 },

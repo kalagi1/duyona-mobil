@@ -4,13 +4,16 @@ import { formFieldStyle } from "../src/theme/formInput";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppButton from "../components/AppButton";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
+import { readActiveAccount } from "../src/services/accountSessions";
+import { getAppleCredential } from "../src/services/appleAuth";
+import { getGoogleIdToken } from "../src/services/googleAuth";
 import { unregisterPushToken } from "../src/services/pushNotifications";
 import { SectionCard } from "./_settingsShared";
 
@@ -18,11 +21,22 @@ export default function DeleteAccountScreen() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [loading, setLoading] = useState(false);
+  // Google/Apple'a bagli hesaplar sifre yerine o hesapla dogrulayabilir.
+  const [provider, setProvider] = useState(null);
+
+  useEffect(() => {
+    readActiveAccount()
+      .then((session) => {
+        if (Platform.OS === "ios" && session?.user?.apple_id) setProvider("Apple");
+        else if (session?.user?.google_id) setProvider("Google");
+      })
+      .catch(() => {});
+  }, []);
 
   const deleteAccount = async () => {
     if (loading) return;
-    if (!password.trim() || !confirmation.trim()) {
-      Alert.alert("Eksik Bilgi", "Şifre ve onay metnini doldur.");
+    if ((!password.trim() && !provider) || !confirmation.trim()) {
+      Alert.alert("Eksik Bilgi", provider ? "Onay metnini doldur." : "Şifre ve onay metnini doldur.");
       return;
     }
 
@@ -49,9 +63,19 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setLoading(true);
             try {
+              let proof = { password };
+              if (!password.trim() && provider === "Apple") {
+                const credential = await getAppleCredential();
+                if (!credential) return;
+                proof = { apple_token: credential.identityToken };
+              } else if (!password.trim()) {
+                const idToken = await getGoogleIdToken();
+                if (!idToken) return;
+                proof = { id_token: idToken };
+              }
               await apiClient.delete("/delete-account", {
                 data: {
-                  password,
+                  ...proof,
                   confirmation: confirmation.trim(),
                 },
               });
@@ -111,7 +135,7 @@ export default function DeleteAccountScreen() {
           <Text style={styles.sectionTitle}>Onay Bilgileri</Text>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Şifren</Text>
+            <Text style={styles.fieldLabel}>{provider ? "Şifren (isteğe bağlı)" : "Şifren"}</Text>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -120,6 +144,9 @@ export default function DeleteAccountScreen() {
               placeholderTextColor="#94A3B8"
               style={formFieldStyle(styles.input, false, { compact: true })}
             />
+            {provider ? (
+              <Text style={styles.helper}>Şifreni boş bırakırsan {provider} hesabınla doğrulama istenir.</Text>
+            ) : null}
           </View>
 
           <View style={styles.fieldGroup}>
