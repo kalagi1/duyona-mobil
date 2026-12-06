@@ -107,6 +107,39 @@ export default function DiscoverLikedScreen() {
     load();
   };
 
+  // Kart bu islemleri almazsa kalbe/kaydet'e basinca dokunus karta duser ve gonderi detayi acilir.
+  const toggleLikePost = useCallback(async (postId) => {
+    if (!postId) return;
+    try {
+      const { data } = await apiClient.post(`/posts/${postId}/like`);
+      setPosts((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(postId)
+            ? { ...item, liked_by_me: Boolean(data?.liked), likes_count: Number(data?.likes_count ?? item.likes_count ?? 0) }
+            : item
+        )
+      );
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleSavePost = useCallback(async (postId) => {
+    if (!postId) return;
+    try {
+      const { data } = await apiClient.post(`/posts/${postId}/save`);
+      setPosts((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(postId)
+            ? { ...item, saved_by_me: Boolean(data?.saved), saves_count: Number(data?.saves_count ?? item.saves_count ?? 0) }
+            : item
+        )
+      );
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const filtered = useMemo(() => {
     if (activeCategory === "all") return posts;
     const category = CATEGORIES.find((item) => item.key === activeCategory);
@@ -161,6 +194,8 @@ export default function DiscoverLikedScreen() {
             {filtered.map((item) => (
               <FeedPostCard onMediaCommentCountChange={(id, delta) => setPosts(items => items.map(item => String(item.id) === String(id) ? { ...item, comments_count: Math.max(0, Number(item.comments_count || 0) + delta) } : item))} mediaPosts={filtered} key={String(item.id)} post={item}
                 onProfilePress={() => router.push({ pathname: "/appointment/detail", params: { id: String(item?.user?.id || item?.user_id) } })}
+                onLikePress={toggleLikePost}
+                onSavePress={toggleSavePost}
               />
             ))}
 

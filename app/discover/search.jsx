@@ -319,6 +319,33 @@ export default function DiscoverSearchScreen() {
     router.push({ pathname: "/post/detail", params: { id: String(post.id) } });
   };
 
+  // Kart bu islemleri almazsa kalbe/kaydet'e basinca dokunus karta duser ve gonderi detayi acilir.
+  const patchHashtagPost = (postId, patch) =>
+    setHashtagFeed((feed) => ({
+      ...feed,
+      items: feed.items.map((item) => (String(item.id) === String(postId) ? { ...item, ...patch } : item)),
+    }));
+
+  const toggleLikePost = async (postId) => {
+    if (!postId) return;
+    try {
+      const { data } = await apiClient.post(`/posts/${postId}/like`);
+      patchHashtagPost(postId, { liked_by_me: Boolean(data?.liked), likes_count: Number(data?.likes_count ?? 0) });
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleSavePost = async (postId) => {
+    if (!postId) return;
+    try {
+      const { data } = await apiClient.post(`/posts/${postId}/save`);
+      patchHashtagPost(postId, { saved_by_me: Boolean(data?.saved), saves_count: Number(data?.saves_count ?? 0) });
+    } catch {
+      // ignore
+    }
+  };
+
   const openPostProfile = (post) => {
     const user = post?.user;
     if (!user?.id) return;
@@ -437,6 +464,8 @@ export default function DiscoverSearchScreen() {
                       currentUserId={currentUserId}
                       onProfilePress={() => openPostProfile(post)}
                       onCommentsPress={() => openPostDetail(post)}
+                      onLikePress={toggleLikePost}
+                      onSavePress={toggleSavePost}
                       onOpenLikers={() => openPostDetail(post)}
                       onMorePress={openPostDetail}
                     />
