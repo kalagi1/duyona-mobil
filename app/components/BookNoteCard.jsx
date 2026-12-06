@@ -2,7 +2,7 @@ import { useFeedStyles } from "../src/theme/feedAppearance";
 import { FEED } from "../src/theme/feed";
 import { useContext, useState } from "react";
 import { TabSwipeContext } from "../src/lib/tabSwipe";
-import { Animated, Image, Text, TouchableOpacity, View, StyleSheet } from "react-native";
+import { Animated, Easing, Image, Text, TouchableOpacity, View, StyleSheet } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import ExpandablePostText from "./ExpandablePostText";
@@ -38,7 +38,7 @@ export default function BookNoteCard({
     if (!slide) return;
     slide.stopAnimation();
     slide.setValue(1);
-    Animated.timing(slide, { toValue: 0, duration: 550, useNativeDriver: true }).start();
+    Animated.timing(slide, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   };
   const tabSwipe = useContext(TabSwipeContext);
   const m = meta || {};
@@ -173,7 +173,7 @@ export default function BookNoteCard({
   const tapNext = () => (current + 1 < pages.length ? goTo(current + 1, 1) : goTo(0, -1));
   const motion = slide ? {
     opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-    transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 70 * direction] }) }],
+    transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 36 * direction] }) }],
   } : null;
   const PageView = slide ? Animated.View : View;
 
