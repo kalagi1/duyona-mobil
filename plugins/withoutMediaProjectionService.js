@@ -11,10 +11,17 @@ module.exports = function withoutMediaProjectionService(config) {
     const app = manifest.application && manifest.application[0];
     if (!app) return cfg;
     app.service = app.service || [];
-    const name = "com.oney.WebRTCModule.MediaProjectionService";
-    const exists = app.service.some((s) => s.$ && s.$["android:name"] === name);
-    if (!exists) {
-      app.service.push({ $: { "android:name": name, "tools:node": "remove" } });
+    // MediaProjectionService: ekran paylasimi. AudioControlsService: expo-audio kilit ekrani
+    // kontrolleri (mediaPlayback on plan hizmeti); uygulama arka plan sesi/kilit ekrani kontrolu kullanmiyor.
+    const names = [
+      "com.oney.WebRTCModule.MediaProjectionService",
+      "expo.modules.audio.service.AudioControlsService",
+    ];
+    for (const name of names) {
+      const exists = app.service.some((s) => s.$ && s.$["android:name"] === name);
+      if (!exists) {
+        app.service.push({ $: { "android:name": name, "tools:node": "remove" } });
+      }
     }
     return cfg;
   });
