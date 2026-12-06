@@ -36,11 +36,11 @@ test('discover and profile shortcuts retain the same six-game destination', () =
   assert.deepEqual(r.calls, ['/games']);
 });
 
-test('shared games hub retains all six launch actions and existing game routes', () => {
+test('shared games hub retains all seven launch actions and existing game routes', () => {
   const cards = constant('app/games/index.jsx', 'GAME_CARDS');
-  assert.equal(cards.length, 6);
-  assert.equal(new Set(cards.map(card => card.route)).size, 6);
-  const expected = ['/profile/son-yaprak', '/sudoku', '/profile/snake', '/profile/game-2048', '/profile/memory-game', '/profile/stroop'];
+  assert.equal(cards.length, 7);
+  assert.equal(new Set(cards.map(card => card.route)).size, 7);
+  const expected = ['/profile/son-yaprak', '/sudoku', '/profile/snake', '/profile/game-2048', '/profile/memory-game', '/profile/stroop', '/profile/mangala'];
   for (const width of [320, 390, 768]) {
     const r = createRenderer(width, 'Açık', {
       '../components/AppHeader': { __esModule: true, default: () => null },
@@ -51,7 +51,7 @@ test('shared games hub retains all six launch actions and existing game routes',
     const Hub = r.load('app/games/index.jsx').default;
     renderToStaticMarkup(React.createElement(Hub));
     const buttons = r.interactions.filter(button => button.accessibilityRole === 'button');
-    assert.equal(buttons.length, 6);
+    assert.equal(buttons.length, 7);
     for (const button of buttons) button.onPress();
     assert.deepEqual(r.calls, expected);
   }

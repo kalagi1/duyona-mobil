@@ -1,4 +1,5 @@
 import AppHeader from "../AppHeader";
+import GameHowTo, { HowToButton, useGameHowTo } from "./GameHowTo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -150,6 +151,7 @@ function MemoryCard({ symbol, matched, revealed, position, cellSize, flipAnim, s
 }
 
 export default function MemoryGame({ onBack }) {
+  const howTo = useGameHowTo("memory");
   const [deck, setDeck] = useState(() => buildDeck());
   const [activeIndices, setActiveIndices] = useState([]);
   const [inputLocked, setInputLocked] = useState(false);
@@ -411,7 +413,8 @@ export default function MemoryGame({ onBack }) {
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.screen}>
         <View >
-          <AppHeader title="Hafıza Oyunu" subtitle="İki kart aç, aynı sembolleri bul" showBack onBackPress={onBack} />
+          <AppHeader title="Hafıza Oyunu" subtitle="İki kart aç, aynı sembolleri bul" showBack onBackPress={onBack} rightContent={<HowToButton onPress={howTo.open} />} />
+          <GameHowTo gameKey="memory" visible={howTo.visible} onClose={howTo.close} />
         </View>
 
         <View style={styles.content}>

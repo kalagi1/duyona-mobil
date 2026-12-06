@@ -21,7 +21,7 @@ for (const width of [320, 390, 430]) test(`memory and Stroop open with readable 
       const choices = r.interactions.filter(button => button.accessibilityLabel?.endsWith('rengini seç'));
       assert.equal(choices.length, 6);
       for (const choice of choices) assert.ok(RN.StyleSheet.flatten(choice.style).height >= 48);
-      assert.ok(html.includes('Kırmızı düğmesine dokun'));
+      assert.ok(html.includes('Kırmızı') && html.includes('dokun') && html.includes('60 sn') && html.includes('Yazıya değil'));
       assert.ok(r.interactions.some(button => button.accessibilityLabel === 'Stroop başla'));
     }
   }

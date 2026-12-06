@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a1a12">
+  <title>Mangala</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Üst bar: SADECE iki buton -->
+    <header class="topbar">
+      <button id="btn-new" class="btn btn-primary" type="button">Yeni Oyun</button>
+      <button id="btn-level" class="btn" type="button" aria-label="Zorluk">Orta</button>
+      <button id="btn-sound" class="btn" type="button" aria-label="Sesi kapat">Ses: Açık</button>
+      <h1 class="title">Mangala</h1>
+      <button id="btn-rules" class="btn" type="button">Kurallar</button>
+    </header>
+
+    <main class="layout">
+      <section class="stage">
+        <!-- Canlı skor -->
+        <div class="scoreboard" aria-live="polite">
+          <div class="score score-human"><span class="score-name">Sen</span><b id="score-human">0</b></div>
+          <div class="score-sep">:</div>
+          <div class="score score-ai"><b id="score-ai">0</b><span class="score-name">Rakip</span></div>
+        </div>
+
+        <div id="status" class="status" role="status" aria-live="polite">Hazırlanıyor…</div>
+
+        <div class="boardwrap">
+          <div id="board" class="board" aria-label="Mangala tahtası"></div>
+          <div id="fx" class="fx" aria-hidden="true"></div>
+          <div id="toast" class="toast" aria-hidden="true"></div>
+          <div id="banner" class="banner" hidden>
+            <div class="banner-card">
+              <div id="banner-title" class="banner-title"></div>
+              <div id="banner-text" class="banner-text"></div>
+              <button id="banner-new" class="btn btn-primary" type="button">Yeni Oyun</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="logpanel">
+        <h2>Hamle Günlüğü</h2>
+        <ol id="log" class="log" aria-live="polite"></ol>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="rules" class="rules">
+    <form method="dialog">
+      <div class="rules-head">
+        <h2>Mangala nasıl oynanır?</h2>
+        <p class="lead">Amaç: hazineni rakipten daha fazla taşla doldurmak. 48 taşın 25'ini veya fazlasını toplayan kazanır.</p>
+      </div>
+      <div class="rules-body">
+        <div class="step"><i>1</i><div><b>Bir kuyu seç</b><span>Kendi 6 kuyundan birine dokun. İçindeki tüm taşları alıp sırayla birer birer bırakırsın (önce hazinene doğru ilerler, sonra rakip tarafa geçer); kendi hazineni geçersin, <u>rakibin hazinesini atlarsın</u>.</span></div></div>
+        <div class="step"><i>2</i><div><b>Tek ve çok taş</b><span>Kuyuda tek taş varsa sağdaki kuyuya kayar. Birden fazla taş varsa ilk taş aldığın kuyuya geri düşer, kalanlar ilerler.</span></div></div>
+        <div class="step"><i>3</i><div><b>Ekstra hamle</b><span>Son taşın <b style="display:inline;color:#ffd586">kendi hazinene</b> düşerse tekrar oynarsın. Zincirleme yapmak çok değerlidir.</span></div></div>
+        <div class="step"><i>4</i><div><b>Çift yap, al</b><span>Son taşın rakibin kuyusuna düşüp oradaki sayıyı <b style="display:inline;color:#ffd586">çift</b> (2, 4, 6…) yaparsa, o kuyudaki tüm taşlar senin olur.</span></div></div>
+        <div class="step"><i>5</i><div><b>Boş kuyudan karşıyı ye</b><span>Son taşın kendi <b style="display:inline;color:#ffd586">boş</b> kuyuna düşer ve tam karşısında rakip taşı varsa; kendi taşını ve karşıdaki tüm taşları hazinene alırsın.</span></div></div>
+        <div class="step"><i>6</i><div><b>Oyun sonu</b><span>Bir oyuncunun 6 kuyusu da boşalınca oyun biter. Kuyularını ilk bitiren, rakibin kuyularında kalan tüm taşları kendi hazinesine ekler. 24-24 beraberliktir.</span></div></div>
+      </div>
+      <div class="rules-foot">
+        <p class="hint">İpucu: Hamle yapmadan önce taşları say; son taşın hazinene düşecekse tekrar oynarsın.</p>
+        <button class="btn btn-primary" value="close">Anladım, başlayalım</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Klasik scriptler: file:// üzerinde de çalışır, build gerekmez -->
+  <script src="engine/mangala.js"></script>
+  <script src="engine/ai.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

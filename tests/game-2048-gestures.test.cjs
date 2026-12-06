@@ -89,6 +89,7 @@ function setup({ deferAnimations = false, game } = {}) {
     '../../src/services/gameScores': { fetchGameBestScore: async () => 0, syncGameBestScore: async () => {} },
     './GameDirections': { __esModule: true, default: 'Directions' },
     '../AppHeader': { __esModule: true, default: 'Header' },
+    './GameHowTo': { __esModule: true, default: () => null, HowToButton: () => null, useGameHowTo: () => ({ visible: false, open() {}, close() {} }) },
   });
   let tree;
   const render = () => {

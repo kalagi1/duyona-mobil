@@ -56,7 +56,9 @@ function createSudokuRenderer(options = {}) {
   const Screen = r.load(options.screen === 'levels' ? 'app/sudoku/index.jsx' : 'app/sudoku/play.jsx').default;
   let tree;
   const render = () => { cursor = 0; refCursor = 0; effectCursor = 0; memoCursor = 0; tree = Screen(); return tree; };
-  const find = (predicate, node = tree) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(n => find(predicate, n)) : [...(predicate(node) ? [node] : []), ...(node.props?.children !== undefined ? find(predicate, node.props.children) : [])];
+  // Hafızalı (React.memo) bileşenler kanca kullanmaz; ağacı gezerken içlerini de aç.
+  const expandMemo = node => node.type?.$$typeof === Symbol.for('react.memo') && typeof node.type.type === 'function' ? node.type.type(node.props) : null;
+  const find = (predicate, node = tree) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(n => find(predicate, n)) : [...(predicate(node) ? [node] : []), ...(expandMemo(node) ? find(predicate, expandMemo(node)) : []), ...(node.props?.children !== undefined ? find(predicate, node.props.children) : [])];
   render();
   return {
     ...r, render, find, storage, requests, navigations,

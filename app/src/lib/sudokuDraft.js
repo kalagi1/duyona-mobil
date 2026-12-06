@@ -55,13 +55,14 @@ export const sudokuCompletionPercent = (grid, solution) => {
 
 export const listSudokuDrafts = async (storage) => {
   await flushSudokuDraftWrites();
-  const keys = (await storage.getAllKeys()).filter(key => /^@duyona_sudoku_draft_v1:(easy|medium|hard):([1-9]\d?|100)$/.test(key));
+  const keys = (await storage.getAllKeys()).filter(key => /^@duyona_sudoku_draft_v1:(easy|medium|hard|expert):([1-9]\d?|100|daily|free)$/.test(key));
   if (!keys.length) return [];
   const records = await storage.multiGet(keys);
   return records.flatMap(([key, raw]) => {
     const draft = parseSudokuDraft(raw);
     if (!draft) return [];
     const [, difficulty, level] = key.split(":");
-    return [{ difficulty, level: Number(level), draft }];
+    const numeric = /^\d+$/.test(level);
+    return [{ difficulty, level: numeric ? Number(level) : level, mode: numeric ? "level" : level, draft }];
   }).sort((a, b) => (Number(b.draft.updatedAt) || 0) - (Number(a.draft.updatedAt) || 0));
 };

@@ -60,6 +60,7 @@ function setup({ snake, food, random = Math.random } = {}) {
     '../../src/services/gameScores': { fetchGameBestScore: async () => 0, syncGameBestScore: async () => {} },
     './GameDirections': { __esModule: true, default: 'Directions' },
     '../AppHeader': { __esModule: true, default: 'Header' },
+    './GameHowTo': { __esModule: true, default: () => null, HowToButton: () => null, useGameHowTo: () => ({ visible: false, open() {}, close() {} }) },
   };
   const mod = { exports: {} };
   vm.runInNewContext(code, { require: name => name in mocks ? mocks[name] : require(name), module: mod, exports: mod.exports, Math: Object.assign(Object.create(Math), { random }), setInterval: (fn, delay) => { tick = fn; tickDelay = delay; return 1; }, clearInterval() {} }, { filename: file });

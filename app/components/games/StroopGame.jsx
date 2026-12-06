@@ -1,4 +1,5 @@
 import AppHeader from "../AppHeader";
+import GameHowTo, { HowToButton, useGameHowTo } from "./GameHowTo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -64,6 +65,7 @@ const buildConfettiConfig = () =>
   }));
 
 export default function StroopGame({ onBack }) {
+  const howTo = useGameHowTo("stroop");
   const [phase, setPhase] = useState("idle"); // idle | playing | finished
   const [round, setRound] = useState(() => generateRound(null));
   const [score, setScore] = useState(0);
@@ -147,8 +149,15 @@ export default function StroopGame({ onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
 
+  // "Nasıl oynanır" penceresi açıkken süre durur.
+  const pausedRef = useRef(false);
+  useEffect(() => {
+    pausedRef.current = howTo.visible;
+  }, [howTo.visible]);
+
   const startTimer = () => {
     timerRef.current = setInterval(() => {
+      if (pausedRef.current) return;
       timeLeftRef.current -= 1;
       setTimeLeftDisplay(Math.max(0, timeLeftRef.current));
       if (timeLeftRef.current <= 0) {
@@ -297,36 +306,41 @@ export default function StroopGame({ onBack }) {
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.screen}>
         <View >
-          <AppHeader title="Stroop" subtitle="Yazının rengini seç" showBack onBackPress={onBack} />
+          <AppHeader title="Stroop" subtitle="Yazının rengini seç" showBack onBackPress={onBack} rightContent={<HowToButton onPress={howTo.open} />} />
+          <GameHowTo gameKey="stroop" visible={howTo.visible} onClose={howTo.close} />
         </View>
 
         <View style={styles.content}>
-          <View style={styles.scoreRow}>
-              <View style={styles.scoreBadge}>
-                <Text style={styles.scoreLbl}>SKOR</Text>
-                <Text style={styles.scoreText}>{score}</Text>
+          <View style={styles.statsRow}>
+            <View style={[styles.statTile, urgent && styles.statTileUrgent]}>
+              <View style={styles.statHead}>
+                <MaterialIcons name="timer" size={13} color={urgent ? "#DC2626" : PRIMARY} />
+                <Text style={[styles.statLabel, urgent && styles.statLabelUrgent]}>SÜRE</Text>
               </View>
-              <View style={styles.scoreBadgeMuted}>
-                <Text style={styles.scoreLblMuted}>EN İYİ</Text>
-                <Text style={styles.scoreTextMuted}>{bestScore}</Text>
+              <Text style={[styles.statValue, urgent && styles.statValueUrgent]}>{phase === "idle" ? ROUND_SECONDS : timeLeftDisplay}<Text style={styles.statUnit}> sn</Text></Text>
+            </View>
+            <View style={[styles.statTile, styles.statTileScore]}>
+              <View style={styles.statHead}>
+                <MaterialIcons name="star" size={13} color="#FFE2D4" />
+                <Text style={[styles.statLabel, styles.statLabelLight]}>SKOR</Text>
               </View>
+              <Text style={[styles.statValue, styles.statValueLight]}>{score}</Text>
             </View>
-          <View style={styles.infoStrip}>
-            <View style={[styles.infoPill, urgent && styles.infoPillUrgent]}>
-              <MaterialIcons name="timer" size={15} color={urgent ? "#DC2626" : PRIMARY} />
-              <Text style={[styles.infoText, urgent && styles.infoTextUrgent]}>
-                {phase === "idle" ? "60 saniye" : `${timeLeftDisplay} sn`}
-              </Text>
+            <View style={[styles.statTile, streak >= STREAK_TIER1 && styles.statTileHot]}>
+              <View style={styles.statHead}>
+                <MaterialIcons name="local-fire-department" size={13} color={PRIMARY} />
+                <Text style={styles.statLabel}>SERİ</Text>
+              </View>
+              <Text style={styles.statValue}>{streak}{multiplierLabel(streak) ? <Text style={styles.statMult}>{multiplierLabel(streak)}</Text> : null}</Text>
             </View>
-
-            <View style={styles.comboPill}>
-              <Text style={styles.comboText}>
-                Seri {streak}
-                {multiplierLabel(streak)}
-              </Text>
+            <View style={styles.statTile}>
+              <View style={styles.statHead}>
+                <MaterialIcons name="emoji-events" size={13} color={PRIMARY} />
+                <Text style={styles.statLabel}>EN İYİ</Text>
+              </View>
+              <Text style={styles.statValue}>{bestScore}</Text>
             </View>
           </View>
-
           <View style={styles.gameCard}>
             <View style={styles.wordWrap}>
               <Animated.Text
@@ -363,15 +377,46 @@ export default function StroopGame({ onBack }) {
             </View>
 
             {phase === "idle" ? (
-              <View style={styles.overlay}>
-                <View style={styles.overlayCard}>
-                  <Text style={styles.overlayTitle}>Hazır mısın?</Text>
-                  <Text style={styles.overlayHint}>
-                    Örnek: “Mavi” yazısı kırmızıysa Kırmızı düğmesine dokun.
-                    60 saniyen var; yanlış cevap süreden düşer.
-                  </Text>
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stroop başla" style={styles.btn} onPress={beginRun}>
-                    <Text style={styles.btnText}>Başla</Text>
+              <View style={[styles.overlay, styles.overlayIdle]}>
+                <View style={styles.introWrap}>
+                  <View style={styles.introTop}>
+                    <Text style={styles.introKicker}>RENK • DİKKAT • HIZ</Text>
+                    <Text style={styles.introTitle}>Yazıya değil,{"\n"}renge bak</Text>
+                  </View>
+
+                  <View style={styles.demo}>
+                    <View style={styles.demoWord}>
+                      <Text style={styles.demoWordText}>MAVİ</Text>
+                    </View>
+                    <MaterialIcons name="arrow-downward" size={26} color="#9CA3AF" />
+                    <View style={styles.demoSwatch}>
+                      <Text style={styles.demoSwatchText}>KIRMIZI</Text>
+                      <MaterialIcons name="check-circle" size={22} color="#FFFFFF" />
+                    </View>
+                    <Text style={styles.demoCaption}>Yazı “MAVİ” diyor ama kırmızı yazılmış. Kırmızı'ya dokun.</Text>
+                  </View>
+
+                  <View style={styles.ruleRow}>
+                    <View style={styles.ruleBox}>
+                      <MaterialIcons name="timer" size={20} color={PRIMARY} />
+                      <Text style={styles.ruleValue}>60 sn</Text>
+                      <Text style={styles.ruleLabel}>süren</Text>
+                    </View>
+                    <View style={styles.ruleBox}>
+                      <MaterialIcons name="local-fire-department" size={20} color={PRIMARY} />
+                      <Text style={styles.ruleValue}>×2 ×3</Text>
+                      <Text style={styles.ruleLabel}>seri çarpanı</Text>
+                    </View>
+                    <View style={styles.ruleBox}>
+                      <MaterialIcons name="remove-circle-outline" size={20} color="#DC2626" />
+                      <Text style={styles.ruleValue}>-3 sn</Text>
+                      <Text style={styles.ruleLabel}>yanlış cevap</Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stroop başla" style={styles.introButton} onPress={beginRun} activeOpacity={0.85}>
+                    <MaterialIcons name="play-arrow" size={24} color="#FFFFFF" />
+                    <Text style={styles.introButtonText}>Başla</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -463,7 +508,20 @@ const styles = StyleSheet.create({
   titleWrap: { flex: 1, paddingHorizontal: 12 },
   topTitle: { color: "#111827", fontSize: 17, fontWeight: "800" },
   topSubtitle: { color: "#8A94A6", fontSize: 12, marginTop: 2, fontWeight: "600" },
-  scoreRow: {
+  statsRow: { flexDirection: "row", gap: 8 },
+  statTile: { flex: 1, minWidth: 0, backgroundColor: "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: "#ECEFF3", paddingVertical: 9, paddingHorizontal: 10, gap: 2 },
+  statTileScore: { backgroundColor: PRIMARY, borderColor: PRIMARY },
+  statTileUrgent: { backgroundColor: "#FEF2F2", borderColor: "#FECACA" },
+  statTileHot: { backgroundColor: "#FFF4ED", borderColor: "#F5C7B0" },
+  statHead: { flexDirection: "row", alignItems: "center", gap: 4 },
+  statLabel: { fontSize: 10, fontWeight: "800", letterSpacing: 0.6, color: "#8A94A6" },
+  statLabelLight: { color: "rgba(255,255,255,0.8)" },
+  statLabelUrgent: { color: "#DC2626" },
+  statValue: { fontSize: 22, lineHeight: 28, fontWeight: "800", color: "#111827" },
+  statValueLight: { color: "#FFFFFF" },
+  statValueUrgent: { color: "#DC2626" },
+  statUnit: { fontSize: 12, fontWeight: "700" },
+  statMult: { fontSize: 13, fontWeight: "800", color: PRIMARY },  scoreRow: {
     justifyContent: "flex-end", flexDirection: "row", gap: 8 },
   scoreBadge: {
     backgroundColor: PRIMARY,
@@ -582,7 +640,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.1)",
   },
-  overlayTitle: { fontSize: 26, fontWeight: "800", color: "white", textAlign: "center" },
+  overlayIdle: { backgroundColor: "#F8F8F8", paddingHorizontal: 0 },
+  introWrap: { flex: 1, width: "100%", paddingHorizontal: 18, paddingTop: 16, paddingBottom: 16, justifyContent: "space-between" },
+  introTop: { alignItems: "center" },
+  introKicker: { fontSize: 11, fontWeight: "800", letterSpacing: 1.5, color: PRIMARY },
+  introTitle: { fontSize: 26, lineHeight: 32, fontWeight: "800", color: "#111827", textAlign: "center", marginTop: 8 },
+  demo: { alignItems: "center", gap: 6 },
+  demoWord: { backgroundColor: "#111827", borderRadius: 16, paddingVertical: 12, paddingHorizontal: 30 },
+  demoWordText: { fontSize: 34, fontWeight: "800", letterSpacing: 1, color: "#E5484D" },
+  demoSwatch: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#E5484D", borderRadius: 16, paddingVertical: 11, paddingHorizontal: 26, elevation: 4, shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } },
+  demoSwatchText: { color: "#FFFFFF", fontWeight: "800", fontSize: 16 },
+  demoCaption: { fontSize: 14, lineHeight: 20, color: "#4B5563", textAlign: "center", marginTop: 8, paddingHorizontal: 8 },
+  ruleRow: { flexDirection: "row", gap: 10 },
+  ruleBox: { flex: 1, alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: "#EDE3DE", paddingVertical: 10, gap: 1 },
+  ruleValue: { fontSize: 16, fontWeight: "800", color: "#1F2937" },
+  ruleLabel: { fontSize: 11, color: "#6B7280", fontWeight: "600" },
+  introButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: PRIMARY, borderRadius: 18, paddingVertical: 15 },
+  introButtonText: { color: "#FFFFFF", fontSize: 18, fontWeight: "800" },  overlayTitle: { fontSize: 26, fontWeight: "800", color: "white", textAlign: "center" },
   overlayScore: { fontSize: 19, fontWeight: "700", color: "#FDBA74", marginTop: 8 },
   overlayHint: { fontSize: 14, color: "rgba(255,255,255,0.72)", marginTop: 10, textAlign: "center" },
   btn: {

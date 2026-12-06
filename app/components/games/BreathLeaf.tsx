@@ -5,7 +5,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Animated, StatusBar, Easing, Vibration } from "react-native";
 import Modal from "../AppModal";
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, createAudioPlayer, RecordingPresets, type AudioPlayer } from 'expo-audio';
+import { useAudioRecorder, requestRecordingPermissionsAsync, getRecordingPermissionsAsync, setAudioModeAsync, createAudioPlayer, RecordingPresets, type AudioPlayer } from 'expo-audio';
 import { onPlaybackStatus } from '../../src/lib/audioCompat';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Accelerometer } from 'expo-sensors';
@@ -27,6 +27,7 @@ const SKY_COLORS = ['#1565a0', '#2e88bf', '#5eaad0', '#a0c8d8', '#e8c078', '#f0a
 
 const { width: W, height: H } = Dimensions.get('window');
 const STORAGE_KEY = '@duyona_breathleaf';
+const HOWTO_SEEN_KEY = '@duyona_breathleaf_howto_seen';
 
 // Ses dosyaları
 const SFX_PHASE = require('../../../assets/audio/games/phase.wav');
@@ -1050,11 +1051,14 @@ function CountdownDisplay({ seconds, phase, color }: { seconds: number; phase: B
 export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   const [mode, setMode] = useState<GameMode>('menu');
   const [leafFalling, setLeafFalling] = useState(false);
-  const menuLeafTop = useRef(H * 0.10);
+  const menuLeafTop = useRef(H * 0.10); // menuBg içinde yaprağın üst y'si (sarmalayıcı + yaprak)
+  const menuBlockTop = useRef(0);
+  const menuLeafLocalTop = useRef(H * 0.10);
   const mounted = useRef(false);
   const [stats, setStats] = useState<Stats>(DEFAULT_STATS);
   const [showGameOver, setShowGameOver] = useState(false);
   const [showMicModal, setShowMicModal] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
   const [failReason, setFailReason] = useState('');
 
   const [timer, setTimer] = useState(0);
@@ -1125,6 +1129,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   const recordingActiveRef = useRef(false);
   const meterIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const micGrantedRef = useRef(false);
+  const warmMicRef = useRef<Promise<boolean> | null>(null);
   const [touchMode, setTouchMode] = useState(false);
   const assistHolding = useRef(false);
   const recentDbRef = useRef<number[]>([]); // son okumaların geçmişi (üfleme tespiti)
@@ -1191,14 +1196,26 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   }, []);
 
   // ─── Mikrofon ───
-  const startMic = useCallback(async (): Promise<boolean> => {
+  // Mikrofonu kayda hazırlar (izin + ses modu + kayıt hazırlığı); kaydı BAŞLATMAZ.
+  const prepareMic = useCallback(async (): Promise<boolean> => {
     try {
       const { granted } = await requestRecordingPermissionsAsync();
       if (!granted || !mounted.current) return false;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       if (!mounted.current) return false;
       await recorder.prepareToRecordAsync();
-      if (!mounted.current) return false;
+      return mounted.current;
+    } catch (e) {
+      console.error('Mikrofon hazirlama hatasi', e);
+      return false;
+    }
+  }, []);
+
+  // `prepared`: düşme animasyonu sırasında önceden başlatılmış hazırlık (varsa onu bekler).
+  const startMic = useCallback(async (prepared?: Promise<boolean> | null): Promise<boolean> => {
+    try {
+      const ready = await (prepared ?? prepareMic());
+      if (!ready || !mounted.current) return false;
       recorder.record();
       recordingActiveRef.current = true;
       micGrantedRef.current = true;
@@ -1434,14 +1451,18 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   }, []);
 
   const startGame = useCallback(async (skipMic = false) => {
-    await cleanup();
+    // Menüdeki düşme sırasında mikrofon önceden hazırlandıysa temizliği o zaten yaptı; tekrar yapma
+    // (yoksa hazırlık geri alınır). Dokunmatik mod veya Tekrar Dene yolunda normal akış.
+    const warm = skipMic ? null : warmMicRef.current;
+    warmMicRef.current = null;
+    if (!warm) await cleanup();
     if (!mounted.current) return;
     resetGameState();
 
     micGrantedRef.current = false;
     assistHolding.current = false;
     if (!skipMic) {
-      const ok = await startMic();
+      const ok = await startMic(warm);
       if (!ok) {
         await cleanup();
         if (mounted.current) setShowMicModal(true);
@@ -1944,6 +1965,20 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
   const handleStartFall = useCallback(() => {
     setLeafFalling(true);
 
+    // İzin zaten verilmişse mikrofonu düşme animasyonu SIRASINDA hazırla: animasyon bitince
+    // oyun beklemeden başlar. İzin yoksa hiçbir şey yapma (izin penceresi animasyonu bölmesin).
+    warmMicRef.current = null;
+    if (typeof getRecordingPermissionsAsync === 'function') {
+      warmMicRef.current = (async () => {
+        try {
+          const { granted } = await getRecordingPermissionsAsync();
+          if (!granted || !mounted.current) return false;
+          await cleanup();
+          return await prepareMic();
+        } catch { return false; }
+      })();
+    }
+
     // Hepsi aynı anda başlasın
     Animated.parallel([
       // Menü UI fade out
@@ -1961,6 +1996,20 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
     ]).start();
   }, []);
 
+  // İlk "Başla"da nasıl oynanacağını bir kez göster; sonrakilerde doğrudan başlar.
+  const handleStartPress = useCallback(async () => {
+    let seen = false;
+    try { seen = (await AsyncStorage.getItem(HOWTO_SEEN_KEY)) === '1'; } catch { /* okunamazsa tekrar göster */ }
+    if (!mounted.current) return;
+    if (seen) handleStartFall();
+    else setShowHowTo(true);
+  }, [handleStartFall]);
+
+  const confirmHowTo = useCallback(() => {
+    setShowHowTo(false);
+    AsyncStorage.setItem(HOWTO_SEEN_KEY, '1').catch(() => {});
+    handleStartFall();
+  }, [handleStartFall]);
   // Menüye dönerken sıfırla
   useEffect(() => {
     if (mode === 'menu' && !leafFalling) {
@@ -1989,6 +2038,43 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
     </AnimatedModal>
   );
 
+  const howToDialog = (
+    <AnimatedModal visible={showHowTo} onClose={() => setShowHowTo(false)}>
+      <MaterialIcons name="eco" size={44} color={LEAF_CLR} style={{ marginBottom: 6 }} />
+      <Text style={sty.modalTitle}>Nasıl Oynanır?</Text>
+      <Text style={sty.modalDesc}>Yaprağı düşürmeden nefes döngüsünü tamamla. Her döngü 3 adımdan oluşur:</Text>
+      <View style={sty.howToList}>
+        <View style={sty.howToRow}>
+          <View style={[sty.howToNum, { backgroundColor: 'rgba(245,230,211,0.14)' }]}><Text style={sty.howToNumText}>1</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={sty.howToHead}>Nefes Al · {INHALE_DUR} sn</Text>
+            <Text style={sty.howToText}>Burnundan nefes al, aynı anda ekranda beliren rüzgâr ikonlarına dokun. Yaprak yükselir.</Text>
+          </View>
+        </View>
+        <View style={sty.howToRow}>
+          <View style={[sty.howToNum, { backgroundColor: 'rgba(250,204,21,0.14)' }]}><Text style={sty.howToNumText}>2</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={sty.howToHead}>Tut · {HOLD_DUR} sn</Text>
+            <Text style={sty.howToText}>Nefesini tut, telefonu hafifçe sağa sola eğerek yaprağı yeşil bölgede dengede tut.</Text>
+          </View>
+        </View>
+        <View style={[sty.howToRow, { marginBottom: 0 }]}>
+          <View style={[sty.howToNum, { backgroundColor: 'rgba(125,211,252,0.14)' }]}><Text style={sty.howToNumText}>3</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={sty.howToHead}>Nefes Ver · {EXHALE_DUR} sn</Text>
+            <Text style={sty.howToText}>Ağzından yavaşça, kesmeden üfle. Mikrofon izni vermezsen ikonlara dokunarak oynarsın.</Text>
+          </View>
+        </View>
+      </View>
+      <Text style={sty.howToTip}>İpucu: Dengeyi kaybedersen ya da nefesi kesersen yaprak düşer.</Text>
+      <TouchableOpacity accessibilityRole="button" style={sty.modalBtnPrimary} onPress={confirmHowTo}>
+        <Text style={sty.modalBtnText}>Anladım, başla</Text>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" style={sty.modalBtnSecondary} onPress={() => setShowHowTo(false)}>
+        <Text style={sty.modalBtnSecText}>Şimdi değil</Text>
+      </TouchableOpacity>
+    </AnimatedModal>
+  );
   // ─── MENÜ ───
   if (mode === 'menu') {
     return (
@@ -2024,10 +2110,21 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
             <View style={{ width: 40 }} />
           </Animated.View>
 
+          {/* Yaprak + istatistik + kurallar + buton: header ile alt kenar arasında dikey ortalı */}
+          <View
+            style={sty.menuCenter}
+            onLayout={({ nativeEvent: { layout } }) => {
+              menuBlockTop.current = layout.y;
+              menuLeafTop.current = layout.y + menuLeafLocalTop.current;
+            }}
+          >
           <View
             style={sty.menuLeafWrap}
             pointerEvents="none"
-            onLayout={({ nativeEvent: { layout } }) => { menuLeafTop.current = layout.y; }}
+            onLayout={({ nativeEvent: { layout } }) => {
+              menuLeafLocalTop.current = layout.y;
+              menuLeafTop.current = menuBlockTop.current + layout.y;
+            }}
           >
             <FloatingMenuLeaf falling={leafFalling} onFallDone={startGame} />
             <Animated.Text style={[sty.menuSubtitle, { opacity: menuFadeAnim }]}>
@@ -2035,7 +2132,7 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
             </Animated.Text>
           </View>
 
-          <Animated.View pointerEvents={leafFalling ? 'none' : 'auto'} style={{ flex: 1, opacity: menuFadeAnim }}>
+          <Animated.View pointerEvents={leafFalling ? 'none' : 'auto'} style={{ flexShrink: 1, opacity: menuFadeAnim }}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
               <FadeInCard delay={120} style={sty.statsRow}>
                 <View style={sty.statBox}>
@@ -2087,14 +2184,20 @@ export default function BreathLeaf({ onBack }: { onBack: () => void }) {
               </FadeInCard>
 
               <FadeInCard delay={360}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Son Yaprak başla" style={sty.startBtn} onPress={handleStartFall} disabled={leafFalling} activeOpacity={0.8}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Son Yaprak başla" style={sty.startBtn} onPress={handleStartPress} disabled={leafFalling} activeOpacity={0.8}>
                   <Text style={sty.startBtnText}>Başla</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Nasıl oynanır" style={sty.howToLink} onPress={() => setShowHowTo(true)} disabled={leafFalling} activeOpacity={0.7}>
+                  <MaterialIcons name="help-outline" size={16} color="#94a3b8" />
+                  <Text style={sty.howToLinkText}>Nasıl oynanır?</Text>
                 </TouchableOpacity>
               </FadeInCard>
             </ScrollView>
           </Animated.View>
+          </View>
 
           {microphoneDialog}
+          {howToDialog}
         </View>
       </SafeAreaView>
     );
@@ -2257,6 +2360,7 @@ const sty = StyleSheet.create({
   menuHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
   menuTitle: { fontSize: 24, fontWeight: '900', color: '#fff', letterSpacing: 1 },
   backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  menuCenter: { flex: 1, justifyContent: 'center', paddingBottom: 60 },
   menuLeafWrap: { alignItems: 'center', marginTop: 16, marginBottom: 16, zIndex: 1 },
   menuSubtitle: { color: '#94a3b8', fontSize: 14, marginTop: 12, fontWeight: '500' },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16, gap: 8 },
@@ -2291,7 +2395,15 @@ const sty = StyleSheet.create({
   modalCard: { backgroundColor: '#1a1932', borderRadius: 0, padding: 30, alignItems: 'center', width: "100%", maxWidth: 560, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' ,
     maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
   },
-  modalTitle: { fontSize: 22, fontWeight: '900', color: '#fff', marginBottom: 6 },
+  howToList: { width: '100%', marginBottom: 12 },
+  howToRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
+  howToNum: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  howToNumText: { color: '#f5e6d3', fontSize: 14, fontWeight: '800' },
+  howToHead: { color: '#fff', fontSize: 14, fontWeight: '800', marginBottom: 2 },
+  howToText: { color: '#94a3b8', fontSize: 13, lineHeight: 19 },
+  howToTip: { color: '#fbbf24', fontSize: 12, lineHeight: 18, textAlign: 'center', marginBottom: 16 },
+  howToLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
+  howToLinkText: { color: '#94a3b8', fontSize: 13, fontWeight: '600' },  modalTitle: { fontSize: 22, fontWeight: '900', color: '#fff', marginBottom: 6 },
   modalDesc: { fontSize: 14, color: '#94a3b8', textAlign: 'center', lineHeight: 22, marginBottom: 14 },
   modalBtnPrimary: { flexDirection: 'row', alignItems: 'center', backgroundColor: LEAF_CLR, paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14, width: '100%', justifyContent: 'center', marginBottom: 8 },
   modalBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },

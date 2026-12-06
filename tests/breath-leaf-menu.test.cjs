@@ -10,8 +10,8 @@ const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 });
 
-function setup({ granted = false } = {}) {
-  const states = [], refs = [], effects = [], timers = [];
+function setup({ granted = false, howToSeen = true } = {}) {
+  const states = [], refs = [], effects = [], timers = [], saved = {};
   let stateIndex = 0, refIndex = 0, requests = 0, recordings = 0;
   const noop = () => {};
   const animation = { start: noop, stop: noop };
@@ -50,7 +50,10 @@ function setup({ granted = false } = {}) {
       requestRecordingPermissionsAsync: async () => { requests++; return { granted }; },
       setAudioModeAsync: async () => {},
     },
-    '@react-native-async-storage/async-storage': { getItem: async () => null },
+    '@react-native-async-storage/async-storage': {
+      getItem: async key => key === '@duyona_breathleaf_howto_seen' && howToSeen ? '1' : null,
+      setItem: async (key, value) => { saved[key] = value; },
+    },
     '../TurkishUppercaseText': 'UppercaseText',
     '../AppModal': 'Modal',
     '../../src/lib/audioCompat': {},
@@ -81,10 +84,13 @@ function setup({ granted = false } = {}) {
     timers,
     get requests() { return requests; },
     get recordings() { return recordings; },
+    saved,
+    leafNode: () => find(render(), node => typeof node.props.onFallDone === 'function'),
+    howToDialog: () => find(render(), node => node.props.visible && node.props.onClose && find(node.props.children, n => n.props?.children === 'Nasıl Oynanır?')),
     startButton: () => find(render(), node => node.props.accessibilityLabel === 'Son Yaprak başla'),
     permissionDialog: () => find(render(), node => node.props.visible && node.props.onClose),
     async start() {
-      this.startButton().props.onPress();
+      await this.startButton().props.onPress();
       const leaf = find(render(), node => typeof node.props.onFallDone === 'function');
       assert.equal(leaf.props.falling, true);
       assert.equal(this.startButton().props.disabled, true);
@@ -125,3 +131,22 @@ test('a denied permission can return to the menu or start touch play from the en
   assert.equal(game.startButton(), undefined);
   assert.deepEqual(game.timers, [800, 1600, 2400]);
 });
+
+test('first Başla press shows how to play once; confirming remembers it and drops the leaf', async () => {
+  const game = setup({ granted: true, howToSeen: false });
+  await game.startButton().props.onPress();
+  assert.ok(game.howToDialog(), 'how-to dialog must open before the first game');
+  assert.notEqual(game.leafNode().props.falling, true, 'leaf must not fall before the player confirms');
+  const confirm = findButton(game.howToDialog(), 'Anladım, başla');
+  confirm.props.onPress();
+  assert.equal(game.saved['@duyona_breathleaf_howto_seen'], '1');
+  assert.equal(game.requests, 0);
+});
+
+function findButton(node, label) {
+  if (Array.isArray(node)) return node.map(child => findButton(child, label)).find(Boolean);
+  if (!React.isValidElement(node)) return undefined;
+  const text = node.props.children;
+  if (node.props.onPress && React.isValidElement(text) && text.props.children === label) return node;
+  return findButton(node.props.children, label);
+}

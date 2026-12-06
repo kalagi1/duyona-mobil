@@ -58,6 +58,14 @@ const GAME_CARDS = [
     route: "/profile/stroop",
     badge: "Hız",
   },
+  {
+    key: "mangala",
+    title: "Mangala",
+    description: "Taşları dağıt, ekstra hamle yap, yapay zekâya karşı hazineni doldur.",
+    icon: "ellipse-outline",
+    route: "/profile/mangala",
+    badge: "Zeka",
+  },
 ];
 
 const PLAY_HINTS = {
@@ -67,7 +75,17 @@ const PLAY_HINTS = {
   "2048": "Aynı sayıları kaydırarak birleştir",
   memory: "İki kart aç, aynı sembolleri eşleştir",
   stroop: "Kelimeye değil, yazının rengine dokun",
+  mangala: "Kuyu seç, taşları dağıt, hazineni doldur",
 };
+// Mangala tahtasının minik resmi: iki yanda hazine, ortada iki sıra kuyu.
+function MangalaIcon() {
+  const pits = [0, 1, 2];
+  return <View style={styles.mgBoard}>
+    <View style={styles.mgStore} />
+    <View style={styles.mgPits}>{[0, 1].map(row => <View key={row} style={styles.mgRow}>{pits.map(i => <View key={i} style={[styles.mgPit, row === 1 && i === 1 && styles.mgPitFull]} />)}</View>)}</View>
+    <View style={styles.mgStore} />
+  </View>;
+}
 export default function GamesHubScreen() {
   const { width } = useWindowDimensions();
   const columns = width >= 700 ? 2 : 1;
@@ -75,10 +93,10 @@ export default function GamesHubScreen() {
     <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
     <AppHeader title="Oyunlar" showBack onBackPress={() => router.back()} />
     <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.content}>
-      <View style={styles.intro}><Text style={styles.heading}>Küçük bir oyun molası</Text><Text style={styles.description}>6 oyun · Birini seç, hemen oynamaya başla.</Text></View>
+      <View style={styles.intro}><Text style={styles.heading}>Küçük bir oyun molası</Text><Text style={styles.description}>7 oyun · Birini seç, hemen oynamaya başla.</Text></View>
       <View style={styles.grid}>{GAME_CARDS.map(game => <View key={game.key} style={{ width: `${100 / columns}%`, padding: 5 }}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${game.title}, ${game.badge}`} accessibilityHint={PLAY_HINTS[game.key]} onPress={() => router.push(game.route)} activeOpacity={0.75} style={styles.card}>
-          <View style={styles.icon}>{game.key === "2048" ? <Text style={styles.number}>2048</Text> : game.iconSet === "mci" ? <MaterialCommunityIcons name={game.icon} size={27} color={PRIMARY} /> : <Ionicons name={game.icon} size={27} color={PRIMARY} />}</View>
+          <View style={styles.icon}>{game.key === "2048" ? <Text style={styles.number}>2048</Text> : game.key === "mangala" ? <MangalaIcon /> : game.iconSet === "mci" ? <MaterialCommunityIcons name={game.icon} size={27} color={PRIMARY} /> : <Ionicons name={game.icon} size={27} color={PRIMARY} />}</View>
           <View style={styles.copy}><Text style={styles.badge}>{game.badge}</Text><Text style={styles.title}>{game.title}</Text><Text style={styles.hint}>{PLAY_HINTS[game.key]}</Text></View>
           <View style={styles.play}><Ionicons name="play" size={15} color={PRIMARY} /><Text style={styles.playText}>Oyna</Text></View>
         </TouchableOpacity>
@@ -96,6 +114,12 @@ const styles = StyleSheet.create({
   card: { minHeight: 110, flexDirection: "row", alignItems: "center", padding: 12, gap: 11, borderRadius: 18, backgroundColor: "#FAF8F6", borderWidth: 1, borderColor: "#EFE7E2" },
   icon: { width: 48, height: 48, borderRadius: 15, backgroundColor: "#F7E7E0", justifyContent: "center", alignItems: "center" },
   number: { color: PRIMARY, fontSize: 16, fontWeight: "800" },
+  mgBoard: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 3, paddingVertical: 3, borderRadius: 8, backgroundColor: "#F1D3C7" },
+  mgStore: { width: 4, height: 15, borderRadius: 2, backgroundColor: PRIMARY },
+  mgPits: { gap: 2 },
+  mgRow: { flexDirection: "row", gap: 2 },
+  mgPit: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF", borderWidth: 1.2, borderColor: PRIMARY },
+  mgPitFull: { backgroundColor: PRIMARY },
   copy: { flex: 1, minWidth: 0, gap: 3 },
   badge: { fontSize: 10, lineHeight: 14, color: PRIMARY, fontWeight: "600" },
   title: { fontSize: 16, lineHeight: 22, color: "#1F2937", fontWeight: "700" },

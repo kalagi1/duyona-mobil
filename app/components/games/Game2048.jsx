@@ -1,5 +1,6 @@
 import GameDirections from "./GameDirections";
 import AppHeader from "../AppHeader";
+import GameHowTo, { HowToButton, useGameHowTo } from "./GameHowTo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -68,6 +69,7 @@ function SlidingTiles({ transition, cellSize, fontSize }) {
 }
 
 export default function Game2048({ onBack }) {
+  const howTo = useGameHowTo("2048");
   const window = useWindowDimensions();
   const [game, setGame] = useState(() => newGame());
   const [transition, setTransition] = useState(null);
@@ -227,7 +229,8 @@ export default function Game2048({ onBack }) {
   </View>;
 
   return <SafeAreaView style={styles.safeArea} edges={["top", "bottom", "left", "right"]}>
-    <AppHeader title="2048" subtitle="Zihnine küçük bir mola" showBack onBackPress={onBack} />
+    <AppHeader title="2048" subtitle="Zihnine küçük bir mola" showBack onBackPress={onBack} rightContent={<HowToButton onPress={howTo.open} />} />
+    <GameHowTo gameKey="2048" visible={howTo.visible} onClose={howTo.close} />
     <View testID="game-2048-content" onLayout={measure(setContentSpace)} style={[styles.content, landscape && styles.landscape]}>
       {landscape ? <>{board}<View style={[styles.sidePanel, { width: Math.min(300, contentSpace.width * 0.42) }]}>{dashboard}{help}</View></> : <>{dashboard}{board}{help}</>}
     </View>

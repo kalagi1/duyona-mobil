@@ -1,5 +1,6 @@
 import GameDirections from "./GameDirections";
 import AppHeader from "../AppHeader";
+import GameHowTo, { HowToButton, useGameHowTo } from "./GameHowTo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -55,6 +56,7 @@ const Segment = memo(function Segment({ index, frame, progress }) {
 });
 
 export default function SnakeGame({ onBack }) {
+  const howTo = useGameHowTo("snake");
   const [snakeLength, setSnakeLength] = useState(INIT_SNAKE.length);
   const [food, setFood] = useState(INIT_FOOD);
   const [score, setScore] = useState(0);
@@ -62,6 +64,7 @@ export default function SnakeGame({ onBack }) {
   const [gameOver, setGameOver] = useState(false);
   const [running, setRunning] = useState(false);
   const [pace, setPace] = useState(220);
+  const [field, setField] = useState({ cols: DEFAULT_COLS, rows: 20 });
 
   const gameRef = useRef({ snake: INIT_SNAKE, food: INIT_FOOD, score: 0, direction: "RIGHT", turns: [], over: false });
   const bestRef = useRef(0);
@@ -137,6 +140,8 @@ export default function SnakeGame({ onBack }) {
     if (cols < 1 || rows < 1) return;
     colsRef.current = cols;
     rowsRef.current = rows;
+    // Oyun alanı tam hücre katlarında çizilir: duvar, görünen kenarla aynı yerde olur.
+    setField((prev) => (prev.cols === cols && prev.rows === rows ? prev : { cols, rows }));
 
     const game = gameRef.current;
     if (game.food && (game.food.x >= cols || game.food.y >= rows)) {
@@ -270,24 +275,31 @@ export default function SnakeGame({ onBack }) {
                   <MaterialIcons name="swipe" size={15} color={PRIMARY} />
                   <Text style={snakeStyles.infoText}>Kaydır veya yön düğmelerini kullan</Text>
                 </View>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Nasıl oynanır" onPress={howTo.open} style={snakeStyles.howToLink} activeOpacity={0.7}>
+                  <MaterialIcons name="help-outline" size={16} color={PRIMARY} />
+                  <Text style={snakeStyles.howToLinkText}>Nasıl oynanır?</Text>
+                </TouchableOpacity>
+                <GameHowTo gameKey="snake" visible={howTo.visible} onClose={howTo.close} />
               </View>
 
               <View style={snakeStyles.gameCard}>
                 <View style={snakeStyles.gameArea} onLayout={onGameAreaLayout}>
-                  {Array.from({ length: snakeLength }, (_, index) => (
-                    <Segment key={index} index={index} frame={frame} progress={progress} />
-                  ))}
+                  <View style={[snakeStyles.playfield, { width: field.cols * CELL, height: field.rows * CELL }]} testID="snake-playfield">
+                    {Array.from({ length: snakeLength }, (_, index) => (
+                      <Segment key={index} index={index} frame={frame} progress={progress} />
+                    ))}
 
-                  {food && <NativeAnimated.View
-                    style={[
-                      snakeStyles.food,
-                      {
-                        left: food.x * CELL + FOOD_OFFSET,
-                        top: food.y * CELL + FOOD_OFFSET,
-                        transform: [{ scale: foodScale }],
-                      },
-                    ]}
-                  />}
+                    {food && <NativeAnimated.View
+                      style={[
+                        snakeStyles.food,
+                        {
+                          left: food.x * CELL + FOOD_OFFSET,
+                          top: food.y * CELL + FOOD_OFFSET,
+                          transform: [{ scale: foodScale }],
+                        },
+                      ]}
+                    />}
+                  </View>
 
                   {!running || gameOver ? (
                     <View style={snakeStyles.overlay}>
@@ -392,9 +404,15 @@ const snakeStyles = StyleSheet.create({
     gap: 8,
   },
   infoStrip: {
-    alignItems: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
+  howToLink: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6, paddingHorizontal: 4 },
+  howToLinkText: { fontSize: 12, fontWeight: "700", color: PRIMARY },
   infoPill: {
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -420,7 +438,8 @@ const snakeStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#1F2937",
   },
-  gameArea: { flex: 1, overflow: "hidden" },
+  gameArea: { flex: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  playfield: { backgroundColor: "#05070B", borderRadius: 6, overflow: "hidden" },
   segment: {
     position: "absolute",
     width: CELL - 3,

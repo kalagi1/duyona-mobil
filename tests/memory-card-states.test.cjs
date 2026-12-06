@@ -26,7 +26,7 @@ function render({ revealed = false, matched = false, size = 80, symbolSet = 'ion
     '@expo/vector-icons': { Ionicons: Icon, MaterialCommunityIcons: Icon, MaterialIcons: Icon },
     'expo-linear-gradient': { LinearGradient: ({ style, colors, children }) => { gradients.push({ style: RN.StyleSheet.flatten(style), colors }); return React.createElement(RN.View, { style }, children); } },
     '@react-native-async-storage/async-storage': {}, 'expo-haptics': {},
-    'react-native-safe-area-context': {}, '../../src/services/gameScores': {}, '../AppHeader': {},
+    'react-native-safe-area-context': {}, '../../src/services/gameScores': {}, '../AppHeader': {}, './GameHowTo': { __esModule: true, default: () => null, HowToButton: () => null, useGameHowTo: () => ({ visible: false, open() {}, close() {} }) },
   };
   const mod = { exports: {} };
   vm.runInNewContext(code, { require: name => name in mocks ? mocks[name] : require(name), exports: mod.exports, module: mod }, { filename: file });

@@ -1,15 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
+import * as Haptics from "expo-haptics";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import GameHowTo, { HowToButton, useGameHowTo } from "../components/games/GameHowTo";
 import apiClient from "../src/lib/apiClient";
 import { flushSudokuDraftWrites, readSudokuDraft, writeSudokuDraft, sudokuCompletionPercent, sudokuDraftKey } from "../src/lib/sudokuDraft";
+import { dailySeed, generateSudoku, sudokuDifficultyLabel } from "../src/lib/sudokuGenerator";
+import { dateKeyOf, formatSudokuTime, recordSudokuWin } from "../src/lib/sudokuStats";
 import { usePreventRemove } from "expo-router/react-navigation";
 
 const PRIMARY = "#A34A38";
@@ -18,22 +22,85 @@ const SUDOKU_HINTS_KEY = "@duyona_sudoku_daily_hints_v1";
 const MAX_LEVEL = 100;
 const DAILY_HINT_LIMIT = 3;
 
-const diffLabel = (key) => {
-  if (key === "easy") return "KOLAY";
-  if (key === "medium") return "ORTA";
-  return "ZOR";
-};
+const diffLabel = (key) => sudokuDifficultyLabel(key).toLocaleUpperCase("tr-TR");
+
+const sameBox = (r1, c1, r2, c2) => Math.floor(r1 / 3) === Math.floor(r2 / 3) && Math.floor(c1 / 3) === Math.floor(c2 / 3);
+
+// Sayı tuşu: yalnız kendi verisi değişince yeniden çizilir.
+const NumberKey = memo(function NumberKey({ n, placed, active, noteMode, onPress }) {
+  const left = Math.max(0, 9 - placed);
+  const finished = left === 0;
+  const lit = active && !finished;
+  return (
+    <TouchableOpacity
+      style={[styles.numberBtn, lit && styles.numberBtnActive, finished && styles.numberBtnDone, noteMode && styles.numberBtnNote]}
+      accessibilityRole="button"
+      accessibilityLabel={`${n} sayısını yerleştir`}
+      accessibilityHint={finished ? "Hepsi yerleşti" : `${left} tane kaldı`}
+      accessibilityState={{ disabled: finished }}
+      disabled={finished}
+      activeOpacity={0.7}
+      onPress={() => onPress(n)}
+    >
+      <Text style={[styles.numberText, lit && styles.numberTextActive, finished && styles.numberTextDone]}>{n}</Text>
+      {finished ? <Ionicons name="checkmark" size={16} color="#B7BEC9" /> : (
+        <View style={styles.dotsRow}>
+          {Array.from({ length: 9 }, (_, i) => (
+            <View key={i} style={[styles.dot, i < placed && styles.dotFilled, active && (i < placed ? styles.dotFilledActive : styles.dotActive)]} />
+          ))}
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+});
+// Her kare ayrı ve hafızalı: dokunuşta ya da sayaç ilerlerken yalnız değişen kareler yeniden çizilir.
+const SudokuCell = memo(function SudokuCell({ r, c, value, isFixed, isWrong, isPeer, isSame, isSelected, cellNotes, fontSize, noteLineHeight, onSelect }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${r + 1}. satır, ${c + 1}. sütun${value ? `, ${value}` : ", boş"}${isWrong ? ", yanlış" : ""}`}
+      accessibilityState={{ selected: isSelected }}
+      onPress={() => onSelect(r, c)}
+      style={[
+        styles.cell,
+        isPeer && styles.cellPeer,
+        isSame && styles.cellSame,
+        isSelected && styles.cellSelected,
+        isWrong && styles.cellWrong,
+        (c + 1) % 3 === 0 && c !== 8 && styles.cellRightBorder,
+        (r + 1) % 3 === 0 && r !== 8 && styles.cellBottomBorder,
+      ]}
+    >
+      {value ? (
+        <Text style={[styles.cellText, { fontSize }, isFixed && styles.cellFixed, isWrong && styles.cellWrongText]}>
+          {value}
+        </Text>
+      ) : cellNotes.length ? (
+        <View style={styles.notesWrap}>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+            <Text key={`${r}-${c}-${n}`} style={[styles.noteText, { fontSize: Math.min(10, noteLineHeight * 0.8), lineHeight: noteLineHeight }]}>
+              {cellNotes.includes(n) ? n : " "}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </Pressable>
+  );
+});
 
 const emptyNotes = () =>
   Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => []));
 
 export default function SudokuPlayScreen() {
+  const howTo = useGameHowTo("sudoku");
   const topBarBg = "#FFFFFF";
   const statusStyle = "dark";
 
   const params = useLocalSearchParams();
   const difficulty = String(params?.difficulty || "easy");
   const level = Number(params?.level || 1);
+  // mode: "daily" (günün bulmacası) | "free" (serbest, telefonda üretilir) | boş (eski seviye sistemi, sunucudan)
+  const mode = params?.mode === "daily" || params?.mode === "free" ? params.mode : null;
   const [boardSpace, setBoardSpace] = useState({ width: 0, height: 0 });
   const [gameSpace, setGameSpace] = useState({ width: 0, height: 0 });
   const landscape = gameSpace.width > gameSpace.height;
@@ -69,15 +136,11 @@ export default function SudokuPlayScreen() {
   const timerRef = useRef(null);
   const undoRef = useRef([]);
   const loadedDraftKeyRef = useRef(null);
-  const draftKey = sudokuDraftKey(difficulty, level);
+  const seedRef = useRef(null);
+  const [result, setResult] = useState(null);
+  const draftKey = sudokuDraftKey(difficulty, mode || level);
 
-  const todayKey = useMemo(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }, []);
+  const todayKey = useMemo(() => dateKeyOf(new Date()), []);
   const remainingHints = Math.max(0, DAILY_HINT_LIMIT - dailyHintsUsed);
 
   const loadDailyHintUsage = useCallback(async () => {
@@ -135,6 +198,7 @@ export default function SudokuPlayScreen() {
     setLoading(true);
     setSuccessVisible(false);
     setGameOverVisible(false);
+    setResult(null);
     try {
       await flushSudokuDraftWrites(draftKey);
       let draft = null;
@@ -144,6 +208,29 @@ export default function SudokuPlayScreen() {
         } catch {
           // An unavailable local draft should not block starting a new game.
         }
+      }
+      // Günün bulmacasının dünden kalan kaydı geçersizdir.
+      if (draft && mode === "daily" && draft.dailyKey !== todayKey) draft = null;
+      if (draft && mode === "free" && Number.isFinite(draft.seed)) seedRef.current = draft.seed;
+      if (!draft && mode) {
+        // Bulmacayı telefonda üret; yükleme göstergesi çizilebilsin diye bir an bekle.
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        if (mode === "free" && seedRef.current == null) seedRef.current = Math.floor(Math.random() * 4294967296);
+        const seed = mode === "daily" ? dailySeed(todayKey, difficulty) : seedRef.current;
+        const board = generateSudoku(difficulty, seed);
+        loadedDraftKeyRef.current = draftKey;
+        setProgressId(null);
+        setGrid(board.puzzle);
+        setSolution(board.solution);
+        setFixed(board.puzzle.map((row) => row.map((v) => v !== 0)));
+        setSelected({ row: 0, col: 0 });
+        setLives(3);
+        setMistakes(0);
+        setNotes(emptyNotes());
+        setNoteMode(false);
+        undoRef.current = [];
+        setElapsed(0);
+        return;
       }
       if (draft) {
         loadedDraftKeyRef.current = draftKey;
@@ -182,11 +269,12 @@ export default function SudokuPlayScreen() {
     } finally {
       setLoading(false);
     }
-  }, [difficulty, level, draftKey]);
+  }, [difficulty, level, draftKey, mode, todayKey]);
 
+  const freshStart = params?.fresh === "1";
   useEffect(() => {
-    resetBoard({ resume: true });
-  }, [resetBoard]);
+    resetBoard({ resume: !freshStart });
+  }, [resetBoard, freshStart]);
 
   useEffect(() => {
     loadDailyHintUsage();
@@ -202,8 +290,11 @@ export default function SudokuPlayScreen() {
     };
   }, [loading, successVisible, gameOverVisible, exitVisible, appState]);
 
-  const currentDraft = useMemo(() => ({ version: 1, grid, solution, fixed, selected, notes, noteMode, lives, mistakes, elapsed, progressId }),
-    [grid, solution, fixed, selected, notes, noteMode, lives, mistakes, elapsed, progressId]);
+  const currentDraft = useMemo(() => ({
+    version: 1, grid, solution, fixed, selected, notes, noteMode, lives, mistakes, elapsed, progressId,
+    ...(mode === "daily" ? { dailyKey: todayKey } : {}),
+    ...(mode === "free" && seedRef.current != null ? { seed: seedRef.current } : {}),
+  }), [grid, solution, fixed, selected, notes, noteMode, lives, mistakes, elapsed, progressId, mode, todayKey]);
 
   useEffect(() => {
     if (loading || grid.length !== 9 || loadedDraftKeyRef.current !== draftKey || exitWriteLockRef.current) return;
@@ -275,7 +366,12 @@ export default function SudokuPlayScreen() {
   const completeBoard = async (updated) => {
     const done = updated.every((r, ri) => r.every((value, ci) => value === solution[ri][ci]));
     if (done) {
-      await persistCompletedLevel();
+      if (mode) {
+        const outcome = await recordSudokuWin(AsyncStorage, { difficulty, mode, seconds: elapsed });
+        setResult({ seconds: elapsed, mistakes, record: outcome.record, streak: outcome.streak, daily: mode === "daily" });
+      } else {
+        await persistCompletedLevel();
+      }
       setSuccessVisible(true);
       if (timerRef.current) clearInterval(timerRef.current);
       if (progressId) {
@@ -317,6 +413,7 @@ export default function SudokuPlayScreen() {
     ));
 
     if (solution[row][col] !== num) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       const nextLives = Math.max(0, lives - 1);
       setLives(nextLives);
       setMistakes((m) => m + 1);
@@ -327,6 +424,7 @@ export default function SudokuPlayScreen() {
       return;
     }
 
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     await completeBoard(updated);
   };
 
@@ -390,7 +488,7 @@ export default function SudokuPlayScreen() {
         <Text style={styles.metaText}>{timeLabel}</Text>
       </View>
       <View style={styles.metaPill}>
-        <Text style={styles.metaPillText}>{diffLabel(difficulty)}</Text>
+        <Text style={styles.metaPillText}>{mode === "daily" ? `GÜNLÜK · ${diffLabel(difficulty)}` : diffLabel(difficulty)}</Text>
       </View>
       <View style={styles.metaItem}>
         <Ionicons name="heart" size={16} color="#EF4444" />
@@ -406,8 +504,20 @@ export default function SudokuPlayScreen() {
     </View>
 
   </View>;
+  const handleNumberRef = useRef(null);
+  // Tuşlar hafızalı kalsın diye en güncel işleyiciyi ref üzerinden veriyoruz (bilerek çizim sırasında yazılır).
+  handleNumberRef.current = handleNumber;
+  const pressNumber = useCallback((n) => handleNumberRef.current?.(n), []);
+  const selectCell = useCallback((row, col) => setSelected((prev) => (prev.row === row && prev.col === col ? prev : { row, col })), []);
+  const selectedValue = grid[selected.row]?.[selected.col] || 0;
+  // Her rakamdan tahtada doğru yerleşmiş kaç tane var (9 olunca o tuş söner).
+  const placedCounts = useMemo(() => {
+    const counts = Array(10).fill(0);
+    grid.forEach((row, r) => row.forEach((value, c) => { if (value && value === solution[r]?.[c]) counts[value] += 1; }));
+    return counts;
+  }, [grid, solution]);
   const board = (
-    <View style={styles.boardWrapper} onLayout={measureSpace(setBoardSpace)} testID="sudoku-board-area">
+    <View style={[styles.boardWrapper, !landscape && styles.boardWrapperPortrait]} onLayout={measureSpace(setBoardSpace)} testID="sudoku-board-area">
       <View style={[styles.board, { width: boardSize, height: boardSize }]} testID="sudoku-board">
         {grid.map((row, r) => (
           <View key={`row-${r}`} style={styles.row}>
@@ -415,42 +525,24 @@ export default function SudokuPlayScreen() {
               const isSelected = selected.row === r && selected.col === c;
               const isFixed = fixed[r][c];
               const isWrong = value !== 0 && value !== solution[r][c];
+              const isPeer = !isSelected && (selected.row === r || selected.col === c || sameBox(selected.row, selected.col, r, c));
+              const isSame = !isSelected && selectedValue !== 0 && value === selectedValue && !isWrong;
               return (
-                <Pressable
+                <SudokuCell
                   key={`cell-${r}-${c}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${r + 1}. satır, ${c + 1}. sütun${value ? `, ${value}` : ", boş"}${isWrong ? ", yanlış" : ""}`}
-                  accessibilityState={{ selected: isSelected }}
-                  onPress={() => setSelected({ row: r, col: c })}
-                  style={[
-                    styles.cell,
-                    isSelected && styles.cellSelected,
-                    isWrong && styles.cellWrong,
-                    (c + 1) % 3 === 0 && c !== 8 && styles.cellRightBorder,
-                    (r + 1) % 3 === 0 && r !== 8 && styles.cellBottomBorder,
-                  ]}
-                >
-                  {value ? (
-                    <Text
-                      style={[
-                        styles.cellText,
-                        { fontSize: cellFontSize },
-                        isFixed && styles.cellFixed,
-                        isWrong && styles.cellWrongText,
-                      ]}
-                    >
-                      {value}
-                    </Text>
-                  ) : notes[r][c].length ? (
-                    <View style={styles.notesWrap}>
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                        <Text key={`${r}-${c}-${n}`} style={[styles.noteText, { fontSize: Math.min(10, noteLineHeight * 0.8), lineHeight: noteLineHeight }]}>
-                          {notes[r][c].includes(n) ? n : " "}
-                        </Text>
-                      ))}
-                    </View>
-                  ) : null}
-                </Pressable>
+                  r={r}
+                  c={c}
+                  value={value}
+                  isFixed={isFixed}
+                  isWrong={isWrong}
+                  isPeer={isPeer}
+                  isSame={isSame}
+                  isSelected={isSelected}
+                  cellNotes={notes[r][c]}
+                  fontSize={cellFontSize}
+                  noteLineHeight={noteLineHeight}
+                  onSelect={selectCell}
+                />
               );
             })}
           </View>
@@ -491,15 +583,13 @@ export default function SudokuPlayScreen() {
     </View>
 
     <View style={styles.numbersCard} testID="sudoku-numbers">
-      {[[1, 2, 3, 4, 5], [6, 7, 8, 9]].map((numbers, index) => (
-        <View key={index} style={styles.numbersRow}>
-          {numbers.map((n) => (
-            <TouchableOpacity key={n} style={styles.numberBtn} accessibilityRole="button" accessibilityLabel={`${n} sayısını yerleştir`} onPress={() => handleNumber(n)}>
-              <Text style={styles.numberText}>{n}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      ))}
+      {[[1, 2, 3, 4, 5], [6, 7, 8, 9]].map((numbers, rowIndex) => <View key={rowIndex} style={styles.numbersRow}>
+        {numbers.map((n) => {
+          return (
+            <NumberKey key={n} n={n} placed={placedCounts[n]} active={selectedValue === n} noteMode={noteMode} onPress={pressNumber} />
+          );
+        })}
+      </View>)}
     </View>
   </View>;
 
@@ -531,9 +621,11 @@ export default function SudokuPlayScreen() {
             bordered
             backgroundColor="#FFFFFF"
             iconButtonStyle={styles.headerIconButton}
+            rightContent={<HowToButton onPress={howTo.open} />}
             titleStyle={styles.headerTitle}
             subtitleStyle={styles.headerSubtitle}
           />
+          <GameHowTo gameKey="sudoku" visible={howTo.visible} onClose={howTo.close} />
         </View>
         <View style={[styles.gameContent, landscape && styles.gameLandscape]} onLayout={measureSpace(setGameSpace)} testID="sudoku-game">
           {landscape ? <>
@@ -575,16 +667,41 @@ export default function SudokuPlayScreen() {
               <View style={styles.successIcon}>
                 <Ionicons name="checkmark" size={26} color="#fff" />
               </View>
-              <Text style={styles.successTitle}>Tebrikler!</Text>
-              <Text style={styles.successBody}>Seviyeyi başarıyla tamamladınız.</Text>
+              <Text style={styles.successTitle}>{result?.record ? "Yeni rekor!" : "Tebrikler!"}</Text>
+              <Text style={styles.successBody}>{result ? (result.daily ? "Günün Sudokusu'nu çözdün." : "Bulmacayı çözdün.") : "Seviyeyi başarıyla tamamladınız."}</Text>
+              {result ? (
+                <View style={styles.resultRow}>
+                  <View style={styles.resultItem}><Text style={styles.resultValue}>{formatSudokuTime(result.seconds)}</Text><Text style={styles.resultLabel}>SÜRE</Text></View>
+                  <View style={styles.resultItem}><Text style={styles.resultValue}>{result.mistakes}</Text><Text style={styles.resultLabel}>HATA</Text></View>
+                  {result.daily ? <View style={styles.resultItem}><Text style={styles.resultValue}>{result.streak}</Text><Text style={styles.resultLabel}>GÜN SERİSİ</Text></View> : null}
+                </View>
+              ) : null}
+              {mode ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.successBtn}
+                  onPress={() => {
+                    if (mode === "free") {
+                      seedRef.current = null;
+                      resetBoard();
+                    } else {
+                      setSuccessVisible(false);
+                      router.replace({ pathname: "/sudoku/play", params: { mode: "free", difficulty, fresh: "1" } });
+                    }
+                  }}
+                >
+                  <Text style={styles.successBtnText}>Yeni Oyun</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
-                style={styles.successBtn}
+                accessibilityRole="button"
+                style={mode ? [styles.exitBtn, styles.exitDiscard, { backgroundColor: "#F3F4F6" }] : styles.successBtn}
                 onPress={() => {
                   setSuccessVisible(false);
                   router.replace("/sudoku");
                 }}
               >
-                <Text style={styles.successBtnText}>Seviyelere Dön</Text>
+                <Text style={mode ? styles.exitReturnText : styles.successBtnText}>{mode ? "Ana Ekran" : "Seviyelere Dön"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -598,7 +715,7 @@ export default function SudokuPlayScreen() {
                 <Ionicons name="close" size={24} color="#fff" />
               </View>
               <Text style={styles.successTitle}>Oyun Bitti</Text>
-              <Text style={styles.successBody}>Canların tükendi. Bu seviyeyi yeniden deneyebilirsin.</Text>
+              <Text style={styles.successBody}>{mode ? "Canların tükendi. Aynı bulmacayı yeniden deneyebilirsin." : "Canların tükendi. Bu seviyeyi yeniden deneyebilirsin."}</Text>
               <TouchableOpacity
                 style={styles.successBtn}
                 onPress={() => {
@@ -651,7 +768,7 @@ const styles = StyleSheet.create({
   gameLandscape: { flexDirection: "row" },
   gameInfo: { gap: 6, width: "100%", maxWidth: 480, alignSelf: "center" },
   sidePanel: { justifyContent: "space-between", gap: 8 },
-  controls: { gap: 8, width: "100%", maxWidth: 480, alignSelf: "center" },
+  controls: { flex: 1, minHeight: 0, gap: 8, width: "100%", maxWidth: 480, alignSelf: "center" },
   metaRow: {
     backgroundColor: "#FFFFFF",
     borderRadius: 18,
@@ -693,13 +810,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: PRIMARY,
   },
-  boardWrapper: { flex: 1, minWidth: 0, minHeight: 0, alignItems: "center", justifyContent: "center" },
+  boardWrapper: { flex: 1, minWidth: 0, minHeight: 0, alignItems: "center", justifyContent: "flex-start", paddingTop: 2 },
+  boardWrapperPortrait: { flex: 0, flexGrow: 0, width: "100%", maxWidth: 480, aspectRatio: 1, alignSelf: "center" },
   board: {
     backgroundColor: "#fff",
     borderRadius: 12,
     padding: 4,
-    borderWidth: 1,
-    borderColor: "#ECEFF3",
+    borderWidth: 2,
+    borderColor: "#7A6258",
   },
   row: { flex: 1, flexDirection: "row" },
   cell: {
@@ -711,22 +829,28 @@ const styles = StyleSheet.create({
     borderColor: "#EEF2F6",
     backgroundColor: "#fff",
   },
+  cellPeer: {
+    backgroundColor: "#FBF3EF",
+  },
+  cellSame: {
+    backgroundColor: "#F3D5C9",
+  },
   cellSelected: {
-    backgroundColor: "#FFF4ED",
+    backgroundColor: "#EBB9A6",
   },
   cellWrong: {
     backgroundColor: "#FEF2F2",
   },
   cellRightBorder: {
     borderRightWidth: 2,
-    borderRightColor: "#D8DEE6",
+    borderRightColor: "#7A6258",
   },
   cellBottomBorder: {
     borderBottomWidth: 2,
-    borderBottomColor: "#D8DEE6",
+    borderBottomColor: "#7A6258",
   },
-  cellText: { fontSize: 18, color: PRIMARY, fontWeight: "800" },
-  cellFixed: { color: "#667085" },
+  cellText: { fontSize: 18, color: PRIMARY, fontWeight: "700" },
+  cellFixed: { color: "#1F2937", fontWeight: "800" },
   cellWrongText: { color: "#DC2626" },
   notesWrap: {
     flexDirection: "row",
@@ -741,11 +865,12 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 58,
     backgroundColor: "#fff",
-    borderRadius: 16,
-    paddingVertical: 4,
+    borderRadius: 18,
+    paddingVertical: 6,
     alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: "#ECEFF3",
   },
@@ -758,19 +883,36 @@ const styles = StyleSheet.create({
   },
   actionText: { marginTop: 2, fontSize: 11, color: "#6B7280", fontWeight: "700" },
   actionTextActive: { color: "#fff" },
-  numbersCard: { gap: 6 },
-  numbersRow: { flexDirection: "row", gap: 6, justifyContent: "center" },
+  numbersCard: { flex: 1, minHeight: 0, gap: 8 },
+  numbersRow: { flex: 1, flexDirection: "row", gap: 8, justifyContent: "center" },
   numberBtn: {
     flex: 1,
-    minHeight: 44,
-    backgroundColor: "#F7E7E0",
-    borderRadius: 12,
+    minWidth: 0,
+    minHeight: 56,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#EEF2F6",
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: "#EBCFC4",
+    elevation: 2,
+    shadowColor: "#7A3F30",
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
-  numberText: { fontSize: 18, color: PRIMARY, fontWeight: "800" },
+  dotsRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", width: 30, gap: 3 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#EAD9D2" },
+  dotFilled: { backgroundColor: PRIMARY },
+  dotActive: { backgroundColor: "rgba(255,255,255,0.35)" },
+  dotFilledActive: { backgroundColor: "#FFFFFF" },
+  numberBtnActive: { backgroundColor: PRIMARY, borderColor: PRIMARY },
+  numberBtnNote: { backgroundColor: "#FFF8F5", borderStyle: "dashed", borderColor: PRIMARY },
+  numberBtnDone: { backgroundColor: "#F3F4F6", borderColor: "#E5E7EB", elevation: 0, shadowOpacity: 0 },
+  numberText: { fontSize: 34, lineHeight: 38, color: PRIMARY, fontWeight: "800" },
+  numberTextActive: { color: "#FFFFFF" },
+  numberTextDone: { color: "#C0C6CF" },
   successOverlay: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.28)",
@@ -815,4 +957,8 @@ const styles = StyleSheet.create({
   exitReturnText: { color: "#4B5563", fontWeight: "700" },
   exitError: { color: "#B91C1C", marginBottom: 8 },
   successBtnText: { color: "#fff", fontWeight: "700" },
+  resultRow: { flexDirection: "row", gap: 10, marginBottom: 16, alignSelf: "stretch", justifyContent: "center" },
+  resultItem: { flex: 1, maxWidth: 120, alignItems: "center", backgroundColor: "#FAF1ED", borderRadius: 14, paddingVertical: 10 },
+  resultValue: { fontSize: 20, fontWeight: "800", color: PRIMARY },
+  resultLabel: { fontSize: 10, fontWeight: "700", color: "#9A6A5C", marginTop: 2, letterSpacing: 0.5 },
 });
