@@ -1,4 +1,5 @@
 import { RoomSheetBackdrop, RoomSheetHeader } from "./RoomSheetControls";
+import ExpertReferralModal from "./ExpertReferralModal";
 import { fetchFavoriteManagerIds, setManagerFavorite, subscribeFavoriteManagers, managerIdentity } from "../src/services/favoriteManagers";
 import { ROOM_COLORS, ROOM_SHEET } from "../src/theme/roomAppearance";
 import { formFieldStyle, formContainerStyle } from "../src/theme/formInput";
@@ -64,6 +65,8 @@ const DEFAULT_WS = "https://duyona-ia8oh2zl.livekit.cloud";
 const OWNER_ABSENCE_TIMEOUT_SECONDS = 300;
 const PRIMARY = ROOM_COLORS.accent;
 const ROOM_CLOSED_NOTICE_KEY = "@duyona_room_closed_notice_v1";
+const CRISIS_DEFAULT_MESSAGE =
+  "Yazdıklarını önemsiyorum, yalnız değilsin. Şu an kendine zarar verme düşüncen varsa lütfen hemen 112'yi ara. İstersen bir uzmanımızla özel olarak da konuşabilirsin.";
 const SHADOW_GHOST_ICON = require("../../assets/images/icon-profile.png");
 const DONATION_50_IMAGE = require("../../assets/images/donation-50.jpeg");
 const DONATION_100_IMAGE = require("../../assets/images/donation-100.jpeg");
@@ -524,9 +527,12 @@ export default function LiveRoomExperience({
   }, []);
 
   const tokenDisplayName = isAnonymousRoomParticipant(item) ? "Rumuz" : item.username;
+  const [tokenError, setTokenError] = useState("");
+  const [tokenAttempt, setTokenAttempt] = useState(0);
   useEffect(() => {
     if (!permissionsReady) return;
     let active = true;
+    setTokenError("");
     apiClient
       .post("/rooms/token", {
         room_id: item.roomId,
@@ -540,12 +546,25 @@ export default function LiveRoomExperience({
             name: data.is_anonymous ? "Rumuz" : data.display_name || tokenDisplayName,
           });
         }
+        if (!data?.token) {
+          setTokenError("Odaya şu an katılamadın. Lütfen tekrar dene.");
+          return;
+        }
         setToken(data.token);
         setWsUrl(data.ws_url || DEFAULT_WS);
       })
-      .catch((err) => console.log(err));
+      .catch((err) => {
+        if (!active) return;
+        console.log(err);
+        const serverMessage = err?.response?.data?.message;
+        setTokenError(
+          typeof serverMessage === "string" && serverMessage.trim()
+            ? serverMessage.trim()
+            : "Odaya şu an katılamadın. Bağlantını kontrol edip tekrar dene.",
+        );
+      });
     return () => { active = false; };
-  }, [permissionsReady, item.roomId, tokenDisplayName]);
+  }, [permissionsReady, item.roomId, tokenDisplayName, tokenAttempt]);
 
   useEffect(() => {
     if (!permissionsReady) return;
@@ -610,6 +629,23 @@ export default function LiveRoomExperience({
           onPress={() => Linking.openSettings().catch(() => {})}
         >
           <Text style={styles.permissionSecondaryText}>Ayarları Aç</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.permissionSecondaryBtn} onPress={cancelRoomEntry}>
+          <Text style={styles.permissionSecondaryText}>Vazgeç</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (!token && tokenError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.permissionText}>{tokenError}</Text>
+        <TouchableOpacity
+          style={styles.permissionBtn}
+          onPress={() => setTokenAttempt((value) => value + 1)}
+        >
+          <Text style={styles.permissionBtnText}>Tekrar Dene</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.permissionSecondaryBtn} onPress={cancelRoomEntry}>
           <Text style={styles.permissionSecondaryText}>Vazgeç</Text>
@@ -689,7 +725,7 @@ function RoomTopBar({ title, onLeave, onInfo, onMinimize }: {
       <View style={styles.roomTopBar}>
         <View style={styles.roomTitleWrap}>
           <View style={styles.roomKindRow}>
-            <Ionicons name="radio-outline" size={14} color={ROOM_COLORS.accent} accessible={false} importantForAccessibility="no" />
+            <Ionicons name="people" size={16} color={ROOM_COLORS.accent} accessible={false} importantForAccessibility="no" />
             <Text style={styles.roomKind}>Grup sohbeti</Text>
           </View>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.roomTitle}>{title}</Text>
@@ -957,6 +993,7 @@ const RoomView = ({ item, embedded = false }: any) => {
   const forcedEndHandledRef = useRef(false);
   const ownerAbsenceStartedRef = useRef(false);
   const [showInviteSearch, setShowInviteSearch] = useState(false);
+  const [showExpertReferral, setShowExpertReferral] = useState(false);
   const [inviteQuery, setInviteQuery] = useState("");
   const [inviteCandidates, setInviteCandidates] = useState<any[]>([]);
   const [inviteLoading, setInviteLoading] = useState(false);
@@ -1258,6 +1295,21 @@ const RoomView = ({ item, embedded = false }: any) => {
     } catch {
       return "";
     }
+  };
+
+  // Fotoğrafı olan kullanıcıda resim, olmayanda logo yerine yalnızca ad gösterilir.
+  const showJoinRequestBanner = (request: any, avatar: string | ImageSourcePropType) => {
+    if (avatar) {
+      showInfoBanner("Yeni katılım isteği geldi.", "", avatar);
+      return;
+    }
+    const name = getJoinRequestName(request);
+    showInfoBanner(
+      name ? `${name} katılmak istiyor.` : "Yeni katılım isteği geldi.",
+      "",
+      "",
+      { hideAccent: true },
+    );
   };
 
   const resolveJoinRequestAvatar = async (request: any) => {
@@ -1926,6 +1978,13 @@ const RoomView = ({ item, embedded = false }: any) => {
     });
     return keys;
   }, [micRequests]);
+  const roomStartRaw =
+    currentRoom?.started_at ||
+    currentRoom?.created_at ||
+    currentRoom?.join_window_opened_at ||
+    item?.started_at ||
+    item?.created_at ||
+    null;
   const roomStartTime = useMemo(() => {
     const raw =
       currentRoom?.started_at ||
@@ -2006,7 +2065,20 @@ const RoomView = ({ item, embedded = false }: any) => {
     try {
       if (parseInt(item?.isAdmin || 0) === 1 && item?.roomId) {
         if (shouldEndRoom) {
-          await apiClient.post(`/rooms/${item.roomId}/end`);
+          try {
+            await apiClient.post(`/rooms/${item.roomId}/end`);
+          } catch (endError: any) {
+            const endStatus = Number(endError?.response?.status || 0);
+            // Oda zaten kapanmış/bulunamıyorsa (404/409/410/422) çıkışa izin ver; yalnızca ağ/sunucu hatasında dur.
+            if (![404, 409, 410, 422].includes(endStatus)) {
+              setLeaveSubmitting(false);
+              Alert.alert(
+                "Oda kapatılamadı",
+                "Bağlantını kontrol edip tekrar dene. Oda henüz kapanmadı.",
+              );
+              return;
+            }
+          }
           const roomClosedPayload = {
             roomId: item.roomId,
             sender: "Sistem",
@@ -3644,41 +3716,27 @@ const RoomView = ({ item, embedded = false }: any) => {
 
       if (nextState === "active") {
         if (!roomEndedByBackgroundRef.current) {
-          apiClient
-            .post(`/rooms/${item.roomId}/owner-presence`, { present: true })
-            .catch(() => {});
+          // Dönüşte "buradayım" bildirimi ağ kesintisinde kaybolmasın: 3 kez dene.
+          const sendPresent = (attempt: number) => {
+            apiClient
+              .post(`/rooms/${item.roomId}/owner-presence`, { present: true })
+              .catch(() => {
+                if (attempt < 3 && appStateRef.current === "active") {
+                  setTimeout(() => sendPresent(attempt + 1), 2000 * attempt);
+                }
+              });
+          };
+          sendPresent(1);
         }
         return;
       }
 
-      if (nextState !== "inactive" && nextState !== "background") return;
-      if (previousState !== "active") return;
+      // "inactive" (bildirim merkezi, izin penceresi, paylaşım sayfası) odayı terk etmek sayılmaz.
+      if (nextState !== "background") return;
+      if (previousState !== "active" && previousState !== "inactive") return;
 
-      const participantCount = roomParticipantCountRef.current;
-      if (participantCount <= 1) {
-        roomEndedByBackgroundRef.current = true;
-        try {
-          await apiClient.post(`/rooms/${item.roomId}/end`);
-        } catch {}
-        try {
-          await AsyncStorage.setItem(
-            ROOM_CLOSED_NOTICE_KEY,
-            JSON.stringify({
-              roomId: item.roomId,
-              title:
-                item?.roomTitle || currentRoom?.room_title || "Sohbet Odası",
-              message:
-                "Son açtığınız sohbet odası odadan ayrıldığınız için kapatılmıştır.",
-              createdAt: new Date().toISOString(),
-            }),
-          );
-        } catch {}
-        try {
-          await closeRoomSession();
-        } catch {}
-        return;
-      }
-
+      // Oda sahibi tek başına olsa da arka plana geçince oda hemen kapanmaz;
+      // 5 dakika içinde dönmezse sunucu odayı kapatır.
       apiClient
         .post(`/rooms/${item.roomId}/owner-presence`, { present: false })
         .catch(() => {});
@@ -3767,7 +3825,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         if (!silent && nextRequests.length > lastJoinRequestCountRef.current) {
           const newestRequest = nextRequests[0];
           const avatar = await resolveJoinRequestAvatar(newestRequest);
-          showInfoBanner("Yeni katılım isteği geldi.", "", avatar);
+          showJoinRequestBanner(newestRequest, avatar);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
             () => {},
           );
@@ -3798,7 +3856,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         const next = [payload, ...prev];
         if (next.length > lastJoinRequestCountRef.current) {
           resolveJoinRequestAvatar(payload).then((avatar) => {
-            showInfoBanner("Yeni katılım isteği geldi.", "", avatar);
+            showJoinRequestBanner(payload, avatar);
           });
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(
             () => {},
@@ -4094,7 +4152,11 @@ const RoomView = ({ item, embedded = false }: any) => {
                   onPress={() => performLeaveRoom(ownerLeavingWillEndRoom)}
                 >
                   <Text style={styles.leaveConfirmLeaveText}>
-                    {leaveSubmitting ? "Bekleyin..." : "Yine de Ayrıl"}
+                    {leaveSubmitting
+                      ? "Bekleyin..."
+                      : ownerLeavingWillEndRoom
+                        ? "Odayı Kapat ve Ayrıl"
+                        : "Yine de Ayrıl"}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -4327,6 +4389,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         onOpenSurveyBuilder={() => setSurvetVisible(true)}
         hasActiveSurvey={hasActiveSurvey}
         onOpenDonationHistory={openDonationHistory}
+        onOpenExperts={() => setShowExpertReferral(true)}
         unseenDonationCount={unseenDonationCount}
         onOpenInviteSearch={() => {
           setInviteQuery("");
@@ -4770,16 +4833,12 @@ const RoomView = ({ item, embedded = false }: any) => {
                   ]}
                 >
                   <MaterialIcons
-                    name="visibility-off"
+                    name="schedule"
                     size={20}
                     color="#8b5cf6"
                   />
-                  <Text style={styles.roomInfoStatValue}>
-                    {currentRoom?.is_anonim || currentRoom?.is_anonymous
-                      ? "Açık"
-                      : "Kapalı"}
-                  </Text>
-                  <Text style={styles.roomInfoStatLabel}>Rumuz</Text>
+                  <RoomElapsedValue raw={roomStartRaw} />
+                  <Text style={styles.roomInfoStatLabel}>Süre</Text>
                 </View>
               </View>
 
@@ -4862,6 +4921,8 @@ const RoomView = ({ item, embedded = false }: any) => {
           </SafeAreaView>
         </View>
       </Modal>
+
+      <ExpertReferralModal visible={showExpertReferral} onClose={() => setShowExpertReferral(false)} />
 
       <InviteSearchModal
         visible={showInviteSearch}
@@ -5196,6 +5257,10 @@ const ParticipantAdminModal = ({
   const [showRedListModal, setShowRedListModal] = useState(false);
   const [redListReason, setRedListReason] = useState("");
   const [submittingRedList, setSubmittingRedList] = useState(false);
+  const [showCrisisModal, setShowCrisisModal] = useState(false);
+  const [crisisNote, setCrisisNote] = useState("");
+  const [crisisMessage, setCrisisMessage] = useState(CRISIS_DEFAULT_MESSAGE);
+  const [submittingCrisis, setSubmittingCrisis] = useState(false);
   const anonymousParticipant = isAnonymousRoomParticipant(participant, participant?.roomUser);
   const participantName = anonymousParticipant ? "Rumuz" : String(
     participant?.displayName ||
@@ -5243,11 +5308,14 @@ const ParticipantAdminModal = ({
     );
   });
   const targetIdentity = String(
-    participant?.identity ||
-      participant?.id ||
-      participant?.user_id ||
-      matchedRoomUser?.id ||
-      matchedRoomUser?.user_id ||
+    [
+      participant?.user_id,
+      participant?.id,
+      participant?.identity,
+      matchedRoomUser?.id,
+      matchedRoomUser?.user_id,
+    ].find((value) => /^\d+$/.test(String(value ?? "").trim())) ??
+      participant?.identity ??
       "",
   ).trim();
   const targetUsername = String(
@@ -5298,6 +5366,39 @@ const ParticipantAdminModal = ({
     }
   };
 
+  const crisisSendingRef = useRef(false);
+  const submitCrisisAlert = async () => {
+    if (crisisSendingRef.current) return;
+    if (!/^\d+$/.test(targetIdentity)) {
+      Alert.alert("Hata", "Kullanıcı kimliği çözülemedi.");
+      return;
+    }
+    crisisSendingRef.current = true;
+    setSubmittingCrisis(true);
+    try {
+      await apiClient.post(`/rooms/${roomId}/crisis-alert`, {
+        user_id: Number(targetIdentity),
+        note: crisisNote.trim() || null,
+      });
+      setShowCrisisModal(false);
+      setCrisisNote("");
+      onClose?.();
+      Alert.alert(
+        "Acil destek bildirildi",
+        "Kriz sorumlularına haber verildi ve kullanıcıya özel destek mesajı gönderildi. Odadaki kimseye bildirim gitmedi.",
+      );
+    } catch (error: any) {
+      Alert.alert(
+        "Gönderilemedi",
+        error?.response?.data?.message ||
+          "Acil destek bildirimi şu anda gönderilemedi. Tekrar dene; durum acilse 112'yi ara.",
+      );
+    } finally {
+      crisisSendingRef.current = false;
+      setSubmittingCrisis(false);
+    }
+  };
+
   const muteUser = async () => {
     if (!targetIdentity) {
       Alert.alert("Hata", "Kullanıcı kimliği çözülemedi.");
@@ -5326,6 +5427,21 @@ const ParticipantAdminModal = ({
       safeAblyPublish(channel, "mic_request.approved", payload);
     } catch {}
     onClose();
+  };
+
+  const confirmKickUser = () => {
+    if (!targetIdentity) {
+      Alert.alert("Hata", "Kullanıcı kimliği çözülemedi.");
+      return;
+    }
+    Alert.alert(
+      "Odadan çıkarılsın mı?",
+      "Bu kullanıcı odadan çıkarılacak. Emin misin?",
+      [
+        { text: "Vazgeç", style: "cancel" },
+        { text: "Odadan Çıkar", style: "destructive", onPress: () => { kickUser(); } },
+      ]
+    );
   };
 
   const kickUser = async () => {
@@ -5361,13 +5477,14 @@ const ParticipantAdminModal = ({
       <Modal
         transparent
         animationType="slide"
-        visible={!showRedListModal}
+        visible={!showRedListModal && !showCrisisModal}
         onRequestClose={onClose}
       >
         <View style={styles.overlay}>
           <RoomSheetBackdrop onClose={onClose} />
           <View style={styles.participantcard} accessibilityViewIsModal>
             <RoomSheetHeader title="Katılımcı işlemleri" onClose={onClose} />
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ flexShrink: 1 }}>
             <View style={styles.participantheader}>
               <View style={styles.participantavatarShell}>
                 <View style={[styles.participantavatar, anonymousParticipant && styles.participantGhostBackground]}>
@@ -5394,6 +5511,24 @@ const ParticipantAdminModal = ({
             </View>
 
             <ParticipantProfileAction participant={{ ...participant, roomUser: participant?.roomUser || matchedRoomUser }} onClose={onClose} />
+
+            <TouchableOpacity
+              style={[styles.actionKick, styles.redListAction]}
+              accessibilityRole="button"
+              accessibilityLabel="Acil destek"
+              onPress={() => setShowCrisisModal(true)}
+            >
+              <View style={[styles.actionIconWrap, styles.actionIconWrapDanger, styles.redListActionIconWrap]}>
+                <Ionicons name="heart-circle-outline" size={20} color="#B91C1C" />
+              </View>
+              <View style={styles.actionCopy}>
+                <Text style={[styles.actionTitle, styles.redListActionTitle]}>Acil destek</Text>
+                <Text style={styles.actionCaption}>
+                  Kriz sorumlularına haber ver, kullanıcıya özel destek mesajı gönder
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color="#B91C1C" />
+            </TouchableOpacity>
 
             <TouchableOpacity style={styles.actionMute} onPress={muteUser}>
               <View style={styles.actionIconWrap}>
@@ -5452,7 +5587,7 @@ const ParticipantAdminModal = ({
               </TouchableOpacity>
             ) : null}
 
-            <TouchableOpacity style={styles.actionKick} onPress={kickUser}>
+            <TouchableOpacity style={styles.actionKick} onPress={confirmKickUser}>
               <View
                 style={[styles.actionIconWrap, styles.actionIconWrapDanger]}
               >
@@ -5466,6 +5601,7 @@ const ParticipantAdminModal = ({
               </View>
               <Feather name="chevron-right" size={18} color="#B91C1C" />
             </TouchableOpacity>
+            </ScrollView>
 
             <TouchableOpacity onPress={onClose} style={styles.cancel}>
               <Text style={styles.cancelText}>Vazgeç</Text>
@@ -5526,6 +5662,65 @@ const ParticipantAdminModal = ({
                 >
                   <Text style={styles.reportSendText}>
                     {submittingRedList ? "Gönderiliyor..." : "Gönder"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        transparent
+        animationType="slide"
+        visible={showCrisisModal}
+        onRequestClose={() => { if (!submittingCrisis) setShowCrisisModal(false); }}
+      >
+        <KeyboardAvoidingView
+          style={styles.reportKeyboardWrap}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+        >
+          <View style={styles.reportOverlay}>
+            <RoomSheetBackdrop onClose={() => setShowCrisisModal(false)} disabled={submittingCrisis} />
+            <View style={[styles.reportCard, { paddingBottom: Math.max(insets.bottom, 18) + 4 }]}>
+              <RoomSheetHeader
+                title={`Acil destek · ${participantName}`}
+                onClose={() => setShowCrisisModal(false)}
+                disabled={submittingCrisis}
+              />
+              <Text style={styles.reportText}>
+                Kriz sorumlularına haber gider ve bu kullanıcıya özel, sabit bir destek mesajı iletilir; odadaki kimseye bildirim gitmez. Durum acilse 112 aranmalıdır.
+              </Text>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+              <Text style={styles.crisisLabel}>Kriz sorumlularına notun</Text>
+              <TextInput
+                value={crisisNote}
+                onChangeText={setCrisisNote}
+                style={formFieldStyle(styles.reportInput, true)}
+                placeholder="İsteğe bağlı: Ne yazdı, ne gördün?"
+                placeholderTextColor="#94A3B8"
+                multiline
+                maxLength={1000}
+                editable={!submittingCrisis}
+                accessibilityLabel="Kriz sorumlularına not, isteğe bağlı"
+              />
+              </ScrollView>
+              <View style={styles.reportActions}>
+                <TouchableOpacity
+                  style={styles.reportCancel}
+                  disabled={submittingCrisis}
+                  onPress={() => setShowCrisisModal(false)}
+                >
+                  <Text style={styles.reportCancelText}>Vazgeç</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.reportSend, styles.redListSubmitBtn]}
+                  disabled={submittingCrisis}
+                  onPress={submitCrisisAlert}
+                >
+                  <Text style={styles.reportSendText}>
+                    {submittingCrisis ? "Gönderiliyor..." : "Haber ver ve gönder"}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -5839,6 +6034,19 @@ const RequestAvatar = ({ request, label, compactAnonymous = false }: any) => {
     </View>
   );
 };
+
+const getJoinRequestName = (request: any) =>
+  String(
+    request?.name ||
+      request?.full_name ||
+      request?.requester_name ||
+      request?.user?.name ||
+      request?.requester?.name ||
+      request?.username ||
+      request?.user?.username ||
+      request?.requester?.username ||
+      "",
+  ).trim();
 
 const getJoinRequestAvatar = (request: any) =>
   toAbsoluteMedia(
@@ -6376,6 +6584,7 @@ const BottomBar = ({
   hasActiveSurvey,
   onOpenInviteSearch,
   onOpenDonationHistory,
+  onOpenExperts,
   unseenDonationCount = 0,
 }: any) => {
   const [micRequestVisible, setMicRequestVisible] = useState(false);
@@ -6443,6 +6652,9 @@ const BottomBar = ({
               [
                 { label: "Sorular", icon: "help-circle-outline", count: unseenQuestionCount, onPress: onOpenQuestion },
                 { label: "Bağışlar", icon: "heart-outline", count: unseenDonationCount, onPress: onOpenDonationHistory },
+              ],
+              [
+                { label: "Uzman yönlendir", icon: "medkit-outline", count: 0, onPress: onOpenExperts },
               ],
             ] as const).map((row, index) => (
               <View key={row[0].icon} style={styles.managementRow}>
@@ -7774,6 +7986,21 @@ const ChatUI = ({
 // ============================================================
 // ------------------------ STYLES -----------------------------
 // ============================================================
+function RoomElapsedValue({ raw }: { raw: any }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const start = raw ? new Date(raw).getTime() : NaN;
+  let text = "—";
+  if (!Number.isNaN(start)) {
+    const minutes = Math.max(0, Math.floor((now - start) / 60000));
+    text = minutes < 1 ? "Az önce" : minutes < 60 ? `${minutes} dk` : `${Math.floor(minutes / 60)} sa ${minutes % 60} dk`;
+  }
+  return <Text style={styles.roomInfoStatValue} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>;
+}
+
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   permissionText: {
@@ -8826,7 +9053,7 @@ const styles = StyleSheet.create({
   },
   managementScroll: {
     flexGrow: 0,
-    maxHeight: 178,
+    maxHeight: 204,
   },
   managementGrid: {
     gap: 6,
@@ -10169,6 +10396,7 @@ const styles = StyleSheet.create({
 
     alignSelf: "center", paddingBottom: 36, marginBottom: 0,
   },
+  crisisLabel: { fontSize: 13, fontWeight: "700", color: "#51392D", marginTop: 12, marginBottom: 6 },
   reportText: {
     fontSize: 13,
     lineHeight: 20,

@@ -56,6 +56,7 @@ const notificationCategory = data => {
 export const shouldPresentInAppNotification = async notification => {
   const settings = await readNotificationSettings();
   const data = notification?.request?.content?.data || {};
+  if (data?.type === "crisis_alert") return true; // Kriz bildirimi her zaman gösterilir.
   if (isStoryNotification(data)) return false; // Story updates use the existing inbox, without another popup.
   const isMessage = notificationLooksLikeMessage(data);
   const category = notificationCategory(data);
@@ -68,7 +69,7 @@ Notifications.setNotificationHandler({
       shouldShowAlert,
       shouldShowBanner: shouldShowAlert,
       shouldShowList: shouldShowAlert,
-      shouldPlaySound: false,
+      shouldPlaySound: notification?.request?.content?.data?.type === "crisis_alert",
       shouldSetBadge: false
     };
   }
@@ -87,6 +88,15 @@ const ANDROID_NOTIFICATION_CHANNELS = [{
   importance: Notifications.AndroidImportance.MAX,
   vibrationPattern: [0, 200, 120, 200],
   lightColor: "#A34A38"
+}, {
+  id: "crisis",
+  name: "Acil Destek",
+  description: "Kriz sorumlularına giden acil destek uyarıları",
+  importance: Notifications.AndroidImportance.MAX,
+  vibrationPattern: [0, 600, 250, 600, 250, 600, 250, 900],
+  bypassDnd: true,
+  enableVibrate: true,
+  lightColor: "#B91C1C"
 }, {
   id: "reminders",
   name: "Hatırlatmalar",

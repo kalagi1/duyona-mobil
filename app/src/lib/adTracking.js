@@ -4,6 +4,7 @@
 //   uygulama acilisi, kayit ve satin alma olaylari.
 // - iOS'ta once App Tracking Transparency izni istenir; izin verilmese bile
 //   anonim olay olcumu devam eder, sadece cihaz reklam kimligi (IDFA) toplanmaz.
+// - Android'de reklam kimligi (GAID) hic toplanmaz; anonim olay olcumu devam eder.
 // - Native modul yoksa (Expo Go / eski development build) tum cagrilar sessizce
 //   no-op olur; uygulama bozulmaz.
 import { AppState, Platform } from "react-native";
@@ -48,9 +49,10 @@ const waitUntilActive = () =>
   });
 
 const requestIosTrackingPermission = async () => {
-  if (Platform.OS !== "ios" || !tracking?.requestTrackingPermissionsAsync) {
-    return true;
-  }
+  // Android'de izin penceresi yok ve acik bir onay akisi kurulmadigi icin reklam
+  // kimligi toplanmaz (false). Olcum anonim olaylarla ve install referrer ile surer.
+  if (Platform.OS !== "ios") return false;
+  if (!tracking?.requestTrackingPermissionsAsync) return false;
   try {
     // ATT penceresi uygulama aktifken ve arayuz oturduktan sonra gosterilmeli.
     await waitUntilActive();

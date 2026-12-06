@@ -13,11 +13,11 @@ function load(file, mocks, timers = globalThis) {
       ['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'],
   });
   const mod = { exports: {} };
-  vm.runInThisContext('(function(require,module,exports,setInterval,clearInterval){' + code + '\n})')(name => {
+  vm.runInThisContext('(function(require,module,exports,setInterval,clearInterval,setTimeout,clearTimeout){' + code + '\n})')(name => {
     if (name in mocks) return mocks[name];
     if (name === 'react/jsx-runtime') return require(name);
     return new Proxy({ __esModule: true, default: 'Mock' }, { get: (obj, key) => key in obj ? obj[key] : () => null });
-  }, mod, mod.exports, timers.setInterval, timers.clearInterval);
+  }, mod, mod.exports, timers.setInterval, timers.clearInterval, timers.setTimeout, timers.clearTimeout);
   return mod.exports;
 }
 const shallowReact = { ...React, useState: init => [typeof init === 'function' ? init() : init, () => {}],
@@ -83,9 +83,8 @@ test('home owns its safe top with the header outside explicitly bounded scrollin
   }
 });
 
-test('home alternates the wordmark and personalized greeting every three seconds and stops on blur', () => {
-  let inGreeting = false, showGreeting = false, enter, interval, appStateListener, motionListener, opacity;
-  const animations = [];
+test('home shows the greeting once for five seconds, then stays on the wordmark and cleans up on blur', () => {
+  let inGreeting = false, showGreeting = null, enter, timer, appStateListener, motionListener, opacity;
   const root = renderHome(0, {
     react: {
       ...shallowReact,
@@ -101,49 +100,39 @@ test('home alternates the wordmark and personalized greeting every three seconds
         appStateListener = callback; return { remove: () => { appStateListener = null; } };
       } },
       AccessibilityInfo: {
-        isReduceMotionEnabled: async () => false,
+        isReduceMotionEnabled: async () => true,
         addEventListener: (_, callback) => {
           motionListener = callback; return { remove: () => { motionListener = null; } };
         },
       },
-      Animated: {
-        ...RN.Animated,
-        timing: (_, options) => ({ start(callback) { animations.push(options.toValue); callback?.({ finished: true }); } }),
-      },
     },
   }, {
-    setInterval: (callback, delay) => { assert.equal(delay, 3000); interval = callback; return callback; },
-    clearInterval: callback => { if (interval === callback) interval = null; },
+    setTimeout: (callback, delay) => { assert.equal(delay, 5000); timer = callback; return callback; },
+    clearTimeout: callback => { if (timer === callback) timer = null; },
   });
   const heading = findGreeting(root).type;
   inGreeting = true;
-  const label = () => heading({ user: { full_name: '  Deniz Yılmaz  ' } }).props.children.props.children;
+  const label = () => heading({ user: { full_name: '  Deniz Yilmaz  ' } }).props.children.props.children;
   assert.equal(label(), 'Duyona');
   const leave = enter();
-  interval();
-  assert.equal(label(), 'İyi geceler, Deniz');
-  interval();
-  assert.equal(label(), 'Duyona');
-  assert.deepEqual(animations, [0, 1, 0, 1]);
+  assert.notEqual(label(), 'Duyona');
+  assert.equal(typeof timer, 'function');
   motionListener(true);
-  interval();
-  assert.equal(label(), 'İyi geceler, Deniz');
-  assert.deepEqual(animations, [0, 1, 0, 1]);
-  appStateListener('background');
-  assert.equal(interval, null);
+  timer();
   assert.equal(label(), 'Duyona');
+  appStateListener('background');
+  assert.equal(timer, null);
   appStateListener('active');
-  assert.equal(typeof interval, 'function');
+  assert.equal(typeof timer, 'function');
   leave();
-  assert.equal(interval, null);
+  assert.equal(timer, null);
   assert.equal(appStateListener, null);
   assert.equal(motionListener, null);
 });
-
 test('tab switches do not change shared top padding; the rooms tab owns its safe top', () => {
   const Tabs = load('app/_pages/Tabs.tsx', {
     'expo-router': { useLocalSearchParams: () => ({}) },
-    react: shallowReact, 'react-native': { ...RN, View: 'View' },
+    react: { ...shallowReact, useSyncExternalStore: (_, get) => get() }, 'react-native': { ...RN, View: 'View' },
     'react-native-safe-area-context': { SafeAreaView: 'Safe' },
     '@react-navigation/bottom-tabs': { createBottomTabNavigator: () => ({ Navigator: 'Tabs', Screen: 'Tab' }) },
   }).default;

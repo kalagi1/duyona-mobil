@@ -2,7 +2,7 @@ import MainTabRedirect from "../components/MainTabRedirect";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import AvatarWithFallback from "../components/AvatarWithFallback";
@@ -92,7 +92,7 @@ function DiscoverScreenContent({ embedded = false }) {
             >
               <LinearGradient colors={card.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
               <View style={styles.cardTop}>
-                <View style={styles.cardIcon}><Ionicons name={card.icon} size={25} color={card.accent} /></View>
+                <View style={styles.cardIcon}>{card.id === "quotes" ? <Text allowFontScaling={false} style={[styles.quoteMark, { color: card.accent }]}>{"\u201C"}</Text> : <Ionicons name={card.icon} size={25} color={card.accent} />}</View>
                 <Ionicons name="arrow-forward" size={19} color={card.accent} style={{ transform: [{ rotate: "-45deg" }] }} />
               </View>
               <Text style={[styles.cardTag, { color: card.accent }]}>{card.tag}</Text>
@@ -104,14 +104,19 @@ function DiscoverScreenContent({ embedded = false }) {
 
         <TouchableOpacity
           accessibilityRole="button" accessibilityLabel="Hikayemiz, Duyona'yı keşfet"
-          activeOpacity={0.8} onPress={() => router.push("/discover/updates")} style={styles.storyCard}
+          activeOpacity={0.85} onPress={() => router.push("/discover/updates")} style={styles.storyCard}
         >
-          <View style={styles.storyIcon}><Ionicons name="leaf-outline" size={25} color={PRIMARY} /></View>
-          <View style={styles.storyCopy}>
-            <Text style={styles.storyTitle}>Hikayemiz</Text>
-            <Text style={styles.cardSubtitle}>Birbirimizi duyarak başladık.</Text>
+          <LinearGradient colors={["#F6E9DF", "#EBD3C4"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <View style={styles.storyRing} pointerEvents="none" />
+          <View style={styles.storyRingSmall} pointerEvents="none" />
+          <Ionicons name="leaf" size={92} color="rgba(163,74,56,0.10)" style={styles.storyLeaf} />
+          <Text style={styles.storyTag}>HİKAYEMİZ</Text>
+          <Text style={styles.storyTitle}>Birbirimizi duyarak başladık.</Text>
+          <Text style={styles.storyText}>Duyona'nın nasıl doğduğunu ve neye inandığımızı birlikte okuyalım.</Text>
+          <View style={styles.storyPill}>
+            <Text style={styles.storyPillText}>Hikâyeyi oku</Text>
+            <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
           </View>
-          <View style={styles.storyArrow}><Ionicons name="arrow-forward" size={19} color={PRIMARY} /></View>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -144,12 +149,17 @@ const styles = StyleSheet.create({
   discoverCard: { flex: 1, minWidth: 0, minHeight: 181, borderRadius: 22, padding: 16, overflow: "hidden" },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 19 },
   cardIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.6)", alignItems: "center", justifyContent: "center" },
+  quoteMark: { fontSize: 50, lineHeight: 58, height: 44, includeFontPadding: false, textAlign: "center", fontFamily: Platform.select({ ios: "Georgia", default: "serif" }), fontWeight: "700", marginTop: 8 },
   cardTag: { fontSize: 8, fontWeight: "700", letterSpacing: 1.1, marginBottom: 7 },
   cardTitle: { color: "#382F29", fontSize: 18, lineHeight: 25, fontWeight: "600", letterSpacing: -0.5 },
   cardSubtitle: { fontSize: 11, lineHeight: 17, color: "#8D7F74", marginTop: 4 },
-  storyCard: { flexDirection: "row", alignItems: "center", gap: 13, backgroundColor: "#F1EAE2", borderRadius: 22, padding: 17, marginTop: 12 },
-  storyIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: "#FAF7F3", alignItems: "center", justifyContent: "center" },
-  storyCopy: { flex: 1, minWidth: 0 },
-  storyTitle: { color: "#49382E", fontSize: 17, fontWeight: "600", letterSpacing: -0.3 },
-  storyArrow: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  storyCard: { borderRadius: 24, padding: 20, marginTop: 12, overflow: "hidden", minHeight: 176 },
+  storyRing: { position: "absolute", width: 210, height: 210, borderRadius: 105, top: -95, right: -60, borderWidth: 30, borderColor: "rgba(163,74,56,0.07)" },
+  storyRingSmall: { position: "absolute", width: 120, height: 120, borderRadius: 60, bottom: -50, left: -30, borderWidth: 18, borderColor: "rgba(255,255,255,0.35)" },
+  storyLeaf: { position: "absolute", right: 14, bottom: 10 },
+  storyTag: { color: PRIMARY, fontSize: 9, fontWeight: "700", letterSpacing: 1.8, marginBottom: 9 },
+  storyTitle: { color: "#4A2E24", fontSize: 22, lineHeight: 29, fontWeight: "700", letterSpacing: -0.7, maxWidth: "82%" },
+  storyText: { color: "#7D5E4F", fontSize: 12, lineHeight: 18, marginTop: 8, maxWidth: "78%" },
+  storyPill: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: PRIMARY, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15, marginTop: 16 },
+  storyPillText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
 });

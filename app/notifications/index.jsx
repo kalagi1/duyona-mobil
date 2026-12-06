@@ -54,6 +54,14 @@ const TABS = [{
   icons: ["people-outline", "people"]
 }];
 const PSYCHOLOGY_TYPES = new Set(["appointment_created", "appointment_cancelled", "appointment_reminder", "mood_daily_reminder", "task_assigned", "task_daily_reminder", "task_weekly_reminder", "education_approved", "new_offer", "session_reminder"]);
+const crisisParams = data => ({
+  room_id: String(data?.room_id || ""),
+  room_title: String(data?.room_title || ""),
+  target_user_id: String(data?.target_user_id || ""),
+  target_name: String(data?.target_name || ""),
+  reporter_name: String(data?.reporter_name || ""),
+  note: String(data?.note || "")
+});
 const ROOM_TYPES = new Set(["room_invite", "room_started", "room_ended", "room_message", "room_category_opened", "room_followed_scheduled", "room_category_planned", "room_rescheduled", "room_reminder", "room_host_starting_soon", "room_cancelled", "room_speaker_permission_granted", "room_speaker_permission_denied"]);
 const HIDDEN_NOTIFICATION_TYPES = new Set([...PSYCHOLOGY_TYPES, "session_started", "session_joined", "appointment_paid", "appointment_completed", "room_join_request_approved"]);
 export const unstable_settings = {
@@ -90,7 +98,7 @@ function normalizeNotifications(items) {
   return [...rawItems].filter(item => {
     const type = String(item?.data?.type || "").toLowerCase();
     const text = `${getNotificationTitleText(item)} ${getNotificationBodyText(item)}`.toLocaleLowerCase("tr-TR");
-    if (type === "post_repost" || isStoryNotification(item?.data)) return true;
+    if (type === "post_repost" || type === "crisis_alert" || type === "crisis_support" || isStoryNotification(item?.data)) return true;
     return !(HIDDEN_NOTIFICATION_TYPES.has(type) || type.includes("appointment") || type.includes("session") || type.includes("therapy") || type.includes("task") || text.includes("terapi") || text.includes("seans") || text.includes("randevu") || text.includes("psikolog"));
   }).sort((a, b) => {
     const aTime = new Date(a?.created_at || 0).getTime();
@@ -153,6 +161,7 @@ function getDayGroup(value) {
 const UPCOMING_ROOM_TYPES = ["room_followed_scheduled", "room_category_planned", "room_rescheduled", "room_reminder", "room_host_starting_soon"];
 function getNotificationIcon(item) {
   const type = String(item?.data?.type || "").toLowerCase();
+  if (type === "crisis_alert") return "warning-outline";
   if (type === "post_repost") return "repeat-outline";
   if (type === "room_started") return "mic";
   if (UPCOMING_ROOM_TYPES.includes(type)) return "time-outline";
@@ -511,6 +520,10 @@ export default function NotificationsScreen({
       apiClient.post("/notifications/track-open", {
         campaign_id: item.data.campaign_id
       }).catch(() => {});
+    }
+    if (String(item?.data?.type || "") === "crisis_alert") {
+      router.push({ pathname: "/notifications/crisis", params: crisisParams(item.data) });
+      return;
     }
     if (isStoryNotification(item?.data)) {
       try { const safe=await resolveStoryNotification({...item.data,notification_id:item.id}); if(safe)router.push(storyNotificationRoute(safe)); }

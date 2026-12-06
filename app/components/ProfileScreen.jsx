@@ -1,4 +1,3 @@
-import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
 import { watchProfileMembership } from "../src/lib/profileMembershipRefresh";
 import BookStatusMenuItem from "./BookStatusMenuItem";
@@ -1562,8 +1561,6 @@ export default function PsychologistDetailScreen({
                     </Text>
                   </View>}
               </ProfileStoryAvatar>
-              <ProfileStoryControls userId={Number(profile?.id)} />
-
             </View>
               <View style={styles.profileIdentityBlock}>
                 <View style={styles.profileIdentityBlockCompact}>

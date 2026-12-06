@@ -17,7 +17,7 @@ test('settings search respects Turkish case, groups and preserves original route
 
 test('menu search navigates to matching real destinations and clearing restores the full menu', () => {
   let cursor = 0; const slots = [], navigated = [];
-  const r = renderer(320, { react: { ...React, useCallback: fn => fn, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = value; }]; } }, 'expo-router': { router: { push: route => navigated.push(route), replace: () => assert.fail('The menu must remain behind its child for swiping') } } });
+  const r = renderer(320, { '../../modules/stories/navigation/ProfileStoryControls': { __esModule: true, default: () => null }, react: { ...React, useCallback: fn => fn, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = value; }]; } }, 'expo-router': { router: { push: route => navigated.push(route), replace: () => assert.fail('The menu must remain behind its child for swiping') } } });
   const Screen = r.load('app/profile/menu.jsx').default;
   const flatten = n => Array.isArray(n) ? n.flatMap(flatten) : !n || typeof n !== 'object' ? [] : [n, ...flatten(n.props?.children)];
   const render = () => { cursor = 0; return flatten(Screen()); };
@@ -42,6 +42,7 @@ test('confirming logout closes the settings stack and opens home when a saved ac
       if (!(index in slots)) slots[index] = initial;
       return [slots[index], value => { slots[index] = value; }];
     } },
+    '../../modules/stories/navigation/ProfileStoryControls': { __esModule: true, default: () => null },
     '../src/services/authService': { logout: async () => ({ id: 2 }) },
     'expo-router': { router: {
       canDismiss: () => true,

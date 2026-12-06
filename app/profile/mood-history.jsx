@@ -2,14 +2,13 @@ import { formFieldStyle } from "../src/theme/formInput";
 import AppHeader from "../components/AppHeader";
 import { COLORS } from "../src/theme/colors";
 import { FEED } from "../src/theme/feed";
-import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
-import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
+import { EMPTY_LAYOUT, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import TurkishUppercaseText from "../components/TurkishUppercaseText";
 import { MaterialIcons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -32,7 +31,7 @@ const MOODS = [
   { key: "calm", label: "Sakin", desc: "Yumuşak ve dingin", color: "#22C55E" },
   { key: "tired", label: "Yorgun", desc: "Dinlenmeye ihtiyaç var", color: "#FACC15" },
   { key: "anxious", label: "Kaygılı", desc: "Zihin yoğun ve gergin", color: "#FB923C" },
-  { key: "low", label: "Düşük", desc: "İçe dönük ve zorlayıcı", color: "#C084FC" },
+  { key: "low", label: "Üzgün", desc: "İçine kapanık ve ağır", color: "#C084FC" },
 ];
 
 const MOOD_MAP = MOODS.reduce((acc, item, index) => {
@@ -149,22 +148,25 @@ function StreakCard({ streak, caption }) {
   }, [progress, progressAnim]);
 
   useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(flameAnim, {
-          toValue: 1,
-          duration: 1100,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(flameAnim, {
-          toValue: 0,
-          duration: 1100,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]),
-    ).start();
+    // "Hareketi azalt" açıksa alev animasyonu çalışmaz.
+    let cancelled = false;
+    let loop = null;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => {
+        if (cancelled || reduce) return;
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(flameAnim, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            Animated.timing(flameAnim, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          ]),
+        );
+        loop.start();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (loop) loop.stop();
+    };
   }, [flameAnim]);
 
   const active = streak > 0;
@@ -193,7 +195,7 @@ function StreakCard({ streak, caption }) {
           <Text style={styles.streakDayText}>gün</Text>
         </View>
         <Text style={styles.streakSubText}>
-          {active ? "üst üste\nruh hali kaydı" : "seriyi bugün\nbaşlat"}
+          {active ? "üst üste\nruh hali kaydı" : "bir kayıtla\nbaşlayabilirsin"}
         </Text>
         </View>
 
@@ -251,7 +253,7 @@ function StreakCard({ streak, caption }) {
   );
 }
 
-function WeeklyStrip({ entries }) {
+function WeeklyStrip({ entries, onSelect }) {
   const today = new Date();
   const dayIndex = today.getDay();
   const monday = addDays(today, -(dayIndex === 0 ? 6 : dayIndex - 1));
@@ -266,9 +268,18 @@ function WeeklyStrip({ entries }) {
         const moodMeta = entry ? MOOD_MAP[entry.moodKey] : null;
         const isToday = key === todayStr();
         const isFuture = date > today;
+        const Day = entry ? TouchableOpacity : View;
+        const dayProps = entry
+          ? {
+              activeOpacity: 0.7,
+              onPress: () => onSelect && onSelect(entry),
+              accessibilityRole: "button",
+              accessibilityLabel: `${date.getDate()} ${MONTH_NAMES[date.getMonth()]}, ${moodMeta.label}. Kaydı aç.`,
+            }
+          : {};
 
         return (
-          <View key={key} style={[styles.weekDayCol, isToday && styles.weekDayToday]}>
+          <Day key={key} {...dayProps} style={[styles.weekDayCol, isToday && styles.weekDayToday]}>
             <TurkishUppercaseText style={[styles.weekDayLabel, isToday && styles.weekDayLabelToday]}>{DAY_LABELS[index]}</TurkishUppercaseText>
             <Text style={[styles.weekDayNumber, isToday && styles.weekDayNumberToday]}>{date.getDate()}</Text>
             <View
@@ -285,7 +296,7 @@ function WeeklyStrip({ entries }) {
                 <View style={[styles.weekDayPlaceholder, isToday && styles.weekDayPlaceholderToday]} />
               )}
             </View>
-          </View>
+          </Day>
         );
       })}
     </View>
@@ -411,8 +422,8 @@ const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Te
 const ORB_SIZE = 92;
 
 // Gecmis aylarin kuresi: o ayin kayitlari renklerine gore sabit (animasyonsuz) kure.
-function MonthOrb({ monthKey, monthEntries }) {
-  const { slots, dominantMood } = useMemo(() => {
+function MonthOrb({ monthKey, monthEntries, onPress }) {
+  const { slots, dominantMood, tie } = useMemo(() => {
     const counts = new Map();
     monthEntries.forEach((entry) => {
       const mood = MOOD_MAP[entry.moodKey];
@@ -424,8 +435,9 @@ function MonthOrb({ monthKey, monthEntries }) {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
     const total = items.reduce((sum, item) => sum + item.count, 0) || 1;
-    const SLOTS = 6;
-    const allocation = items.map((item) => Math.max(1, Math.round((item.count / total) * SLOTS)));
+    // Leke sayısı kayıt sayısını aşmasın: tek kayıt = tek, saf renk.
+    const SLOTS = Math.min(6, total);
+    const allocation = items.map((item) => Math.min(item.count, Math.max(1, Math.round((item.count / total) * SLOTS))));
     const list = [];
     items.forEach((item, i) => {
       const tones = expandTones(item.color);
@@ -433,22 +445,32 @@ function MonthOrb({ monthKey, monthEntries }) {
         list.push({ color: tones[k % tones.length], share: item.count / total });
       }
     });
-    return { slots: list.slice(0, 8), dominantMood: items[0] ? MOOD_MAP[items[0].key] : null };
+    return {
+      slots: list.slice(0, 8),
+      dominantMood: items[0] ? MOOD_MAP[items[0].key] : null,
+      tie: items.length > 1 && items[0].count === items[1].count,
+    };
   }, [monthEntries]);
 
   const [year, month] = monthKey.split("-").map(Number);
   const c = ORB_SIZE / 2;
-  const base = dominantMood?.color || "#0B111C";
+  const base = dominantMood?.color || "#150F0E";
 
   return (
-    <View style={styles.orbItem}>
+    <TouchableOpacity
+      style={styles.orbItem}
+      activeOpacity={0.8}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${MONTH_NAMES[month - 1]} ${year}, ${monthEntries.length} kayıt${tie ? ", karışık" : dominantMood ? `, çoğunlukla ${dominantMood.label}` : ""}. Girişleri görmek için dokun.`}
+    >
       <View style={styles.orbWrap}>
         <Svg width={ORB_SIZE} height={ORB_SIZE}>
           <Defs>
             <RadialGradient id={`orb-base-${monthKey}`} cx="42%" cy="38%" r="75%">
               <Stop offset="0%" stopColor={base} stopOpacity="0.5" />
-              <Stop offset="55%" stopColor="#1B2436" stopOpacity="1" />
-              <Stop offset="100%" stopColor="#0B111C" stopOpacity="1" />
+              <Stop offset="55%" stopColor="#2B2220" stopOpacity="1" />
+              <Stop offset="100%" stopColor="#150F0E" stopOpacity="1" />
             </RadialGradient>
             {slots.map((slot, i) => (
               <RadialGradient key={`g${i}`} id={`orb-${monthKey}-${i}`} cx="50%" cy="50%" r="50%">
@@ -488,19 +510,109 @@ function MonthOrb({ monthKey, monthEntries }) {
         {year !== new Date().getFullYear() ? ` ${year}` : ""}
       </Text>
       <Text style={styles.orbMood} numberOfLines={1}>
-        {dominantMood ? dominantMood.label : ""}
+        {tie ? "Karışık" : dominantMood ? dominantMood.label : ""}
       </Text>
-    </View>
+      <Text style={styles.orbCount}>{monthEntries.length} kayıt ›</Text>
+    </TouchableOpacity>
   );
 }
 
-function MonthOrbs({ entries }) {
+function MonthDetailModal({ month, onClose, onDelete }) {
+  const [openEntry, setOpenEntry] = useState(null);
+  if (!month) return null;
+  const [year, mon] = month.key.split("-").map(Number);
+  const list = [...month.list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts));
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.detailOverlay}>
+        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
+        <View style={styles.monthSheet}>
+          <View style={styles.modalHandle} />
+          <Text style={styles.monthTitle}>{MONTH_NAMES[mon - 1]} {year}</Text>
+          <Text style={styles.monthSub}>{list.length} ruh hali kaydı</Text>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>
+            {list.map((entry) => {
+              const meta = MOOD_MAP[entry.moodKey];
+              const day = new Date(`${entry.date}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+              return (
+                <TouchableOpacity key={entry.id || entry.ts} activeOpacity={0.8} onPress={() => setOpenEntry(entry)} style={styles.monthEntry} accessibilityRole="button" accessibilityLabel={`${meta.label} kaydını oku`}>
+                  <View style={[styles.historyIconWrap, { backgroundColor: `${meta.color}22` }]}>
+                    <MoodDot color={meta.color} size={22} />
+                  </View>
+                  <View style={styles.historyBody}>
+                    <View style={styles.historyTopRow}>
+                      <View style={[styles.historyMoodBadge, { backgroundColor: `${meta.color}20` }]}>
+                        <Text style={[styles.historyMoodLabel, { color: "#51392D" }]}>{meta.label}</Text>
+                      </View>
+                      <Text style={styles.historyDate}>{day}</Text>
+                    </View>
+                    <Text style={entry.note ? styles.historyNote : styles.monthNoNote} numberOfLines={2}>{entry.note || "Bu güne not yazmadın"}</Text>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={20} color="#C9B8AC" style={{ alignSelf: "center" }} />
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          <TouchableOpacity style={styles.monthClose} onPress={onClose} activeOpacity={0.85}>
+            <Text style={styles.detailButtonText}>Kapat</Text>
+          </TouchableOpacity>
+        </View>
+        <EntryDetailModal entry={openEntry} visible={!!openEntry} onClose={() => setOpenEntry(null)} onDelete={onDelete ? async (e) => { if (await onDelete(e)) setOpenEntry(null); } : undefined} />
+      </View>
+    </Modal>
+  );
+}
+
+const ORB_INTRO_KEY = "mood_orb_intro_seen_v2";
+
+function OrbIntroModal({ visible, onClose }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.detailOverlay, { justifyContent: "center", paddingHorizontal: 24 }]}>
+        <View style={styles.introCard}>
+          <View style={styles.introOrb}>
+            <Svg width={64} height={64}>
+              <Defs>
+                <RadialGradient id="intro-orb" cx="40%" cy="35%" r="70%">
+                  <Stop offset="0%" stopColor="#C084FC" />
+                  <Stop offset="55%" stopColor="#60A5FA" />
+                  <Stop offset="100%" stopColor="#2B2220" />
+                </RadialGradient>
+              </Defs>
+              <Circle cx={32} cy={32} r={31} fill="url(#intro-orb)" />
+            </Svg>
+          </View>
+          <Text style={styles.introTitle}>Aylık kürelerin</Text>
+          <Text style={styles.introText}>
+            Her ay kaydettiğin ruh halleri renklerine göre bir küreye dönüşür ve burada saklanır.
+          </Text>
+          <Text style={styles.introText}>
+            Bir küreye dokunursan o ayda neler yazdığını, hangi gün nasıl hissettiğini tek tek görebilirsin.
+          </Text>
+          <TouchableOpacity style={styles.monthClose} onPress={onClose} activeOpacity={0.85}>
+            <Text style={styles.detailButtonText}>Anladım</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function MonthOrbs({ entries, loadFailed = false, onDelete }) {
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [introSeen, setIntroSeen] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(ORB_INTRO_KEY)
+      .then((v) => { if (alive) setIntroSeen(v === "1"); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const months = useMemo(() => {
-    const currentKey = todayStr().slice(0, 7);
     const groups = new Map();
     entries.forEach((entry) => {
       const key = String(entry.date || "").slice(0, 7);
-      if (!/^\d{4}-\d{2}$/.test(key) || key >= currentKey) return;
+      if (!/^\d{4}-\d{2}$/.test(key)) return;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(entry);
     });
@@ -508,6 +620,14 @@ function MonthOrbs({ entries }) {
       .sort((a, b) => (a[0] < b[0] ? 1 : -1))
       .map(([key, list]) => ({ key, list }));
   }, [entries]);
+  const selected = months.find((m) => m.key === selectedKey) || null;
+  // Tanıtım yalnızca gösterecek küre varken ve başka bir pencere açık değilken çıkar.
+  const [introDismissed, setIntroDismissed] = useState(false);
+  const introVisible = !introSeen && !introDismissed && months.length > 0 && !selected;
+  const closeIntro = () => {
+    setIntroDismissed(true);
+    AsyncStorage.setItem(ORB_INTRO_KEY, "1").catch(() => {});
+  };
 
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -517,20 +637,24 @@ function MonthOrbs({ entries }) {
   if (months.length === 0) {
     return (
       <Animated.View style={[styles.section, styles.sectionCompact, { opacity: fade }]}>
-        <Text style={styles.sectionLabel}>GEÇMİŞ AYLARIN KÜRELERİ</Text>
-        <Text style={styles.orbEmpty}>Henüz tamamlanmış bir ay yok. Ay bittiğinde küren burada saklanır.</Text>
+        <Text style={styles.sectionLabel}>AYLIK KÜRELERİN</Text>
+        <Text style={styles.orbEmpty}>
+          {loadFailed ? "Kayıtların şu an yüklenemedi." : "İlk kaydını yapınca ayın küresi burada saklanır."}
+        </Text>
       </Animated.View>
     );
   }
 
   return (
     <Animated.View style={[styles.section, styles.sectionCompact, { opacity: fade }]}>
-      <Text style={styles.sectionLabel}>GEÇMİŞ AYLARIN KÜRELERİ</Text>
+      <Text style={styles.sectionLabel}>AYLIK KÜRELERİN · GİRİŞLERİ GÖRMEK İÇİN DOKUN</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.orbRow}>
         {months.map((month) => (
-          <MonthOrb key={month.key} monthKey={month.key} monthEntries={month.list} />
+          <MonthOrb key={month.key} monthKey={month.key} monthEntries={month.list} onPress={() => setSelectedKey(month.key)} />
         ))}
       </ScrollView>
+      <MonthDetailModal month={selected} onClose={() => setSelectedKey(null)} onDelete={onDelete} />
+      <OrbIntroModal visible={introVisible} onClose={closeIntro} />
     </Animated.View>
   );
 }
@@ -552,13 +676,13 @@ function TrendSphere({ entries }) {
       const ageDays = Math.max(0, (nowMs - new Date(entry.date).getTime()) / 86400000);
       weights.set(color, (weights.get(color) || 0) + Math.exp(-ageDays / 7));
     });
+    const SLOTS = Math.min(9, recentEntries.length);
     const items = [...weights.entries()]
       .map(([color, w]) => ({ color, w }))
       .sort((x, y) => y.w - x.w)
-      .slice(0, 5);
+      .slice(0, Math.min(5, SLOTS));
     if (items.length === 0) return { slots: [], dominant: null };
 
-    const SLOTS = 9;
     const total = items.reduce((sum, item) => sum + item.w, 0);
     const counts = items.map((item) => Math.max(1, Math.round((item.w / total) * SLOTS)));
     let diff = SLOTS - counts.reduce((sum, c) => sum + c, 0);
@@ -620,19 +744,19 @@ function TrendSphere({ entries }) {
     });
   }, [hasMoods, plan]);
 
-  const baseTint = plan.dominant || "#0B111C";
+  const baseTint = plan.dominant || "#150F0E";
 
   return (
     <View style={styles.trendWrap}>
-      <View style={[styles.trendGlow, !hasMoods && { backgroundColor: "#0B111C", opacity: 0.08 }]} />
+      <View style={[styles.trendGlow, !hasMoods && { backgroundColor: "#150F0E", opacity: 0.08 }]} />
       <View style={styles.trendSphere}>
         {/* derinlik: koyu radyal zemin */}
         <Svg width={SPHERE_SIZE} height={SPHERE_SIZE} style={StyleSheet.absoluteFill}>
           <Defs>
             <RadialGradient id="trend-base" cx="42%" cy="38%" r="75%">
               <Stop offset="0%" stopColor={baseTint} stopOpacity="0.55" />
-              <Stop offset="55%" stopColor="#1B2436" stopOpacity="1" />
-              <Stop offset="100%" stopColor="#0B111C" stopOpacity="1" />
+              <Stop offset="55%" stopColor="#2B2220" stopOpacity="1" />
+              <Stop offset="100%" stopColor="#150F0E" stopOpacity="1" />
             </RadialGradient>
           </Defs>
           <Circle cx={SPHERE_C} cy={SPHERE_C} r={SPHERE_C} fill="url(#trend-base)" />
@@ -666,7 +790,9 @@ function TrendSphere({ entries }) {
   );
 }
 
-function EntryDetailModal({ entry, visible, onClose }) {
+function EntryDetailModal({ entry, visible, onClose, onDelete }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => { setConfirmDelete(false); }, [entry, visible]);
   const scaleAnim = useRef(new Animated.Value(0.85)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -703,7 +829,7 @@ function EntryDetailModal({ entry, visible, onClose }) {
           <View style={[styles.detailMoodWrap, { backgroundColor: `${moodMeta.color}18`, borderColor: `${moodMeta.color}30` }]}>
             <MoodDot color={moodMeta.color} size={40} />
           </View>
-          <Text style={[styles.detailMoodTitle, { color: moodMeta.color }]}>{moodMeta.label}</Text>
+          <Text style={[styles.detailMoodTitle, { color: "#51392D" }]}>{moodMeta.label}</Text>
           <Text style={styles.detailMoodDesc}>{moodMeta.desc}</Text>
           <Text style={styles.detailDate}>{fullDate} • {time}</Text>
           {entry.note ? (
@@ -712,67 +838,32 @@ function EntryDetailModal({ entry, visible, onClose }) {
             </ScrollView>
           ) : (
             <View style={styles.detailEmptyWrap}>
-              <Text style={styles.detailEmptyText}>Not eklenmemiş</Text>
+              <Text style={styles.detailEmptyText}>Bu güne not yazmadın</Text>
             </View>
           )}
-          <TouchableOpacity style={[styles.detailButton, { backgroundColor: moodMeta.color }]} onPress={onClose} activeOpacity={0.85}>
+          <TouchableOpacity style={[styles.detailButton, { backgroundColor: PRIMARY }]} onPress={onClose} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Kaydı kapat">
             <Text style={styles.detailButtonText}>Tamam</Text>
           </TouchableOpacity>
+          {onDelete && entry?.id ? (
+            <TouchableOpacity
+              style={styles.deleteLink}
+              accessibilityRole="button"
+              accessibilityLabel={confirmDelete ? "Silmeyi onayla" : "Bu kaydı sil"}
+              onPress={() => {
+                if (!confirmDelete) { setConfirmDelete(true); return; }
+                onDelete(entry);
+              }}
+            >
+              <Text style={styles.deleteLinkText}>{confirmDelete ? "Emin misin? Geri alınamaz. Silmek için tekrar dokun." : "Bu kaydı sil"}</Text>
+            </TouchableOpacity>
+          ) : null}
         </Animated.View>
       </Animated.View>
     </Modal>
   );
 }
 
-function HistoryList({ entries }) {
-  const [selectedEntry, setSelectedEntry] = useState(null);
-  const sortedEntries = [...entries].sort((a, b) => b.ts - a.ts);
-
-  if (!sortedEntries.length) {
-    return (
-      <View style={styles.emptyHistory}>
-        <MoodDot color="#E2E8F0" size={48} />
-        <Text style={styles.emptyHistoryTitle}>Henüz ruh hali kaydı yok.</Text>
-        <Text style={styles.emptyHistoryText}>İlk kaydını yapınca geçmişini burada göreceksin.</Text>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.historyList}>
-      {sortedEntries.map((entry) => {
-        const moodMeta = MOOD_MAP[entry.moodKey];
-        const shortDate = new Date(entry.ts).toLocaleDateString("tr-TR", {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-        });
-        return (
-          <TouchableOpacity key={entry.id || entry.ts} activeOpacity={0.8} onPress={() => setSelectedEntry(entry)}>
-            <View style={styles.historyCard}>
-              <View style={[styles.historyIconWrap, { backgroundColor: `${moodMeta.color}22` }]}>
-                <MoodDot color={moodMeta.color} size={26} />
-              </View>
-              <View style={styles.historyBody}>
-                <View style={styles.historyTopRow}>
-                  <View style={[styles.historyMoodBadge, { backgroundColor: `${moodMeta.color}20` }]}>
-                    <Text style={[styles.historyMoodLabel, { color: moodMeta.color }]}>{moodMeta.label}</Text>
-                  </View>
-                  <Text style={styles.historyDate}>{shortDate}</Text>
-                </View>
-                {entry.note ? <Text style={styles.historyNote} numberOfLines={2}>{entry.note}</Text> : null}
-              </View>
-            </View>
-          </TouchableOpacity>
-        );
-      })}
-
-      <EntryDetailModal entry={selectedEntry} visible={!!selectedEntry} onClose={() => setSelectedEntry(null)} />
-    </View>
-  );
-}
-
-function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
+function LogMoodModal({ visible, todayEntry, onSave, onClose, saving, error }) {
   const insets = useSafeAreaInsets();
   const [selectedMoodKey, setSelectedMoodKey] = useState(todayEntry?.moodKey || null);
   const [note, setNote] = useState(todayEntry?.note || "");
@@ -804,7 +895,7 @@ function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
     };
   }, []);
 
-  const canSubmit = Boolean(selectedMoodKey && note.trim() && !saving);
+  const canSubmit = Boolean(selectedMoodKey && !saving);
 
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
@@ -845,13 +936,16 @@ function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
                     ]}
                     onPress={() => setSelectedMoodKey(mood.key)}
                     activeOpacity={0.82}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${mood.label}. ${mood.desc}`}
+                    accessibilityState={{ selected: selectedMoodKey === mood.key }}
                   >
                     <MoodDot color={mood.color} size={28} />
-                    <Text style={[styles.modalMoodLabel, selectedMoodKey === mood.key && { color: mood.color }]}>
+                    <Text style={[styles.modalMoodLabel, selectedMoodKey === mood.key && { color: "#51392D", fontWeight: "700" }]}>
                       {mood.label}
                     </Text>
                     {selectedMoodKey === mood.key ? (
-                      <Text style={[styles.modalMoodDesc, { color: `${mood.color}CC` }]}>{mood.desc}</Text>
+                      <Text style={[styles.modalMoodDesc, { color: "#7A665A" }]}>{mood.desc}</Text>
                     ) : null}
                   </TouchableOpacity>
                 ))}
@@ -859,14 +953,18 @@ function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
 
               <TextInput
                 style={formFieldStyle(styles.modalNoteInput, true)}
-                placeholder="Bugün nasıl geçti? Birkaç kelime yaz..."
+                placeholder="İstersen birkaç kelime yaz…"
                 placeholderTextColor="#94A3B8"
                 value={note}
                 onChangeText={setNote}
                 multiline
                 textAlignVertical="top"
-                maxLength={300}
+                maxLength={2000}
+                accessibilityLabel="Bugünün notu, isteğe bağlı"
               />
+              <Text style={styles.noteCounter}>{note.length}/2000</Text>
+              <Text style={styles.safetyNote}>Zor bir gün mü? Uzmanlarımıza yazabilirsin · Acil durumda 112'yi ara.</Text>
+              {error ? <Text style={styles.errorText} accessibilityLiveRegion="polite">{error}</Text> : null}
             </ScrollView>
             <View
               style={[
@@ -882,6 +980,8 @@ function LogMoodModal({ visible, todayEntry, onSave, onClose, saving }) {
                   onSave(selectedMoodKey, note.trim());
                 }}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Ruh halini kaydet"
               >
                 {saving ? (
                   <ActivityIndicator color="#FFFFFF" />
@@ -901,7 +1001,10 @@ export default function MoodHistoryScreen() {
   const insets = useSafeAreaInsets();
   const headerAnim = useRef(new Animated.Value(0)).current;
   const [entries, setEntries] = useState([]);
-  const [showPastOrbs, setShowPastOrbs] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [savedToast, setSavedToast] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -914,12 +1017,12 @@ export default function MoodHistoryScreen() {
     try {
       const { data } = await apiClient.get("/mood-entries");
       setEntries(normalizeEntries(data?.items));
+      setLoadError(false);
       headerAnim.setValue(0);
       Animated.timing(headerAnim, { toValue: 1, duration: 600, useNativeDriver: true }).start();
     } catch {
-      if (!withRefresh) {
-        setEntries([]);
-      }
+      // Kayıtlar yüklenemediyse eldeki veriyi silme; kullanıcıya haber ver.
+      setLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -934,13 +1037,36 @@ export default function MoodHistoryScreen() {
   const todayEntry = entries.find((entry) => entry.date === todayStr()) || null;
   const todayMoodMeta = todayEntry ? MOOD_MAP[todayEntry.moodKey] : null;
 
+  const deleteEntry = useCallback(async (entry) => {
+    try {
+      await apiClient.delete(`/mood-entries/${entry.id}`);
+      setEntries((prev) => prev.filter((item) => item.id !== entry.id));
+      return true;
+    } catch {
+      setLoadError(true);
+      return false;
+    }
+  }, []);
+
+  const openLog = useCallback(() => {
+    setSaveError(null);
+    setShowModal(true);
+  }, []);
+
+  useEffect(() => {
+    if (!savedToast) return undefined;
+    const timer = setTimeout(() => setSavedToast(false), 2600);
+    return () => clearTimeout(timer);
+  }, [savedToast]);
+
   const saveEntry = useCallback(async (moodKey, note) => {
-    if (!moodKey || !note) return;
+    if (!moodKey) return;
     setSaving(true);
+    setSaveError(null);
     try {
       const { data } = await apiClient.post("/mood-entries", {
         mood_key: moodKey,
-        note,
+        note: note || null,
         recorded_on: todayStr(),
       });
       const normalizedItem = normalizeEntries([data?.item])[0];
@@ -951,6 +1077,9 @@ export default function MoodHistoryScreen() {
         });
       }
       setShowModal(false);
+      setSavedToast(true);
+    } catch {
+      setSaveError("Kaydedilemedi. İnternetini kontrol edip tekrar dene. Yazdıkların burada duruyor.");
     } finally {
       setSaving(false);
     }
@@ -969,14 +1098,23 @@ export default function MoodHistoryScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} rightIcon="add" rightIconColor={PRIMARY} onRightPress={() => setShowModal(true)} />
+      <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} rightIcon="add" rightIconColor={PRIMARY} onRightPress={openLog} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadEntries(true)} tintColor={PRIMARY} />}
       >
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={todayEntry ? "Bugünkü ruh hali kaydını güncelle" : "Bugünkü ruh halini kaydet"} activeOpacity={0.85} onPress={() => setShowModal(true)} style={styles.todayCard}>
+        {loadError ? (
+          <View style={styles.loadBanner} accessibilityLiveRegion="polite">
+            <Text style={styles.loadBannerText}>Kayıtların yüklenemedi.</Text>
+            <TouchableOpacity onPress={() => loadEntries(true)} accessibilityRole="button" accessibilityLabel="Kayıtları tekrar yükle" style={styles.loadBannerButton}>
+              <Text style={styles.loadBannerButtonText}>Tekrar dene</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={todayEntry ? "Bugünkü ruh hali kaydını güncelle" : "Bugünkü ruh halini kaydet"} activeOpacity={0.85} onPress={openLog} style={styles.todayCard}>
           <LinearGradient colors={["#F7E5D8", "#FCF4ED", "#F0E7E1"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
           <View style={styles.todayMark}>{todayMoodMeta ? <MoodDot color={todayMoodMeta.color} size={24} /> : <MaterialIcons name="favorite-border" size={23} color={PRIMARY} />}</View>
           <View style={styles.todayCopy}>
@@ -990,7 +1128,7 @@ export default function MoodHistoryScreen() {
         <View style={styles.sectionFirst}>
           <Text style={styles.sectionLabel}>BU HAFTA</Text>
           <View style={styles.card}>
-            <WeeklyStrip entries={entries} />
+            <WeeklyStrip entries={entries} onSelect={setSelectedEntry} />
           </View>
         </View>
 
@@ -1016,13 +1154,13 @@ export default function MoodHistoryScreen() {
               streak={streak}
               caption={
                 streak === 0
-                  ? "Bugün ilk kaydını yap."
+                  ? "İstediğin zaman bir kayıtla başlayabilirsin."
                   : streak === 1
                     ? "İlk adım atıldı, devam et."
                     : streak < 7
-                      ? "Güzel gidiyorsun, ritmi bozma."
+                      ? "Güzel gidiyorsun. Kendine zaman ayırmaya devam et."
                       : streak < 30
-                        ? "Tam bir hafta ve fazlası. Harikasın."
+                        ? "Bir haftayı geçtin. Kendine zaman ayırman güzel."
                         : "Uzun süredir kendinle temas halindesin, bu çok kıymetli."
               }
             />
@@ -1031,27 +1169,14 @@ export default function MoodHistoryScreen() {
 
         <View style={[styles.section, styles.sectionCompact]}>
           <Text style={styles.sectionLabel}>DUYGU RENKLERİN</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Son 30 günün ruh hali küresi. Geçmiş ayları görmek için basılı tut."
-            style={[styles.card, styles.sphereCard]}
-            delayLongPress={450}
-            onLongPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-              setShowPastOrbs((prev) => !prev);
-            }}
-          >
+          <View accessible accessibilityLabel="Son 30 günün ruh hali küresi" style={[styles.card, styles.sphereCard]}>
             <TrendSphere entries={entries} />
-            <Text style={styles.sphereHint}>Son 30 gün · Geçmiş aylar için basılı tut</Text>
-          </Pressable>
+            <Text style={styles.sphereHint}>Son 30 günün ruh hali</Text>
+          </View>
         </View>
 
-        {showPastOrbs ? <MonthOrbs entries={entries} /> : null}
+        <MonthOrbs entries={entries} loadFailed={loadError} onDelete={deleteEntry} />
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>GEÇMİŞ KAYITLAR</Text>
-          <HistoryList entries={entries} />
-        </View>
       </ScrollView>
 
       <LogMoodModal
@@ -1060,7 +1185,14 @@ export default function MoodHistoryScreen() {
         onSave={saveEntry}
         onClose={() => !saving && setShowModal(false)}
         saving={saving}
+        error={saveError}
       />
+      <EntryDetailModal entry={selectedEntry} visible={!!selectedEntry} onClose={() => setSelectedEntry(null)} onDelete={async (e) => { if (await deleteEntry(e)) setSelectedEntry(null); }} />
+      {savedToast ? (
+        <View pointerEvents="none" style={styles.savedToast}>
+          <Text style={styles.savedToastText}>Kaydedildi. Kendine zaman ayırdığın için teşekkürler.</Text>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -1069,13 +1201,13 @@ const styles = StyleSheet.create({
   todayCard: { marginHorizontal: 16, padding: 18, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: "#E5CCB9", overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 12 },
   todayMark: { width: 44, height: 44, borderRadius: 15, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
   todayCopy: { flex: 1, minWidth: 0 },
-  todayEyebrow: { color: "#A17F69", fontSize: 9, fontWeight: "600", letterSpacing: 1.2, marginBottom: 4 },
+  todayEyebrow: { color: "#8C6C56", fontSize: 11, fontWeight: "600", letterSpacing: 1.2, marginBottom: 4 },
   todayTitle: { color: "#51392D", fontSize: 17, lineHeight: 24, fontWeight: "600", letterSpacing: -0.3 },
-  todayHint: { color: "#9B8170", fontSize: 11, lineHeight: 17, marginTop: 4 },
+  todayHint: { color: "#7C6A5E", fontSize: 12, lineHeight: 17, marginTop: 4 },
   todayAction: { width: 30, height: 30, borderRadius: 10, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
   streakTopRow: { flexDirection: "row", alignItems: "center" },
   sphereCard: { backgroundColor: "#FBF8F4", paddingTop: 2, paddingBottom: 14 },
-  sphereHint: { color: "#A08B7B", fontSize: 10, lineHeight: 16, textAlign: "center" },
+  sphereHint: { color: "#7C6A5E", fontSize: 11, lineHeight: 16, textAlign: "center" },
   safe: {
     flex: 1,
     backgroundColor: BG,
@@ -1085,123 +1217,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 6,
-  },
-  backButton: { ...HEADER_BUTTON_SHAPE,
-    backgroundColor: "#F1F5F9",
-    },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   content: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingTop: 16 },
-  summaryCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    marginHorizontal: 16,
-    marginBottom: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  summaryTopRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  summaryMoodBlock: {
-    flex: 1,
-  },
-  summaryEyebrow: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#94A3B8",
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  summaryMoodRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 8,
-  },
-  summaryMoodTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  summaryText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#64748B",
-  },
-  summaryAction: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  summaryStatsRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 14,
-  },
-  summaryStatChip: {
-    flex: 1,
-    borderRadius: 16,
-    backgroundColor: "#F8FAFC",
-    paddingVertical: 10,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#EEF2F7",
-  },
-  summaryStatValue: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#0F172A",
-  },
-  summaryStatLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#94A3B8",
-    marginTop: 2,
-    textTransform: "uppercase",
-  },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, marginHorizontal: 16, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
   streakCardOuter: {
     marginHorizontal: 16,
   },
   streakCard: { borderRadius: 18, backgroundColor: "#FAF7F3", overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
   streakGradient: { padding: 16, overflow: "hidden" },
-  streakGlowCircle: {
-    position: "absolute",
-    top: -60,
-    right: -50,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: "rgba(255,255,255,0.16)",
-  },
   streakFlame: { fontSize: 23, marginRight: 12 },
   streakNumberRow: {
     flexDirection: "row",
@@ -1213,7 +1235,7 @@ const styles = StyleSheet.create({
   streakProgressWrap: { width: "100%", marginTop: 12 },
   streakProgressTrack: { height: 3, backgroundColor: "#FFFFFF30", borderRadius: 2, overflow: "hidden" },
   streakProgressBar: { height: 3, borderRadius: 2, backgroundColor: "#FFFFFF" },
-  streakProgressText: { fontSize: 10, lineHeight: 16, color: "#F3DFD6", textAlign: "right", marginTop: 5 },
+  streakProgressText: { fontSize: 11, lineHeight: 16, color: "#F3DFD6", textAlign: "right", marginTop: 5 },
   streakFooter: { padding: 14 },
   milestoneRow: {
     flexDirection: "row",
@@ -1231,31 +1253,49 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   milestoneChipLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
-    color: "#CBD5E1",
+    color: "#8A95A6",
   },
   milestoneChipLabelActive: { color: PRIMARY },
-  streakCaption: { fontSize: 11, color: "#978478", textAlign: "center", marginTop: 10, lineHeight: 17 },
+  streakCaption: { fontSize: 12, color: "#7C6A5E", textAlign: "center", marginTop: 10, lineHeight: 17 },
   section: { marginTop: 22 },
   sectionCompact: { marginTop: 22 },
   sectionFirst: { marginTop: 22 },
   orbEmpty: { paddingHorizontal: 18, fontSize: 13, color: "#94A3B8" },
-  orbRow: { gap: 16, paddingHorizontal: 18, paddingVertical: 6 },
-  orbItem: { alignItems: "center", width: ORB_SIZE },
+  orbRow: { gap: 12, paddingHorizontal: 16, paddingVertical: 6 },
+  orbItem: { alignItems: "center", width: ORB_SIZE + 28, paddingVertical: 14, paddingHorizontal: 14, backgroundColor: "#FBF8F4", borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
   orbWrap: {
     width: ORB_SIZE,
     height: ORB_SIZE,
     borderRadius: ORB_SIZE / 2,
-    shadowColor: "#0B111C",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 6,
+    overflow: "hidden",
   },
-  orbMonth: { marginTop: 10, fontSize: 13, fontWeight: "800", color: "#1E293B" },
-  orbMood: { marginTop: 1, fontSize: 11, fontWeight: "600", color: "#94A3B8" },
-  sectionLabel: { fontSize: 10, fontWeight: "600", color: "#938378", letterSpacing: 1, marginBottom: 10, paddingHorizontal: 18 },
+  orbMonth: { marginTop: 10, fontSize: 14, fontWeight: "700", color: "#51392D" },
+  orbMood: { marginTop: 1, fontSize: 12, fontWeight: "600", color: "#7C6A5E" },
+  introCard: { width: "100%", maxWidth: 420, alignSelf: "center", backgroundColor: "#FFFFFF", borderRadius: 24, padding: 22, alignItems: "center" },
+  introOrb: { marginBottom: 12 },
+  introTitle: { fontSize: 18, fontWeight: "700", color: "#382C27", marginBottom: 8 },
+  introText: { fontSize: 13, lineHeight: 20, color: "#6F5E54", textAlign: "center", marginBottom: 8 },
+  deleteLink: { alignSelf: "center", marginTop: 12, paddingVertical: 8, paddingHorizontal: 12 },
+  deleteLinkText: { fontSize: 12, color: "#A93226", textAlign: "center" },
+  noteCounter: { fontSize: 11, color: "#7C6A5E", textAlign: "right", marginBottom: 8 },
+  safetyNote: { fontSize: 12, lineHeight: 18, color: "#7C6A5E", textAlign: "center", marginTop: 4, marginBottom: 6 },
+  errorText: { fontSize: 13, lineHeight: 19, color: "#A93226", textAlign: "center", marginTop: 6, marginBottom: 4 },
+  loadBanner: { marginHorizontal: 16, marginBottom: 14, padding: 12, borderRadius: 14, backgroundColor: "#FBEDE6", borderWidth: StyleSheet.hairlineWidth, borderColor: "#E5CCB9", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  loadBannerText: { flex: 1, color: "#7A4B3A", fontSize: 13 },
+  loadBannerButton: { minHeight: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center" },
+  loadBannerButtonText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
+  savedToast: { position: "absolute", left: 20, right: 20, bottom: 28, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: "#51392D", alignItems: "center" },
+  savedToastText: { color: "#FFFFFF", fontSize: 13, textAlign: "center" },
+  orbCount: { marginTop: 2, fontSize: 11, color: "#7C6A5E" },
+  monthSheet: { width: "100%", maxWidth: 560, maxHeight: "80%", alignSelf: "center", backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
+  monthTitle: { fontSize: 18, fontWeight: "700", color: "#382C27", textAlign: "center" },
+  monthSub: { fontSize: 12, color: "#A08B7B", textAlign: "center", marginTop: 2, marginBottom: 14 },
+  monthEntry: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "#FBF8F4", borderRadius: 16, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
+  monthNoNote: { fontSize: 12, color: "#CBD5E1" },
+  monthClose: { alignSelf: "stretch", minHeight: 50, marginTop: 14, backgroundColor: PRIMARY, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 24, alignItems: "center", justifyContent: "center" },
+  sectionLabel: { fontSize: 11, fontWeight: "600", color: "#938378", letterSpacing: 1, marginBottom: 10, paddingHorizontal: 18 },
   weekRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1265,8 +1305,8 @@ const styles = StyleSheet.create({
     backgroundColor: `${PRIMARY}0D`,
   },
   weekDayLabel: {
-    fontSize: 10,
-    color: "#94A3B8",
+    fontSize: 11,
+    color: "#6B7A90",
     fontWeight: "600",
     textTransform: "uppercase",
   },
@@ -1301,9 +1341,7 @@ const styles = StyleSheet.create({
   },
   trendWrap: { alignItems: "center", justifyContent: "center", height: 186 },
   trendGlow: { position: "absolute", width: 180, height: 180, borderRadius: 90, backgroundColor: PRIMARY, opacity: 0.08 },
-  trendSphere: { width: 210, height: 210, borderRadius: 105, transform: [{scale: 0.8}], overflow: "hidden", backgroundColor: "#0B111C" },
-  historyList: { gap: 10, paddingHorizontal: 16 },
-  historyCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FFFFFF", borderRadius: 16, padding: 13, borderWidth: StyleSheet.hairlineWidth, borderColor: "#EAE3DD" },
+  trendSphere: { width: 210, height: 210, borderRadius: 105, transform: [{scale: 0.8}], overflow: "hidden", backgroundColor: "#150F0E" },
   historyIconWrap: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   historyBody: {
     flex: 1,
@@ -1317,26 +1355,12 @@ const styles = StyleSheet.create({
   historyMoodBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   historyMoodLabel: { fontWeight: "600", fontSize: 12 },
   historyDate: {
-    fontSize: 11,
-    color: "#94A3B8",
+    fontSize: 12,
+    color: "#6B7A90",
     fontWeight: "500",
     marginLeft: "auto",
   },
   historyNote: { fontSize: 12, color: COLORS.textSoft, lineHeight: 19 },
-  emptyHistory: {
-    alignItems: "center",
-    paddingVertical: 32,
-    gap: 8,
-   ...EMPTY_LAYOUT },
-  emptyHistoryTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#334155",
-   ...EMPTY_TITLE },
-  emptyHistoryText: {
-    fontSize: 13,
-    color: "#94A3B8",
-   ...EMPTY_DESCRIPTION },
   detailOverlay: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.28)",
@@ -1364,7 +1388,7 @@ const styles = StyleSheet.create({
   detailMoodTitle: { fontSize: 17, fontWeight: "600", textAlign: "center", marginBottom: 4 },
   detailMoodDesc: {
     fontSize: 12,
-    color: "#94A3B8",
+    color: "#6B7A90",
     textAlign: "center",
     marginBottom: 4,
     fontWeight: "500",
@@ -1377,7 +1401,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   detailNoteScroll: {
-    maxHeight: 160,
+    maxHeight: 360,
     width: "100%",
     marginBottom: 20,
   },
@@ -1438,7 +1462,7 @@ const styles = StyleSheet.create({
   modalMoodButton: { width: "30%", minHeight: 76, alignItems: "center", justifyContent: "center", paddingVertical: 10, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, borderColor: "#EEE7E0", backgroundColor: "#FCFAF7", gap: 5 },
   modalMoodLabel: { fontSize: 11, color: COLORS.textSoft, fontWeight: "500", textAlign: "center" },
   modalMoodDesc: {
-    fontSize: 9,
+    fontSize: 11,
     textAlign: "center",
   },
   modalNoteInput: {

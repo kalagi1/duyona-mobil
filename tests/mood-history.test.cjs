@@ -34,14 +34,14 @@ function setup(component = 'default', props = {}, records = []) {
     } },
   };
   function load(f, extra = '') { const mod = { exports: {} }; const { code } = babel.transformSync(fs.readFileSync(f, 'utf8') + extra, { filename: f, babelrc: false, configFile: false, plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'] }); vm.runInThisContext('(function(require,module,exports){' + code + '\n})')(n => n in mocks ? mocks[n] : n.startsWith('.') ? load(path.resolve(path.dirname(f), n + (path.extname(n) ? '' : '.js'))) : require(n), mod, mod.exports); return mod.exports; }
-  const module = load(file, '\nexport { LogMoodModal, HistoryList, calcStreak, normalizeEntries };');
+  const module = load(file, '\nexport { LogMoodModal, MonthOrbs, calcStreak, normalizeEntries };');
   const find = (predicate, node = tree) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(n => find(predicate, n)) : [...(predicate(node) ? [node] : []), ...(node.props?.children !== undefined ? find(predicate, node.props.children) : [])];
   const render = () => { cursor = 0; tree = module[component](props); return tree; };
   render();
   return { module, calls, find, render, props, runEffects: () => effects.splice(0).forEach(fn => fn()), flush: async () => { await new Promise(resolve => setImmediate(resolve)); render(); } };
 }
 
-test('history loading, today update, refresh and past month toggle keep their actions', async () => {
+test('history loading, today update, refresh and monthly orbs keep their actions', async () => {
   const h = setup('default', {}, [raw()]);
   assert.equal(h.find(n => n.type === 'Header').length, 1);
   h.runEffects(); await h.flush();
@@ -54,29 +54,32 @@ test('history loading, today update, refresh and past month toggle keep their ac
   assert.equal(h.calls[1][1], '/mood-entries'); assert.equal(h.calls[1][2].mood_key, 'calm'); assert.equal(h.calls[1][2].recorded_on, date());
   modal = h.find(n => n.type?.name === 'LogMoodModal')[0];
   assert.equal(modal.props.visible, false); assert.equal(modal.props.todayEntry.note, 'Güncellenen not');
-  assert.equal(h.find(n => n.type?.name === 'HistoryList')[0].props.entries.length, 1);
-  const sphere = h.find(n => n.type === 'Pressable')[0]; sphere.props.onLongPress(); h.render();
-  assert.equal(h.find(n => n.type?.name === 'MonthOrbs').length, 1);
+  assert.equal(h.find(n => n.type?.name === 'HistoryList').length, 0);
+  const orbs = h.find(n => n.type?.name === 'MonthOrbs')[0];
+  assert.equal(orbs.props.entries.length, 1);
   h.find(n => n.type === 'Scroll')[0].props.refreshControl.props.onRefresh(); await h.flush();
   assert.equal(h.calls.filter(c => c[0] === 'get').length, 2);
 });
 
-test('mood selection still requires a note and saves trimmed text', () => {
+test('mood selection needs only a mood; note is optional and saved trimmed', () => {
   const saved = [];
   const h = setup('LogMoodModal', { visible: true, todayEntry: null, saving: false, onClose() {}, onSave: (...args) => saved.push(args) });
   const save = () => h.find(n => n.type === 'Button' && Array.isArray(n.props.style) && n.props.disabled !== undefined)[0];
   assert.equal(save().props.disabled, true);
   h.find(n => n.type === 'Button' && n.props.children?.some?.(c => c?.type === 'Text' && c.props.children === 'İyi'))[0].props.onPress();
-  h.render(); assert.equal(save().props.disabled, true);
+  h.render(); assert.equal(save().props.disabled, false);
   h.find(n => n.type === 'Input')[0].props.onChangeText('  Kısa not  '); h.render();
   assert.equal(save().props.disabled, false); save().props.onPress(); assert.deepEqual(saved, [['good', 'Kısa not']]);
   h.props.saving = true; h.render(); assert.equal(save().props.disabled, true);
 });
 
-test('history entries still open the detail sheet', () => {
-  const h = setup('HistoryList', { entries: [{ id: 1, date: date(), moodKey: 'good', note: 'Not', ts: Date.now() }] });
-  h.find(n => n.type === 'Button')[0].props.onPress(); h.render();
-  const detail = h.find(n => n.type?.name === 'EntryDetailModal')[0];
-  assert.equal(detail.props.visible, true); assert.equal(detail.props.entry.note, 'Not');
-  detail.props.onClose(); h.render(); assert.equal(h.find(n => n.type?.name === 'EntryDetailModal')[0].props.visible, false);
+test('monthly orb opens the month list and an entry opens the detail sheet', () => {
+  const h = setup('MonthOrbs', { entries: [{ id: 1, date: date(), moodKey: 'good', note: 'Not', ts: Date.now() }] });
+  h.runEffects(); h.render();
+  assert.equal(h.find(n => n.type?.name === 'MonthDetailModal')[0].props.month, null);
+  h.find(n => n.type?.name === 'MonthOrb')[0].props.onPress(); h.render();
+  const month = h.find(n => n.type?.name === 'MonthDetailModal')[0];
+  assert.equal(month.props.month.list.length, 1);
+  month.props.onClose(); h.render();
+  assert.equal(h.find(n => n.type?.name === 'MonthDetailModal')[0].props.month, null);
 });

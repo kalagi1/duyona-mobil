@@ -6,7 +6,9 @@ import { FEED } from "../src/theme/feed";
 import AppHeader from "../components/AppHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useState } from "react";
 import { Image, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 const PRIMARY = "#A34A38";
@@ -73,19 +75,9 @@ const GOALS = [
   },
   {
     no: "03",
-    title: "Doğa İçinde Dinlenme Köyü",
-    text: "Doğayla iç içe, kendine alan açabileceğin bir yaşam ve dinlenme alanı kurmak.",
+    title: "Tatil Köyü ve Rehabilitasyon Merkezi",
+    text: "Doğayla iç içe, dinlenirken iyileşebileceğin bir tatil köyü ve rehabilitasyon merkezi kurmak.",
     done: false,
-  },
-];
-
-const PLANNED_EVENTS = [
-  {
-    year: "2027",
-    day: "🌿",
-    title: "Topluluk Buluşmaları",
-    time: "Yıl boyunca, şehir şehir",
-    location: "Türkiye",
   },
 ];
 
@@ -120,23 +112,51 @@ function StoryDetails() {
   </View>);
 }
 
+// El çizimi kalem çizgisi: satır başına hafif dalgalı, uçları taşan bir vuruş.
+function penPath(width, height, seed) {
+  const y = height * 0.62;
+  const j = n => ((seed * 7 + n * 13) % 5) - 2;
+  const x0 = -3, x1 = width + 4;
+  const step = (x1 - x0) / 4;
+  let d = `M ${x0} ${y + j(1)}`;
+  for (let i = 1; i <= 4; i += 1) {
+    d += ` Q ${x0 + step * (i - 0.5)} ${y + j(i * 2) * 1.6} ${x0 + step * i} ${y + j(i * 3)}`;
+  }
+  return d;
+}
+
+function PenStrike({ struck, style, children }) {
+  const [lines, setLines] = useState([]);
+  return <View>
+    <Text style={[style, struck && styles.struckText]} onTextLayout={struck ? event => setLines(event.nativeEvent.lines) : undefined}>{children}</Text>
+    {struck && lines.length > 0 ? <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+      {lines.map((line, index) => <Path key={index} d={penPath(line.width, line.height, index + 1).replace(/(-?\d+\.?\d*) (-?\d+\.?\d*)/g, (_, x, y) => `${Number(x) + line.x} ${Number(y) + line.y}`)}
+        stroke={PRIMARY} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.85} />)}
+    </Svg> : null}
+  </View>;
+}
+
 function Goals() {
+  const doneCount = GOALS.filter(goal => goal.done).length;
   return <View style={styles.section}>
     <SectionTitle>Hedeflerimiz</SectionTitle>
-    {GOALS.map(goal => <View key={goal.no} style={styles.goalRow}>
-      <Text style={styles.goalNumber}>{goal.no}</Text>
+    <Text style={styles.sectionSubtitle}>{`${GOALS.length} adımın ${doneCount}'i tamamlandı, yolculuk sürüyor.`}</Text>
+    {GOALS.map((goal, index) => <View key={goal.no} style={[styles.goalCard, goal.done && styles.goalCardDone]}>
+      <View style={styles.goalRail}>
+        <View style={[styles.goalBadge, goal.done && styles.goalBadgeDone]}>
+          {goal.done
+            ? <Ionicons name="checkmark" size={17} color="#FFFFFF" />
+            : <Text style={styles.goalBadgeText}>{goal.no}</Text>}
+        </View>
+        {index < GOALS.length - 1 ? <View style={styles.goalConnector} /> : null}
+      </View>
       <View style={styles.flex}>
-        <Text style={styles.rowTitle}>{goal.title}</Text>
+        <PenStrike struck={goal.done} style={styles.rowTitle}>{goal.title}</PenStrike>
         <Text style={styles.description}>{goal.text}</Text>
-        {goal.done && <View style={styles.completed}>
-          <Ionicons name="checkmark" size={14} color={PRIMARY} />
-          <Text style={styles.completedText}>TAMAMLANDI</Text>
-        </View>}
       </View>
     </View>)}
   </View>;
 }
-
 function Investment() {
   const projections = [
     { year: "Yıl 1", users: "50.000", income: "₺800K", width: "15%" },
@@ -185,22 +205,6 @@ function Team() {
   </View>;
 }
 
-function Events() {
-  return <View style={styles.section}>
-    <SectionTitle>Planlanan Etkinlikler</SectionTitle>
-    {PLANNED_EVENTS.map(event => <View key={event.title} style={styles.event}>
-      <View style={styles.eventDate}>
-        <Text style={styles.eventYear}>{event.year}</Text>
-        <Text style={styles.eventDay}>{event.day}</Text>
-      </View>
-      <View style={styles.flex}>
-        <Text style={styles.rowTitle}>{event.title}</Text>
-        <Text style={styles.description}>{event.time}</Text>
-        <Text style={styles.eventLocation}>{event.location}</Text>
-      </View>
-    </View>)}
-  </View>;
-}
 
 export default function DiscoverUpdatesScreen() {
   const insets = useSafeAreaInsets();
@@ -218,7 +222,6 @@ export default function DiscoverUpdatesScreen() {
       <StoryDetails />
       <Goals />
       <Investment />
-      <Events />
     </ScrollView>
   </SafeAreaView>;
 }
@@ -241,12 +244,16 @@ const styles = StyleSheet.create({
   principleText: { flex: 1, fontSize: 14, lineHeight: 22, color: "#444A45" },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE },
   flex: { flex: 1, minWidth: 0 },
-  goalRow: { flexDirection: "row", gap: 14, paddingVertical: 12 },
-  goalNumber: { width: 25, fontFamily: SERIF, fontSize: 21, color: PRIMARY, lineHeight: 28 },
+  goalCard: { flexDirection: "row", gap: 14, padding: 16, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: LINE, backgroundColor: "#FFFEFC", marginBottom: 12 },
+  goalCardDone: { backgroundColor: "#FBF3EC", borderColor: "#EBD3C4" },
+  goalRail: { alignItems: "center", width: 34 },
+  goalBadge: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: PRIMARY, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  goalBadgeDone: { backgroundColor: PRIMARY },
+  goalBadgeText: { fontFamily: SERIF, fontSize: 14, color: PRIMARY },
+  goalConnector: { position: "absolute", top: 40, bottom: -34, width: 0, borderLeftWidth: 1.5, borderLeftColor: LINE, borderStyle: "dashed" },
+  struckText: { opacity: 0.6 },
   rowTitle: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: INK },
   description: { fontSize: 13, lineHeight: 21, color: MUTED, marginTop: 5 },
-  completed: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 8 },
-  completedText: { fontSize: 10, letterSpacing: 0.6, fontWeight: "600", color: PRIMARY },
   investment: { padding: 16, marginTop: 4, marginBottom: 22, backgroundColor: "#F8F3EE", borderWidth: StyleSheet.hairlineWidth, borderColor: "#E8DED5", borderRadius: 16 },
   eyebrow: { fontSize: 10, fontWeight: "600", letterSpacing: 1.5, color: PRIMARY, marginBottom: 18 },
   investmentTitle: { fontFamily: SERIF, fontSize: 21, lineHeight: 29, letterSpacing: -0.3, color: INK, marginBottom: 16 },
@@ -263,9 +270,4 @@ const styles = StyleSheet.create({
   track: { height: 3, backgroundColor: "#EEECE8", overflow: "hidden" },
   bar: { height: "100%", backgroundColor: PRIMARY },
   teamList: { gap: 10 },
-  event: { flexDirection: "row", gap: 14, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: LINE, backgroundColor: "#FFFEFC" },
-  eventDate: { width: 64, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: LINE, paddingRight: 12 },
-  eventYear: { fontFamily: SERIF, fontSize: 24, color: PRIMARY },
-  eventDay: { fontSize: 18, marginTop: 8 },
-  eventLocation: { fontSize: 12, lineHeight: 20, color: PRIMARY, marginTop: 5 },
 });

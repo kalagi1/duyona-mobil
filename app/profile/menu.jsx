@@ -23,6 +23,7 @@ import { logout } from "../src/services/authService";
 import { Alert } from "../src/lib/feedback/store";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { syncApplePremiumProfile } from "../src/services/applePremiumService";
+import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 
 const PRIMARY = "#A34A38";
 const SETTINGS_BG = SETTINGS.background;
@@ -113,6 +114,7 @@ const SETTINGS_SECTIONS = [
     title: "Gizlilik ve Güvenlik",
     items: [
       { icon: "lock", label: "Gizlilik Tercihleri", route: "/profile/privacy" },
+      { icon: "chat-bubble-outline", label: "Hikâye Yanıtları", storyControl: true, sub: "Hikâyene gelen yanıtları aç veya kapat" },
       {
         icon: "block",
         label: "Engellenen Kişiler",
@@ -356,21 +358,17 @@ export default function SettingsScreen() {
           <View key={section.title} style={styles.sectionWrap}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>
             <View style={styles.group}>
-              {section.items.map((item, index) => (
-                <View key={item.label}>
-                  <TouchableOpacity
-                    style={styles.row}
-                    accessibilityRole="button"
-                    accessibilityLabel={item.label}
-                    onPress={() => openItem(item)}
-                    activeOpacity={0.65}
-                  >
+              {section.items.map((item, index) => {
+                const rowBody = (
+                  <>
                     <View style={[
                       styles.iconBox,
                       item.danger && styles.iconBoxDanger,
                       item.accent && { backgroundColor: CLOSE_FRIENDS.soft },
                     ]}>
-                      {SETTING_ICONS[item.icon] ? (
+                      {item.storyControl ? (
+                        <Ionicons name="chatbubble-ellipses-outline" size={18} color={SETTINGS.text} />
+                      ) : SETTING_ICONS[item.icon] ? (
                         <Ionicons name={SETTING_ICONS[item.icon]} size={18} color={item.danger ? SETTINGS.error : item.accent || SETTINGS.text} />
                       ) : item.iconSet === "mci" ? (
                         <MaterialCommunityIcons name={item.icon} size={18} color={PRIMARY} />
@@ -384,10 +382,42 @@ export default function SettingsScreen() {
                       <Text style={[styles.rowLabel, item.danger && styles.rowLabelDanger]}>{item.label}</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={16} color="#B5AAA1" />
+                  </>
+                );
+                return (
+                <View key={item.label}>
+                  {item.storyControl ? (
+                    <ProfileStoryControls
+                      userId={Number(profile?.id)}
+                      renderTrigger={({ busy, onPress }) => (
+                        <TouchableOpacity
+                          style={styles.row}
+                          accessibilityRole="button"
+                          accessibilityLabel={item.label}
+                          accessibilityState={{ busy, disabled: busy }}
+                          disabled={busy}
+                          onPress={onPress}
+                          activeOpacity={0.65}
+                        >
+                          {rowBody}
+                        </TouchableOpacity>
+                      )}
+                    />
+                  ) : (
+                  <TouchableOpacity
+                    style={styles.row}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.label}
+                    onPress={() => openItem(item)}
+                    activeOpacity={0.65}
+                  >
+                    {rowBody}
                   </TouchableOpacity>
+                  )}
                   {index < section.items.length - 1 ? <View style={styles.divider} /> : null}
                 </View>
-              ))}
+                );
+              })}
             </View>
           </View>
         ))}

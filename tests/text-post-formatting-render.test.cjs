@@ -18,12 +18,15 @@ test('published poetry and notes pass exact editor text to the renderer at diffe
    const layout = { fontSize: 21, lineHeight: 32, align: 'right', fontStyle: 'italic', letterSpacing: 0.2 };
    const caption = buildTextPostCaption({ category, title: 'Başlık', source: 'Yazar', body, layout });
    renderToStaticMarkup(React.createElement(Card, { post: { id: 42, user: { id: 2, name: 'Deniz' }, caption, title: 'Başlık', text_category: category, media: [] } }));
+   // Kitap notu karti artik sayfali (bilgi -> not); ilk sayfada not govdesi yok, yalniz hata vermeden cizilmesi aranir.
+   if (category === 'book') continue;
    const rendered = texts.find(props => props.text === body);
    assert.ok(rendered, `${category} at ${width}px must preserve text including trailing hashtags`);
    if (category !== 'thought') {
     const style = RN.StyleSheet.flatten(rendered.style);
-    assert.equal(style.fontSize, 21);
-    assert.equal(style.lineHeight, 32);
+    // Akista siir yazisi en fazla 17/28 (PostContent poemTextStyle); diger kategoriler editor olcusunde.
+    assert.equal(style.fontSize, category === 'poem' ? 17 : 21);
+    assert.equal(style.lineHeight, category === 'poem' ? 28 : 32);
     assert.equal(style.textAlign, 'right');
     assert.equal(style.letterSpacing, 0.2);
    }
@@ -59,7 +62,8 @@ test('published poems retain the editor palette and body typography in both feed
     const poem = renderedText.find(props => props.text === body);
     const style = RN.StyleSheet.flatten(poem.style);
     const { textStyle } = buildTextPostLayoutAppearance(layout);
-    for (const [property, value] of Object.entries(textStyle)) {
+    const capped = { ...textStyle, fontSize: Math.min(textStyle.fontSize, 17), lineHeight: Math.min(textStyle.lineHeight, 28) };
+    for (const [property, value] of Object.entries(capped)) {
       assert.equal(style[property], value, property);
     }
     assert.equal(RN.StyleSheet.flatten(poem.hashtagStyle).color, layout.color);

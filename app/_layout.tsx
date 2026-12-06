@@ -418,6 +418,20 @@ function RootLayoutContent() {
         else router.push('/notifications');
         return;
       }
+      if (String(payload?.type || "") === "crisis_alert") {
+        router.push({
+          pathname: "/notifications/crisis",
+          params: {
+            room_id: String(payload?.room_id || ""),
+            room_title: String(payload?.room_title || ""),
+            target_user_id: String(payload?.target_user_id || ""),
+            target_name: String(payload?.target_name || ""),
+            reporter_name: String(payload?.reporter_name || ""),
+            note: String(payload?.note || ""),
+          },
+        });
+        return;
+      }
       const actionHandled = await handleNotificationResponseAction(response);
       if (actionHandled) return;
       const route = getRouteFromNotification(response);
@@ -479,7 +493,7 @@ function RootLayoutContent() {
             }
             foregroundBannerTimerRef.current = setTimeout(() => {
               setForegroundBanner(null);
-            }, 3500);
+            }, String(content?.data?.type || "") === "crisis_alert" ? 20000 : 3500);
           })
           .catch(() => {});
       },
@@ -675,6 +689,22 @@ function RootLayoutContent() {
   const handleForegroundBannerPress = async () => {
     if (!foregroundBanner?.notification) {
       setForegroundBanner(null);
+      return;
+    }
+    const bannerData: any = foregroundBanner.notification?.request?.content?.data || {};
+    if (String(bannerData?.type || "") === "crisis_alert") {
+      setForegroundBanner(null);
+      router.push({
+        pathname: "/notifications/crisis",
+        params: {
+          room_id: String(bannerData?.room_id || ""),
+          room_title: String(bannerData?.room_title || ""),
+          target_user_id: String(bannerData?.target_user_id || ""),
+          target_name: String(bannerData?.target_name || ""),
+          reporter_name: String(bannerData?.reporter_name || ""),
+          note: String(bannerData?.note || ""),
+        },
+      });
       return;
     }
     const route = getRouteFromNotification(foregroundBanner.notification);
@@ -1191,7 +1221,7 @@ function GlobalRoomSessionLayer({ hasTopBanner }: { hasTopBanner: boolean }) {
           {activeRoomSession.minimized ? (
             <View
               pointerEvents="box-none"
-              style={[styles.liveRoomMiniBarWrap, { top: Math.max(insets.top, 10) + miniBarOffset }]}
+              style={[styles.liveRoomMiniBarWrap, { bottom: Math.max(insets.bottom || 0, 8) + 78 }]}
             >
               <Pressable
                 onPress={expandRoomSession}
@@ -1490,8 +1520,8 @@ const styles = StyleSheet.create({
   },
   liveRoomMiniBarWrap: {
     position: "absolute",
-    left: 50,
-    right: 50,
+    left: 14,
+    right: 104,
     zIndex: 1003,
     alignItems: "center",
   },

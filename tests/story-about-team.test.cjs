@@ -44,23 +44,19 @@ test('mobile about page retains names, roles and existing sections at narrow and
       assert.ok(html.includes(member.role), member.role);
       assert.ok(html.includes(member.text), member.text);
     }
-    for (const section of ['Biz Kimiz?', 'Ne yapıyoruz?', 'Neye inanıyoruz?', 'Hedeflerimiz', 'Büyüme Projeksiyonu', 'Planlanan Etkinlikler']) assert.ok(html.includes(section), section);
+    for (const section of ['Biz Kimiz?', 'Ne yapıyoruz?', 'Neye inanıyoruz?', 'Hedeflerimiz', 'Büyüme Projeksiyonu']) assert.ok(html.includes(section), section);
     assert.ok(html.indexOf('Ekibimiz') < html.indexOf('Hedeflerimiz'));
-    assert.ok(html.includes('Umut Berk Doğru fotoğrafı'));
-    assert.ok(html.includes('Sedanur Doğru: fotoğraf eklenmemiş'));
+    assert.ok(!html.includes('fotoğraf'));
   }
 });
 
-test('failed photo falls back without hiding the member name or role', () => {
-  let failed = null, onError;
+test('team card shows name, role and text without any photo area', () => {
   const r = createRenderer(320, 'Açık', {
-    react: { ...React, useState: () => [failed, value => failed = value] },
-    'react-native': { ...RN, useWindowDimensions: () => ({ width: 320, fontScale: 1 }), Image: props => { onError = props.onError; return React.createElement(RN.Image, props); } },
+    'react-native': { ...RN, useWindowDimensions: () => ({ width: 320, fontScale: 1 }) },
   });
   const Card = r.load('app/components/TeamMemberCard.jsx').default;
   const member = { id: 'umut-berk-dogru', name: 'Umut Berk Doğru', role: 'Kurucu', text: 'Ürün vizyonu', photo };
-  let html = renderToStaticMarkup(React.createElement(Card, { member }));
-  assert.ok(html.includes('Umut Berk Doğru fotoğrafı')); onError();
-  html = renderToStaticMarkup(React.createElement(Card, { member }));
-  assert.ok(html.includes('fotoğraf eklenmemiş')); assert.ok(html.includes('Kurucu'));
+  const html = renderToStaticMarkup(React.createElement(Card, { member }));
+  assert.ok(html.includes('Umut Berk Doğru') && html.includes('Kurucu') && html.includes('Ürün vizyonu'));
+  assert.ok(!html.includes('fotoğraf') && !html.includes('<img'));
 });

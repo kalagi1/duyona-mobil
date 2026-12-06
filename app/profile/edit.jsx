@@ -541,7 +541,6 @@ export default function EditProfileScreen() {
             size="lg"
             fullWidth
             loading={saving}
-            iconRight={<Ionicons name="arrow-forward" />}
             onPress={submitProfile}
           />
           </View>

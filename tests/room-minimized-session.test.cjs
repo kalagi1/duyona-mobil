@@ -82,7 +82,7 @@ test('the Küçült button keeps the room mounted and the return pill available 
     ROOM_COLORS: {}, styles: {},
   }, 'RoomTopBar');
   const layer = load('app/_layout.tsx', {
-    useSafeAreaInsets: () => ({ top: 40 }),
+    useSafeAreaInsets: () => ({ top: 40, bottom: 20 }),
     useNavigationContainerRef: () => ({
       isReady: () => true,
       getCurrentRoute: () => route,
@@ -120,7 +120,7 @@ test('the Küçült button keeps the room mounted and the return pill available 
   assert.equal(hidden.props.children.props.value, true);
   assert.equal(hidden.props.children.props.children.key, expanded.props.children.props.children.key);
   assert.equal(hidden.props.children.props.children.props.item, session.params);
-  assert.equal(pillWrap.props.style[1].top, 48);
+  assert.equal(pillWrap.props.style[1].bottom, 98);
   pillWrap.props.children.props.onPress();
   const [restored, pill] = children(layer({ hasTopBanner: false }));
   assert.equal(restored.props.pointerEvents, 'auto');
