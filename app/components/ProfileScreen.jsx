@@ -1,6 +1,7 @@
 import ProfileStoryControls from "../../modules/stories/navigation/ProfileStoryControls";
 import ProfileStoryAvatar from "../../modules/stories/navigation/ProfileStoryAvatar";
 import { watchProfileMembership } from "../src/lib/profileMembershipRefresh";
+import BookStatusMenuItem from "./BookStatusMenuItem";
 import RepostPermissionMenuItem from "./RepostPermissionMenuItem";
 import { CLOSE_FRIENDS } from "../src/theme/closeFriends";
 import { formFieldStyle } from "../src/theme/formInput";
@@ -719,8 +720,9 @@ export default function PsychologistDetailScreen({
       const {
         data
       } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
+      if (payload.book_status && !data?.caption) throw new Error("book_status");
       updateProfilePostLocally(post.id, {
-        hide_likes: !!data?.hide_likes,
+        ...(data?.caption ? { caption: data.caption } : {}), hide_likes: !!data?.hide_likes,
         comments_closed: !!data?.comments_closed,
         reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
         can_repost: data?.can_repost ?? post.can_repost
@@ -1644,6 +1646,7 @@ export default function PsychologistDetailScreen({
                       {postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}
                     </Text>
                   </TouchableOpacity>
+                  <BookStatusMenuItem post={postMenuPost} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                   <RepostPermissionMenuItem post={postMenuPost} ownerId={ownProfileData?.id || profile?.id} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, {
             comments_closed: !postMenuPost?.comments_closed

@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import apiClient from "../lib/apiClient";
+import { ensureAccountStorageAvailable } from "./accountSessions";
 import { persistAuthSession } from "./authService";
 
 // Web istemci kimligi (google-services.json, client_type 3). Gizli degildir;
@@ -24,10 +25,11 @@ export async function getGoogleIdToken() {
 }
 
 // Giris tamamlanirsa true, kullanici vazgecerse false doner.
-export async function loginWithGoogle() {
+export async function loginWithGoogle({ signal, addingAccount = false } = {}) {
+  if (addingAccount) ensureAccountStorageAvailable();
   const idToken = await getGoogleIdToken();
   if (!idToken) return false;
   const { data } = await apiClient.post("/login/google", { id_token: idToken, platform: Platform.OS });
-  await persistAuthSession(data);
+  await persistAuthSession(data, signal);
   return true;
 }

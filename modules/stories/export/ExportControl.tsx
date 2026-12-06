@@ -1,6 +1,6 @@
 import StoryProgress from '../ui/StoryProgress';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Composition } from '../core/composition';
 import type { SnapshotControl } from './SnapshotRenderer';
 import { renderExport, type StoryExport } from './exporter';
@@ -21,7 +21,9 @@ export function useStoryExport(renderer: React.RefObject<SnapshotControl | null>
     try {
       let file = cached.current;
       if (!file || file.compositionId !== composition.id || file.revision !== composition.revision) {
-        file = await renderExport(composition, part => {
+        // Android'de video kodlayici yok; duragan hikaye JPEG olarak hazirlanir.
+        const render: typeof renderExport = Platform?.OS === 'android' ? require('./still').renderStill : renderExport;
+        file = await render(composition, part => {
           if (!renderer.current) throw new Error('Editör görüntüsü hazır değil.');
           return renderer.current.capture(composition, part, abort.signal);
         }, abort.signal, fraction => { if (mounted.current) setState({ phase: 'rendering', fraction }); });
@@ -29,7 +31,12 @@ export function useStoryExport(renderer: React.RefObject<SnapshotControl | null>
       }
       if (abort.signal.aborted) throw new Error('EXPORT_CANCELLED');
       saving.current = true; if (mounted.current) setState({ phase: 'saving', fraction: 1 });
-      await exportNative().saveToLibraryAsync(file.uri);
+      if (Platform?.OS === 'android') {
+        const MediaLibrary = require('expo-media-library/legacy');
+        const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
+        if (!permission.granted) throw new Error('Galeriye kaydetmek için fotoğraf izni gerekli.');
+        await MediaLibrary.saveToLibraryAsync(file.uri);
+      } else await exportNative().saveToLibraryAsync(file.uri);
       if (mounted.current) setState({ phase: 'saved', fraction: 1 });
     } catch (error) {
       if (mounted.current) setState(abort.signal.aborted ? null : { phase: 'error', fraction: 0, error: error instanceof Error ? error.message : 'Medya dışa aktarılamadı.' });

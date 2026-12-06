@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import HashtagText from "../HashtagText";
 import ExpandablePostText from "../ExpandablePostText";
 import BookNoteCard from "../BookNoteCard";
+import PoemPaper from "./PoemPaper";
 import PostVideo from "../PostVideo";
 import { AudioSeekWave } from "./AudioSeekWave";
 import { formatQuotedThoughtText } from "../../src/lib/postClassification";
@@ -56,7 +57,12 @@ export default function PostContent({
   const { fontFamily, fontSize, lineHeight, fontStyle, fontWeight, letterSpacing, textAlign } = textPostLayoutAppearance?.textStyle || {};
   const textTypography = { fontFamily, fontSize, lineHeight, fontStyle, fontWeight, letterSpacing, textAlign };
   const poemAppearance = specialPostType === "poem" ? textPostLayoutAppearance : null;
-  const poemTextStyle = poemAppearance?.textStyle;
+  // Dizeler satir ortasinda bolunmesin diye akista siir yazisi en fazla 17.
+  const poemTextStyle = poemAppearance?.textStyle && {
+    ...poemAppearance.textStyle,
+    fontSize: Math.min(poemAppearance.textStyle.fontSize || 17, 17),
+    lineHeight: Math.min(poemAppearance.textStyle.lineHeight || 28, 28),
+  };
   const poemHeadingStyle = poemTextStyle
     ? { textAlign: poemTextStyle.textAlign, color: poemTextStyle.color }
     : { textAlign: "left" };
@@ -189,12 +195,15 @@ export default function PostContent({
       {isTextOnlyPost && (displayCaption || specialPostType === "book") ? (
         specialPostType === "poem" ? (
           <View style={styles.specialPostWrap}>
-            <View style={[styles.poemPlain, poemAppearance && styles.styledPoem, poemAppearance?.cardStyle]}>
-              {specialPostParts.title ? (
-                <Text style={[styles.poemPlainTitle, poemHeadingStyle]} numberOfLines={2}>
+            <PoemPaper
+              background={poemAppearance?.cardStyle?.backgroundColor}
+              color={poemTextStyle?.color}
+              heading={specialPostParts.title ? (
+                <Text style={[styles.poemPlainTitle, poemHeadingStyle, { textAlign: "center" }]} numberOfLines={2}>
                   {specialPostParts.title}
                 </Text>
               ) : null}
+            >
               <ExpandablePostText
                 key={specialPostParts.body}
                 text={specialPostParts.body}
@@ -211,7 +220,7 @@ export default function PostContent({
                   </Text>
                 ) : null}
               </ExpandablePostText>
-            </View>
+            </PoemPaper>
           </View>
         ) : specialPostType === "book" ? (
           <View style={styles.specialPostWrap}>
@@ -222,6 +231,7 @@ export default function PostContent({
               author={specialPostParts.source || bookMeta?.author}
               body={specialPostParts.body}
               textStyle={textTypography}
+              theme={textPostLayoutAppearance?.layout}
               spoilerRevealed={spoilerRevealed}
               onRevealSpoiler={() => setSpoilerRevealed(true)}
               onHashtagPress={handleHashtagPress}

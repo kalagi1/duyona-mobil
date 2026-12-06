@@ -175,11 +175,13 @@ export default function UserProfileScreen({
   const isFollowing = followState === "following";
 
   // Rumuz/psikolog tespiti: ProfileScreen'den gelen prop veya profil alanlari.
-  // App Store 3.1.1 (anti-steering) riski nedeniyle "Seans Al" butonu
-  // yalnizca Android'de. iOS'ta psikolog profili tamamen normal profil gibi.
-  const isViewedPsychologist = Platform.OS !== "ios" && !isOwnProfile && (viewedAsPsychologist || ["psychologist", "psikolog"].includes(String(profile?.role || "").toLowerCase()) || profile?.is_psychologist === true || profile?.is_psychologist_approved === true || Boolean(profile?.psychologist_settings));
+  // "Seans Al" butonu iki platformda da var (Berk karari, 6 Ara). iOS metni yalnizca
+  // birebir canli seanstan soz eder (App Store 3.1.3(d)); test/odev gibi dijital icerik anilmaz.
+  const isViewedPsychologist = !isOwnProfile && (viewedAsPsychologist || ["psychologist", "psikolog"].includes(String(profile?.role || "").toLowerCase()) || profile?.is_psychologist === true || profile?.is_psychologist_approved === true || Boolean(profile?.psychologist_settings));
   const handleGetSession = () => {
-    Alert.alert("Seans Al", "www.duyona.com'da kendi bilgilerinle giriş yaparak bu psikologdan seans alabilirsin.\n\nAyrıca ödev takibi, testler ve kendine en uygun psikolog için teklif oluşturma da web üzerinden yürür.", [{
+    Alert.alert("Seans Al", Platform.OS === "ios"
+      ? "Bu psikologla birebir online seans için www.duyona.com'da kendi bilgilerinle giriş yapabilirsin."
+      : "www.duyona.com'da kendi bilgilerinle giriş yaparak bu psikologdan seans alabilirsin.\n\nAyrıca ödev takibi, testler ve kendine en uygun psikolog için teklif oluşturma da web üzerinden yürür.", [{
       text: "Vazgeç",
       style: "cancel"
     }, {
@@ -654,7 +656,7 @@ export default function UserProfileScreen({
               <Text style={styles.sessionCtaText}>Bu Psikologdan Seans Al</Text>
             </TouchableOpacity>
             <Text style={styles.sessionCtaHint}>
-              Randevu, test ve ödev takibi duyona.com üzerinden
+              {Platform.OS === "ios" ? "Birebir online seans duyona.com üzerinden" : "Randevu, test ve ödev takibi duyona.com üzerinden"}
             </Text>
           </View> : null}
 

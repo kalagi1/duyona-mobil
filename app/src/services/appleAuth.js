@@ -1,4 +1,5 @@
 import apiClient from "../lib/apiClient";
+import { ensureAccountStorageAvailable } from "./accountSessions";
 import { persistAuthSession } from "./authService";
 
 // Apple penceresini acar; kullanici vazgecerse null doner. Yalnizca iOS.
@@ -21,11 +22,12 @@ export async function getAppleCredential() {
 }
 
 // Giris tamamlanirsa true, kullanici vazgecerse false doner.
-export async function loginWithApple() {
+export async function loginWithApple({ signal, addingAccount = false } = {}) {
+  if (addingAccount) ensureAccountStorageAvailable();
   const credential = await getAppleCredential();
   if (!credential) return false;
   const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(" ");
   const { data } = await apiClient.post("/login/apple", { id_token: credential.identityToken, name: name || null });
-  await persistAuthSession(data);
+  await persistAuthSession(data, signal);
   return true;
 }

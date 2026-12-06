@@ -259,6 +259,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
     finally { sendLock.current = false; if (alive.current) setSending(false); }
   }
   const playback = { paused, muted, onReady: setReady, onProgress: (value: number) => progress.setValue(value), onTime: softCaptions || item.interactions?.some(interaction => interaction.animation) ? setCaptionTime : undefined, onEnd: () => { videoEnded.current = true; progress.setValue(1); next(); }, onError: () => setError(true) };
+  // collapsable={false}: Android'de basili tutunca gizlenen katmanlar tasinmasin (son hikayede cokme).
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
     <StatusBar style="light" />
     <Animated.View {...dismissPan.panHandlers} style={{ opacity, transform: [{ translateY: translate }], width: stageWidth, height: stageHeight, marginTop: stageTop, alignSelf: 'center', backgroundColor: '#121212', borderRadius: STORY_UI.frameRadius, overflow: 'hidden' }}>
@@ -271,9 +272,9 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
       {!ready && !error && <View pointerEvents="none" style={styles.center}><ActivityIndicator color="white" /></View>}
       {error && <View style={styles.center}><Text style={styles.notice}>Hikâye yüklenemedi.</Text><Pressable accessibilityRole="button" onPress={() => { void onRefresh().then(() => { if (alive.current) { setSource(null); setPrepared(undefined); progress.setValue(0); videoEnded.current = false; setReady(false); setError(false); setAttempt(n => n + 1); } }); }}><Text style={styles.action}>Tekrar dene</Text></Pressable></View>}
       <LinearGradient pointerEvents="none" colors={['#0009','transparent']} style={[styles.shade, { opacity: chromeVisible ? 1 : 0 }]} />
-      <View style={[styles.header, { opacity: chromeVisible ? 1 : 0 }]} pointerEvents={chromeVisible ? 'box-none' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}>
-        <View style={styles.bars}>{group.items.map((story, i) => <View key={story.id} style={styles.track}>{i <= index && <Animated.View style={[styles.fill, { width: '100%', transformOrigin: 'left center', transform: [{ scaleX: i < index ? 1 : progress }] }]} />}</View>)}</View>
-        <View style={styles.identity}>
+      <View collapsable={false} style={[styles.header, { opacity: chromeVisible ? 1 : 0 }]} pointerEvents={chromeVisible ? 'box-none' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}>
+        <View collapsable={false} style={styles.bars}>{group.items.map((story, i) => <View key={story.id} style={styles.track}>{i <= index && <Animated.View style={[styles.fill, { width: '100%', transformOrigin: 'left center', transform: [{ scaleX: i < index ? 1 : progress }] }]} />}</View>)}</View>
+        <View collapsable={false} style={styles.identity}>
           <Pressable accessibilityRole="button" accessibilityLabel="Profili gör" style={styles.profileLink} onPress={() => openProfile(String(group.user.id))}>
             <StoryUserAvatar user={group.user} size={32}/>
             <Text numberOfLines={1} style={styles.profileName}>{group.user.username || group.user.name}</Text>
@@ -286,7 +287,7 @@ function Slide({ ownerId, group, item, index, onMove, onClose, onRefresh, onSeen
         </View>
       </View>
     </Animated.View>
-    <View pointerEvents={chromeVisible ? 'auto' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'} style={[styles.footer, { width: stageWidth, alignSelf: 'center', opacity: chromeVisible ? 1 : 0, paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View collapsable={false} pointerEvents={chromeVisible ? 'auto' : 'none'} accessibilityElementsHidden={!chromeVisible} importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'} style={[styles.footer, { width: stageWidth, alignSelf: 'center', opacity: chromeVisible ? 1 : 0, paddingBottom: Math.max(insets.bottom, 10) }]}>
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
       {own ? <Pressable accessibilityRole="button" accessibilityLabel="Görüntüleyenler" onPress={() => setViewersOpen(true)} style={styles.viewers}><Ionicons name="eye-outline" color="white" size={22} /><Text style={styles.notice}>Görüntüleyenler</Text></Pressable> : <View style={styles.replyRow}>
         {item.replies_allowed !== false && <TextInput accessibilityLabel="Hikâyeye DM yanıtı" placeholder="Yanıt gönder…" placeholderTextColor="#ddd" value={text} maxLength={1500} editable={!sending && !replyUncertain} onChangeText={setText} onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)} style={styles.input} />}

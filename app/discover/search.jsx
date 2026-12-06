@@ -203,6 +203,16 @@ export default function DiscoverSearchScreen() {
             .map((value) => String(value).toLocaleLowerCase("tr-TR"));
           return haystacks.some((value) => value.includes(loweredQuery));
         })
+        // Sunucu ada gore alfabetik doner; basi eslesenler uste ciksin.
+        .map((user) => {
+          const startsWord = (value) => String(value || "").toLocaleLowerCase("tr-TR")
+            .split(/[\s._-]+/).some((word) => word.startsWith(loweredQuery));
+          const name = String(user.name).toLocaleLowerCase("tr-TR");
+          const rank = name.startsWith(loweredQuery) ? 0 : startsWord(user.name) ? 1 : startsWord(user.username) ? 2 : 3;
+          return { user, rank };
+        })
+        .sort((a, b) => a.rank - b.rank)
+        .map(({ user }) => user)
         .slice(0, 8);
 
       if (active) {

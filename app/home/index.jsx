@@ -7,7 +7,8 @@ import HomeRoomHighlight from "../components/HomeRoomHighlight";
 import StoryEntryButton from "../../modules/stories/navigation/StoryEntryButton";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { applyRepostFeedEvent } from "../src/lib/repostFeedUpdate";
-import { AgendaNewspaper, AgendaListSkeleton, AgendaMasthead } from "../components/feed/AgendaListItem";
+import AgendaGazette from "../components/feed/AgendaGazette";
+import { setCreateButtonHidden } from "../src/lib/floatingButtons";
 import FeedSkeleton from "../components/feed/FeedSkeleton";
 import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import MenuBottomSheet from "../components/MenuBottomSheet";
@@ -144,52 +145,84 @@ export default function HomeTasksScreen({ embedded = false } = {}) {
   return embedded ? <HomeTasksScreenContent embedded /> : <MainTabRedirect tab="Grid" />;
 }
 
-function HomeHeaderGreeting({ user }) {
-  const firstName = String(user?.full_name || user?.name || "").trim().split(/\s+/, 1)[0]
-    || String(user?.username || "").trim();
-  const [showGreeting, setShowGreeting] = useState(false);
-  const opacity = useRef(new Animated.Value(1)).current;
 
+// Saate gore degisen selamlama sozleri.
+const HEADER_GREETINGS = [
+  { from: 6, to: 12, texts: ["Günaydın", "Güzel bir sabah", "Güne hoş geldin", "Bugün nasılsın"] },
+  { from: 12, to: 18, texts: ["İyi günler", "Günün nasıl", "Merhaba", "Bir nefes al"] },
+  { from: 18, to: 22, texts: ["İyi akşamlar", "Günün nasıldı", "Hoş geldin", "Biraz dinlen"] },
+  { from: 22, to: 6, texts: ["İyi geceler", "Geç oldu", "Huzurlu geceler", "Uyku tutmadı mı"] },
+];
+const QUESTIONS = ["Bugün nasılsın", "Günün nasıl", "Günün nasıldı", "Uyku tutmadı mı"];
+
+function pickHeaderGreeting(firstName) {
+  const hour = new Date().getHours();
+  const slot = HEADER_GREETINGS.find(({ from, to }) => (from < to ? hour >= from && hour < to : hour >= from || hour < to));
+  const text = slot.texts[Math.floor(Math.random() * slot.texts.length)];
+  const mark = QUESTIONS.includes(text) ? "?" : "";
+  return firstName ? `${text}, ${firstName}${mark}` : `${text}${mark}`;
+}
+
+function HomeHeaderGreeting({ user }) {
+  // Ad kucuk harfle kayitliysa bas harfi buyut (i -> İ).
+  const realName = String(user?.full_name || user?.name || "").trim().split(/\s+/, 1)[0];
+  const firstName = realName
+    ? (realName[0] === "i" ? "İ" : realName[0].toUpperCase()) + realName.slice(1)
+    : String(user?.username || "").trim();
+  const [greeting, setGreeting] = useState(null);
+  const opacity = useRef(new Animated.Value(1)).current;
+  const shift = useRef(new Animated.Value(0)).current;
+
+  // Sayfa acilinca selamlama 5 sn gorunur, sonra "Duyona"da kalir.
   useFocusEffect(useCallback(() => {
-    let interval = null;
+    let timer = null;
     let reduceMotion = false;
     const animate = (toValue, duration) => Animated.timing(opacity, {
       toValue, duration, useNativeDriver: Platform.OS !== "web", isInteraction: false,
     });
-    const changeLabel = () => {
+    const slide = (toValue, duration) => Animated.timing(shift, {
+      toValue, duration, useNativeDriver: Platform.OS !== "web", isInteraction: false,
+    });
+    // Selamlama yukari kayip solar, yerine "Duyona" gelir. Hareket azaltma aciksa aninda degisir.
+    const showBrand = () => {
       if (reduceMotion) {
-        setShowGreeting(value => !value);
+        setGreeting(null);
         return;
       }
-      animate(0, 120).start(({ finished }) => {
+      Animated.parallel([animate(0, 180), slide(-10, 180)]).start(({ finished }) => {
         if (!finished) return;
-        setShowGreeting(value => !value);
-        animate(1, 180).start();
+        setGreeting(null);
+        shift.setValue(10);
+        Animated.parallel([animate(1, 260), slide(0, 260)]).start();
       });
     };
     const syncAppState = state => {
-      clearInterval(interval);
+      clearTimeout(timer);
+      shift.stopAnimation();
+      shift.setValue(0);
       opacity.stopAnimation();
       opacity.setValue(1);
-      setShowGreeting(false);
-      if (state === "active") interval = setInterval(changeLabel, 3000);
+      if (state !== "active") return;
+      setGreeting(pickHeaderGreeting(firstName));
+      timer = setTimeout(showBrand, 5000);
     };
     const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", value => { reduceMotion = value; });
     AccessibilityInfo.isReduceMotionEnabled().then(value => { reduceMotion = value; }).catch(() => {});
     const appState = AppState.addEventListener("change", syncAppState);
     syncAppState(AppState.currentState || "active");
     return () => {
-      clearInterval(interval);
+      clearTimeout(timer);
       opacity.stopAnimation();
+      shift.stopAnimation();
       appState.remove();
       motion.remove();
     };
-  }, [opacity]));
+  }, [firstName, opacity, shift]));
 
   return (
-    <Animated.View style={[styles.heroBrandSlot, { opacity }]}>
-      <Text style={[styles.heroBrandText, showGreeting && styles.heroGreetingText]} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit>
-        {showGreeting ? (firstName ? `İyi geceler, ${firstName}` : "İyi geceler") : "Duyona"}
+    <Animated.View style={[styles.heroBrandSlot, { opacity, transform: [{ translateY: shift }] }]}>
+      <Text style={[styles.heroBrandText, greeting && styles.heroGreetingText]} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit>
+        {greeting || "Duyona"}
       </Text>
     </Animated.View>
   );
@@ -403,7 +436,7 @@ function HomeTasksScreenContent() {
       if (state === "active") refresh();
     });
     return () => {
-      clearInterval(timer);
+      clearTimeout(timer);
       subscription.remove();
       channel?.unsubscribe("conversation.updated", refresh);
     };
@@ -937,14 +970,23 @@ function HomeTasksScreenContent() {
     }
     fetchPosts();
   }, [feedFilter]);
+  // Gundem gazetesi acikken yuzen kalp ve + butonlari sayfayi kapatmasin.
+  const gazetteOpen = feedFilter === "agenda" && (user?.role === "psychologist" || homeTab === "discover");
+  const [feedViewportHeight, setFeedViewportHeight] = useState(0);
+  const onFeedLayout = event => setFeedViewportHeight(Math.round(event.nativeEvent.layout.height));
+  useEffect(() => {
+    setCreateButtonHidden(gazetteOpen);
+    return () => setCreateButtonHidden(false);
+  }, [gazetteOpen]);
   const renderAgendaCards = () => {
-    if (agendasLoading) {
-      return <><AgendaMasthead /><AgendaListSkeleton animatedStyle={skeletonAnimatedStyle} /></>;
+    // Yenilerken eski konular ekranda kalir; ilk acilista yalniz bos kagit gorunur.
+    if (agendasLoading && !agendas.length) {
+      return <ActivityIndicator style={{ marginTop: 48 }} color={PRIMARY} />;
     }
     if (!agendas.length) {
-      return <><AgendaMasthead /><Text style={styles.emptyText}>Henüz eklenmiş gündem yok.</Text></>;
+      return <Text style={styles.emptyText}>Henüz eklenmiş gündem yok.</Text>;
     }
-    return <AgendaNewspaper agendas={agendas} onOpen={agenda => router.push({
+    return <AgendaGazette viewportHeight={feedViewportHeight} agendas={agendas} onOpen={agenda => router.push({
       pathname: "/agenda/[id]",
       params: {
         id: String(agenda.id),
@@ -1330,8 +1372,9 @@ function HomeTasksScreenContent() {
       const {
         data
       } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
+      if (payload.book_status && !data?.caption) throw new Error("book_status");
       updatePostLocally(post.id, () => ({
-        hide_likes: !!data?.hide_likes,
+        ...(data?.caption ? { caption: data.caption } : {}), hide_likes: !!data?.hide_likes,
         comments_closed: !!data?.comments_closed,
         reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
         can_repost: data?.can_repost ?? post.can_repost
@@ -1648,7 +1691,7 @@ function HomeTasksScreenContent() {
         </ScrollView> : null}
     </View>;
   const renderFeedPosts = () => posts.length > 0 ? posts.map(renderPost) : renderFeedEmpty();
-  const renderFeedTabs = () => <ProfilePostTabs centered activeTab={feedFilter} onChange={key => {
+  const renderFeedTabs = () => <ProfilePostTabs hideActiveIcon centered activeTab={feedFilter} onChange={key => {
     if (key === feedFilter) return;
     discoverScrollRef.current?.scrollTo({
       y: 0,
@@ -1666,11 +1709,11 @@ function HomeTasksScreenContent() {
   }, {
     key: "for_you",
     label: "Senin İçin",
-    icons: ["heart-outline", "heart"]
+    icons: ["sparkles-outline", "sparkles"]
   }, {
     key: "agenda",
-    label: "Trendler",
-    icons: ["trending-up-outline", "trending-up"]
+    label: "Gündem",
+    icons: ["newspaper-outline", "newspaper"]
   }]} />;
   return <SafeAreaView edges={["top"]} style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} animated />
@@ -1678,7 +1721,7 @@ function HomeTasksScreenContent() {
           {renderHeaderHero()}
           <View style={styles.primaryFeedTabs}>{renderFeedTabs()}</View>
         </View> : null}
-      {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={discoverScrollRef} contentContainerStyle={styles.discoverWrap} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+      {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={discoverScrollRef} onLayout={onFeedLayout} contentContainerStyle={[styles.discoverWrap, gazetteOpen && styles.gazetteWrap]} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
           {feedFilter !== "agenda" && <>
             <StoryEntryButton />
@@ -1760,7 +1803,7 @@ function HomeTasksScreenContent() {
 
       {user?.role !== "psychologist" && homeTab === "discover" ? null : loading ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
           {homeTab === "offers" ? renderOfferSkeleton() : renderTaskSkeleton()}
-        </ScrollView> : user?.role === "psychologist" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+        </ScrollView> : user?.role === "psychologist" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} onLayout={onFeedLayout} ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
           {feedFilter !== "agenda" && <>
             <StoryEntryButton />
@@ -1961,13 +2004,13 @@ function HomeTasksScreenContent() {
         </View>
       </Modal>
 
-      <View style={[styles.fabHeartWrap, {
+      {gazetteOpen ? null : <View style={[styles.fabHeartWrap, {
       bottom: floatingActions.heartBottom, right:floatingActions.heartRight
     }]}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Kalbine iyi gelecek bir mesaj" hitSlop={4} activeOpacity={0.88} style={styles.fabHeartButton} onPress={openHeartModal}>
           <Ionicons name="heart" size={19} color={PRIMARY} />
         </TouchableOpacity>
-      </View>
+      </View>}
     </SafeAreaView>;
 }
 const styles = StyleSheet.create({
@@ -2058,15 +2101,24 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     color: PRIMARY,
     fontFamily: "TanPearl",
+    // TanPearl'in kalin kesimi yok (fontWeight yazi tipini degistirir); ayni renkte
+    // ince golge ile harfler kalinlastirilir.
+    textShadowColor: PRIMARY,
+    textShadowOffset: { width: 0.6, height: 0 },
+    textShadowRadius: 0.6,
     // Leave room for the TanPearl wordmark's glyph overhang.
     paddingHorizontal: 8,
     paddingVertical: 2,
     flexShrink: 1
   },
   heroGreetingText: {
-    fontFamily: "Roboto",
+    fontFamily: "TanPearl",
     fontSize: 16,
-    fontWeight: "600"
+    paddingRight: 8,
+    includeFontPadding: false,
+    lineHeight: 26,
+    fontWeight: "400",
+    textShadowColor: "transparent"
   },
   heroActionPill: {
     flexDirection: "row",
@@ -2316,6 +2368,9 @@ const styles = StyleSheet.create({
   skeletonBlock: {
     backgroundColor: "#E9EDF3",
     borderRadius: 12
+  },
+  gazetteWrap: {
+    paddingBottom: 0
   },
   discoverWrap: {
     paddingHorizontal: 0,

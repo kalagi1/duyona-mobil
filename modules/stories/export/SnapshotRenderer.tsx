@@ -30,7 +30,7 @@ export function Surface({ request, width, height, preview = false, videoFrame }:
     try {
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (!root.current) throw new Error('Sahne görüntüsü alınamadı.');
-      request.resolve(await captureRef(root, { format: 'png', result: 'tmpfile', width: 1080 / (Platform.OS === 'ios' ? PixelRatio.get() : 1), height: 1920 / (Platform.OS === 'ios' ? PixelRatio.get() : 1), useRenderInContext: false }));
+      request.resolve(await captureRef(root, { ...(Platform.OS === 'android' && request.part.background ? { format: 'jpg' as const, quality: 0.92 } : { format: 'png' as const }), result: 'tmpfile', width: 1080 / (Platform.OS === 'ios' ? PixelRatio.get() : 1), height: 1920 / (Platform.OS === 'ios' ? PixelRatio.get() : 1), useRenderInContext: false }));
     } catch (error) { request.reject(error instanceof Error ? error : new Error('Sahne görüntüsü alınamadı.')); }
   }
   const failed = () => request.reject(new Error('Kaynak görsel yüklenemedi; eksik görselle export yapılmadı.'));

@@ -8,8 +8,13 @@ export function AgendaMetadata({ agenda }) {
   const date = agendaDateLabel(agenda.published_at || agenda.created_at);
   return (
     <View style={styles.metadata}>
-      <View style={styles.categoryMark} />
-      <Text style={styles.category}>{agendaCategoryLabel(agenda)}</Text>
+      {/* Varsayilan "Gundem" etiketi gosterilmez; yalniz ozel etiket. */}
+      {agendaCategoryLabel(agenda) !== "Gündem" ? (
+        <>
+          <View style={styles.categoryMark} />
+          <Text style={styles.category}>{agendaCategoryLabel(agenda)}</Text>
+        </>
+      ) : null}
       {date ? <Text style={styles.date}>{date}</Text> : null}
     </View>
   );

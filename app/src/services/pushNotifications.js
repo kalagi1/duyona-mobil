@@ -309,12 +309,16 @@ export const getRouteFromNotification = notificationResponse => {
     };
   }
 
-  // Randevu/seans akisi mobilde kapali (duyona.com'a tasindi). Randevu
-  // bildirimine tiklayinca eskiden /appointment/appointment-detail'e
-  // gidiyordu ama _layout orayi ana sayfaya yonlendiriyordu (olu tiklama).
-  // Artik yonlendirme yok - uygulama sadece acilir.
+  // Randevu/seans akisi web'de. Uygulama ici rota yok; telefon bildirimine
+  // dokununca handleNotificationResponseAction duyona.com'u acar.
   if (roomType.startsWith("appointment")) {
     return null;
+  }
+  if (roomType === "profile_completion_reminder") {
+    return { pathname: "/profile/edit" };
+  }
+  if (roomType === "room_permission_granted" && !roomId) {
+    return { pathname: "/rooms" };
   }
   if (roomType === "task_assigned" || roomType === "task_daily_reminder" || roomType === "task_weekly_reminder") {
     return {
@@ -371,6 +375,10 @@ export async function handleNotificationResponseAction(response) {
   }
   if (webUrl && /^https:\/\/(www\.)?duyona\.com(?:\/|$)/i.test(webUrl)) {
     await Linking.openURL(webUrl);
+    return true;
+  }
+  if (String(responseData?.type || "").startsWith("appointment")) {
+    await Linking.openURL("https://duyona.com/");
     return true;
   }
   const actionId = String(response?.actionIdentifier || "");

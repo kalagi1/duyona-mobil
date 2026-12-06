@@ -149,10 +149,15 @@ function getDayGroup(value) {
   if (date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear()) return "Bu Ay";
   return "Daha Eski";
 }
+// Henuz baslamamis oda bildirimleri ("Yaklasan" etiketi ve saat ikonu).
+const UPCOMING_ROOM_TYPES = ["room_followed_scheduled", "room_category_planned", "room_rescheduled", "room_reminder", "room_host_starting_soon"];
 function getNotificationIcon(item) {
   const type = String(item?.data?.type || "").toLowerCase();
   if (type === "post_repost") return "repeat-outline";
-  if (type.includes("room")) return "volume-medium-outline";
+  if (type === "room_started") return "mic";
+  if (UPCOMING_ROOM_TYPES.includes(type)) return "time-outline";
+  if (type === "room_capacity_low") return "people-outline";
+  if (type.includes("room")) return "chatbubbles-outline";
   if (type.includes("appointment") || type.includes("session")) return "calendar-outline";
   if (type.includes("task")) return "checkmark-done-outline";
   if (type.includes("follow") || type.includes("like")) return "heart-outline";
@@ -160,12 +165,20 @@ function getNotificationIcon(item) {
 }
 function getNotificationTone(item) {
   const type = String(item?.data?.type || "").toLowerCase();
-  if (type.includes("room")) {
+  if (type === "room_started") {
     return {
-      bg: "#DDF6EB",
-      icon: "#39A36C",
-      accentBg: "#E6F7EF",
-      accentText: "#3CA06E"
+      bg: PRIMARY,
+      icon: "#FFFFFF",
+      accentBg: "#FFF0E6",
+      accentText: PRIMARY
+    };
+  }
+  if (UPCOMING_ROOM_TYPES.includes(type)) {
+    return {
+      bg: "#FFF4D9",
+      icon: "#BE8918",
+      accentBg: "#FFF4D9",
+      accentText: "#BE8918"
     };
   }
   if (type.includes("appointment") || type.includes("session") || type.includes("task")) {
@@ -523,19 +536,27 @@ export default function NotificationsScreen({
       await openEducationModal(item?.data?.education_id);
       return;
     }
-    if (item?.data?.type === "appointment_created" || item?.data?.type === "appointment_cancelled" || item?.data?.type === "appointment_reminder") {
-      // Randevu/seans akisi mobilde kapali (duyona.com'a tasindi). Eskiden
-      // /appointment/appointment-detail veya /appointment/list'e gidiyordu ama
-      // _layout bu ekranlari ana sayfaya yonlendirdigi icin "olu" tiklamaydi.
-      // Bildirim sadece okundu isaretlenir, yonlendirme yok.
+    // Randevu/seans akisi web'de (duyona.com).
+    if (String(item?.data?.type || "").startsWith("appointment")) {
+      await Linking.openURL("https://duyona.com/");
+      return;
+    }
+    if (item?.data?.type === "profile_completion_reminder") {
+      router.push("/profile/edit");
+      return;
+    }
+    if (item?.data?.type === "room_permission_granted" && !item?.data?.room_id) {
+      router.push("/rooms");
       return;
     }
     if (item?.data?.type === "mood_daily_reminder") {
       router.push("/profile/mood-history");
       return;
     }
-    if ((item?.data?.type === "room_invite" || item?.data?.type === "room_started" || item?.data?.type === "room_category_opened" || item?.data?.type === "room_followed_scheduled" || item?.data?.type === "room_category_planned" || item?.data?.type === "room_rescheduled" || item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon") && item?.data?.room_id) {
-      const shouldAutoJoin = item?.data?.type === "room_reminder" || item?.data?.type === "room_host_starting_soon";
+    // Oda bilgisi tasiyan her bildirim odaya gider (iptal edilen oda haric).
+    const roomType = String(item?.data?.type || "");
+    if (roomType.includes("room") && roomType !== "room_cancelled" && item?.data?.room_id) {
+      const shouldAutoJoin = roomType === "room_reminder" || roomType === "room_host_starting_soon";
       router.push({
         pathname: `/rooms/${item.data.room_id}`,
         params: shouldAutoJoin ? {
@@ -544,6 +565,7 @@ export default function NotificationsScreen({
       });
       return;
     }
+    if (roomType === "room_cancelled") return;
     if (item?.data?.type === "follow_request") {
       router.push("/profile/follow-requests");
       return;

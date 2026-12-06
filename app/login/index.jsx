@@ -200,7 +200,6 @@ export default function LoginScreen() {
     }
   };
 
-  // Hesap ekleme akisinda gosterilmez.
   const startSocialLogin = async (signIn, provider) => {
     if (loginRequest.current) return;
     const request = new AbortController();
@@ -208,10 +207,14 @@ export default function LoginScreen() {
     setLoading(true);
     setError("");
     try {
-      if (await signIn()) router.replace(sharedContentAfterLogin(params) || "/");
+      const done = await signIn(addingAccount ? { signal: request.signal, addingAccount } : undefined);
+      if (!done || request.signal.aborted) return;
+      if (addingAccount && router.canGoBack()) router.back();
+      else router.replace(sharedContentAfterLogin(params) || "/");
     } catch (err) {
+      if (request.signal.aborted) return;
       console.warn(`${provider} girisi:`, err?.code, err?.message);
-      setError(err?.response?.data?.message || `${provider} ile giriş yapılamadı.`);
+      setError(err?.code === "ACCOUNT_STORAGE_UNAVAILABLE" ? err.message : err?.response?.data?.message || `${provider} ile giriş yapılamadı.`);
     } finally {
       loginRequest.current = null;
       setLoading(false);
@@ -407,19 +410,17 @@ export default function LoginScreen() {
               </Text>
             </TouchableOpacity>
 
-            {!addingAccount && (
-              <TouchableOpacity
-                style={[styles.googleBtn, loading && styles.primaryBtnDisabled]}
-                onPress={() => startSocialLogin(loginWithGoogle, "Google")}
-                disabled={loading}
-                accessibilityRole="button"
-              >
-                <GoogleLogo />
-                <Text style={styles.googleBtnText}>Google ile devam et</Text>
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              style={[styles.googleBtn, loading && styles.primaryBtnDisabled]}
+              onPress={() => startSocialLogin(loginWithGoogle, "Google")}
+              disabled={loading}
+              accessibilityRole="button"
+            >
+              <GoogleLogo />
+              <Text style={styles.googleBtnText}>Google ile devam et</Text>
+            </TouchableOpacity>
 
-            {Platform.OS === "ios" && !addingAccount && (
+            {Platform.OS === "ios" && (
               <TouchableOpacity
                 style={[styles.appleBtn, loading && styles.primaryBtnDisabled]}
                 onPress={() => startSocialLogin(loginWithApple, "Apple")}

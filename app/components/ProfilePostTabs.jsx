@@ -15,19 +15,20 @@ const TAB_ICONS = {
   psychologist: ["person-circle-outline", "person-circle"],
 };
 
-function ProfileTab({ tab, active, onPress, onLayout, animateLabels }) {
+function ProfileTab({ tab, active, onPress, onLayout, animateLabels, hideActiveIcon }) {
   const [progress] = useState(() => new Animated.Value(active ? 1 : 0));
   const [labelWidth, setLabelWidth] = useState(() => Math.ceil(tab.label.length * 10 + 8));
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: active ? 1 : 0,
-      duration: 220,
+      // Ikonlu gecis gozle izlenebilsin diye daha yavas.
+      duration: hideActiveIcon ? 550 : 220,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [active, progress]);
+  }, [active, progress, hideActiveIcon]);
   return (
     <TouchableOpacity
       accessibilityRole="tab"
@@ -51,7 +52,18 @@ function ProfileTab({ tab, active, onPress, onLayout, animateLabels }) {
         }}
       >{tab.label}</Text>}
       <View style={styles.labelRow}>
-        <Ionicons name={(tab.icons || TAB_ICONS[tab.key] || TAB_ICONS.all)[active ? 1 : 0]} size={24} color={active ? "#A34A38" : "#8A909C"} />
+        {hideActiveIcon ? (
+          // Secili sekmede ikon daralarak kaybolur, yalniz yazi kalir.
+          <Animated.View style={{
+            width: progress.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }),
+            opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+            overflow: "hidden",
+          }}>
+            <Ionicons name={(tab.icons || TAB_ICONS[tab.key] || TAB_ICONS.all)[0]} size={24} color="#8A909C" />
+          </Animated.View>
+        ) : (
+          <Ionicons name={(tab.icons || TAB_ICONS[tab.key] || TAB_ICONS.all)[active ? 1 : 0]} size={24} color={active ? "#A34A38" : "#8A909C"} />
+        )}
         {!animateLabels && active && <Text numberOfLines={1} style={styles.text}>{tab.label}</Text>}
         {animateLabels && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{
           width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, labelWidth] }),
@@ -69,7 +81,7 @@ function ProfileTab({ tab, active, onPress, onLayout, animateLabels }) {
   );
 }
 
-export default function ProfilePostTabs({ activeTab, onChange, tabs = PROFILE_POST_TABS, centered = false, animateLabels = true }) {
+export default function ProfilePostTabs({ activeTab, onChange, tabs = PROFILE_POST_TABS, centered = false, animateLabels = true, hideActiveIcon = false }) {
   const scrollRef = useRef(null);
   const selectedLayout = useRef(null);
   const viewportWidth = useRef(0);
@@ -90,6 +102,7 @@ export default function ProfilePostTabs({ activeTab, onChange, tabs = PROFILE_PO
             tab={tab}
             active={tab.key === activeTab}
             animateLabels={animateLabels}
+            hideActiveIcon={hideActiveIcon}
             onPress={() => onChange(tab.key)}
             onLayout={event => {
               if (tab.key === activeTab) selectedLayout.current = event.nativeEvent.layout;

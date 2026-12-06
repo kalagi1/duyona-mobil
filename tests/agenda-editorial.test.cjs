@@ -44,13 +44,13 @@ test('actual home entry preserves agenda navigation and publication metadata', (
   const mod = { exports: {} };
   vm.runInNewContext(outputText, {
     module: mod, exports: mod.exports, require,
-    agendas: [agenda], agendasLoading: false,
-    AgendaNewspaper: 'Newspaper', AgendaMasthead: 'Masthead', AgendaListSkeleton: 'Skeleton',
+    agendas: [agenda], agendasLoading: false, feedViewportHeight: 0,
+    AgendaGazette: 'Gazette', AgendaMasthead: 'Masthead', AgendaListSkeleton: 'Skeleton',
     agendaCategoryLabel: value => value.category.name,
     router: { push: route => routes.push(route) },
   });
   const tree = mod.exports();
-  assert.equal(tree.type, 'Newspaper');
+  assert.equal(tree.type, 'Gazette');
   assert.equal(tree.props.agendas.length, 1);
   tree.props.onOpen(agenda);
   assert.equal(routes[0].pathname, '/agenda/[id]');
@@ -88,9 +88,9 @@ test('detail page renders the editorial intro and keeps all share destinations',
   shareCard.onPress();
   render();
   const shareActions = r.interactions.filter(p => p.style?.minHeight === 72);
-  assert.equal(shareActions.length, 3);
+  assert.equal(shareActions.length, 2);
   for (const action of shareActions) action.onPress();
-  assert.equal(routes.length, 3);
+  assert.equal(routes.length, 2);
   for (const route of routes) { assert.equal(route.params.agenda_id, '7'); assert.equal(route.params.agenda_title, agenda.title); }
 });
 

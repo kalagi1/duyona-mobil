@@ -6,7 +6,7 @@ import {
 } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
 import { useLocalSearchParams } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Image,
   StatusBar,
@@ -24,6 +24,8 @@ import { profileQueryOptions } from "../src/services/queryOptions";
 import { resolveMediaUrl } from "../src/lib/mediaUrl";
 import MessagesListScreen from "../messages/index";
 import CallRooms from "../components/Rooms";
+import { isCreateButtonHidden, subscribeCreateButton } from "../src/lib/floatingButtons";
+import { TabSwipeContext } from "../src/lib/tabSwipe";
 import GlobalCreateButton from "../components/GlobalCreateButton";
 import HomeTasksScreen from "../home/index";
 import { FloatingPillNav } from "../components/FloatingPillNav";
@@ -50,10 +52,12 @@ function SwipeableTabScreen({
   children: React.ReactNode;
 }) {
   const navigation = useNavigation<any>();
+  const swipeRef = useRef<any>(undefined);
 
   const gesture = useMemo(
     () =>
       Gesture.Pan()
+        .withRef(swipeRef)
         .runOnJS(true)
         .activeOffsetX([-24, 24])
         .failOffsetY([-18, 18])
@@ -81,9 +85,11 @@ function SwipeableTabScreen({
   );
 
   return (
-    <GestureDetector gesture={gesture}>
-      <View style={styles.swipeScreen}>{children}</View>
-    </GestureDetector>
+    <TabSwipeContext.Provider value={swipeRef}>
+      <GestureDetector gesture={gesture}>
+        <View style={styles.swipeScreen}>{children}</View>
+      </GestureDetector>
+    </TabSwipeContext.Provider>
   );
 }
 
@@ -211,6 +217,7 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 export default function Tabs() {
   const { main_tab: requestedTab } = useLocalSearchParams();
   const [activeRouteName, setActiveRouteName] = useState("Grid");
+  const createHidden = useSyncExternalStore(subscribeCreateButton, isCreateButtonHidden, isCreateButtonHidden);
   const rootBg = "#FFFFFF";
   const isProfile = activeRouteName === "Profile";
 
@@ -263,7 +270,7 @@ export default function Tabs() {
         <Tab.Screen name="Messages">{() => <MessagesListScreen embedded />}</Tab.Screen>
         <Tab.Screen name="Profile">{() => <ProfileScreen forceOwnProfile />}</Tab.Screen>
       </Tab.Navigator>
-      {["Grid", "Profile"].includes(activeRouteName) && <GlobalCreateButton hasBottomBar />}
+      {["Grid", "Profile"].includes(activeRouteName) && !(createHidden && activeRouteName === "Grid") && <GlobalCreateButton hasBottomBar />}
     </SafeAreaView>
   );
 }

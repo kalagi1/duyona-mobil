@@ -1,3 +1,4 @@
+import BookStatusMenuItem from "../components/BookStatusMenuItem";
 import RepostPermissionMenuItem from "../components/RepostPermissionMenuItem";
 import { AgendaMetadata } from "../components/feed/AgendaListItem";
 import { AGENDA } from "../src/theme/agenda";
@@ -11,7 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import FeedPostCard from "../components/FeedPostCard";
@@ -26,7 +27,6 @@ const BG = "#FFFFFF";
 const SHARE_OPTIONS = [
   { icon: "images-outline", label: "Gönderi Oluştur", subtitle: "Fikrini paylaş", pathname: "/post/gonderi", extra: {} },
   { icon: "chatbubble-ellipses-outline", label: "Düşünce Paylaş", subtitle: "İçinden geçenleri yaz", pathname: "/post/create", extra: { share_type: "post", text_only: "1", text_category: "thought", locked_category: "1" } },
-  { icon: "mic-outline", label: "Ses Paylaş", subtitle: "Sesinle anlat", pathname: "/post/create", extra: { share_type: "post", text_only: "1", text_category: "audio", locked_category: "1" } },
 ];
 
 const normalizeList = (raw) => {
@@ -64,6 +64,18 @@ export default function AgendaDetailScreen() {
   const [postMenuBusy, setPostMenuBusy] = useState(false);
 
   const [sharePickerOpen, setSharePickerOpen] = useState(false);
+  const [agendaImage, setAgendaImage] = useState(null);
+  // Gorsel buyuk olabildigi icin adres parametresiyle degil listeden alinir.
+  useEffect(() => {
+    let active = true;
+    apiClient.get("/agendas")
+      .then(({ data }) => {
+        const found = (Array.isArray(data) ? data : []).find((item) => String(item?.id) === String(agendaId));
+        if (active) setAgendaImage(found?.image || null);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [agendaId]);
   const { data: blockedUsersQueryData } = useUserBlocksQuery();
   const blockedUsers = blockedUsersQueryData ?? [];
 
@@ -165,7 +177,8 @@ export default function AgendaDetailScreen() {
     setPostMenuBusy(true);
     try {
       const { data } = await apiClient.patch(`/posts/${post.id}/settings`, payload);
-      setPosts((prev) => prev.map((item) => Number(item?.id || 0) === Number(post.id) ? { ...item, hide_likes: !!data?.hide_likes, comments_closed: !!data?.comments_closed,
+      if (payload.book_status && !data?.caption) throw new Error("book_status");
+      setPosts((prev) => prev.map((item) => Number(item?.id || 0) === Number(post.id) ? { ...item, ...(data?.caption ? { caption: data.caption } : {}), hide_likes: !!data?.hide_likes, comments_closed: !!data?.comments_closed,
         reposts_allowed: data?.reposts_allowed ?? post.reposts_allowed ?? true,
         can_repost: data?.can_repost ?? post.can_repost } : item));
       setPostMenuOpen(false);
@@ -282,23 +295,22 @@ export default function AgendaDetailScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 16 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => load({ silent: true })} tintColor={PRIMARY} />
         }
       >
         <View style={styles.intro}>
-          <View style={styles.articleEdition}><Text style={styles.articleEditionText}>DUYONA</Text><Text style={styles.articleEditionLabel}>GÜNDEM DOSYASI</Text></View>
+          {agendaImage ? <Image source={{ uri: agendaImage }} style={styles.agendaImage} resizeMode="cover" /> : null}
           <View style={styles.topicRow}>
             <AgendaMetadata agenda={{ badge: agendaBadge, published_at: agendaPublishedAt }} />
           </View>
           <Text style={styles.topicTitle}>{agendaTitle}</Text>
+          <View style={styles.doubleRule}>
+            <View style={styles.ruleLine} />
+            <View style={styles.ruleLine} />
+          </View>
           {agendaDescription ? <Text style={styles.topicDescription}>{agendaDescription}</Text> : null}
-          <TouchableOpacity accessibilityRole="button" style={styles.shareCard} activeOpacity={0.8} onPress={openShareChooser}>
-            <Ionicons name="add" size={20} color={PRIMARY} />
-            <Text style={styles.shareTitle}>Sen de düşünceni paylaş</Text>
-            <Ionicons name="arrow-forward" size={18} color={PRIMARY} />
-          </TouchableOpacity>
         </View>
         <View style={styles.agendaMetaRow}>
           <Text style={styles.sectionTitle}>Paylaşımlar</Text>
@@ -353,6 +365,14 @@ export default function AgendaDetailScreen() {
         )}
       </ScrollView>
 
+      {/* Paylasim butonu uzun metinde de hep erisilebilir olsun diye altta sabit. */}
+      <View style={[styles.shareBar, { paddingBottom: insets.bottom + 10 }]}>
+        <TouchableOpacity accessibilityRole="button" style={styles.shareCard} activeOpacity={0.85} onPress={openShareChooser}>
+          <Ionicons name="create-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.shareTitle}>Sen de düşünceni paylaş</Text>
+        </TouchableOpacity>
+      </View>
+
       <PostLikersSheet
         visible={likesOpen}
         postId={likesPostId}
@@ -374,6 +394,7 @@ export default function AgendaDetailScreen() {
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, { hide_likes: !postMenuPost?.hide_likes })}>
                       <Text style={styles.postMenuItemText}>{postMenuPost?.hide_likes ? "Beğenileri Göster" : "Beğenileri Gizle"}</Text>
                     </TouchableOpacity>
+                    <BookStatusMenuItem post={postMenuPost} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                     <RepostPermissionMenuItem post={postMenuPost} ownerId={currentUserId} busy={postMenuBusy} onUpdate={updatePostSettings} style={styles.postMenuItem} textStyle={styles.postMenuItemText} />
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => updatePostSettings(postMenuPost, { comments_closed: !postMenuPost?.comments_closed })}>
                       <Text style={styles.postMenuItemText}>{postMenuPost?.comments_closed ? "Yorumları Aç" : "Yorum Yapmayı Engelle"}</Text>
@@ -414,15 +435,16 @@ export default function AgendaDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  agendaImage: { width: "100%", aspectRatio: 16 / 10, borderRadius: 10, marginBottom: 16 },
+  doubleRule: { gap: 3, marginTop: 14, marginBottom: 18 },
+  ruleLine: { height: 1, backgroundColor: "#1F1B17", opacity: 0.55 },
+  shareBar: { alignItems: "center", paddingHorizontal: 18, paddingTop: 10, backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: AGENDA.rule },
   headerCompact: { minHeight: 52, height: 52 },
-  intro: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", backgroundColor: AGENDA.paper, padding: 16, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: AGENDA.rule },
-  articleEdition: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: AGENDA.rule, paddingVertical: 8, marginBottom: 12 },
-  articleEditionLabel: { fontSize: 8, lineHeight: 14, letterSpacing: 1.3, color: AGENDA.secondary },
-  articleEditionText: { fontSize: 9, lineHeight: 14, letterSpacing: 1.8, fontWeight: "600", color: AGENDA.accent },
+  intro: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", backgroundColor: "#FFFFFF", paddingHorizontal: 22, paddingTop: 18, paddingBottom: 22, borderBottomWidth: 1, borderBottomColor: AGENDA.rule },
   topicRow: { marginBottom: 8 },
   topicIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#F8EDE8", alignItems: "center", justifyContent: "center" },
-  topicTitle: { fontFamily: AGENDA.serif, fontSize: 22, lineHeight: 30, letterSpacing: -0.3, fontWeight: "700", color: AGENDA.ink },
-  topicDescription: { marginTop: 12, color: AGENDA.secondary, fontSize: 14, lineHeight: 23, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: AGENDA.rule },
+  topicTitle: { fontFamily: AGENDA.serif, fontSize: 22, lineHeight: 29, letterSpacing: -0.3, fontWeight: "700", color: "#1F1B17" },
+  topicDescription: { fontFamily: AGENDA.serif, color: "#524B43", fontSize: 14, lineHeight: 23 },
   sectionTitle: { fontSize: 13, fontWeight: "700", color: "#303644" },
   emptyState: { paddingHorizontal: 36, paddingVertical: 40, alignItems: "center", gap: 12 , ...EMPTY_LAYOUT },
   emptyTitle: { color: "#202531", fontSize: 17, fontWeight: "700" , ...EMPTY_TITLE },
@@ -445,9 +467,9 @@ const styles = StyleSheet.create({
   },
 
   content: { paddingTop: 0 },
-  shareCard: { marginTop: 20, minHeight: 44, borderRadius: FEED.radius.media, borderWidth: StyleSheet.hairlineWidth, borderColor: AGENDA.rule, backgroundColor: "#FFFFFF", paddingHorizontal: 12, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10 },
+  shareCard: { minHeight: 48, width: "100%", maxWidth: FEED.maxWidth, borderRadius: 24, backgroundColor: PRIMARY, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
 
-  shareTitle: { flex: 1, fontSize: 13, fontWeight: "600", color: PRIMARY },
+  shareTitle: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
   
   agendaMetaRow: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   agendaBadge: { color: PRIMARY, fontSize: 12, fontWeight: "600", flex: 1 },

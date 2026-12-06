@@ -17,7 +17,11 @@ const buildPublishedQuotes = (items) =>
     id: `published-${item?.id ?? index}`,
     text: item?.quote || "",
     author: item?.author || "Duyona",
+    userId: item?.user_id ? String(item.user_id) : "",
   }));
+
+// Sozu paylasanin profilini acar.
+const openQuoteOwner = (item) => router.push({ pathname: "/appointment/detail", params: { id: item.userId } });
 
 function QuoteAuthor({ author, featured = false }) {
   return (
@@ -80,7 +84,8 @@ export default function DiscoverQuotesScreen() {
           contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) + 16 }]}
         >
           {featured ? (
-            <View style={styles.featuredCard}>
+            <TouchableOpacity style={styles.featuredCard} activeOpacity={0.85} disabled={!featured.userId}
+              accessibilityRole={featured.userId ? "button" : undefined} onPress={() => openQuoteOwner(featured)}>
               <LinearGradient colors={["#F7E5D8", "#FCF4ED", "#F0E7E1"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
               <View style={styles.cardAccent} />
               <View style={styles.featuredHeader}>
@@ -90,9 +95,9 @@ export default function DiscoverQuotesScreen() {
                 </View>
                 <View style={styles.quoteSeal}><MaterialIcons name="format-quote" size={23} color={PRIMARY} accessible={false} /></View>
               </View>
-              <Text selectable style={[styles.featuredText, featured.text.length > 220 && styles.featuredTextLong]}>{featured.text}</Text>
+              <Text style={[styles.featuredText, featured.text.length > 220 && styles.featuredTextLong]}>{featured.text}</Text>
               <QuoteAuthor author={featured.author} featured />
-            </View>
+            </TouchableOpacity>
           ) : (
             <View style={styles.emptyState}>
               <View style={styles.stateIcon}><Ionicons name={error ? "cloud-offline-outline" : "chatbox-ellipses-outline"} size={28} color={PRIMARY} /></View>
@@ -109,13 +114,14 @@ export default function DiscoverQuotesScreen() {
                 <View style={styles.countBadge}><Text style={styles.countText}>{quotes.length - 1} söz</Text></View>
               </View>
               {quotes.slice(1).map(item => (
-                <View key={item.id} style={styles.quoteCard}>
+                <TouchableOpacity key={item.id} style={styles.quoteCard} activeOpacity={0.85} disabled={!item.userId}
+                  accessibilityRole={item.userId ? "button" : undefined} onPress={() => openQuoteOwner(item)}>
                   <View style={styles.smallQuoteMark}><MaterialIcons name="format-quote" size={20} color="#AD7C65" accessible={false} /></View>
                   <View style={styles.quoteBody}>
-                    <Text selectable style={styles.quoteText}>{item.text}</Text>
+                    <Text style={styles.quoteText}>{item.text}</Text>
                     <QuoteAuthor author={item.author} />
                   </View>
-                </View>
+                </TouchableOpacity>
               ))}
             </View>
           )}

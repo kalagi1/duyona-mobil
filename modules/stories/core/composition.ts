@@ -1,3 +1,4 @@
+import { originalFilter, type FilterSettings } from '../filters/model';
 import { validAnimation } from '../editor/animation';
 import { FRAME_STYLES, isPhoto } from '../collage/creative/model';
 import { validateCaptions, type Captions } from '../captions/model';
@@ -117,6 +118,14 @@ export function reviseComposition(current: Composition, changes: Pick<Compositio
   const next = { ...current, ...changes, revision: current.revision + 1 };
   validateComposition(next);
   return next;
+}
+// Android'de henuz video/efekt kodlayici yok: paylasima engel olan icerigi soyler.
+export function stillBlocker(value: Composition): string {
+  if (needsVideoExport(value) || value.captions?.burnIn) return 'Android’de şimdilik video, müzik, GIF ve animasyonlu hikâye paylaşılamıyor ve kaydedilemiyor.';
+  const bg = value.background;
+  const photos = bg.kind === 'collage' ? bg.cells.map(cell => cell.photo) : bg.kind === 'single' && bg.asset.kind === 'photo' ? [bg.asset] : [];
+  if (photos.some(photo => !originalFilter((photo as { filter?: FilterSettings }).filter))) return 'Android’de filtreli fotoğraf henüz paylaşılamıyor ve kaydedilemiyor.';
+  return '';
 }
 export function needsVideoExport(value: Composition): boolean {
   return !!value.music || (value.background.kind === 'single' && value.background.asset.kind === 'video') ||

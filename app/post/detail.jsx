@@ -112,6 +112,7 @@ export default function PostDetailScreen() {
     try {
       if (action === "settings") {
         const { data } = await apiClient.patch(`${path}/settings`, settings);
+        if (settings.book_status && !data?.caption) throw new Error("book_status");
         publishPostChange(target.id, { ...settings, ...(data || {}) });
       } else {
         if (action === "archive") {

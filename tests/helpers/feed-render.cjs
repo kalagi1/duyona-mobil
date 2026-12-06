@@ -34,6 +34,7 @@ function createRenderer(width = 390, mode = 'Açık', mocks = {}) {
       if (name.includes('comments/CommentsSheet')) return { default: () => null, __esModule: true };
       if (name === '@react-native-community/netinfo') return { fetch: async () => ({ isConnected: false }) };
       if (name === 'expo-linear-gradient') return { LinearGradient: RN.View };
+      if (name === 'react-native-svg') { const None = () => null; return { default: None, Defs: None, LinearGradient: None, Path: None, Stop: None }; }
       if (name.includes('AvatarQuickActionsModal')) return { default: () => null, __esModule: true };
       if (name.includes('PremiumBadge')) return { default: () => null, __esModule: true };
       if (name.includes('/config/api')) return { API_CONFIG: { FRONT_URL: 'https://example.test/' } };

@@ -21,7 +21,7 @@ export function usePublicationQueue() {
 export default function PublicationProvider({ children, ready }: { children: ReactNode; ready: boolean }) {
   const renderer = useRef<SnapshotControl>(null), client = useQueryClient();
   const profile = useProfileQuery({ enabled: false, placeholderData: undefined }), id = Number((profile.data as any)?.id);
-  const owner = Platform.OS === 'ios' && Number.isSafeInteger(id) && id > 0 ? id : null;
+  const owner = (Platform.OS === 'ios' || Platform.OS === 'android') && Number.isSafeInteger(id) && id > 0 ? id : null;
   // The initializer stores this callback; the worker reads the ref only later.
   // eslint-disable-next-line react-hooks/refs
   const [queue] = useState(() => createPublicationQueue({

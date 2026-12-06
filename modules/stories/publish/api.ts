@@ -8,6 +8,7 @@ import { parseFeed, type FeedGroup } from '../viewer/feed';
 import { publicationInteractions } from '../viewer/interactions';
 import { localExportUri, saveJob } from './storage';
 import { renderExport } from '../export/exporter';
+import { renderStill } from '../export/still';
 import type { SnapshotControl } from '../export/SnapshotRenderer';
 import type { Job, PublishIO } from './publisher';
 export type { FeedGroup } from '../viewer/feed';
@@ -38,7 +39,7 @@ async function uploadPart(uri: string, mime: string, name: string, bytes?: numbe
   return { uri: local, type: mime, name };
 }
 export function publicationIO(renderer: React.RefObject<SnapshotControl | null>, signal: AbortSignal): PublishIO {
-  if (Platform.OS !== 'ios') throw new Error('Story paylaşımı bu platformda export tamamlanana kadar kapalı.');
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') throw new Error('Story paylaşımı bu platformda desteklenmiyor.');
   return {
     capabilities: () => getCapabilities(signal),
     receipt: async job => {
@@ -66,7 +67,7 @@ export function publicationIO(renderer: React.RefObject<SnapshotControl | null>,
       const response = await apiClient.post('/stories/publish', { owner_id: job.ownerId, client_publish_id: job.id, upload_id: job.uploadId, sequence_id: job.id, sequence_index: 0, sequence_total: 1, audience: job.audience, reshare_source: job.composition.reshareSource, interactions: publicationInteractions(job.composition), captions: job.composition.captions?.cues.length ? job.composition.captions : undefined }, { signal, timeout: 45000 });
       return receipt(response.data, job.ownerId, job.id, job.audience, API_CONFIG.BASE_URL);
     },
-    render: (composition, progress) => renderExport(composition, part => {
+    render: (composition, progress) => (Platform.OS === 'android' ? renderStill : renderExport)(composition, part => {
       if (!renderer.current) throw new Error('Editör görüntüsü hazır değil.');
       return renderer.current.capture(composition, part, signal);
     }, signal, progress),

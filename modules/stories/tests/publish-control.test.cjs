@@ -40,8 +40,9 @@ test('double tap hands off only once; editor unmount never cancels the app queue
   assert.equal(f.calls.filter(c=>c[0]==='enqueue').length,1);f.unmount();complete();await first;
   assert.equal(f.calls.filter(c=>c[0]==='navigate').length,0);
 });
-test('Android cannot enqueue even when server supports uploads',async()=>{
-  const f=control({platform:'android'});await f.api.start(composition,'public',size);assert.equal(f.calls.length,0);assert.equal(f.states.at(-1).phase,'error');
+test('Android enqueues like iOS; unsupported platforms still cannot',async()=>{
+  const f=control({platform:'android'});await f.api.start(composition,'public',size);assert.deepEqual(f.calls.at(-1),['navigate','/home']);
+  const w=control({platform:'web'});await w.api.start(composition,'public',size);assert.equal(w.calls.length,0);assert.equal(w.states.at(-1).phase,'error');
 });
 test('local save/queue storage failure stays in editor and never navigates',async()=>{
   const f=control();await f.api.start(composition,'public',size,async()=>{throw Error('disk full');});assert.equal(f.calls.length,0);assert.equal(f.states.at(-1).phase,'error');

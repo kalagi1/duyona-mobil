@@ -1,10 +1,12 @@
 import { Text, TouchableOpacity } from "react-native";
+import BookStatusMenuItem from "./BookStatusMenuItem";
 import RepostPermissionMenuItem from "./RepostPermissionMenuItem";
 
 export default function PostOwnerMenuItems({
   post, ownerId, busy, onDelete, onArchive, onUpdate, itemStyle, textStyle, dangerTextStyle,
 }) {
   return <>
+    <BookStatusMenuItem post={post} busy={busy} onUpdate={onUpdate} style={itemStyle} textStyle={textStyle} />
     <TouchableOpacity accessibilityRole="button" style={itemStyle} disabled={busy} onPress={() => onDelete(post)}>
       <Text style={[textStyle, dangerTextStyle]}>Sil</Text>
     </TouchableOpacity>

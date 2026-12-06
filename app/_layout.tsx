@@ -226,6 +226,7 @@ function RootLayoutContent() {
     "Roboto-Medium": require("./assets/fonts/Roboto-Medium.ttf"),
     "Roboto-Bold": require("./assets/fonts/Roboto-Bold.ttf"),
     TanPearl: require("./assets/fonts/TAN-Pearl-Regular.ttf"),
+    Damion: require("./assets/fonts/Damion-Regular.ttf"),
     StoryNeo: require("./assets/fonts/Roboto-Black.ttf"),
     StorySerif: require("./assets/fonts/Roboto-LightItalic.ttf"),
     StoryDidot: require("./assets/fonts/Roboto-Thin.ttf"),
@@ -420,7 +421,11 @@ function RootLayoutContent() {
       const actionHandled = await handleNotificationResponseAction(response);
       if (actionHandled) return;
       const route = getRouteFromNotification(response);
-      if (!route?.pathname) return;
+      if (!route?.pathname) {
+        // Hedefi olmayan duyuru: bos kalmasin, Bildirimler acilsin.
+        router.push('/notifications');
+        return;
+      }
       if (route.params && "approvalRequestId" in route.params) {
         const identifier = response?.notification?.request?.identifier;
         if (identifier && handledApprovalNotifications.has(identifier)) return;

@@ -303,11 +303,12 @@ export const styles = StyleSheet.create({
     padding: 18,
   },
   poemPlainTitle: {
-    fontSize: 13,
+    fontSize: 18,
     fontWeight: "700",
-    color: "#6B7280",
-    letterSpacing: 0.3,
-    marginBottom: 8,
+    color: "#2A2A2E",
+    letterSpacing: 0.4,
+    marginTop: 4,
+    marginBottom: 2,
   },
   poemPlainBody: {
     marginBottom: 0,
@@ -316,7 +317,7 @@ export const styles = StyleSheet.create({
     color: "#2A2A2E",
   },
   poemPlainAuthor: {
-    marginTop: 10,
+    marginTop: 16,
     fontSize: 13,
     fontStyle: "italic",
     color: "#8A8F9C",
@@ -333,8 +334,8 @@ export const styles = StyleSheet.create({
   },
   
   poemReadMoreButton: {
-    alignSelf: "flex-end",
-    marginTop: -2,
+    alignSelf: "center",
+    marginTop: 8,
     marginBottom: 6,
   },
   galleryOverlay: {

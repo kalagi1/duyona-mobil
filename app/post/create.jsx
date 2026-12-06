@@ -31,14 +31,21 @@ const PRIMARY = "#A34A38";
 const SCREEN = Dimensions.get("window");
 const TEXT_CAPTION_MAX_LENGTH = 4000;
 const POST_CAPTION_MAX_LENGTH = 500;
-const BOOK_EDITOR_FONT_PRESET_LABELS = {
-  marker: "Signature",
-  neo: "Editor",
-  serif: "Poster",
-  condensed: "Bubble",
-  didot: "Deco",
-  type: "Type"
-};
+// Kitap notu yazi tipleri: birbirinden gorunur sekilde farkli. Secilen fontFamily
+// gonderiyle kaydedildigi icin eski gonderiler etkilenmez.
+const bookFont = (key, label, fontFamily, letterSpacing = 0) => ({
+  key,
+  label,
+  style: { fontFamily, fontWeight: "normal", fontStyle: "normal", letterSpacing }
+});
+const BOOK_FONT_PRESETS = [
+  bookFont("neo", "Kalın", "StoryNeo", 0.1),
+  bookFont("plain", "Sade", "Roboto"),
+  bookFont("classic", "Klasik", Platform.OS === "ios" ? "Georgia" : "serif"),
+  bookFont("typewriter", "Daktilo", Platform.OS === "ios" ? "Courier New" : "monospace"),
+  bookFont("script", "El Yazısı", "Damion"),
+  bookFont("pearl", "Şık", "TanPearl")
+];
 
 // Siir icin ozel: zarif fontlar + kağıt/tema paletleri
 const POEM_FONT_PRESETS = [{
@@ -467,7 +474,7 @@ export default function PostCreateScreen() {
   const bookEditorTextareaStyle = useMemo(() => {
     const isItalic = bookEditorStyle === "italic";
     const isBold = bookEditorStyle === "bold";
-    const textPresetStyle = TEXT_PRESETS.find(item => item.key === bookEditorFont)?.style || {};
+    const textPresetStyle = BOOK_FONT_PRESETS.find(item => item.key === bookEditorFont)?.style || {};
     const fontFamily = textPresetStyle.fontFamily || undefined;
     const bookTheme = BOOK_THEMES.find(item => item.key === bookThemeKey) || BOOK_THEMES[0];
     return {
@@ -517,7 +524,7 @@ export default function PostCreateScreen() {
     };
   }, [poemTextPostLayout]);
   const bookTextPostLayout = useMemo(() => {
-    const textPresetStyle = TEXT_PRESETS.find(item => item.key === bookEditorFont)?.style || {};
+    const textPresetStyle = BOOK_FONT_PRESETS.find(item => item.key === bookEditorFont)?.style || {};
     const bookTheme = BOOK_THEMES.find(item => item.key === bookThemeKey) || BOOK_THEMES[0];
     return {
       ...DEFAULT_TEXT_POST_LAYOUT,
@@ -582,11 +589,7 @@ export default function PostCreateScreen() {
     const g = mapGenre(book.category);
     if (g) setBookGenre(g);
   }, []);
-  const bookEditorFontPresets = useMemo(() => TEXT_PRESETS.map(item => ({
-    key: item.key,
-    label: BOOK_EDITOR_FONT_PRESET_LABELS[item.key] || item.label,
-    style: item.style || {}
-  })), []);
+  const bookEditorFontPresets = BOOK_FONT_PRESETS;
   const activeTextCategoryUi = TEXT_ONLY_CATEGORY_UI[textCategory] || TEXT_ONLY_CATEGORY_UI.thought;
   const isAudioNoteMode = isTextOnlyMode && textCategory === "audio";
   const usesEditorialTextLayout = isTextOnlyMode && (textCategory === "poem" || textCategory === "book");
@@ -1783,7 +1786,7 @@ export default function PostCreateScreen() {
                               </View> : null}
                           </View> : null}
                       </View> : null}
-                    <TextInput style={[styles.textareaInput, usesEditorialTextLayout && styles.bookEditorInput, textCategory === "poem" && poemTextareaStyle, textCategory === "book" && bookEditorTextareaStyle]} placeholder={activeTextCategoryUi.placeholder} placeholderTextColor="#b6c2d0" value={caption} onChangeText={setCaption} multiline textAlignVertical="top" maxLength={TEXT_CAPTION_MAX_LENGTH} />
+                    <TextInput key={textCategory === "book" ? `book-${bookEditorFont}-${bookEditorStyle}` : textCategory === "poem" ? `poem-${poemFontKey}` : "text"} style={[styles.textareaInput, usesEditorialTextLayout && styles.bookEditorInput, textCategory === "poem" && poemTextareaStyle, textCategory === "book" && bookEditorTextareaStyle]} placeholder={activeTextCategoryUi.placeholder} placeholderTextColor="#b6c2d0" value={caption} onChangeText={setCaption} multiline textAlignVertical="top" maxLength={TEXT_CAPTION_MAX_LENGTH} />
                     <Text style={styles.textareaHelper}>{activeTextCategoryUi.helper}</Text>
                   </View>
 
