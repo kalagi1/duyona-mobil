@@ -2,7 +2,7 @@
   "expo": {
     "name": "Duyona",
     "slug": "duyona-expo2",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/duyona-universal-app-icon.png",
     "scheme": "duyonaexpo2",
@@ -54,7 +54,7 @@
         "NSCalendarsFullAccessUsageDescription": "Randevularını telefon takvimine eklemek ve yönetmek için takvim erişimi gerekir.",
         "NSCalendarsWriteOnlyAccessUsageDescription": "Randevularını telefon takvimine eklemek için takvime yazma izni gerekir.",
         "NSPhotoLibraryUsageDescription": "Gönderilerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
-        "NSPhotoLibraryAddUsageDescription": "Tanıtım videosu ve görselleri kaydetmek için erişim gerekir.",
+        "NSPhotoLibraryAddUsageDescription": "Oluşturduğun fotoğraf ve videoları galerine kaydedebilmen için erişim gerekir.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true,
           "NSExceptionDomains": {
@@ -119,10 +119,13 @@
         "android.permission.BLUETOOTH",
         "com.android.vending.BILLING",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ],
+      "blockedPermissions": [
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
       ]
     },
     "web": {
@@ -191,7 +194,7 @@
         "expo-media-library",
         {
           "photosPermission": "Gönderilerinde paylaşmak üzere seçtiğin fotoğraf ve videoları göstermek için galeri erişimi gerekir.",
-          "savePhotosPermission": "Tanıtım videosu ve görselleri kaydetmek için erişim gerekir.",
+          "savePhotosPermission": "Oluşturduğun fotoğraf ve videoları galerine kaydedebilmen için erişim gerekir.",
           "granularPermissions": [
             "photo",
             "video"
@@ -207,7 +210,8 @@
           "recordAudioAndroid": true
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "./plugins/withoutMediaProjectionService"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -217,7 +221,6 @@
       "router": {},
       "apiOrigin": "https://api.duyona.com/public",
       "socketOrigin": "https://api.duyona.com",
-      "ablyApiKey": "GmtsIw.lpVnfw:viXmphlJrsAenwwoyJsJ1B0qtDdkDI_5B4j9lkfcPsQ",
       "enableAblyRealtime": true,
       "googlePlayPackageName": "com.duyonaPsyApp",
       "googlePlayPremiumMonthlyProductId": "duyona_aylik",
@@ -234,6 +237,12 @@
         "projectId": "074f04d6-974b-47ca-bdf6-e37db3a89ebb"
       }
     },
-    "owner": "b2fona"
+    "owner": "b2fona",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/074f04d6-974b-47ca-bdf6-e37db3a89ebb"
+    }
   }
 }

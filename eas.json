@@ -10,14 +10,16 @@
       "distribution": "internal",
       "env": {
         "EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK": "1"
-      }
+      },
+      "channel": "development"
     },
     "preview": {
       "autoIncrement": true,
       "distribution": "internal",
       "env": {
         "EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK": "1"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -26,7 +28,8 @@
       },
       "env": {
         "EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK": "1"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {

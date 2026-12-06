@@ -45,3 +45,7 @@ app-example
 
 # Local backend exports and simulator backups must never enter app builds.
 /artifacts/
+
+# Native klasorler: EAS her build'de kendi prebuild'ini yapsin (yerel ios/android yuklenmesin).
+/ios
+/android
