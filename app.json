@@ -239,7 +239,7 @@
     },
     "owner": "b2fona",
     "runtimeVersion": {
-      "policy": "fingerprint"
+      "policy": "appVersion"
     },
     "updates": {
       "url": "https://u.expo.dev/074f04d6-974b-47ca-bdf6-e37db3a89ebb"
