@@ -43,6 +43,7 @@ import {
   toAbsoluteMedia,
   updateMessagePresence,
 } from "../src/services/directMessages";
+import { dismissConversationNotifications } from "../src/services/pushNotifications";
 
 const PRIMARY = "#B55239";
 const SELF_MESSAGE_DEDUPE_WINDOW_MS = 12000;
@@ -319,7 +320,10 @@ export default function MessageChatScreen() {
         });
         return [...kept, ...server];
       });
-      if (chatFocusedRef.current && AppState.currentState === "active") await markConversationRead(conversationId);
+      if (chatFocusedRef.current && AppState.currentState === "active") {
+        await markConversationRead(conversationId);
+        dismissConversationNotifications(conversationId);
+      }
     } catch (error) {
       if ([403, 404].includes(error?.response?.status)) {
         setMessages([]);
@@ -380,6 +384,7 @@ export default function MessageChatScreen() {
   useFocusEffect(
     useCallback(() => {
       chatFocusedRef.current = true;
+      dismissConversationNotifications(conversationId);
       let cancelled = false;
       let channel = null;
       let onRealtimeMessage = null;
@@ -472,6 +477,7 @@ export default function MessageChatScreen() {
             });
             if (chatFocusedRef.current && AppState.currentState === "active" && String(incoming.senderId) !== String(myUserId || "")) {
               markConversationRead(conversationId).catch(() => {});
+              dismissConversationNotifications(conversationId);
             }
           };
           onTypingEvent = (msg) => {

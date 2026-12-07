@@ -523,6 +523,27 @@ export async function scheduleTaskReminderNotification({
     trigger
   });
 }
+/**
+ * Sohbet açıldığında telefonun bildirim çubuğunda kalan o sohbete ait tüm mesaj bildirimlerini kaldırır.
+ * (Her mesaj ayrı bildirim olarak gelir; birine basınca diğerleri çubukta kalıyordu.)
+ */
+export async function dismissConversationNotifications(conversationId) {
+  const target = String(conversationId || "");
+  if (!target) return;
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    const matches = (presented || []).filter(item => {
+      let data = item?.request?.content?.data || {};
+      if (typeof data?.body === "string" && !data.conversation_id) {
+        try { data = { ...data, ...JSON.parse(data.body) }; } catch { /* ignore */ }
+      }
+      return String(data?.conversation_id || data?.thread_id || data?.chat_id || "") === target;
+    });
+    await Promise.all(matches.map(item => Notifications.dismissNotificationAsync(item.request.identifier).catch(() => {})));
+  } catch {
+    // bildirim izni yoksa ya da platform desteklemiyorsa sessizce geç
+  }
+}
 export async function cancelScheduledNotification(notificationId) {
   if (!notificationId) return;
   if (Array.isArray(notificationId)) {
