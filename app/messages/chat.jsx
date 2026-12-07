@@ -128,6 +128,8 @@ export default function MessageChatScreen() {
 
   const chatFocusedRef = useRef(false);
   const scrollRef = useRef(null);
+  // Kullanıcı sohbetin sonundaysa klavye açılınca/görünür alan küçülünce son mesajlar görünür kalsın.
+  const nearBottomRef = useRef(true);
   const inputRef = useRef(null);
   const typingStopTimeoutRef = useRef(null);
   const typingHeartbeatRef = useRef(null);
@@ -192,7 +194,12 @@ export default function MessageChatScreen() {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 
-    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      if (nearBottomRef.current) {
+        setTimeout(() => scrollRef.current?.scrollToEnd?.({ animated: true }), 80);
+      }
+    });
     const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
 
     return () => {
@@ -1070,6 +1077,17 @@ export default function MessageChatScreen() {
                 return;
               }
               scrollRef.current?.scrollToEnd?.({ animated: false });
+            }}
+            onScroll={(event) => {
+              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+              nearBottomRef.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 160;
+            }}
+            scrollEventThrottle={64}
+            onLayout={() => {
+              // Klavye açılınca liste kısalır; kullanıcı sondaysa en alta kaydır.
+              if (nearBottomRef.current) {
+                requestAnimationFrame(() => scrollRef.current?.scrollToEnd?.({ animated: false }));
+              }
             }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
