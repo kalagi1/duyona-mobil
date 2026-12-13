@@ -391,9 +391,11 @@ function HomeTasksScreenContent() {
         // varsayilan havuzla devam et
       }
     };
-    loadHeartMessages();
+    // Kalp mesajlari ilk ekrani yarismasin: akistan sonra yukle
+    const heartTimer = setTimeout(loadHeartMessages, 2500);
     return () => {
       cancelled = true;
+      clearTimeout(heartTimer);
     };
   }, []);
   useEffect(() => subscribeNotifications(() => setNotificationHasUnread(notificationSnapshot().unreadCount > 0)), []);
@@ -431,12 +433,16 @@ function HomeTasksScreenContent() {
         channel?.subscribe("conversation.updated", refresh).catch(() => {});
       } catch {}
     }
-    const timer = setInterval(refresh, 5000);
+    // Acilista akis once yuklensin: ilk rozet kontrolu gecikmeli. Anlik guncelleme Ably
+    // olayindan gelir; yoklama araligi 5 sn -> 30 sn (her tur 2 agir sohbet listesi sorgusu).
+    const firstTimer = setTimeout(refresh, 2000);
+    const timer = setInterval(refresh, 30000);
     const subscription = AppState.addEventListener("change", state => {
       if (state === "active") refresh();
     });
     return () => {
-      clearTimeout(timer);
+      clearTimeout(firstTimer);
+      clearInterval(timer);
       subscription.remove();
       channel?.unsubscribe("conversation.updated", refresh);
     };
@@ -863,11 +869,38 @@ function HomeTasksScreenContent() {
   } = {}) => {
     if (feedFilter === "agenda") return;
     if (append && (postsLoadingMore || !postsHasMore)) return;
+    // Akis onbellegi: ilk sayfa icin son gelen akisi hemen goster, arkada yenile.
+    let cacheKey = null;
+    let servedFromCache = false;
+    let networkDone = false;
     if (append) {
       setPostsLoadingMore(true);
     } else {
-      setFeedLoading(true);
       setFeedError(false);
+      let cachedShown = false;
+      if (page === 1) {
+        try {
+          let uid = currentUserIdRef.current;
+          if (!uid) {
+            const rawUser = await AsyncStorage.getItem("user");
+            uid = rawUser ? Number(JSON.parse(rawUser)?.id || 0) : 0;
+          }
+          if (uid) {
+            cacheKey = `home_feed_cache_v1:${uid}:${feedFilter}`;
+            const raw = await AsyncStorage.getItem(cacheKey);
+            const cached = raw ? JSON.parse(raw) : null;
+            if (!networkDone && Array.isArray(cached?.items) && cached.items.length) {
+              servedFromCache = true;
+              cachedShown = true;
+              setPosts(filterBlockedPosts(cached.items, blockedUsers));
+              setPostsHasMore(Boolean(cached.hasMore));
+            }
+          }
+        } catch {
+          // onbellek okunamazsa normal yukleme
+        }
+      }
+      if (!cachedShown) setFeedLoading(true);
     }
     try {
       const {
@@ -882,6 +915,14 @@ function HomeTasksScreenContent() {
       const rawItems = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : Array.isArray(data?.feeds) ? data.feeds : [];
       const incoming = filterBlockedPosts(rawItems.map(normalizeFeedPost), blockedUsers);
       const hasMore = Array.isArray(data) ? false : Boolean(data?.meta?.has_more);
+      networkDone = true;
+      if (!append && page === 1 && cacheKey) {
+        AsyncStorage.setItem(cacheKey, JSON.stringify({
+          items: rawItems.map(normalizeFeedPost).slice(0, POSTS_PAGE_SIZE),
+          hasMore,
+          at: Date.now()
+        })).catch(() => {});
+      }
       setPosts(prev => {
         if (!append) return incoming;
         const merged = [...prev, ...incoming];
@@ -896,7 +937,8 @@ function HomeTasksScreenContent() {
       setPostsPage(page);
       setPostsHasMore(hasMore);
     } catch (error) {
-      if (!append) {
+      networkDone = true;
+      if (!append && !servedFromCache) {
         setPosts([]);
         setFeedError(requestFailureMessage(error));
       }
