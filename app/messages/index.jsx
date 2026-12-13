@@ -294,7 +294,8 @@ function MessagesListScreenContent({ embedded = false }) {
           style: "destructive",
           onPress: async () => {
             try {
-              await deleteConversation(key);
+              const ok = await deleteConversation(key);
+              if (!ok) throw new Error("delete_failed");
             } catch {
               setLongPressConversation(null);
               Alert.alert("Silinemedi", "Sohbet şu an silinemedi. Lütfen tekrar dene.");

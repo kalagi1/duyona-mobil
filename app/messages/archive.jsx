@@ -133,7 +133,13 @@ export default function ArchivedConversationsScreen() {
           text: "Sil",
           style: "destructive",
           onPress: async () => {
-            await deleteConversation(key);
+            let ok = false;
+            try { ok = await deleteConversation(key); } catch { ok = false; }
+            if (!ok) {
+              setLongPressConversation(null);
+              Alert.alert("Silinemedi", "Sohbet şu an silinemedi. Lütfen tekrar dene.");
+              return;
+            }
             const nextArchived = archivedIds.filter((id) => id !== key);
             await persistArchivedIds(nextArchived);
             setAllConversations((prev) => prev.filter((item) => String(item?.id || "") !== key));

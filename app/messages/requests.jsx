@@ -108,7 +108,8 @@ export default function MessageRequestsScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              await deleteConversation(item.id);
+              const ok = await deleteConversation(item.id);
+              if (!ok) throw new Error("delete_failed");
               setRequests((prev) => prev.filter((req) => String(req?.id) !== String(item.id)));
             } catch {
               Alert.alert("Silinemedi", "İstek şu an silinemedi. Lütfen tekrar dene.");
