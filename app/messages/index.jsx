@@ -245,6 +245,10 @@ function MessagesListScreenContent({ embedded = false }) {
   useEffect(() => {
     if (requestsOpen) listRef.current?.scrollTo({ y: 0, animated: true });
   }, [requestsOpen]);
+  // Istek kalmayinca kutu tamamen gizlenir; acik durumda kalmasin
+  useEffect(() => {
+    if (requests.length === 0 && requestsOpen) setRequestsOpen(false);
+  }, [requests.length, requestsOpen]);
 
   const togglePinned = useCallback(async (conversationId) => {
     if (!conversationId) return;
@@ -419,7 +423,7 @@ function MessagesListScreenContent({ embedded = false }) {
               ))}
             </MenuBottomSheet>
 
-        {requests.length > 0 || requestsOpen ? (
+        {requests.length > 0 ? (
           <TouchableOpacity
             style={styles.requestsBanner}
             activeOpacity={0.75}

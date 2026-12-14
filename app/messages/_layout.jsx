@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 
-export const unstable_settings = { initialRouteName: "index" };
+// Not: initialRouteName "index" kaldirildi. Sohbetten geri donunce araya MainTabRedirect girip
+// ana sayfaya atiyordu; artik geri tusu dogrudan Mesajlar sekmesine doner.
 
 export default function MessagesLayout() {
   return (

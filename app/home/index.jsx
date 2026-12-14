@@ -38,7 +38,7 @@ import CommentsSheet from "../components/comments/CommentsSheet";
 import { getAvatarInitials } from "../src/lib/avatar";
 import apiClient from "../src/lib/apiClient";
 import { queryClient } from "../src/lib/queryClient";
-import { fetchConversationRequests, fetchConversations, fetchCurrentUser } from "../src/services/directMessages";
+import { fetchConversationRequests, fetchConversations, fetchCurrentUser, fetchUnreadSummary } from "../src/services/directMessages";
 import { saveArchivedPost } from "../src/services/archivedPosts";
 import { notificationSnapshot, refreshNotifications, subscribeNotifications } from "../src/services/notificationSync";
 import { profileQueryOptions } from "../src/services/queryOptions";
@@ -402,6 +402,12 @@ function HomeTasksScreenContent() {
   const refreshNotificationDot = useCallback(() => refreshNotifications(), []);
   const refreshMessageUnread = useCallback(async () => {
     try {
+      // Hafif uc varsa onu kullan; yoksa (eski sunucu) asagidaki liste yontemine dus.
+      const quickUnread = await fetchUnreadSummary();
+      if (quickUnread !== null) {
+        setMessageHasUnread(quickUnread);
+        return;
+      }
       let activeUserId = Number(user?.id || currentUserIdRef.current || 0);
       if (!activeUserId) {
         const currentUser = await fetchCurrentUser();
@@ -434,9 +440,9 @@ function HomeTasksScreenContent() {
       } catch {}
     }
     // Acilista akis once yuklensin: ilk rozet kontrolu gecikmeli. Anlik guncelleme Ably
-    // olayindan gelir; yoklama araligi 5 sn -> 30 sn (her tur 2 agir sohbet listesi sorgusu).
+    // olayindan gelir; yoklama araligi 5 sn -> 10 sn (her tur 2 agir sohbet listesi sorgusu).
     const firstTimer = setTimeout(refresh, 2000);
-    const timer = setInterval(refresh, 30000);
+    const timer = setInterval(refresh, 10000);
     const subscription = AppState.addEventListener("change", state => {
       if (state === "active") refresh();
     });

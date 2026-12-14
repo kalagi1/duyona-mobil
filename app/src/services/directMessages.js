@@ -430,6 +430,20 @@ export const fetchConversations = async (myUserId) => {
   }
 };
 
+// Mesaj rozeti icin hafif uc (tek sorgu). Eski sunucuda yoksa (404) oturum boyunca
+// bir daha denenmez; cagiran taraf eski liste yontemine duser.
+let unreadSummarySupported = true;
+export const fetchUnreadSummary = async () => {
+  if (!unreadSummarySupported) return null;
+  try {
+    const { data } = await apiClient.get("/messages/unread-summary");
+    return typeof data?.has_unread === "boolean" ? data.has_unread : null;
+  } catch (error) {
+    if (error?.response?.status === 404) unreadSummarySupported = false;
+    return null;
+  }
+};
+
 export const fetchConversationRequests = async (myUserId) => {
   const key = String(myUserId || "anon");
   const now = Date.now();

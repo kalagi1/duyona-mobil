@@ -109,6 +109,15 @@ const getInitials = (name) => {
   return (parts[0]?.[0] || "K").toLocaleUpperCase("tr-TR");
 };
 
+// Geri gidecek ekran yoksa (bildirimden soguk acilis) Mesajlar sekmesine git.
+const goBackSafe = () => {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace({ pathname: "/", params: { main_tab: "Messages", main_tab_request: String(Date.now()) } });
+  }
+};
+
 export default function MessageChatScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
@@ -256,7 +265,7 @@ export default function MessageChatScreen() {
         if (mounted) {
           setIsInitialLoading(false);
           Alert.alert("Hata", "Sohbet açılamadı.");
-          router.back();
+          goBackSafe();
         }
       }
     };
@@ -926,7 +935,7 @@ export default function MessageChatScreen() {
     );
     setIsArchived(next.includes(key));
     setShowMenu(false);
-    router.back();
+    goBackSafe();
   }, [conversationId, persistConversationIds]);
 
   const blockCurrentUser = useCallback(() => {
@@ -949,7 +958,7 @@ export default function MessageChatScreen() {
               }),
             );
             setShowMenu(false);
-            router.back();
+            goBackSafe();
           } catch {
             Alert.alert("Hata", "Kullanıcı engellenemedi.");
           }
@@ -985,7 +994,7 @@ export default function MessageChatScreen() {
           <View style={styles.headerShell}>
             <AppHeader
               showBack
-              onBackPress={() => router.back()}
+              onBackPress={() => goBackSafe()}
               centerTitle={false}
               centerContent={
                 <TouchableOpacity
