@@ -275,6 +275,11 @@ function MessagesListScreenContent({ embedded = false }) {
         String(item?.id || "") === key ? { ...item, unreadCount: 0 } : item
       )
     );
+    setRequests((prev) =>
+      prev.map((item) =>
+        String(item?.id || "") === key ? { ...item, unreadCount: 0 } : item
+      )
+    );
     try {
       await markConversationRead(key);
     } catch {
@@ -302,6 +307,7 @@ function MessagesListScreenContent({ embedded = false }) {
               return;
             }
             setConversations((prev) => prev.filter((item) => String(item?.id || "") !== key));
+            setRequests((prev) => prev.filter((item) => String(item?.id || "") !== key));
             persistArchivedIds(archivedIds.filter((id) => id !== key));
             persistPinnedIds(pinnedIds.filter((id) => id !== key));
             setLongPressConversation(null);
@@ -467,6 +473,7 @@ function MessagesListScreenContent({ embedded = false }) {
                     index={index}
                     pinned={false}
                     onPress={() => openChat(item)}
+                    onLongPress={() => setLongPressConversation({ ...item, isRequest: true })}
                   />
                 )) : (
                   <Text style={styles.requestsInfo}>
@@ -617,7 +624,7 @@ function MessagesListScreenContent({ embedded = false }) {
               color: "#EF4444",
               onPress: () => deleteOne(longPressConversation?.id),
             },
-          ].map((item) => (
+          ].filter((item) => !longPressConversation?.isRequest || item.label === "Sil" || item.label === "Okundu Olarak İşaretle").map((item) => (
             <TouchableOpacity
               key={item.label}
               onPress={item.onPress}
