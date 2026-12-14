@@ -32,6 +32,8 @@ import HomeTasksScreen from "../home/index";
 import { FloatingPillNav } from "../components/FloatingPillNav";
 import ProfileTabAvatar from "../components/ProfileTabAvatar";
 import AccountSwitcher from "../components/AccountSwitcher";
+import { useRoomSession } from "../src/context/RoomSessionContext";
+import { handleSettingsHardwareBack } from "../src/lib/settingsNavigation";
 
 function resolveProfilePhotoUrl(profile: any): string | null {
   return resolveMediaUrl(profile?.profile_image || profile?.avatar_url);
@@ -218,19 +220,24 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 export default function Tabs() {
   const { main_tab: requestedTab } = useLocalSearchParams();
   const pathname = usePathname();
-  // Sohbet vb. /messages ekranlari ustteyken telefonun geri tusu once sekme cubugunun
-  // kendi gezgini tarafindan yakalaniyor ve sekmeyi ilk sekmeye (ana sayfa) atiyordu.
-  // Burada yol degisince (kapsayici gezginden SONRA) kaydolan isleyici once calisir,
-  // ekrani kendisi kapatir; sekme durumu (Mesajlar) korunur.
+  const { activeRoomSession } = useRoomSession();
+  const roomExpanded = Boolean(activeRoomSession && !activeRoomSession.minimized);
+  // Sekmelerin ustune acilan her ekran (sohbet, profil, gonderi, ...) acikken telefonun geri
+  // tusu once sekme cubugunun kendi gezgini tarafindan yakalaniyor ve sekmeyi ilk sekmeye
+  // (ana sayfa) atiyordu. Yol degisince (kapsayici gezginden SONRA) kaydolan isleyici once
+  // calisir, ekrani kendisi kapatir; sekme durumu korunur. Oda/ayar ekranlari ust duzeyde
+  // (_layout) ozel isleniyor, onlara dokunmuyoruz.
   useEffect(() => {
-    if (!String(pathname || "").startsWith("/messages")) return undefined;
+    const path = String(pathname || "").replace(/\/+$/, "");
+    if (!path || path === "/" || roomExpanded) return undefined;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (handleSettingsHardwareBack(path)) return true;
       if (!router.canGoBack()) return false;
       router.back();
       return true;
     });
     return () => subscription.remove();
-  }, [pathname]);
+  }, [pathname, roomExpanded]);
   const [activeRouteName, setActiveRouteName] = useState("Grid");
   const createHidden = useSyncExternalStore(subscribeCreateButton, isCreateButtonHidden, isCreateButtonHidden);
   const rootBg = "#FFFFFF";
