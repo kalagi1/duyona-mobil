@@ -5,7 +5,7 @@ import {
   createBottomTabNavigator,
 } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, usePathname } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Image,
@@ -216,6 +216,9 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
 export default function Tabs() {
   const { main_tab: requestedTab } = useLocalSearchParams();
+  // Sohbet vb. ekran ustte acikken (yol "/" degil) sekme cubugu geri tusunu yakalamasin;
+  // yoksa geri tusu sohbeti kapatirken sekmeyi de ilk sekmeye (ana sayfa) atiyordu.
+  const pathname = usePathname();
   const [activeRouteName, setActiveRouteName] = useState("Grid");
   const createHidden = useSyncExternalStore(subscribeCreateButton, isCreateButtonHidden, isCreateButtonHidden);
   const rootBg = "#FFFFFF";
@@ -234,6 +237,7 @@ export default function Tabs() {
       />
 
       <Tab.Navigator
+        backBehavior={pathname === "/" ? "firstRoute" : "none"}
         initialRouteName={typeof requestedTab === "string" && TAB_ORDER.includes(requestedTab as typeof TAB_ORDER[number]) ? requestedTab : "Grid"}
         tabBar={(props) => <CustomTabBar {...props} />}
         screenListeners={{
