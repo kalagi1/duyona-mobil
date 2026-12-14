@@ -5,9 +5,10 @@ import {
   createBottomTabNavigator,
 } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
-import { useLocalSearchParams, usePathname } from "expo-router";
+import { router, useLocalSearchParams, usePathname } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
+  BackHandler,
   Image,
   StatusBar,
   StyleSheet,
@@ -216,9 +217,20 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
 export default function Tabs() {
   const { main_tab: requestedTab } = useLocalSearchParams();
-  // Sohbet vb. ekran ustte acikken (yol "/" degil) sekme cubugu geri tusunu yakalamasin;
-  // yoksa geri tusu sohbeti kapatirken sekmeyi de ilk sekmeye (ana sayfa) atiyordu.
   const pathname = usePathname();
+  // Sohbet vb. /messages ekranlari ustteyken telefonun geri tusu once sekme cubugunun
+  // kendi gezgini tarafindan yakalaniyor ve sekmeyi ilk sekmeye (ana sayfa) atiyordu.
+  // Burada yol degisince (kapsayici gezginden SONRA) kaydolan isleyici once calisir,
+  // ekrani kendisi kapatir; sekme durumu (Mesajlar) korunur.
+  useEffect(() => {
+    if (!String(pathname || "").startsWith("/messages")) return undefined;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!router.canGoBack()) return false;
+      router.back();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [pathname]);
   const [activeRouteName, setActiveRouteName] = useState("Grid");
   const createHidden = useSyncExternalStore(subscribeCreateButton, isCreateButtonHidden, isCreateButtonHidden);
   const rootBg = "#FFFFFF";
@@ -237,7 +249,6 @@ export default function Tabs() {
       />
 
       <Tab.Navigator
-        backBehavior={pathname === "/" ? "firstRoute" : "none"}
         initialRouteName={typeof requestedTab === "string" && TAB_ORDER.includes(requestedTab as typeof TAB_ORDER[number]) ? requestedTab : "Grid"}
         tabBar={(props) => <CustomTabBar {...props} />}
         screenListeners={{
