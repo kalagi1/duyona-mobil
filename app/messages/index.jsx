@@ -32,6 +32,7 @@ const BG = "#FFFFFF";
 const PINNED_KEY = "dm_pinned_conversations";
 const ARCHIVED_KEY = "dm_archived_conversations";
 const REQUESTS_SEEN_KEY = "dm_requests_seen_at";
+const REQUESTS_HIDDEN_KEY = "dm_requests_hidden";
 
 const getInitials = (name) => {
   const cleaned = String(name || "K")
@@ -74,6 +75,7 @@ function MessagesListScreenContent({ embedded = false }) {
   const [conversations, setConversations] = useState([]);
   const [requests, setRequests] = useState([]);
   const [requestsOpen, setRequestsOpen] = useState(false);
+  const [requestsHidden, setRequestsHidden] = useState(false);
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -250,6 +252,18 @@ function MessagesListScreenContent({ embedded = false }) {
     if (requests.length === 0 && requestsOpen) setRequestsOpen(false);
   }, [requests.length, requestsOpen]);
 
+  // "Mesaj istekleri" seridini gizle/goster (3 nokta menusu); tercih telefonda saklanir.
+  useEffect(() => {
+    AsyncStorage.getItem(REQUESTS_HIDDEN_KEY)
+      .then((value) => setRequestsHidden(value === "1"))
+      .catch(() => {});
+  }, []);
+  const setRequestsHiddenPersist = useCallback((hidden) => {
+    setRequestsHidden(hidden);
+    AsyncStorage.setItem(REQUESTS_HIDDEN_KEY, hidden ? "1" : "0").catch(() => {});
+    if (hidden) setRequestsOpen(false);
+  }, []);
+
   const togglePinned = useCallback(async (conversationId) => {
     if (!conversationId) return;
     try {
@@ -388,21 +402,19 @@ function MessagesListScreenContent({ embedded = false }) {
                   onPress: markAllRead,
                 },
                 {
-                  icon: requests.length === 0 ? "mail-outline" : requestsOpen ? "visibility-off" : "mail",
+                  icon: requests.length === 0 ? "mail-outline" : requestsHidden ? "mail" : "visibility-off",
                   label:
                     requests.length === 0
                       ? "İstek mesajınız yok"
-                      : requestsOpen
-                        ? "İstek mesajlarını gizle"
-                        : `İstek mesajlarını göster${newRequestCount > 0 ? ` (${newRequestCount} yeni)` : ""}`,
+                      : requestsHidden
+                        ? `İstek mesajlarını göster${newRequestCount > 0 ? ` (${newRequestCount} yeni)` : ""}`
+                        : "İstek mesajlarını gizle",
                   active: false,
                   onPress: () => {
                     if (requests.length === 0) {
                       Alert.alert("", "İstek mesajınız yok");
-                    } else if (requestsOpen) {
-                      setRequestsOpen(false);
                     } else {
-                      showRequests();
+                      setRequestsHiddenPersist(!requestsHidden);
                     }
                   },
                 },
@@ -436,7 +448,7 @@ function MessagesListScreenContent({ embedded = false }) {
               ))}
             </MenuBottomSheet>
 
-        {requests.length > 0 ? (
+        {requests.length > 0 && !requestsHidden ? (
           <TouchableOpacity
             style={styles.requestsBanner}
             activeOpacity={0.75}
