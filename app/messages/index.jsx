@@ -388,10 +388,23 @@ function MessagesListScreenContent({ embedded = false }) {
                   onPress: markAllRead,
                 },
                 {
-                  icon: "mail",
-                  label: `İstekler${newRequestCount > 0 ? ` (${newRequestCount} yeni)` : ""}`,
+                  icon: requests.length === 0 ? "mail-outline" : requestsOpen ? "visibility-off" : "mail",
+                  label:
+                    requests.length === 0
+                      ? "İstek mesajınız yok"
+                      : requestsOpen
+                        ? "İstek mesajlarını gizle"
+                        : `İstek mesajlarını göster${newRequestCount > 0 ? ` (${newRequestCount} yeni)` : ""}`,
                   active: false,
-                  onPress: showRequests,
+                  onPress: () => {
+                    if (requests.length === 0) {
+                      Alert.alert("", "İstek mesajınız yok");
+                    } else if (requestsOpen) {
+                      setRequestsOpen(false);
+                    } else {
+                      showRequests();
+                    }
+                  },
                 },
                 {
                   icon: "edit",
