@@ -22,6 +22,19 @@ export const DEFAULT_NOTIFICATION_SETTINGS = {
   marketingFrequency: "balanced",
   timezone: "Europe/Istanbul"
 };
+// "Destek sozleri" varsayilan ACIK: yalniz kullanici ayarlardan kapattiysa gitmez.
+// (psychology tercihi varsayilan kapali oldugu icin ayri bir isaret tutulur.)
+const HEART_OPTOUT_KEY = "@duyona_heart_optout";
+export async function isHeartOptedOut() {
+  try {
+    return (await AsyncStorage.getItem(HEART_OPTOUT_KEY)) === "1";
+  } catch {
+    return false;
+  }
+}
+export async function setHeartOptOut(optedOut) {
+  await AsyncStorage.setItem(HEART_OPTOUT_KEY, optedOut ? "1" : "0");
+}
 const readNotificationSettings = async () => {
   try {
     const raw = await AsyncStorage.getItem(NOTIFICATION_SETTINGS_KEY);
@@ -58,6 +71,7 @@ export const shouldPresentInAppNotification = async notification => {
   const data = notification?.request?.content?.data || {};
   if (data?.type === "crisis_alert") return true; // Kriz bildirimi her zaman gösterilir.
   if (isStoryNotification(data)) return false; // Story updates use the existing inbox, without another popup.
+  if (data?.type === "heart_message") return Boolean(settings.push) && !(await isHeartOptedOut());
   const isMessage = notificationLooksLikeMessage(data);
   const category = notificationCategory(data);
   return Boolean(settings.push && (!isMessage || settings.messages) && (!category || settings[category] !== false));

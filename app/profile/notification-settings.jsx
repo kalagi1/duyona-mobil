@@ -9,6 +9,8 @@ import AppHeader from "../components/AppHeader";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   fetchNotificationSettings,
+  isHeartOptedOut,
+  setHeartOptOut,
   syncNotificationSettings,
 } from "../src/services/pushNotifications";
 import { PRIMARY, SectionCard } from "./_settingsShared";
@@ -56,8 +58,8 @@ const NOTIFICATION_ITEMS = [
   },
   {
     key: "psychology",
-    title: "Günlük Psikoloji İçerikleri",
-    sub: "Uygulamadaki içeriklerden kısa ve merak uyandıran öneriler.",
+    title: "Destek Sözleri",
+    sub: "2-3 günde bir, sana iyi gelecek kısa bir söz.",
     icon: "psychology",
     tone: "#C2410C",
     bg: "#FFF7ED",
@@ -92,7 +94,7 @@ export default function NotificationSettingsScreen() {
 
   useEffect(() => {
     fetchNotificationSettings()
-      .then((settings) => setState(settings))
+      .then(async (settings) => setState({ ...settings, psychology: !(await isHeartOptedOut()) }))
       .catch(() => {});
   }, []);
 
@@ -101,6 +103,7 @@ export default function NotificationSettingsScreen() {
     if (key === "marketing" && !value) next.marketingFrequency = "off";
     if (key === "marketing" && value && next.marketingFrequency === "off") next.marketingFrequency = "balanced";
     setState(next);
+    if (key === "psychology") await setHeartOptOut(!value);
     await syncNotificationSettings(next);
     if (key === "psychology" || key === "push") {
       import("../src/services/heartReminders")

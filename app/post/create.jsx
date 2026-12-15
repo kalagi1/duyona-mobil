@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DEFAULT_TEXT_PRESET, TEXT_PRESETS } from "../src/theme/textPresets";
 import apiClient from "../src/lib/apiClient";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
+import { optimizeImageForUpload } from "../src/lib/optimizeImageUpload";
 import { getAvatarInitials } from "../src/lib/avatar";
 import { buildTextPostCaption, buildTextPostLayoutAppearance, DEFAULT_TEXT_POST_LAYOUT } from "../src/lib/textPostLayout";
 const PRIMARY = "#A34A38";
@@ -1088,7 +1089,7 @@ export default function PostCreateScreen() {
         const musicDurationSeconds = Number.isFinite(Number(selectedMusic?.durationMillis)) ? Math.max(0, Math.round(Number(selectedMusic.durationMillis) / 1000)) : null;
         if (selectedMusic?.uri || shouldUploadBookCover) {
           const audioFile = selectedMusic?.uri ? buildAudioUploadFile(selectedMusic) : null;
-          const coverUpload = shouldUploadBookCover ? await normalizeImageUpload(bookCoverImage, "book-cover") : null;
+          const coverUpload = shouldUploadBookCover ? await optimizeImageForUpload(await normalizeImageUpload(bookCoverImage, "book-cover"), "book-cover") : null;
           const commonTextFields = {
             caption: payloadCaption || "",
             ...(cleanTitle ? {
@@ -1178,8 +1179,10 @@ export default function PostCreateScreen() {
       }
       const imageUploads = [];
       for (const asset of assets) {
-        const upload = await normalizeImageUpload(asset, "image");
-        if (!upload?.uri) continue;
+        const normalized = await normalizeImageUpload(asset, "image");
+        if (!normalized?.uri) continue;
+        // Tam boy fotograf yerine kucultulmus kopya yuklenir.
+        const upload = await optimizeImageForUpload(normalized, "image");
         imageUploads.push(upload);
         form.append("images[]", upload);
       }

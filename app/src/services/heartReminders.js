@@ -5,7 +5,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { DEFAULT_HEART_MESSAGES } from "../constants/heartMessages";
-import { getNotificationSettings } from "./pushNotifications";
+import { getNotificationSettings, isHeartOptedOut } from "./pushNotifications";
 
 const HEART_TYPE = "heart_message";
 const WINDOW_SIZE = 8; // ayni anda zamanlanan bildirim sayisi
@@ -55,7 +55,7 @@ export async function cancelHeartNotifications() {
 export async function scheduleHeartNotifications() {
   try {
     const settings = await getNotificationSettings();
-    if (!settings.push || settings.psychology === false) {
+    if (!settings.push || (await isHeartOptedOut())) {
       await cancelHeartNotifications();
       return;
     }

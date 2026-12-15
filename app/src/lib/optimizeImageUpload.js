@@ -1,9 +1,12 @@
 /* eslint-disable import/namespace */
 import * as FileSystem from "expo-file-system/legacy";
 
-const TARGET_BYTES = 100 * 1024;
-const WIDTH_STEPS = [1600, 1280, 1024, 900, 768, 640, 512];
-const QUALITY_STEPS = [0.72, 0.58, 0.46, 0.34, 0.26, 0.18];
+// Yeterince kucuk gorseller hic islenmez; buyukler en fazla iki kez sikistirilir.
+const TARGET_BYTES = 450 * 1024;
+const PASSES = [
+  { edge: 1600, compress: 0.72 },
+  { edge: 1280, compress: 0.6 },
+];
 const EXTENSION_BY_TYPE = {
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
@@ -53,6 +56,24 @@ const resolveUploadType = (asset) => {
     return rawType;
   }
   return "image/jpeg";
+};
+
+const getDimensions = async (asset, uri) => {
+  const width = Number(asset?.width || 0);
+  const height = Number(asset?.height || 0);
+  if (width > 0 && height > 0) return { width, height };
+  try {
+    const { Image } = await import("react-native");
+    return await new Promise((resolve) => {
+      Image.getSize(
+        uri,
+        (w, h) => resolve({ width: w, height: h }),
+        () => resolve({ width: 0, height: 0 })
+      );
+    });
+  } catch {
+    return { width: 0, height: 0 };
+  }
 };
 
 const loadImageManipulator = async () => {
@@ -119,55 +140,50 @@ export const optimizeImageForUpload = async (asset, prefix = "image") => {
     size: await getFileSize(normalizedAsset.uri),
   };
 
+  const { width, height } = await getDimensions(asset, normalizedUri);
+  const longEdge = Math.max(width, height);
+
+  if (
+    fallbackFile.type === "image/jpeg" &&
+    fallbackFile.size > 0 &&
+    fallbackFile.size <= TARGET_BYTES &&
+    longEdge > 0 &&
+    longEdge <= PASSES[0].edge
+  ) {
+    return fallbackFile;
+  }
+
   const ImageManipulator = await loadImageManipulator();
   if (!ImageManipulator?.manipulateAsync || !ImageManipulator?.SaveFormat?.JPEG) {
     return fallbackFile;
   }
 
-  let bestUri = normalizedAsset.uri;
-  let bestSize = await getFileSize(bestUri);
-
-  for (const width of WIDTH_STEPS) {
-    for (const compress of QUALITY_STEPS) {
-      let result = null;
-      try {
-        result = await ImageManipulator.manipulateAsync(
-          normalizedAsset.uri,
-          [{ resize: { width } }],
-          {
-            compress,
-            format: ImageManipulator.SaveFormat.JPEG,
-          }
-        );
-      } catch {
-        return fallbackFile;
-      }
-
-      const nextSize = await getFileSize(result.uri);
-      if (nextSize > 0) {
-        bestUri = result.uri;
-        bestSize = nextSize;
-      }
-
-      if (nextSize > 0 && nextSize <= TARGET_BYTES) {
-        return {
-          uri: result.uri,
-          type: "image/jpeg",
-          name: `${prefix}-${Date.now()}.jpg`,
-          size: nextSize,
-        };
-      }
+  let best = null;
+  for (const { edge, compress } of PASSES) {
+    // Kucuk gorseli buyutme; uzun kenari sinirla.
+    const actions =
+      longEdge > edge
+        ? [{ resize: width >= height ? { width: edge } : { height: edge } }]
+        : [];
+    let result = null;
+    try {
+      result = await ImageManipulator.manipulateAsync(normalizedUri, actions, {
+        compress,
+        format: ImageManipulator.SaveFormat.JPEG,
+      });
+    } catch {
+      break;
     }
+
+    const size = await getFileSize(result.uri);
+    best = {
+      uri: result.uri,
+      type: "image/jpeg",
+      name: `${prefix}-${Date.now()}.jpg`,
+      size,
+    };
+    if (size > 0 && size <= TARGET_BYTES) break;
   }
 
-  if (!bestUri) {
-    return fallbackFile;
-  }
-
-  return {
-    uri: bestUri,
-    type: "image/jpeg",
-    name: `${prefix}-${Date.now()}.jpg`,
-    size: bestSize,
-  };
+  return best || fallbackFile;
 };
