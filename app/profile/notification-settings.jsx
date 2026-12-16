@@ -60,7 +60,7 @@ const NOTIFICATION_ITEMS = [
     key: "psychology",
     title: "Destek Sözleri",
     sub: "2-3 günde bir, sana iyi gelecek kısa bir söz.",
-    icon: "psychology",
+    icon: "spa",
     tone: "#C2410C",
     bg: "#FFF7ED",
   },

@@ -296,6 +296,16 @@ export const getRouteFromNotification = notificationResponse => {
   }
   const roomId = String(data?.room_id || data?.roomId || data?.target_room_id || "");
   const roomType = String(data?.type || data?.notification_type || "").toLowerCase();
+  // Admin "Bildirim Yolla" duyurulari (destek sozu dahil) ana sayfayi (Kesfet) acar.
+  if (roomType === "app_announcement") {
+    return {
+      pathname: "/",
+      params: {
+        main_tab: "Grid",
+        main_tab_request: String(Date.now())
+      }
+    };
+  }
   if (roomType === "heart_message") {
     return {
       pathname: "/",

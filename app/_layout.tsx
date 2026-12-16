@@ -446,7 +446,9 @@ function RootLayoutContent() {
         if (identifier) handledApprovalNotifications.add(identifier);
         void Notifications.clearLastNotificationResponseAsync().catch(() => {});
       }
-      router.push(route);
+      // Ana sayfa zaten yigindaysa ustune ikinci bir kopya acma.
+      if (route.pathname === "/") router.dismissTo(route);
+      else router.push(route);
     };
 
     Notifications.getLastNotificationResponseAsync()
