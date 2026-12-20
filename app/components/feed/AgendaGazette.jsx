@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useContext, useEffect, useState } from "react";
-import { Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -9,11 +9,10 @@ import { floatingNavigationLayout } from "../../src/lib/floatingNavigationLayout
 import { TabSwipeContext } from "../../src/lib/tabSwipe";
 import { AGENDA } from "../../src/theme/agenda";
 import { agendaCategoryLabel, agendaDateLabel } from "../../src/lib/agendaPresentation";
-import { resolveMediaUrl } from "../../src/lib/mediaUrl";
+import AgendaContent from "../agenda/AgendaContent";
 
 const PAPER = "#FFFFFF";
 const INK = "#1F1B17";
-const BODY = "#524B43";
 const LINE = "#E4DED3";
 const TURN_MS = 650;
 const PAGER_HEIGHT = 54;
@@ -21,7 +20,6 @@ const PAGER_HEIGHT = 54;
 
 // Tek sayfa = tek gundem. Gorsel alani yalniz gundemde gorsel varsa cizilir.
 function Page({ agenda, last }) {
-  const image = agenda.image ? resolveMediaUrl(agenda.image) : null;
   const date = agendaDateLabel(agenda.published_at || agenda.created_at);
   // Etiketi olmayan konuda varsayilan "Gundem" yazisi gosterilmez.
   const label = agendaCategoryLabel(agenda);
@@ -29,14 +27,7 @@ function Page({ agenda, last }) {
   const count = Math.max(0, Number(agenda.post_count) || 0);
   return (
     <ScrollView nestedScrollEnabled style={styles.page} contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
-      {image ? <Image source={{ uri: image }} style={styles.image} resizeMode="cover" /> : null}
-      {kicker ? <Text style={styles.kicker}>{kicker}</Text> : null}
-      <Text accessibilityRole="header" style={styles.title}>{agenda.title || "Gündem"}</Text>
-      <View style={styles.rule}>
-        <View style={styles.ruleLine} />
-        <View style={styles.ruleLine} />
-      </View>
-      {agenda.description ? <Text style={styles.description}>{agenda.description}</Text> : null}
+      <AgendaContent agenda={agenda} kicker={kicker ? <Text style={styles.kicker}>{kicker}</Text> : null} />
       <Text style={styles.count}>{count} paylaşım</Text>
       {last ? <Text style={styles.end}>Bugünlük bu kadar.</Text> : null}
     </ScrollView>
@@ -157,13 +148,8 @@ const styles = StyleSheet.create({
   stack: { overflow: "hidden" },
   layer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: PAPER },
   page: { flex: 1, backgroundColor: PAPER },
-  pageContent: { padding: 24, paddingBottom: 32 },
-  image: { width: "100%", aspectRatio: 16 / 10, borderRadius: 10, marginBottom: 18 },
+  pageContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
   kicker: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6, color: AGENDA.accent },
-  title: { marginTop: 10, fontFamily: AGENDA.serif, fontSize: 23, lineHeight: 30, fontWeight: "700", color: INK },
-  rule: { gap: 3, marginTop: 14, marginBottom: 18 },
-  ruleLine: { height: 1, backgroundColor: INK, opacity: 0.55 },
-  description: { fontFamily: AGENDA.serif, fontSize: 14, lineHeight: 23, color: BODY },
   write: { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: AGENDA.accent },
   writeText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
   count: { marginTop: 20, fontSize: 12, color: "#8A8379" },

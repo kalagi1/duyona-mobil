@@ -47,6 +47,8 @@ export default function MediaZoomView({
   maxScale = MAX_SCALE,
   doubleTapScale = 2,
   freePan = false,
+  rotationEnabled = true,
+  fitToContent = false,
   panRequiresTwoFingers = false,
   resetOnGestureEnd = false,
   onSingleTap,
@@ -76,6 +78,8 @@ export default function MediaZoomView({
   const savedY = useSharedValue(0);
   const savedRotation = useSharedValue(0);
   const lastPointerCount = useSharedValue(1);
+  const contentW = useSharedValue(0);
+  const contentH = useSharedValue(0);
   const onLayout = useCallback(e => {
     width.value = e.nativeEvent.layout.width;
     height.value = e.nativeEvent.layout.height;
@@ -117,13 +121,22 @@ export default function MediaZoomView({
       };
     }
     const extra = 0.28; // instagram hissi için hafif esneme payı
+    if (fitToContent && contentW.value > 0 && contentH.value > 0) {
+      // Gorselin ekrandaki gercek boyutuna gore sinirla: ekran disina kayip bosluk gostermesin.
+      const maxFX = Math.max(0, (contentW.value * currentScale - width.value) / 2) + width.value * 0.04;
+      const maxFY = Math.max(0, (contentH.value * currentScale - height.value) / 2) + height.value * 0.04;
+      return {
+        x: clamp(x, -maxFX, maxFX),
+        y: clamp(y, -maxFY, maxFY)
+      };
+    }
     const maxX = width.value * (currentScale - minScale) / 2 + width.value * extra;
     const maxY = height.value * (currentScale - minScale) / 2 + height.value * extra;
     return {
       x: clamp(x, -maxX, maxX),
       y: clamp(y, -maxY, maxY)
     };
-  }, [freePan, height, minScale, width]);
+  }, [freePan, fitToContent, contentW, contentH, height, minScale, width]);
   const pan = Gesture.Pan().enabled(gesturesEnabled && !panRequiresTwoFingers).averageTouches(true).onStart(e => {
     cancelAnimation(translateX);
     cancelAnimation(translateY);
@@ -237,7 +250,7 @@ export default function MediaZoomView({
     savedX.value = translateX.value;
     savedY.value = translateY.value;
   });
-  const rotate = Gesture.Rotation().enabled(gesturesEnabled).onBegin(() => {
+  const rotate = Gesture.Rotation().enabled(gesturesEnabled && rotationEnabled).onBegin(() => {
     cancelAnimation(rotation);
     savedRotation.value = rotation.value;
   }).onUpdate(e => {
@@ -355,7 +368,18 @@ export default function MediaZoomView({
         onMediaReady?.();
       }} /> : useNativeImage ? <RNImage source={{
         uri
-      }} style={[styles.media, mediaStyle]} resizeMode={resizeMode || "contain"} fadeDuration={0} onLoadStart={onMediaLoadStart} onLoadEnd={() => onMediaReady?.()} /> : <ExpoImage source={imageSource} style={[styles.media, mediaStyle]} contentFit={String(resizeMode || "contain").toLowerCase() === "cover" ? "cover" : "contain"} cachePolicy="memory-disk" transition={0} onLoadStart={onMediaLoadStart} onLoad={() => onMediaReady?.()} onError={() => onMediaReady?.()} />}
+      }} style={[styles.media, mediaStyle]} resizeMode={resizeMode || "contain"} fadeDuration={0} onLoadStart={onMediaLoadStart} onLoadEnd={() => onMediaReady?.()} /> : <ExpoImage source={imageSource} style={[styles.media, mediaStyle]} contentFit={String(resizeMode || "contain").toLowerCase() === "cover" ? "cover" : "contain"} cachePolicy="memory-disk" transition={0} onLoadStart={onMediaLoadStart} onLoad={e => {
+        if (fitToContent) {
+          const iw = Number(e?.source?.width || 0);
+          const ih = Number(e?.source?.height || 0);
+          if (iw > 0 && ih > 0 && width.value > 0 && height.value > 0) {
+            const fit = Math.min(width.value / iw, height.value / ih);
+            contentW.value = iw * fit;
+            contentH.value = ih * fit;
+          }
+        }
+        onMediaReady?.();
+      }} onError={() => onMediaReady?.()} />}
       </Animated.View>
     </GestureDetector>;
 }

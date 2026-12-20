@@ -12,7 +12,8 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import AgendaContent from "../components/agenda/AgendaContent";
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import FeedPostCard from "../components/FeedPostCard";
@@ -64,18 +65,22 @@ export default function AgendaDetailScreen() {
   const [postMenuBusy, setPostMenuBusy] = useState(false);
 
   const [sharePickerOpen, setSharePickerOpen] = useState(false);
-  const [agendaImage, setAgendaImage] = useState(null);
-  // Gorsel buyuk olabildigi icin adres parametresiyle degil listeden alinir.
+  const [agendaExtra, setAgendaExtra] = useState(null);
+  // Gorsel ve stil alanlari buyuk olabildigi icin adres parametresiyle degil listeden alinir.
   useEffect(() => {
     let active = true;
     apiClient.get("/agendas")
       .then(({ data }) => {
         const found = (Array.isArray(data) ? data : []).find((item) => String(item?.id) === String(agendaId));
-        if (active) setAgendaImage(found?.image || null);
+        if (active) setAgendaExtra(found || null);
       })
       .catch(() => {});
     return () => { active = false; };
   }, [agendaId]);
+  const agendaForContent = useMemo(
+    () => ({ ...(agendaExtra || {}), id: agendaId, title: agendaExtra?.title || agendaTitle, description: agendaExtra?.description ?? agendaDescription }),
+    [agendaExtra, agendaId, agendaTitle, agendaDescription],
+  );
   const { data: blockedUsersQueryData } = useUserBlocksQuery();
   const blockedUsers = blockedUsersQueryData ?? [];
 
@@ -301,16 +306,11 @@ export default function AgendaDetailScreen() {
         }
       >
         <View style={styles.intro}>
-          {agendaImage ? <Image source={{ uri: agendaImage }} style={styles.agendaImage} resizeMode="cover" /> : null}
-          <View style={styles.topicRow}>
-            <AgendaMetadata agenda={{ badge: agendaBadge, published_at: agendaPublishedAt }} />
-          </View>
-          <Text style={styles.topicTitle}>{agendaTitle}</Text>
-          <View style={styles.doubleRule}>
-            <View style={styles.ruleLine} />
-            <View style={styles.ruleLine} />
-          </View>
-          {agendaDescription ? <Text style={styles.topicDescription}>{agendaDescription}</Text> : null}
+          <AgendaContent
+            agenda={agendaForContent}
+            titleStyle={styles.topicTitle}
+            kicker={<View style={styles.topicRow}><AgendaMetadata agenda={{ badge: agendaBadge, published_at: agendaPublishedAt }} /></View>}
+          />
         </View>
         <View style={styles.agendaMetaRow}>
           <Text style={styles.sectionTitle}>Paylaşımlar</Text>
@@ -435,16 +435,12 @@ export default function AgendaDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  agendaImage: { width: "100%", aspectRatio: 16 / 10, borderRadius: 10, marginBottom: 16 },
-  doubleRule: { gap: 3, marginTop: 14, marginBottom: 18 },
-  ruleLine: { height: 1, backgroundColor: "#1F1B17", opacity: 0.55 },
   shareBar: { alignItems: "center", paddingHorizontal: 18, paddingTop: 10, backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: AGENDA.rule },
   headerCompact: { minHeight: 52, height: 52 },
   intro: { width: "100%", maxWidth: FEED.maxWidth, alignSelf: "center", backgroundColor: "#FFFFFF", paddingHorizontal: 22, paddingTop: 18, paddingBottom: 22, borderBottomWidth: 1, borderBottomColor: AGENDA.rule },
   topicRow: { marginBottom: 8 },
   topicIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#F8EDE8", alignItems: "center", justifyContent: "center" },
   topicTitle: { fontFamily: AGENDA.serif, fontSize: 22, lineHeight: 29, letterSpacing: -0.3, fontWeight: "700", color: "#1F1B17" },
-  topicDescription: { fontFamily: AGENDA.serif, color: "#524B43", fontSize: 14, lineHeight: 23 },
   sectionTitle: { fontSize: 13, fontWeight: "700", color: "#303644" },
   emptyState: { paddingHorizontal: 36, paddingVertical: 40, alignItems: "center", gap: 12 , ...EMPTY_LAYOUT },
   emptyTitle: { color: "#202531", fontSize: 17, fontWeight: "700" , ...EMPTY_TITLE },
