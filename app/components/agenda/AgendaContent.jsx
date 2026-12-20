@@ -66,24 +66,25 @@ export default function AgendaContent({ agenda, kicker, titleStyle }) {
     return (
       <Text key={i} onTextLayout={extra.onTextLayout} style={[textStyle, styles.paragraph, extra.style]} android_hyphenationFrequency="full">
         {first && stil.dropCap
-          ? <><Text style={{ fontSize: stil.fontSize * 1.8, lineHeight: Math.round(stil.fontSize * 1.8 * 1.3), fontWeight: "700", color: stil.accent }}>{letters[0]}</Text>{trHyphenate(letters.slice(1).join(""))}</>
+          ? <><Text style={{ fontSize: Math.round(stil.lineHeight * 0.85), fontWeight: "700", color: stil.accent }}>{letters[0]}</Text>{trHyphenate(letters.slice(1).join(""))}</>
           : trHyphenate(text)}
       </Text>
     );
   };
 
+  // Android'de ic ice Text'in satir yuksekligi butun paragrafa yayilir; dar sutunda iki yana yaslama da aralik acar.
   const inline = of("inline");
   const sideImgH = Math.max(colH.left, colH.right);
   const flowSide = inline.length === 0 && paragraphs.length > 0 && (sideLeft.length > 0 || sideRight.length > 0);
-  let body;
-  if (inline.length && paragraphs.length) {
-    const [before, after] = splitForInlineImage(paragraphs);
-    body = <>{before.map((t, i) => paragraph(t, i, i === 0))}<View style={styles.inlineBlock}>{block(inline)}</View>{after.map((t, i) => paragraph(t, i + before.length, false))}</>;
-  } else if (paragraphs.length) {
-    body = paragraphs.map((t, i) => paragraph(t, i, i === 0));
-  } else {
-    body = inline.length ? <View style={styles.inlineBlock}>{block(inline)}</View> : null;
-  }
+  const renderBody = extra => {
+    if (inline.length && paragraphs.length) {
+      const [before, after] = splitForInlineImage(paragraphs);
+      return <>{before.map((t, i) => paragraph(t, i, i === 0, extra))}<View style={styles.inlineBlock}>{block(inline)}</View>{after.map((t, i) => paragraph(t, i + before.length, false, extra))}</>;
+    }
+    if (paragraphs.length) return paragraphs.map((t, i) => paragraph(t, i, i === 0, extra));
+    return inline.length ? <View style={styles.inlineBlock}>{block(inline)}</View> : null;
+  };
+  const body = renderBody();
 
   const [lineMap, setLineMap] = useState({});
   const [textW, setTextW] = useState(0);
@@ -153,10 +154,10 @@ export default function AgendaContent({ agenda, kicker, titleStyle }) {
             <View style={styles.sideText} onLayout={e => setTextW(Math.floor(e.nativeEvent.layout.width))}>
               {flowSide && textW > 0 ? (
                 <View pointerEvents="none" style={styles.hidden}>
-                  {paragraphs.map((t, i) => paragraph(t, `m${i}`, i === 0, { style: styles.measure, onTextLayout: e => measure(i, e) }))}
+                  {paragraphs.map((t, i) => paragraph(t, `m${i}`, i === 0, { style: [styles.narrow, styles.measure], onTextLayout: e => measure(i, e) }))}
                 </View>
               ) : null}
-              {flow ? flow.narrow.map(({ text, i }) => paragraph(text, i, i === 0)) : body}
+              {flow ? flow.narrow.map(({ text, i }) => paragraph(text, i, i === 0, { style: styles.narrow })) : renderBody({ style: styles.narrow })}
             </View>
             {sideColumn(sideRight, "right")}
           </View>
@@ -177,6 +178,7 @@ const styles = StyleSheet.create({
   inlineBlock: { marginVertical: 6 },
   title: { marginTop: 4, fontFamily: AGENDA.serif, fontSize: 23, lineHeight: 30, fontWeight: "700", color: INK },
   paragraph: { marginBottom: 8 },
+  narrow: { textAlign: "left" },
   quote: { borderLeftWidth: 3, paddingLeft: 12, marginVertical: 6, marginBottom: 14 },
   quoteText: { fontFamily: AGENDA.serif, fontStyle: "italic", color: INK },
   sideRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },

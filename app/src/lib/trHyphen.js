@@ -24,7 +24,10 @@ function syllables(word) {
 }
 
 export function trHyphenate(text) {
-  return String(text ?? "").replace(/[A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû]{5,}/g, word => {
+  return String(text ?? "").replace(/[A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû]{5,}/g, (word, offset, all) => {
+    // Cumle ortasinda buyuk harfle baslayan kelime ozel addir (Dusgun gibi), bolunmez.
+    const before = all.slice(0, offset).trimEnd();
+    if (word[0] !== word[0].toLocaleLowerCase("tr") && before && !/[.!?…:]$/.test(before)) return word;
     const parts = syllables(word);
     if (parts.length < 2) return word;
     let out = "";

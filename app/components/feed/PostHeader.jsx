@@ -1,5 +1,6 @@
 import { useFeedStyles } from "../../src/theme/feedAppearance";
 import { Image, Text, TouchableOpacity, View } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import PremiumBadge from "../PremiumBadge";
 import { getAvatarInitials } from "../../src/lib/avatar";
@@ -9,7 +10,7 @@ const SHADOW_GHOST_ICON = require("../../../assets/images/icon-profile.png");
 function AvatarFallback({ uri, label, style, imageStyle, textStyle }) {
   const styles = useFeedStyles(baseStyles);
   if (uri) {
-    return <Image source={{ uri }} style={[style, imageStyle]} />;
+    return <ExpoImage source={{ uri }} style={[style, imageStyle]} cachePolicy="memory-disk" recyclingKey={uri} transition={120} />;
   }
 
   return (

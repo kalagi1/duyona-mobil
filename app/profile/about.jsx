@@ -11,7 +11,6 @@ const PRIMARY = "#A34A38";
 const WHAT_WE_DO = [
   "Topluluk paylaşımlarıyla yalnız olmadığını hatırlatıyoruz",
   "Duygularını ifade edebileceğin güvenli alanlar sunuyoruz",
-  "Empa ile günün her anında yanında bir dost sunuyoruz",
   "İyi oluşa önem veren insanları bir araya getirerek bir iyilik ağı kuruyoruz",
 ];
 

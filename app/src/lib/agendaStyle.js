@@ -82,5 +82,5 @@ export function splitForInlineImage(paragraphs) {
 }
 
 export function agendaParagraphs(description) {
-  return String(description || "").split(/\n{2,}/).map(t => t.trim()).filter(Boolean);
+  return String(description || "").replace(/\r\n?/g, "\n").split(/\n\s*\n|\n(?![ \t]*[-•*] )/).map(t => t.trim()).filter(Boolean);
 }

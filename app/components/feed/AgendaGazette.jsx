@@ -3,7 +3,7 @@ import { useContext, useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { floatingNavigationLayout } from "../../src/lib/floatingNavigationLayout";
 import { TabSwipeContext } from "../../src/lib/tabSwipe";
@@ -16,6 +16,15 @@ const INK = "#1F1B17";
 const LINE = "#E4DED3";
 const TURN_MS = 650;
 const PAGER_HEIGHT = 54;
+// "Düşünceni yaz" butonunun saga sola sallanma adimlari (px).
+const NUDGE = [-6, 6, -4, 4, 0];
+const NUDGE_PAUSE_MS = 2200;
+// Sayfanin cevrilebildigini anlatan ipucu: kenar hafifce cekilip geri gelir (p = sayfa genisliginin orani).
+const PEEK = [[0.09, 380], [0, 380], [0.05, 260], [0, 320]];
+const PEEK_PAUSE_MS = 1600;
+const PEEK_REPEAT = 3;
+// Kullanici bir kez sayfa cevirdiyse uygulama acik kaldigi surece ipucu tekrar oynamaz.
+let pageTurned = false;
 
 
 // Tek sayfa = tek gundem. Gorsel alani yalniz gundemde gorsel varsa cizilir.
@@ -69,6 +78,21 @@ export default function AgendaGazette({ agendas, onOpen, viewportHeight = 0 }) {
     position.set(Math.max(0, Math.min(current, count - 1)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
+
+  // Dikkat cekmek icin ara ara kisa sallanma; sistemde hareket azaltma aciksa Reanimated oynatmaz.
+  const nudge = useSharedValue(0);
+  useEffect(() => {
+    const [first, ...others] = NUDGE.map(x => withTiming(x, { duration: 90 }));
+    nudge.set(withRepeat(withSequence(withDelay(NUDGE_PAUSE_MS, first), ...others), -1));
+  }, [nudge]);
+  const nudgeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: nudge.get() }] }));
+
+  useEffect(() => {
+    if (index > 0) { pageTurned = true; return; }
+    if (pageTurned || count < 2) return;
+    const [first, ...others] = PEEK.map(([to, duration]) => withTiming(to, { duration, easing: Easing.inOut(Easing.quad) }));
+    position.set(withRepeat(withSequence(withDelay(PEEK_PAUSE_MS, first), ...others), PEEK_REPEAT));
+  }, [index, count, position]);
 
   if (!count) return null;
 
@@ -132,10 +156,12 @@ export default function AgendaGazette({ agendas, onOpen, viewportHeight = 0 }) {
           <Ionicons name="chevron-forward" size={22} color={index === count - 1 ? LINE : INK} />
         </TouchableOpacity>
         </View>
-        <TouchableOpacity accessibilityRole="button" onPress={() => onOpen(agendas[index])} style={styles.write} activeOpacity={0.85}>
-          <Ionicons name="create-outline" size={16} color="#FFFFFF" />
-          <Text style={styles.writeText}>Düşünceni yaz</Text>
-        </TouchableOpacity>
+        <Animated.View style={nudgeStyle}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => onOpen(agendas[index])} style={styles.write} activeOpacity={0.85}>
+            <Ionicons name="create-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.writeText}>Düşünceni yaz</Text>
+          </TouchableOpacity>
+        </Animated.View>
       </View>
     </View>
   );

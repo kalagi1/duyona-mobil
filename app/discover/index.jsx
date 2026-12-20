@@ -115,7 +115,6 @@ function DiscoverScreenContent({ embedded = false }) {
           <Text style={styles.storyText}>Duyona'nın nasıl doğduğunu ve neye inandığımızı birlikte okuyalım.</Text>
           <View style={styles.storyPill}>
             <Text style={styles.storyPillText}>Hikâyeyi oku</Text>
-            <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
           </View>
         </TouchableOpacity>
       </ScrollView>

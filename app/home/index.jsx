@@ -26,6 +26,7 @@ import { activatePostAudio, onPlaybackStatus, stopAndRemoveAudioPlayer } from ".
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { State as GestureState, PinchGestureHandler } from "react-native-gesture-handler";
@@ -119,9 +120,9 @@ function AvatarFallback({
   fallbackStyle
 }) {
   if (uri) {
-    return <Image source={{
+    return <ExpoImage source={{
       uri
-    }} style={[style, imageStyle]} />;
+    }} style={[style, imageStyle]} cachePolicy="memory-disk" recyclingKey={uri} transition={120} />;
   }
   return <View style={[style, styles.avatarFallbackBase, fallbackStyle]}>
       <Text style={[styles.avatarFallbackTextBase, textStyle]}>

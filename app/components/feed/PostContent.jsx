@@ -1,6 +1,7 @@
 import QuotedPostCard from "../QuotedPostCard";
 import { useFeedStyles } from "../../src/theme/feedAppearance";
 import { Image, Text, TouchableOpacity, View, ScrollView } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import HashtagText from "../HashtagText";
 import ExpandablePostText from "../ExpandablePostText";
@@ -103,10 +104,11 @@ export default function PostContent({
           <View style={styles.postMediaGrid}>
             {mediaList.length === 1 ? (
               <TouchableOpacity activeOpacity={0.95} onPress={event => { event.stopPropagation(); openPostMedia(0, event.currentTarget || event.nativeEvent?.target); }} accessibilityRole="button" accessibilityLabel="Görseli aç" style={[styles.postMediaSingleCard, { width: POST_MEDIA_THUMB_WIDTH, aspectRatio: singleImageAspect }]}>
-                <Image
+                <ExpoImage
                   source={{ uri: mediaUrls[0] }}
                   style={styles.postMediaSingleImage}
-                  resizeMode="contain"
+                  contentFit="contain"
+                  cachePolicy="memory-disk" recyclingKey={mediaUrls[0]} transition={120}
                 />
               </TouchableOpacity>
             ) : (
@@ -133,7 +135,7 @@ export default function PostContent({
                       activeOpacity={0.95}
                       onPress={event => { event.stopPropagation(); openPostMedia(index, event.currentTarget || event.nativeEvent?.target); }}
                     >
-                      <Image source={{ uri: url }} style={styles.postMediaGridImage} resizeMode="contain" />
+                      <ExpoImage source={{ uri: url }} style={styles.postMediaGridImage} contentFit="contain" cachePolicy="memory-disk" recyclingKey={url} transition={120} />
                     </TouchableOpacity>
                   );
                 })}
