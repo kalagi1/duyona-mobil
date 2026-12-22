@@ -1630,10 +1630,10 @@ function HomeTasksScreenContent() {
           <SkeletonBlock animatedStyle={skeletonAnimatedStyle} style={styles.offerSkeletonTextShort} />
         </View>)}
     </View>;
-  const firstName = user?.name ? String(user.name).split(" ")[0] : "";
+  const firstName = String(user?.full_name || user?.name || user?.username || "").trim().split(/\s+/)[0];
   const hour = new Date().getHours();
   const greetingPrefix = hour >= 22 || hour < 6 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
-  const personalizedGreeting = `${greetingPrefix} ${firstName || "Abdurrahman"}`.trim();
+  const personalizedGreeting = `${greetingPrefix} ${firstName}`.trim();
   useEffect(() => {
     if (!heartModalOpen) {
       setHeartModalPhase("loading");

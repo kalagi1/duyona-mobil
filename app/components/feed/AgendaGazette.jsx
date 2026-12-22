@@ -22,7 +22,7 @@ const NUDGE_PAUSE_MS = 2200;
 // Sayfanin cevrilebildigini anlatan ipucu: kenar hafifce cekilip geri gelir (p = sayfa genisliginin orani).
 const PEEK = [[0.09, 380], [0, 380], [0.05, 260], [0, 320]];
 const PEEK_PAUSE_MS = 1600;
-const PEEK_REPEAT = 3;
+const PEEK_REPEAT = 1;
 // Kullanici bir kez sayfa cevirdiyse uygulama acik kaldigi surece ipucu tekrar oynamaz.
 let pageTurned = false;
 

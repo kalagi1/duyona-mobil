@@ -26,7 +26,7 @@ const PRIMARY = COLORS.primary;
 const BG = COLORS.background;
 
 const MOODS = [
-  { key: "great", label: "Harika", desc: "Enerjik, keyifli ve parlak", color: "#4ADE80" },
+  { key: "great", label: "Harika", desc: "Enerjik, keyifli ve parlak", color: "#F472B6" },
   { key: "good", label: "İyi", desc: "Dengede ve huzurlu", color: "#60A5FA" },
   { key: "calm", label: "Sakin", desc: "Yumuşak ve dingin", color: "#22C55E" },
   { key: "tired", label: "Yorgun", desc: "Dinlenmeye ihtiyaç var", color: "#FACC15" },
@@ -863,6 +863,38 @@ function EntryDetailModal({ entry, visible, onClose, onDelete }) {
   );
 }
 
+// Bugun kayit yoksa dolu "+" ve yavas atan halka; kayit varsa sade kalem.
+function TodayAction({ done }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (done) return undefined;
+    let loop;
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (reduce || !active) return;
+      loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+      loop.start();
+    }).catch(() => {});
+    return () => {
+      active = false;
+      loop?.stop();
+      pulse.setValue(0);
+    };
+  }, [done, pulse]);
+
+  if (done) return <View style={styles.todayActionDone}><MaterialIcons name="edit" size={18} color={PRIMARY} /></View>;
+
+  const breathe = pulse.interpolate({ inputRange: [0, 0.25, 0.5, 1], outputRange: [1, 1.1, 1, 1] });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+  return (
+    <View style={styles.todayActionWrap}>
+      <Animated.View pointerEvents="none" style={[styles.todayHalo, { opacity, transform: [{ scale }] }]} />
+      <Animated.View style={[styles.todayAction, { transform: [{ scale: breathe }] }]}><MaterialIcons name="add" size={28} color="#FFFFFF" /></Animated.View>
+    </View>
+  );
+}
+
 function LogMoodModal({ visible, todayEntry, onSave, onClose, saving, error }) {
   const insets = useSafeAreaInsets();
   const [selectedMoodKey, setSelectedMoodKey] = useState(todayEntry?.moodKey || null);
@@ -1098,7 +1130,7 @@ export default function MoodHistoryScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} rightIcon="add" rightIconColor={PRIMARY} onRightPress={openLog} />
+      <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -1114,7 +1146,7 @@ export default function MoodHistoryScreen() {
           </View>
         ) : null}
 
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={todayEntry ? "Bugünkü ruh hali kaydını güncelle" : "Bugünkü ruh halini kaydet"} activeOpacity={0.85} onPress={openLog} style={styles.todayCard}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={todayEntry ? "Bugünkü ruh hali kaydını güncelle" : "Bugünkü ruh halini kaydet"} activeOpacity={0.85} onPress={openLog} style={[styles.todayCard, !todayEntry && styles.todayCardOpen]}>
           <LinearGradient colors={["#F7E5D8", "#FCF4ED", "#F0E7E1"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
           <View style={styles.todayMark}>{todayMoodMeta ? <MoodDot color={todayMoodMeta.color} size={24} /> : <MaterialIcons name="favorite-border" size={23} color={PRIMARY} />}</View>
           <View style={styles.todayCopy}>
@@ -1122,7 +1154,7 @@ export default function MoodHistoryScreen() {
             <Text style={styles.todayTitle}>{todayMoodMeta ? todayMoodMeta.label : "Nasıl hissediyorsun?"}</Text>
             <Text style={styles.todayHint} numberOfLines={2}>{todayEntry ? todayEntry.note || "Bugünkü kaydını güncelle." : "Kendine bir an ayır, hislerini not et."}</Text>
           </View>
-          <View style={styles.todayAction}><MaterialIcons name={todayEntry ? "edit" : "add"} size={18} color={PRIMARY} /></View>
+          <TodayAction done={!!todayEntry} />
         </TouchableOpacity>
 
         <View style={styles.sectionFirst}>
@@ -1199,12 +1231,16 @@ export default function MoodHistoryScreen() {
 
 const styles = StyleSheet.create({
   todayCard: { marginHorizontal: 16, padding: 18, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: "#E5CCB9", overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 12 },
+  todayCardOpen: { borderWidth: 1.5, borderColor: PRIMARY },
   todayMark: { width: 44, height: 44, borderRadius: 15, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
   todayCopy: { flex: 1, minWidth: 0 },
   todayEyebrow: { color: "#8C6C56", fontSize: 11, fontWeight: "600", letterSpacing: 1.2, marginBottom: 4 },
   todayTitle: { color: "#51392D", fontSize: 17, lineHeight: 24, fontWeight: "600", letterSpacing: -0.3 },
   todayHint: { color: "#7C6A5E", fontSize: 12, lineHeight: 17, marginTop: 4 },
-  todayAction: { width: 30, height: 30, borderRadius: 10, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
+  todayActionWrap: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  todayHalo: { position: "absolute", width: 48, height: 48, borderRadius: 24, backgroundColor: PRIMARY },
+  todayAction: { width: 48, height: 48, borderRadius: 24, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center", elevation: 4, shadowColor: PRIMARY, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  todayActionDone: { width: 36, height: 36, borderRadius: 12, backgroundColor: "#FFFFFF90", alignItems: "center", justifyContent: "center" },
   streakTopRow: { flexDirection: "row", alignItems: "center" },
   sphereCard: { backgroundColor: "#FBF8F4", paddingTop: 2, paddingBottom: 14 },
   sphereHint: { color: "#7C6A5E", fontSize: 11, lineHeight: 16, textAlign: "center" },
