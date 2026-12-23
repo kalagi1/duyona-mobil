@@ -35,6 +35,7 @@ function screen({ initial = false, response, storageFails = false, apiFails = fa
   '@react-native-async-storage/async-storage': { getItem: async () => '{"name":"Deniz"}', setItem: async (key, data) => { if (storageFails) throw Error('disk'); saved.push(JSON.parse(data)); } },
   '../src/lib/feedback/store': { Alert: { alert: (...args) => alerts.push(args) } },
   '../components/AppHeader': { __esModule: true, default: 'Header' },
+  '../components/ConsentSettings': { __esModule: true, default: 'ConsentSettings' },
   '../src/hooks/useAppQueries': { useProfileQuery: () => ({ data: profile }) },
   '../src/lib/queryClient': { queryClient: { cancelQueries: async () => {}, setQueryData: (key, value) => { profile = typeof value === 'function' ? value(profile) : value; }, invalidateQueries: async () => {} } },
   '../src/lib/apiClient': { __esModule: true, default: { put: async (url, data) => {

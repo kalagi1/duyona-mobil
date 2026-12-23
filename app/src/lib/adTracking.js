@@ -2,12 +2,16 @@
 //
 // - Hicbir hassas icerik (oda, ruh hali, psikolog, mesaj) gonderilmez; yalnizca
 //   uygulama acilisi, kayit ve satin alma olaylari.
-// - iOS'ta once App Tracking Transparency izni istenir; izin verilmese bile
-//   anonim olay olcumu devam eder, sadece cihaz reklam kimligi (IDFA) toplanmaz.
-// - Android'de reklam kimligi (GAID) hic toplanmaz; anonim olay olcumu devam eder.
+// - Izin yoksa SDK hic baslatilmaz ve hicbir olay gonderilmez (gizlilik metni m.5).
+// - iOS'ta izin, App Tracking Transparency penceresidir.
+// - Android'de izin, Gizlilik Tercihleri'ndeki "Reklam ölçümü" anahtaridir; varsayilan
+//   kapalidir ve reklam kimligi (GAID) izin verilse bile toplanmaz.
 // - Native modul yoksa (Expo Go / eski development build) tum cagrilar sessizce
 //   no-op olur; uygulama bozulmaz.
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Platform } from "react-native";
+
+const ANDROID_CONSENT_KEY = "@duyona_ad_measurement";
 
 let fb = null;
 let tracking = null;
@@ -49,9 +53,6 @@ const waitUntilActive = () =>
   });
 
 const requestIosTrackingPermission = async () => {
-  // Android'de izin penceresi yok ve acik bir onay akisi kurulmadigi icin reklam
-  // kimligi toplanmaz (false). Olcum anonim olaylarla ve install referrer ile surer.
-  if (Platform.OS !== "ios") return false;
   if (!tracking?.requestTrackingPermissionsAsync) return false;
   try {
     // ATT penceresi uygulama aktifken ve arayuz oturduktan sonra gosterilmeli.
@@ -64,6 +65,21 @@ const requestIosTrackingPermission = async () => {
   }
 };
 
+export const getAndroidAdConsent = async () => {
+  try {
+    return (await AsyncStorage.getItem(ANDROID_CONSENT_KEY)) === "1";
+  } catch {
+    return false;
+  }
+};
+
+export const setAndroidAdConsent = async (granted) => {
+  await AsyncStorage.setItem(ANDROID_CONSENT_KEY, granted ? "1" : "0");
+  ready = false;
+  initPromise = null;
+  await initAdTracking();
+};
+
 export const initAdTracking = () => {
   if (initPromise) return initPromise;
 
@@ -72,14 +88,17 @@ export const initAdTracking = () => {
     if (!sdk?.Settings) return false;
 
     try {
-      const trackingAllowed = await requestIosTrackingPermission();
+      const isIos = Platform.OS === "ios";
+      const allowed = isIos ? await requestIosTrackingPermission() : await getAndroidAdConsent();
       const { Settings } = sdk;
 
-      if (Platform.OS === "ios" && Settings.setAdvertiserTrackingEnabled) {
-        await Settings.setAdvertiserTrackingEnabled(trackingAllowed);
+      // SDK bu ayarlari cihazda saklar; eski surumun actigi olcum burada kapanir.
+      Settings.setAutoLogAppEventsEnabled(allowed);
+      Settings.setAdvertiserIDCollectionEnabled(isIos && allowed);
+      if (isIos && Settings.setAdvertiserTrackingEnabled) {
+        await Settings.setAdvertiserTrackingEnabled(allowed);
       }
-      Settings.setAdvertiserIDCollectionEnabled(trackingAllowed);
-      Settings.setAutoLogAppEventsEnabled(true);
+      if (!allowed) return false;
       Settings.initializeSDK();
 
       ready = true;

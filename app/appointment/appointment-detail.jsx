@@ -256,6 +256,11 @@ export default function AppointmentDetailScreen() {
   const joinState = useMemo(() => getAppointmentJoinState(appointment), [appointment]);
   const isJoinable = joinState.canJoin;
   const canChange = diffMinutes > 24 * 60 && !isCancelled && !isCompleted;
+  // İptal kuralını sunucu belirler (danışan için son 24 saat kapalı)
+  const canCancel =
+    typeof appointment?.can_cancel === "boolean"
+      ? appointment.can_cancel && diffMinutes >= 0 && !isCancelled && !isCompleted
+      : canChange;
 
   const isPsychologist = userRole
     ? userRole === "psychologist"
@@ -409,8 +414,8 @@ export default function AppointmentDetailScreen() {
   };
 
   const confirmCancel = () => {
-    if (!canChange) {
-      showAlert("Bilgi", "Randevu yalnızca seansa 24 saatten fazla zaman varken iptal edilebilir.");
+    if (!canCancel) {
+      showAlert("Bilgi", "Seansa 24 saatten az kaldıysa veya seans başladıysa randevu iptal edilemez.");
       return;
     }
 
@@ -627,9 +632,8 @@ export default function AppointmentDetailScreen() {
             <View style={styles.policyCard}>
               <Text style={styles.policyTitle}>İptal ve Erteleme Kuralı</Text>
               <Text style={styles.policyText}>
-                Randevular yalnızca seansa 24 saatten fazla zaman varken iptal veya
-                ertelenebilir. Seansa 24 saat ve daha az kaldığında işlem yapılamaz.
-                İptal edildiğinde ödenen tutarın tamamı iade edilir.
+                Randevunu, seansa 24 saatten fazla zaman varken iptal edebilir veya
+                erteleyebilirsin. İptal edildiğinde ödenen tutarın tamamı iade edilir.
               </Text>
             </View>
           </View>

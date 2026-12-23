@@ -2,7 +2,7 @@ import { backToSettings } from "../src/lib/settingsNavigation";
 import { SETTINGS } from "../src/theme/settings";
 import { SECTIONS } from "../src/lib/legalContent";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 
@@ -10,20 +10,6 @@ const PRIMARY = "#A34A38";
 const BG = SETTINGS.background;
 
 export default function PrivacyPolicyScreen() {
-  const visibleSections = Platform.OS === "ios"
-    ? SECTIONS.map((section) => ({
-        ...section,
-        items: section.items.filter(
-          (item) =>
-            !item.includes("Psikolog Görüşme Verileri") &&
-            !item.includes("Psikolog randevu sistemi") &&
-            !item.includes("Sohbet ve İletişim Verileri") &&
-            !item.includes("görüntülü görüşme meta verileri"),
-        ),
-      }))
-      .filter((section) => section.items.length > 0)
-    : SECTIONS;
-
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right", "bottom"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
@@ -41,7 +27,7 @@ export default function PrivacyPolicyScreen() {
         </View>
 
         <View style={styles.sectionList}>
-          {visibleSections.map((section) => (
+          {SECTIONS.map((section) => (
             <View key={section.title} style={styles.sectionCard}>
               <Text style={styles.sectionTitle}>{section.title}</Text>
               {section.items.map((item) => (

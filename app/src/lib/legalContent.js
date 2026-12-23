@@ -215,78 +215,83 @@ export const TERMS = [
   },
 ];
 
+// duyona.com/gizlilik-sozlesmesi ile ayni bilgiyi verir; orasi degisirse burasi da guncellenir.
 export const SECTIONS = [
   {
     title: "1. Veri Sorumlusu",
-    items: ["6698 sayılı KVKK kapsamında veri sorumlusu: Duyona", "İletişim: info@duyona.com"],
-  },
-  {
-    title: "2. Toplanan Veri Türleri",
     items: [
-      "2.1 Kimlik ve Hesap Verileri: Ad, kullanıcı adı, profil fotoğrafı, biyografi bilgisi",
-      "2.2 İletişim Verileri: Telefon numarası, SMS doğrulama kayıtları",
-      "2.3 Kullanıcı İçerikleri: Yazılı gönderiler (düşünce, şiir, not), ses kayıtları, fotoğraf ve medya içerikleri",
-      "2.4 Sohbet ve İletişim Verileri: Sesli sohbet odası verileri, rumuzlu iletisim verileri, görüntülü görüşme meta verileri (bağlantı süresi, katılım)",
-      "Not: Görüşme içerikleri güvenlik, kötüye kullanım tespiti ve yasal zorunluluklar kapsamında sınırlı şekilde işlenebilir.",
-      "2.5 Psikolog Görüşme Verileri: Randevu bilgileri, görüşme süresi, görüşmeye katılım verisi. Platform, içeriklerin sahibi değildir; yalnızca altyapı sağlar.",
-      "2.6 Teknik Veriler: IP adresi, cihaz modeli, işletim sistemi, uygulama kullanım verileri",
-      "2.7 Reklam Ölçüm Verileri: Uygulamanın açılması, kayıt olma ve satın alma gibi genel olaylar ile (izin verirseniz) cihazınızın reklam kimliği. Sohbet, oda, ruh hali ve mesaj içerikleri reklam ölçümü için paylaşılmaz.",
+      "6698 sayılı KVKK kapsamında veri sorumlusu: Duyona. İşletme sahibi: Umut Berk Doğru (şahıs işletmesi).",
+      "Adres: Mescit Mah. Fasıl Sk. TOKİ Konutları B1 Blok No: 11 İç Kapı No: 6 Tuzla/İstanbul",
+      "İletişim: info@duyona.com",
     ],
   },
   {
-    title: "3. Verilerin İşlenme Amaçları",
+    title: "2. İşlenen Kişisel Veriler",
     items: [
-      "Kullanıcı hesabı oluşturma ve doğrulama",
-      "Rumuzlu ve açık sohbet hizmetlerini sağlama",
-      "Psikolog randevu sistemi yönetimi",
-      "Güvenlik ve kötüye kullanım önleme",
-      "Kullanıcı deneyimini geliştirme",
-      "Reklam kampanyalarının performansını ölçme (Meta SDK ile; iOS'ta takip izni vermeniz halinde cihaz reklam kimliği de kullanılır, izni istediğiniz zaman cihaz ayarlarından kapatabilirsiniz)",
-      "Yasal yükümlülüklerin yerine getirilmesi",
+      "2.1 Kimlik ve hesap verileri: Ad soyad, kullanıcı adı, doğum tarihi, cinsiyet, profil fotoğrafı, biyografi ve şifre (yalnızca özet hâliyle)",
+      "2.2 İletişim verileri: E-posta adresi, telefon numarası ve SMS doğrulama kayıtları",
+      "2.3 Kullanıcı içerikleri: Gönderiler, hikâyeler, yorumlar, mesajlar, fotoğraf, ses ve medya içerikleri",
+      "2.4 Sohbet ve görüşme verileri: Oda ve rumuzlu iletişim verileri, görüşmelerin katılım ve süre bilgisi. Görüşmelerin ses ve görüntüsü Duyona tarafından kaydedilmez.",
+      "2.5 Sağlıkla ilgili (özel nitelikli) veriler: Ruh hali kayıtların ve notların; randevu, seans, ödev ve test bilgilerin; psikoloğunun tuttuğu seans notları",
+      "2.6 Başvuru verileri: Psikolog ve masa yöneticisi adaylarının mesleki belgesi, adli sicil kaydı ve başvuru bilgileri",
+      "2.7 Ödeme verileri: Tutar, durum ve randevuyla ilişkisi; uygulama içi satın alma kayıtları. Kart bilgilerin ödeme kuruluşu tarafından işlenir.",
+      "2.8 Teknik veriler: IP adresi, cihaz modeli, işletim sistemi, uygulama sürümü, kullanım ve hata kayıtları, bildirim jetonu ve (izin verirsen) reklam ölçüm verileri",
     ],
   },
   {
-    title: "4. Rumuz Sistemleri",
+    title: "3. İşleme Amaçları ve Hukuki Sebepler",
     items: [
-      "Rumuzlu iletisim: Kimlik bilgileri karşı tarafa gösterilmez, görüntülü görüşme için çift taraflı onay gerekir",
-      "Riskler: Kullanıcı davranışları tamamen kontrol edilemez. Platform moderasyon sağlar ancak garanti vermez.",
+      "Hesap, giriş, randevu, görüşme ve ödeme işlemleri: sözleşmenin kurulması ve ifası (KVKK m.5/2-c)",
+      "Ruh hali kayıtları: yalnızca ayrıca verdiğin açık rıza (KVKK m.6). Onayını Gizlilik Tercihleri bölümünden geri çekebilirsin; geri çektiğinde kayıtların silinir.",
+      "Psikoloğun yapay zekâ ile özet ve öneri hazırlaması: yalnızca ayrıca verdiğin açık rıza (KVKK m.6)",
+      "Güvenlik, kötüye kullanımın önlenmesi ve moderasyon: meşru menfaat (KVKK m.5/2-f)",
+      "Reklam ölçümü: yalnızca iznin varsa. iOS'ta takip izni penceresinden, Android'de Gizlilik Tercihleri bölümünden yönetilir.",
+      "Yasal yükümlülüklerin ve resmî taleplerin karşılanması (KVKK m.5/2-ç)",
     ],
   },
   {
-    title: "5. Veri Paylaşımı",
+    title: "4. Rumuzlu Kullanım ve Moderasyon",
     items: [
-      "Veriler aşağıdaki durumlarda paylaşılabilir:",
-      "Hukuki zorunluluk (mahkeme, savcılık)",
-      "Hizmet sağlayıcılar: SMS servisleri, sunucu altyapısı (AWS, GCP vb.), video altyapısı (WebRTC / LiveKit vb.)",
-      "Reklam ölçüm ortağı: Meta Platforms (yalnızca uygulama açılışı, kayıt ve satın alma olayları)",
+      "Rumuzlu iletişimde kimlik bilgilerin karşı tarafa gösterilmez. Duyona, güvenlik ve yasal yükümlülükler için hesap ve kayıt bilgilerine erişebilir.",
+      "Oda mesajları, gönderiler ve yorumlar, kurallara aykırı içerik ve kendine zarar verme riski için yapay zekâ ile taranır. Yalnızca metin gönderilir; adın ve iletişim bilgilerin gönderilmez. Özel mesajlar taranmaz, karar insan tarafından verilir.",
     ],
   },
   {
-    title: "6. Uluslararası Veri Aktarımı",
-    items: ["Veriler yurt dışı sunucularda işlenebilir. Kullanıcı bu durumu kabul eder."],
+    title: "5. Verilerin Paylaşıldığı Taraflar",
+    items: [
+      "SMS: NetGSM. Ödeme: PayTR; uygulama içi satın almalarda Apple, Google ve RevenueCat",
+      "Görüşme: LiveKit. Anlık mesajlaşma: Ably. Bildirim: Expo, Apple ve Google",
+      "Reklam ölçümü: Meta (yalnızca iznin varsa; uygulama açılışı, kayıt ve satın alma olayları). Sohbet, oda, ruh hali ve mesaj içerikleri paylaşılmaz.",
+      "Sunucu: Türkiye'de Sitesiparis. İçerik taraması: EVREN (Türkiye)",
+      "Yapay zekâ destekli seans araçları: Anthropic (ABD), yalnızca açık rızan varsa",
+      "Yetkili kurumlar: yasal zorunluluk hâlinde",
+    ],
   },
   {
-    title: "7. Veri Saklama Süreleri",
+    title: "6. Yurt Dışına Aktarım",
+    items: ["Ana veriler Türkiye'deki sunucuda tutulur. Expo, Meta, LiveKit ve Ably gibi hizmet sağlayıcılar verileri yurt dışında işleyebilir. Aktarımlar KVKK m.9 kapsamında yapılır."],
+  },
+  {
+    title: "7. Saklama ve Silme",
     items: [
-      "Hesap verileri: Hesap aktif olduğu sürece",
-      "Log kayıtları: 6-24 ay",
-      "Yasal kayıtlar: mevzuata göre",
+      "Hesap verileri hesabın açık olduğu sürece saklanır. Hesabını sildiğinde profilin, gönderilerin, mesajların, ruh hali kayıtların ve dosyaların silinir.",
+      "Ödeme, iade, abonelik ve sözleşme onay kayıtları mevzuatın öngördüğü süre boyunca saklanır.",
     ],
   },
   {
     title: "8. Güvenlik",
-    items: ["TLS/SSL şifreleme", "Yetkilendirme sistemleri", "Veri minimizasyonu"],
+    items: ["Veriler aktarım sırasında TLS/SSL ile şifrelenir.", "Şifreler özetlenerek saklanır.", "Erişim yetkilendirme ile sınırlandırılır."],
   },
   {
-    title: "9. Kullanıcı Hakları",
+    title: "9. Haklarınız",
     items: [
-      "KVKK madde 11 kapsamında veri öğrenme, düzeltme, silme ve işlemeyi kısıtlama haklarına sahipsiniz.",
-      "Başvuru: info@duyona.com",
+      "KVKK madde 11 kapsamında bilgi isteme, düzeltme, silme, aktarılan kişileri öğrenme, itiraz etme ve zararın giderilmesini isteme haklarına sahipsin.",
+      "Başvuru: info@duyona.com. Talepler en geç 30 gün içinde yanıtlanır.",
     ],
   },
   {
     title: "10. Değişiklikler",
-    items: ["Bu politika güncellenebilir."],
+    items: ["Bu politika güncellenebilir. Güncel sürüm: duyona.com/gizlilik-sozlesmesi"],
   },
 ];
 
@@ -297,11 +302,5 @@ export function getLoginLegalContent(type) {
       : ["Psikolog Hizmetleri", "Ödeme ve Randevu"];
     return [INTRO_TEXT, ...TERMS.filter((item) => !hidden.includes(item.title)).map((item) => `${item.no}. ${item.title}\n${item.items.join("\n")}`)].join("\n\n");
   }
-  const sections = SECTIONS.map((section) => ({
-    ...section,
-    items: Platform.OS === "ios" ? section.items.filter((item) =>
-      !item.includes("Psikolog Görüşme Verileri") && !item.includes("Psikolog randevu sistemi") &&
-      !item.includes("Sohbet ve İletişim Verileri") && !item.includes("görüntülü görüşme meta verileri")) : section.items,
-  })).filter((section) => section.items.length > 0);
-  return ["Bu Gizlilik Politikası, Duyona mobil uygulamasını kullanan kullanıcıların kişisel verilerinin nasıl toplandığını, işlendiğini ve korunduğunu açıklar.", ...sections.map((section) => `${section.title}\n${section.items.join("\n")}`)].join("\n\n");
+  return ["Bu Gizlilik Politikası, Duyona mobil uygulamasını kullanan kullanıcıların kişisel verilerinin nasıl toplandığını, işlendiğini ve korunduğunu açıklar.", ...SECTIONS.map((section) => `${section.title}\n${section.items.join("\n")}`)].join("\n\n");
 }

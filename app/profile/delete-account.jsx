@@ -54,7 +54,7 @@ export default function DeleteAccountScreen() {
 
     Alert.alert(
       "Hesabı Sil",
-      "Bu işlem geri alınamaz. Hesabın uygulamadan kaldırılacak.",
+      "Bu işlem geri alınamaz. Hesabın ve içeriklerin kalıcı olarak silinecek.",
       [
         { text: "Vazgeç", style: "cancel" },
         {
@@ -125,7 +125,7 @@ export default function DeleteAccountScreen() {
             <View style={styles.warningCopy}>
               <Text style={styles.warningTitle}>Bu işlem geri alınamaz</Text>
               <Text style={styles.warningText}>
-                Hesabın silinince tekrar giriş yapamazsın. Profilin, erişimin ve bağlı oturumların kapatılır.
+                Profilin, gönderilerin, mesajların, ruh hali kayıtların ve yüklediğin dosyalar kalıcı olarak silinir. Ödeme, abonelik ve sözleşme onay kayıtları yasal süre boyunca saklanır.
               </Text>
             </View>
           </View>

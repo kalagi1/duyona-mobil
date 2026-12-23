@@ -1,5 +1,6 @@
 import { formFieldStyle } from "../src/theme/formInput";
 import AppHeader from "../components/AppHeader";
+import HealthConsentGate from "../components/HealthConsentGate";
 import { COLORS } from "../src/theme/colors";
 import { FEED } from "../src/theme/feed";
 import { EMPTY_LAYOUT, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
@@ -1033,6 +1034,7 @@ export default function MoodHistoryScreen() {
   const insets = useSafeAreaInsets();
   const headerAnim = useRef(new Animated.Value(0)).current;
   const [entries, setEntries] = useState([]);
+  const [consent, setConsent] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [savedToast, setSavedToast] = useState(false);
@@ -1047,6 +1049,9 @@ export default function MoodHistoryScreen() {
     else setLoading(true);
 
     try {
+      const { data: currentConsent } = await apiClient.get("/health-consent");
+      setConsent(currentConsent);
+      if (currentConsent?.granted !== true) return;
       const { data } = await apiClient.get("/mood-entries");
       setEntries(normalizeEntries(data?.items));
       setLoadError(false);
@@ -1124,6 +1129,15 @@ export default function MoodHistoryScreen() {
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={PRIMARY} />
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (consent?.granted !== true) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right", "bottom"]}>
+        <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} />
+        <HealthConsentGate consent={consent} onChange={() => loadEntries()} onRetry={() => loadEntries()} />
       </SafeAreaView>
     );
   }

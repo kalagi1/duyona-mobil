@@ -9,6 +9,7 @@ import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "re
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import ConsentSettings from "../components/ConsentSettings";
 import { useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
 import apiClient from "../src/lib/apiClient";
@@ -249,6 +250,8 @@ export default function PrivacyScreen() {
             />
           </View>
         </SectionCard>
+
+        <ConsentSettings />
       </ScrollView>
     </SafeAreaView>
   );

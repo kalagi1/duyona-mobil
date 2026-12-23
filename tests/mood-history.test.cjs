@@ -10,7 +10,7 @@ const file = 'app/profile/mood-history.jsx';
 const date = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const raw = (note = 'Bugünkü not') => ({ id: 1, mood_key: 'good', note, recorded_on: date(), created_at: new Date().toISOString() });
 
-function setup(component = 'default', props = {}, records = []) {
+function setup(component = 'default', props = {}, records = [], consent = { granted: true }) {
   const slots = [], effects = [], calls = [];
   let cursor = 0, tree;
   const hooks = { ...React,
@@ -27,9 +27,9 @@ function setup(component = 'default', props = {}, records = []) {
     'react-native-safe-area-context': { SafeAreaView: 'Safe', useSafeAreaInsets: () => ({ top: 44, bottom: 34 }) },
     'expo-linear-gradient': { LinearGradient: 'Gradient' },
     'react-native-svg': { __esModule: true, default: 'Svg', Circle: 'Circle', Defs: 'Defs', Ellipse: 'Ellipse', G: 'G', RadialGradient: 'RadialGradient', Stop: 'Stop' },
-    '../components/AppHeader': { __esModule: true, default: 'Header' }, '../components/AppModal': { __esModule: true, default: 'Modal' }, '../components/TurkishUppercaseText': { __esModule: true, default: 'Text' },
+    '../components/AppHeader': { __esModule: true, default: 'Header' }, '../components/HealthConsentGate': { __esModule: true, default: 'ConsentGate' }, '../components/AppModal': { __esModule: true, default: 'Modal' }, '../components/TurkishUppercaseText': { __esModule: true, default: 'Text' },
     '../src/lib/apiClient': { __esModule: true, default: {
-      get: async endpoint => { calls.push(['get', endpoint]); return { data: { items: records } }; },
+      get: async endpoint => { if (endpoint === '/health-consent') { if (!consent) throw Error('network'); return { data: consent }; } calls.push(['get', endpoint]); return { data: { items: records } }; },
       post: async (endpoint, body) => { calls.push(['post', endpoint, body]); return { data: { item: { ...raw(), ...body } } }; },
     } },
   };
@@ -82,4 +82,15 @@ test('monthly orb opens the month list and an entry opens the detail sheet', () 
   assert.equal(month.props.month.list.length, 1);
   month.props.onClose(); h.render();
   assert.equal(h.find(n => n.type?.name === 'MonthDetailModal')[0].props.month, null);
+});
+
+test('mood records stay closed until explicit consent is given', async () => {
+  for (const consent of [{ granted: false, title: 'Başlık', text: 'Metin' }, null]) {
+    const h = setup('default', {}, [raw()], consent);
+    h.runEffects(); await h.flush();
+    const gate = h.find(n => n.type === 'ConsentGate');
+    assert.equal(gate.length, 1); assert.equal(gate[0].props.consent, consent);
+    assert.equal(h.calls.length, 0);
+    if (consent) { consent.granted = true; await gate[0].props.onChange(); await h.flush(); assert.equal(h.find(n => n.type === 'ConsentGate').length, 0); assert.deepEqual(h.calls, [['get', '/mood-entries']]); }
+  }
 });
