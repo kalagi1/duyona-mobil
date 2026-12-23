@@ -24,6 +24,7 @@ function setup() {
   feedback.registerHost('modal', 1);
   const Host = compile('app/components/FeedbackHost.jsx', name => {
     if (name.includes('/feedback/store')) return { feedback };
+    if (name.endsWith('/modalGate')) return { useModalGate: Boolean };
     if (name === 'react-native') return {
       ...RN, useWindowDimensions: () => ({ width: 390, height: 844 }),
       Pressable: props => { interactions.push(props); return React.createElement(RN.Pressable, props); },

@@ -177,6 +177,7 @@ test('native modals belonging to the room are hidden while it is minimized', () 
   const { default: Modal, ModalSuspendedContext } = load('app/components/AppModal.jsx', {
     './FeedbackHost': { __esModule: true, default: () => null },
     '../src/lib/feedback/store': { feedback: {} },
+    '../src/lib/modalGate': { useModalGate: Boolean },
     'react-native': { Modal: props => { shown.push(props.visible); return null; }, View: 'div' },
   });
   for (const minimized of [false, true, false]) {

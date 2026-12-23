@@ -42,6 +42,7 @@ import { AppState, ActivityIndicator, Animated, Dimensions, FlatList, Image, Key
 import { Alert } from "../src/lib/feedback/store";
 import Modal, { ModalSuspendedContext } from "./AppModal";
 import {
+  SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
@@ -4710,6 +4711,7 @@ const RoomView = ({ item, embedded = false }: any) => {
         animationType="slide"
         onRequestClose={() => setShowRoomInfo(false)}
       >
+        <SafeAreaProvider>
         <View style={styles.roomInfoOverlay}>
           <RoomSheetBackdrop onClose={() => setShowRoomInfo(false)} style={styles.roomInfoBackdrop} />
           <SafeAreaView style={styles.roomInfoSheet} edges={["bottom"]} accessibilityViewIsModal>
@@ -4920,6 +4922,7 @@ const RoomView = ({ item, embedded = false }: any) => {
             </ScrollView>
           </SafeAreaView>
         </View>
+        </SafeAreaProvider>
       </Modal>
 
       <ExpertReferralModal visible={showExpertReferral} onClose={() => setShowExpertReferral(false)} />

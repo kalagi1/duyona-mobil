@@ -14,7 +14,7 @@ import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, Touchab
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import RoomJoinModeSheet from "./RoomJoinModeSheet";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_CONFIG } from "../src/config/api";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import { useShadowMatch } from "../src/context/ShadowMatchContext";
@@ -1477,6 +1477,7 @@ export default function CallRooms({ embedded = false }) {
       />
 
       <Modal visible={notifyModalVisible} transparent animationType="slide" onRequestClose={() => setNotifyModalVisible(false)}>
+        <SafeAreaProvider>
         <View style={styles.modalOverlay}>
           <SafeAreaView style={styles.notifySafe} edges={["bottom"]}>
             <Pressable style={styles.modalBackdrop} onPress={() => setNotifyModalVisible(false)} />
@@ -1564,6 +1565,7 @@ export default function CallRooms({ embedded = false }) {
             </View>
           </SafeAreaView>
         </View>
+        </SafeAreaProvider>
       </Modal>
     </SafeAreaView>
   );

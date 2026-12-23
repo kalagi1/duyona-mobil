@@ -23,6 +23,7 @@ import AppHeader from "../components/AppHeader";
 import AvatarWithFallback from "../components/AvatarWithFallback";
 import apiClient from "../src/lib/apiClient";
 import { optimizeImageForUpload } from "../src/lib/optimizeImageUpload";
+import { waitForModalDismiss } from "../src/lib/modalGate";
 import {
   mergeBlockedUserIntoList,
 } from "../src/lib/blockedUsers";
@@ -862,6 +863,7 @@ export default function MessageChatScreen() {
     groupPhotoLock.current = true;
     setShowMenu(false);
     try {
+      await waitForModalDismiss();
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) { Alert.alert("İzin gerekli", "Grup fotoğrafı için galeri izni ver."); return; }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.85 });
@@ -1298,7 +1300,7 @@ export default function MessageChatScreen() {
               {viewerImage ? (
                 <Image source={{ uri: viewerImage }} style={styles.viewerImage} resizeMode="contain" />
               ) : null}
-              <View style={styles.viewerClose}>
+              <View style={[styles.viewerClose, { top: Math.max(insets.top + 8, 48) }]}>
                 <MaterialIcons name="close" size={24} color="#FFFFFF" />
               </View>
             </Pressable>

@@ -2,6 +2,7 @@ import { createContext, useContext, useId } from "react";
 import { KeyboardAvoidingView, Modal, Platform, View } from "react-native";
 import FeedbackHost from "./FeedbackHost";
 import { feedback } from "../src/lib/feedback/store";
+import { useModalGate } from "../src/lib/modalGate";
 
 const ModalDepth = createContext(0);
 export const ModalSuspendedContext = createContext(false);
@@ -11,7 +12,7 @@ export default function AppModal({ children, visible = true, onRequestClose = un
   const depth = useContext(ModalDepth) + 1;
   const hostId = useId();
   const suspended = useContext(ModalSuspendedContext);
-  const shown = visible && !suspended;
+  const shown = useModalGate(visible && !suspended, props.animationType !== undefined && props.animationType !== "none");
   return <Modal {...props} visible={shown} onRequestClose={() => {
     if (!feedback.handleBack(hostId)) onRequestClose?.();
   }}>

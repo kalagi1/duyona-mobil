@@ -18,10 +18,10 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { ActivityIndicator, Animated, BackHandler, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { DEFAULT_TEXT_PRESET, TEXT_PRESETS } from "../src/theme/textPresets";
 import apiClient from "../src/lib/apiClient";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
@@ -1054,10 +1054,19 @@ export default function PostCreateScreen() {
       Alert.alert("Hata", "Ses kaydı oynatılamadı.");
     }
   }, [audioPreviewPlaying, audioPreviewSound, selectedMusic]);
+  useEffect(() => {
+    if (!anonymousPromptVisible) return undefined;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setAnonymousPromptVisible(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [anonymousPromptVisible]);
   const submitPost = async (anonymousOverride = null) => {
     const hasAnonymousPostAccess = canPostAnonymously(currentUser);
     if (!canSubmit || sending) return;
     if (hasAnonymousPostAccess && anonymousOverride === null) {
+      Keyboard.dismiss();
       setAnonymousPromptVisible(true);
       return;
     }
@@ -1902,6 +1911,7 @@ export default function PostCreateScreen() {
         </View> : null}
 
       <Modal transparent visible={privacyOpen} animationType="slide" onRequestClose={() => setPrivacyOpen(false)}>
+        <SafeAreaProvider>
         <TouchableWithoutFeedback onPress={() => setPrivacyOpen(false)}>
           <View style={styles.privacyOverlay}>
             <SafeAreaView edges={["bottom"]} style={styles.bottomSheetSafeArea}>
@@ -1921,9 +1931,11 @@ export default function PostCreateScreen() {
             </SafeAreaView>
           </View>
         </TouchableWithoutFeedback>
+        </SafeAreaProvider>
       </Modal>
 
-      <Modal transparent visible={anonymousPromptVisible} animationType="slide" onRequestClose={() => setAnonymousPromptVisible(false)}>
+      {/* Bilerek native Modal degil: pencere kapanirken gonderim basladiginda iPhone'da uygulama kapaniyordu. */}
+      {anonymousPromptVisible ? <View style={styles.anonymousPromptLayer} accessibilityViewIsModal>
         <TouchableWithoutFeedback onPress={() => setAnonymousPromptVisible(false)}>
           <View style={styles.anonymousPromptOverlay}>
             <TouchableWithoutFeedback>
@@ -1950,9 +1962,10 @@ export default function PostCreateScreen() {
             </TouchableWithoutFeedback>
           </View>
         </TouchableWithoutFeedback>
-      </Modal>
+      </View> : null}
 
       <Modal visible={tagEditorOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeTagEditor}>
+        <SafeAreaProvider style={styles.tagEditorScreen}>
         <SafeAreaView style={styles.tagEditorScreen} edges={["top", "right", "bottom", "left"]}>
           <View style={styles.tagEditorSafeArea}>
             <View style={styles.tagEditorHeader}>
@@ -2017,6 +2030,7 @@ export default function PostCreateScreen() {
             </View>
 
             <Modal transparent visible={tagPickerOpen} animationType="slide" onRequestClose={() => setTagPickerOpen(false)}>
+              <SafeAreaProvider>
               <TouchableWithoutFeedback onPress={() => {
               setTagPickerOpen(false);
               setTagPickerAnchor(null);
@@ -2074,9 +2088,11 @@ export default function PostCreateScreen() {
                   </TouchableWithoutFeedback>
                 </View>
               </TouchableWithoutFeedback>
+              </SafeAreaProvider>
             </Modal>
           </View>
         </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
 
       <MenuBottomSheet visible={optionsOpen} onClose={() => setOptionsOpen(false)}>
@@ -3596,6 +3612,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.25)",
     justifyContent: "flex-end"
+  },
+  anonymousPromptLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1000,
+    elevation: 1000
   },
   anonymousPromptOverlay: {
     flex: 1,

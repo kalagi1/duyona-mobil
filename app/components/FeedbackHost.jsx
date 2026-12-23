@@ -3,6 +3,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, AppState, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { feedback } from "../src/lib/feedback/store";
+import { useModalGate } from "../src/lib/modalGate";
 
 function FeedbackContent({ item, inline }) {
   const insets = useSafeAreaInsets();
@@ -83,8 +84,10 @@ export default function FeedbackHost({ hostId = undefined, depth = 0 }) {
   const { current, host } = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot, feedback.getSnapshot);
   useEffect(() => feedback.registerHost(id, depth), [id, depth]);
   const item = host === id ? current : null;
-  if (depth === 0 && item?.kind === "sheet") return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => feedback.handleBack(id)}>
+  const rootSheet = depth === 0 && item?.kind === "sheet";
+  const rootSheetShown = useModalGate(rootSheet);
+  if (rootSheet) return (
+    <Modal visible={rootSheetShown} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => feedback.handleBack(id)}>
       <FeedbackContent key={item.id} item={item} inline />
     </Modal>
   );

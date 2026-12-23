@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { useIsFocused, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../../app/src/lib/apiClient';
 import { publishError, storyFeedKey } from '../publish/api';
 import { mediaSource } from '../viewer/api';
@@ -32,7 +32,7 @@ function Preview({ item, owner, close }: { item: ArchivedStory; owner: number; c
   const focused = useIsFocused();
   const query = useQuery({ queryKey: ['story-archive-media', owner, item.id], queryFn: () => mediaSource(item.id, 'media', 'archive'), gcTime: 0 });
   const [error, setError] = useState(false), [paused, setPaused] = useState(false);
-  return <Modal onRequestClose={close}><SafeAreaView style={styles.previewRoot}>
+  return <Modal onRequestClose={close}><SafeAreaProvider style={{ flex: 1, backgroundColor: '#000000' }}><SafeAreaView style={styles.previewRoot}>
     <Button label="Önizlemeyi kapat" onPress={close} />
     <View style={{ flex: 1 }}>
       {query.isPending && <ActivityIndicator color="white" />}
@@ -41,7 +41,7 @@ function Preview({ item, owner, close }: { item: ArchivedStory; owner: number; c
           onReady={ignore} onProgress={ignore} onEnd={() => setPaused(true)} onError={() => setError(true)} /> :
           <Image source={query.data} cachePolicy="none" contentFit="contain" style={StyleSheet.absoluteFill} onError={() => setError(true)} />)}
     </View>
-  </SafeAreaView></Modal>;
+  </SafeAreaView></SafeAreaProvider></Modal>;
 }
 
 export default function ArchiveScreen() {

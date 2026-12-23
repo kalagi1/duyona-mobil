@@ -7,7 +7,7 @@ const React = require('react');
 
 // Render the real composer and exercise its controls; replace native views,
 // permissions and upload transport so the test never publishes to an account.
-function composer() {
+function composer(profile = {}) {
   const slots = [], setters = [], effects = [], published = [], routes = [];
   let cursor = 0, dirty = false, tree;
   const same = (a, b) => a && b && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
@@ -24,6 +24,7 @@ function composer() {
   Object.assign(native, {
     Dimensions: { get: () => ({ width: 390, height: 844 }) }, Platform: { OS: 'ios' },
     StyleSheet: { create: value => value }, Keyboard: { addListener: () => ({ remove() {} }), dismiss() {} },
+    BackHandler: { addEventListener: () => ({ remove() {} }) },
     Animated: { Value: class { stopAnimation() {} setValue() {} } },
     FlatList: props => React.createElement('List', null, props.data.map(item => props.renderItem({ item }))),
   });
@@ -35,7 +36,7 @@ function composer() {
     'expo-file-system/legacy': {}, 'expo-image-picker': {}, 'expo-document-picker': {},
     'expo-media-library/legacy': { getAssetInfoAsync: async () => ({}) },
     '@react-native-async-storage/async-storage': {}, '@expo/vector-icons': { Ionicons: 'Icon' },
-    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', SafeAreaProvider: 'SafeAreaProvider' },
     '../components/AppHeader': component(props => React.createElement('Header', null, props.rightContent)),
     '../components/AppModal': component(props => props.visible ? React.createElement('Modal', props, props.children) : null),
     '../components/MenuBottomSheet': component(() => null), '../components/SearchInput': component(() => null),
@@ -47,7 +48,8 @@ function composer() {
     '../src/lib/textPostLayout': { buildTextPostLayoutAppearance: () => ({}) },
     '../src/lib/photoSelection': { resolvePhotoWithTimeout: fn => fn(), resolvePhotoSelection: async (items, resolve) => ({ selected: await Promise.all(items.map(resolve)), failedCount: 0 }) },
     '../src/lib/feedback/store': { Alert: { alert: (...args) => { throw Error(JSON.stringify(args)); } } },
-    '../src/lib/apiClient': { __esModule: true, default: { defaults: { baseURL: 'https://example.test/api' }, get: async url => ({ data: url === '/profile' ? { id: 1 } : users }) } },
+    '../src/lib/apiClient': { __esModule: true, default: { defaults: { baseURL: 'https://example.test/api' }, get: async url => ({ data: url === '/profile' ? { id: 1, ...profile } : users }) } },
+    '../src/lib/optimizeImageUpload': { optimizeImageForUpload: async file => file },
     '../src/lib/mediaUpload': {
       fileToBase64DataUri: async uri => `data:image/jpeg;base64,${uri}`,
       postWithMediaFallback: async ({ path, form, jsonFallback }) => {
@@ -142,4 +144,25 @@ test('removing a photo drops its tags and updates the remaining photo index befo
   assert.equal(tags.length, 1);
   assert.equal(tags[0].asset_key, 'photo-b');
   assert.equal(tags[0].asset_index, 0);
+});
+
+for (const [answer, value] of [['Evet', '1'], ['Hayır', '0']]) {
+  test(`premium: "${answer}" publishes once without a native modal`, async () => {
+    const app = composer({ is_premium: true }); await app.settle();
+    await app.press('Gönderiyi paylaş');
+    assert.equal(app.published.length, 0);
+    assert.ok(app.text().includes('Rumuz ile paylaşmak ister misin?'));
+    assert.equal(app.find(n => n.type === 'Modal').length, 0);
+    await app.press(answer);
+    assert.ok(!app.text().includes('Rumuz ile paylaşmak ister misin?'));
+    assert.equal(app.published.length, 1);
+    assert.equal(app.published[0].fields.find(([key]) => key === 'is_anonymous')[1], value);
+    assert.deepEqual(app.routes, ['/']);
+  });
+}
+
+test('tag editor supplies its own safe area inside the full-screen modal', async () => {
+  const app = composer(); await app.settle();
+  await app.press('Fotoğraflarda kişileri etiketle');
+  assert.equal(app.find(n => n.type === 'SafeAreaProvider').length, 1);
 });
