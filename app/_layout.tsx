@@ -24,6 +24,8 @@ import { refreshNotifications, resolveStoryNotification } from "./src/services/n
 import StoryPublicationProvider from "../modules/stories/publish/PublicationProvider";
 import GlobalCreateButton from "./components/GlobalCreateButton";
 import FeedbackHost from "./components/FeedbackHost";
+import CrashReportNotice from "./components/CrashReportNotice";
+import { installCrashRecorder } from "./src/lib/crashRecorder";
 import LiveRoomExperience from "./components/LiveRoomExperience";
 import {
   getRouteFromNotification,
@@ -1014,6 +1016,7 @@ function RootLayoutContent() {
           </View>
         </Modal>
         <FeedbackHost />
+        <CrashReportNotice />
         <GlobalRoomSessionLayer hasTopBanner={isOffline || Boolean(foregroundBanner)} />
       </GestureHandlerRootView>
       </StoryPublicationProvider>
@@ -1245,6 +1248,8 @@ function GlobalRoomSessionLayer({ hasTopBanner }: { hasTopBanner: boolean }) {
     </>
   );
 }
+
+installCrashRecorder();
 
 const styles = StyleSheet.create({
   bootSplash: {
