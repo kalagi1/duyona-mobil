@@ -24,7 +24,6 @@ import Modal from "../components/AppModal";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { DEFAULT_TEXT_PRESET, TEXT_PRESETS } from "../src/theme/textPresets";
 import apiClient from "../src/lib/apiClient";
-import { finishSteps, trackStep } from "../src/lib/crashRecorder";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
 import { optimizeImageForUpload } from "../src/lib/optimizeImageUpload";
 import { getAvatarInitials } from "../src/lib/avatar";
@@ -422,6 +421,9 @@ export default function PostCreateScreen() {
     }
     return {
       uri: uploadUri,
+      // Boyut bilinirse yuklemeden once fotograf bir kez daha acilmaz.
+      width: Number(asset?.width || 0),
+      height: Number(asset?.height || 0),
       name: safeName,
       type: inferredExt === "png" ? "image/png" : inferredExt === "webp" ? "image/webp" : inferredExt === "heic" ? "image/heic" : inferredExt === "heif" ? "image/heif" : "image/jpeg"
     };
@@ -1067,13 +1069,11 @@ export default function PostCreateScreen() {
     const hasAnonymousPostAccess = canPostAnonymously(currentUser);
     if (!canSubmit || sending) return;
     if (hasAnonymousPostAccess && anonymousOverride === null) {
-      trackStep("rumuz sorusu acildi");
       Keyboard.dismiss();
       setAnonymousPromptVisible(true);
       return;
     }
     const shouldShareAnonymously = hasAnonymousPostAccess && anonymousOverride === true;
-    trackStep(`gonderim basladi (${isTextOnlyMode ? textCategory : "foto"}, rumuz ${shouldShareAnonymously ? "evet" : "hayir"})`);
     setAnonymousPromptVisible(false);
     setSending(true);
     try {
@@ -1157,7 +1157,6 @@ export default function PostCreateScreen() {
             tags: textTags
           });
         }
-        trackStep("sunucu kabul etti, ana sayfaya donuluyor");
         router.replace("/");
         return;
       }
@@ -1192,7 +1191,6 @@ export default function PostCreateScreen() {
       }
       const imageUploads = [];
       for (const asset of assets) {
-        trackStep(`fotograf ${imageUploads.length + 1} hazirlaniyor`);
         const normalized = await normalizeImageUpload(asset, "image");
         if (!normalized?.uri) continue;
         // Tam boy fotograf yerine kucultulmus kopya yuklenir.
@@ -1201,7 +1199,6 @@ export default function PostCreateScreen() {
         form.append("images[]", upload);
       }
       const musicFileForFallback = selectedMusic?.uri ? buildAudioUploadFile(selectedMusic) : null;
-      trackStep("yukleniyor");
       await postWithMediaFallback({
         path: "/posts",
         form,
@@ -1230,7 +1227,6 @@ export default function PostCreateScreen() {
           return body;
         }
       });
-      trackStep("sunucu kabul etti, ana sayfaya donuluyor");
       router.replace(agendaIdParam ? {
         pathname: "/agenda/[id]",
         params: {
@@ -1239,11 +1235,9 @@ export default function PostCreateScreen() {
         }
       } : "/");
     } catch (error) {
-      trackStep("gonderim hata mesaji gosterildi");
       Alert.alert("Hata", formatPostApiErrorMessage(error, "Gönderi paylaşılamadı."));
     } finally {
       setSending(false);
-      finishSteps();
     }
   };
   const saveDraft = async () => {
@@ -1945,7 +1939,7 @@ export default function PostCreateScreen() {
 
       {/* Bilerek native Modal degil: pencere kapanirken gonderim basladiginda iPhone'da uygulama kapaniyordu. */}
       {anonymousPromptVisible ? <View style={styles.anonymousPromptLayer} accessibilityViewIsModal>
-        <TouchableWithoutFeedback onPress={() => { setAnonymousPromptVisible(false); finishSteps(); }}>
+        <TouchableWithoutFeedback onPress={() => setAnonymousPromptVisible(false)}>
           <View style={styles.anonymousPromptOverlay}>
             <TouchableWithoutFeedback>
               <SafeAreaView edges={["bottom"]} style={styles.anonymousPromptSafeArea}>

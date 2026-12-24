@@ -160,6 +160,8 @@ export const optimizeImageForUpload = async (asset, prefix = "image") => {
   }
 
   let best = null;
+  // Ikinci gecis tam boy fotografi degil, ilk gecisin kucuk sonucunu isler.
+  let sourceUri = normalizedUri;
   for (const { edge, compress } of PASSES) {
     // Kucuk gorseli buyutme; uzun kenari sinirla.
     const actions =
@@ -168,7 +170,7 @@ export const optimizeImageForUpload = async (asset, prefix = "image") => {
         : [];
     let result = null;
     try {
-      result = await ImageManipulator.manipulateAsync(normalizedUri, actions, {
+      result = await ImageManipulator.manipulateAsync(sourceUri, actions, {
         compress,
         format: ImageManipulator.SaveFormat.JPEG,
       });
@@ -176,6 +178,7 @@ export const optimizeImageForUpload = async (asset, prefix = "image") => {
       break;
     }
 
+    sourceUri = result.uri;
     const size = await getFileSize(result.uri);
     best = {
       uri: result.uri,

@@ -8,7 +8,7 @@ const React = require('react');
 // Render the real composer and exercise its controls; replace native views,
 // permissions and upload transport so the test never publishes to an account.
 function composer(profile = {}) {
-  const slots = [], setters = [], effects = [], published = [], routes = [], steps = [];
+  const slots = [], setters = [], effects = [], published = [], routes = [];
   let cursor = 0, dirty = false, tree;
   const same = (a, b) => a && b && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
   const hooks = { ...React,
@@ -49,7 +49,6 @@ function composer(profile = {}) {
     '../src/lib/photoSelection': { resolvePhotoWithTimeout: fn => fn(), resolvePhotoSelection: async (items, resolve) => ({ selected: await Promise.all(items.map(resolve)), failedCount: 0 }) },
     '../src/lib/feedback/store': { Alert: { alert: (...args) => { throw Error(JSON.stringify(args)); } } },
     '../src/lib/apiClient': { __esModule: true, default: { defaults: { baseURL: 'https://example.test/api' }, get: async url => ({ data: url === '/profile' ? { id: 1, ...profile } : users }) } },
-    '../src/lib/crashRecorder': { trackStep: name => steps.push(name), finishSteps: () => steps.push('bitti') },
     '../src/lib/optimizeImageUpload': { optimizeImageForUpload: async file => file },
     '../src/lib/mediaUpload': {
       fileToBase64DataUri: async uri => `data:image/jpeg;base64,${uri}`,
@@ -89,7 +88,7 @@ function composer(profile = {}) {
     assert.ok(row, username); await row.props.onPress(); await settle();
   }
   render();
-  return { find, text: () => text(tree), press, tag, settle, published, routes, steps };
+  return { find, text: () => text(tree), press, tag, settle, published, routes };
 }
 
 test('one person: Bitti returns to the composer, reopening and back retain the tag, both upload formats retain it', async () => {
@@ -158,8 +157,6 @@ for (const [answer, value] of [['Evet', '1'], ['Hayır', '0']]) {
     assert.ok(!app.text().includes('Rumuz ile paylaşmak ister misin?'));
     assert.equal(app.published.length, 1);
     assert.equal(app.published[0].fields.find(([key]) => key === 'is_anonymous')[1], value);
-    assert.equal(app.steps[0], 'rumuz sorusu acildi');
-    assert.deepEqual(app.steps.slice(-3), ['yukleniyor', 'sunucu kabul etti, ana sayfaya donuluyor', 'bitti']);
     assert.deepEqual(app.routes, ['/']);
   });
 }
