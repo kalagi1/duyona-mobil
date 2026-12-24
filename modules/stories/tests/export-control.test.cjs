@@ -11,7 +11,7 @@ function control(renderExport, save) {
     react: { useRef: current => ({ current }), useState: initial => [initial, value => states.push(value)], useEffect: effect => effect() },
     'react/jsx-runtime': {},
     'react-native': { StyleSheet: { create: value => value }, AppState: { addEventListener: (_, callback) => { onAppState = callback; return { remove() {} }; } } },
-    './exporter': { renderExport }, './native': { exportNative: () => ({ saveToLibraryAsync: save }) },
+    './render': { renderStory: renderExport }, './native': { exportNative: () => ({ saveToLibraryAsync: save }) },
   };
   const m = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../export/ExportControl.tsx'), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;

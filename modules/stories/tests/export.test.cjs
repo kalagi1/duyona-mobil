@@ -31,7 +31,7 @@ test('photo/collage remain one JPEG; video is native source plus transparent ove
 });
 function exporter(native) {
   const released=[], deleted=[];
-  const deps={'../core/composition':load('core/composition.ts'),'./contracts':load('export/contracts.ts'),'./plan':load('export/plan.ts'),'./native':{exportNative:()=>native},'react-native-view-shot':{releaseCapture:uri=>released.push(uri)},'expo-file-system/legacy':{writeAsStringAsync:async()=>{},deleteAsync:async uri=>deleted.push(uri)}};
+  const deps={'../core/composition':load('core/composition.ts'),'./contracts':load('export/contracts.ts'),'./plan':load('export/plan.ts'),'./native':{exportNative:()=>native,nativeError:error=>error},'react-native-view-shot':{releaseCapture:uri=>released.push(uri)},'expo-file-system/legacy':{writeAsStringAsync:async()=>{},deleteAsync:async uri=>deleted.push(uri)}};
   const m={exports:{}};
   const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../export/exporter.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name=>deps[name],m,m.exports);

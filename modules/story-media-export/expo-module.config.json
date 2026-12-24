@@ -1,1 +1,1 @@
-{"platforms":["apple"],"apple":{"modules":["StoryMediaExportModule"]}}
+{"platforms":["apple","android"],"apple":{"modules":["StoryMediaExportModule"]},"android":{"modules":["expo.modules.storymediaexport.StoryMediaExportModule"]}}

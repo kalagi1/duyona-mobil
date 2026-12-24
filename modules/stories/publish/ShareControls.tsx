@@ -7,7 +7,8 @@ import { router } from 'expo-router';
 import { useFocusEffect } from '../../../app/src/lib/safeNavigation';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useProfileQuery } from '../../../app/src/hooks/useAppQueries';
-import { needsVideoExport, stillBlocker, type Composition } from '../core/composition';
+import { androidBlocker, needsVideoExport, type Composition } from '../core/composition';
+import { videoExportAvailable } from '../export/native';
 import type { Audience } from './contracts';
 import { getCapabilities, publishError } from './api';
 import { getJob } from './storage';
@@ -53,8 +54,8 @@ export default function ShareControls({ publication: p, composition, disabled, o
   const interactionsUnsupported = ready && (hasInteractiveStickers(composition) && !capabilities.interactions || hasTextMentions(composition) && !capabilities.textMentions);
   const sourceUnsupported = ready && !!composition.reshareSource && !capabilities.resharing;
   const videoUnsupported = ready && needsVideoExport(composition) && !capabilities.video;
-  const androidBlocker = Platform.OS === 'android' ? stillBlocker(composition) : '';
-  const message = Platform.OS !== 'ios' && Platform.OS !== 'android' ? 'Bu cihazda paylaşım henüz desteklenmiyor.' : androidBlocker ? androidBlocker : !p.available ? p.accountError ? 'Hesabın yüklenemedi. Bağlantını kontrol edip tekrar dene.' : 'Paylaşım için hesabın yükleniyor…' : p.caps.isPending ? 'Paylaşım kontrol ediliyor…' : canQueueWithCachedCapabilities && ready ? 'Paylaşım sıraya alınacak ve bağlantı geldiğinde yeniden doğrulanacak.' : p.caps.isError ? publishError(p.caps.error) : interactionsUnsupported ? 'Etiketli hikâye paylaşımı şu anda kullanılamıyor.' : sourceUnsupported ? 'Sunucuda kaynak paylaşımı henüz hazır değil.' : videoUnsupported ? 'Sunucuda video paylaşımı henüz hazır değil.' : capabilities?.publicLabel === 'Takipçiler' ? 'Hikâyen yalnız takipçilerinle paylaşılır' : '';
+  const blocker = Platform.OS === 'android' ? androidBlocker(composition, videoExportAvailable()) : '';
+  const message = Platform.OS !== 'ios' && Platform.OS !== 'android' ? 'Bu cihazda paylaşım henüz desteklenmiyor.' : blocker ? blocker : !p.available ? p.accountError ? 'Hesabın yüklenemedi. Bağlantını kontrol edip tekrar dene.' : 'Paylaşım için hesabın yükleniyor…' : p.caps.isPending ? 'Paylaşım kontrol ediliyor…' : canQueueWithCachedCapabilities && ready ? 'Paylaşım sıraya alınacak ve bağlantı geldiğinde yeniden doğrulanacak.' : p.caps.isError ? publishError(p.caps.error) : interactionsUnsupported ? 'Etiketli hikâye paylaşımı şu anda kullanılamıyor.' : sourceUnsupported ? 'Sunucuda kaynak paylaşımı henüz hazır değil.' : videoUnsupported ? 'Sunucuda video paylaşımı henüz hazır değil.' : capabilities?.publicLabel === 'Takipçiler' ? 'Hikâyen yalnız takipçilerinle paylaşılır' : '';
   return <View style={styles.area}>
     <View style={{ position: 'absolute', bottom: '100%', left: 14, right: 14, backgroundColor: '#0009', borderRadius: 8 }}>
     {p.state?.phase === 'error' && <Pressable accessibilityRole="button" accessibilityLabel={`${p.state.message} Tekrar dene`} onPress={p.retry}><Text style={styles.retry}>{p.state.message} · Tekrar dene</Text></Pressable>}
@@ -64,7 +65,7 @@ export default function ShareControls({ publication: p, composition, disabled, o
     {ready && capabilities.closeFriendsCount === 0 && <Pressable disabled={disabled} accessibilityRole="button" onPress={() => router.push('/profile/close-friends')}><Text style={styles.hint}>Yakın arkadaş listen boş · Listeyi düzenle</Text></Pressable>}
     </View>
     <View style={styles.row}>{(['public', 'close_friends'] as const).map(audience => {
-      const inactive = disabled || !ready || !!androidBlocker || sourceUnsupported || videoUnsupported || interactionsUnsupported || !capabilities?.audiences.includes(audience) || (audience === 'close_friends' && !capabilities.closeFriendsCount);
+      const inactive = disabled || !ready || !!blocker || sourceUnsupported || videoUnsupported || interactionsUnsupported || !capabilities?.audiences.includes(audience) || (audience === 'close_friends' && !capabilities.closeFriendsCount);
       return <Pressable key={audience} accessibilityRole="button" accessibilityLabel={audience==='public'?'Hikayende paylaş':'Yakın arkadaşlarınla paylaş'} accessibilityState={{ disabled: !!inactive, busy:p.busy }} disabled={!!inactive} onPress={() => onShare(audience)} style={[styles.share, inactive && styles.disabled]}>
         <View style={[styles.avatar, { backgroundColor: audience === 'public' ? STORY_BRAND_COLOR : '#357a53' }]}><Ionicons name={audience === 'public' ? 'add' : 'star'} size={19} color="white" /></View>
         {p.busy ? <ActivityIndicator color="white" size="small" /> : <Text style={styles.text}>{audience === 'public' ? 'Hikâyen' : 'Yakın Arkadaşlar'}</Text>}

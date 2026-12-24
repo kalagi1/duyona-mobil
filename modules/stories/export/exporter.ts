@@ -3,7 +3,7 @@ import { releaseCapture } from 'react-native-view-shot';
 import type { Composition } from '../core/composition';
 import { validateExport, type ExportedFile } from './contracts';
 import { checkAbort, exportPlan, type SnapshotPart } from './plan';
-import { exportNative } from './native';
+import { exportNative, nativeError } from './native';
 export type StoryExport = ExportedFile & { coverUri?: string; hasAudio?: boolean };
 export async function renderExport(composition: Composition, capture: (part: SnapshotPart) => Promise<string>, signal: AbortSignal, progress: (fraction: number) => void): Promise<StoryExport> {
   checkAbort(signal);
@@ -29,7 +29,7 @@ export async function renderExport(composition: Composition, capture: (part: Sna
       progress(.2 * (index + 1) / parts.length);
     }
     checkAbort(signal);
-    const result = await native.exportAsync(JSON.stringify({ ...plan, jobId, layers }));
+    const result = await native.exportAsync(JSON.stringify({ ...plan, jobId, layers })).catch(error => { throw nativeError(error); });
     output = { ...result, compositionId: composition.id, revision: composition.revision };
     checkAbort(signal); validateExport(composition, output);
     if (output.bytes > plan.maxBytes) throw new Error('Çıktı 30 MB sınırını aşıyor.');

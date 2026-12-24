@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
-import { exportNative } from '../export/native';
+import { exportNative, nativeError } from '../export/native';
 import { readCapture } from '../storage/captures';
 import { MAX_AUDIO_BYTES, validateMusic, type AudioTrack } from './model';
 const directory = (sessionId: string) => {
@@ -28,7 +28,7 @@ export async function listTracks(sessionId: string, ownerId?: number): Promise<A
 }
 export async function importTrack(sessionId: string, ownerId?: number): Promise<AudioTrack | null> {
   const native = exportNative();
-  if (native.audioVersion !== 1 || !native.inspectAudioAsync) throw new Error('Müzik için güncel iOS uygulama derlemesini yükle.');
+  if (native.audioVersion !== 1 || !native.inspectAudioAsync) throw new Error('Müzik için uygulamanın güncel sürümünü yükle.');
   await readCapture(sessionId, ownerId);
   const result = await DocumentPicker.getDocumentAsync({ type: ['audio/*'], multiple: false, copyToCacheDirectory: true });
   if (result.canceled) return null;
@@ -45,7 +45,7 @@ export async function importTrack(sessionId: string, ownerId?: number): Promise<
     if (free < info.size + 2 * 1024 * 1024) throw new Error('Ses taslağı için cihazında yer aç.');
     await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
     await FileSystem.copyAsync({ from: source.uri, to: uri });
-    const metadata = await native.inspectAudioAsync(uri);
+    const metadata = await native.inspectAudioAsync(uri).catch(error => { throw nativeError(error); });
     const track: AudioTrack = { id, uri, title: metadata.title.trim() || source.name.replace(/\.[^.]+$/, '').slice(0,120), artist: metadata.artist, durationMs: metadata.durationMs, waveform: metadata.waveform };
     validateMusic({ track, startMs: 0, endMs: 1000, volume: 1, rights: { basis: 'owner', confirmedAt: 1, version: 1 } });
     await FileSystem.writeAsStringAsync(`${dir}${id}.json`, JSON.stringify(track));

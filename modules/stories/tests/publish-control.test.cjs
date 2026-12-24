@@ -8,7 +8,7 @@ const ts = require('typescript');
 const { load } = require('./runtime.cjs');
 const composition = load('core/composition.ts').createComposition('scene', {kind:'single',asset:{id:'photo',kind:'photo',uri:'file:///photo.jpg',width:1080,height:1920},transform:{x:.5,y:.5,scale:1,rotation:0},muted:false});
 const size={width:360,height:640}, tick=()=>new Promise(resolve=>setImmediate(resolve));
-function control({ platform='ios', enqueue=async()=>{} }={}) {
+function control({ platform='ios', enqueue=async()=>{}, videoEncoder=false }={}) {
   const states=[], calls=[],cleanups=[];
   const caps={ownerId:1,video:true,audiences:['public','close_friends'],closeFriendsCount:1};
   const jsx=(type,props)=>({type,props});
@@ -19,6 +19,7 @@ function control({ platform='ios', enqueue=async()=>{} }={}) {
     '@tanstack/react-query':{useQuery:()=>({data:caps,isError:false,isPending:false,refetch:async()=>{}})},
     '../../../app/src/hooks/useAppQueries':{useProfileQuery:()=>({data:{id:1}})},'../../../app/src/lib/safeNavigation':{useFocusEffect:()=>{}},
     '../core/composition':load('core/composition.ts'),'./retry': { retryable: () => false }, '../viewer/interactions':load('viewer/interactions.ts'),
+    '../export/native':{videoExportAvailable:()=>videoEncoder},
     './api':{getCapabilities:async()=>caps,publishError:e=>e.message},
     './storage':{getJob:async(ownerId,scene,audience)=>({ownerId,composition:scene,audience})},
     './PublicationProvider':{usePublicationQueue:()=>({queue:{enqueue:async(job,size)=>{calls.push(['enqueue',job,size]);await enqueue(job);}}})},

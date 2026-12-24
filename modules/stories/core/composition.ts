@@ -119,15 +119,17 @@ export function reviseComposition(current: Composition, changes: Pick<Compositio
   validateComposition(next);
   return next;
 }
-// Android'de henuz video/efekt kodlayici yok: paylasima engel olan icerigi soyler.
-export function stillBlocker(value: Composition): string {
-  if (needsVideoExport(value) || value.captions?.burnIn) return 'Android’de şimdilik video, müzik, GIF ve animasyonlu hikâye paylaşılamıyor ve kaydedilemiyor.';
+// Android'de paylasima engel olan icerigi soyler. videoEncoder: bu uygulama surumunde video kodlayici var mi
+// (export/native.ts videoExportAvailable). GIF, animasyon, altyazi ve filtreyi Android henuz cizemiyor.
+export function androidBlocker(value: Composition, videoEncoder: boolean): string {
+  if (!videoEncoder && (needsVideoExport(value) || value.captions?.burnIn)) return 'Android’de şimdilik video, müzik, GIF ve animasyonlu hikâye paylaşılamıyor ve kaydedilemiyor.';
+  if (value.captions?.burnIn || value.layers.some(moves)) return 'Android’de şimdilik GIF, animasyon ve videoya yazılan altyazı içeren hikâye paylaşılamıyor ve kaydedilemiyor.';
   const bg = value.background;
-  const photos = bg.kind === 'collage' ? bg.cells.map(cell => cell.photo) : bg.kind === 'single' && bg.asset.kind === 'photo' ? [bg.asset] : [];
-  if (photos.some(photo => !originalFilter((photo as { filter?: FilterSettings }).filter))) return 'Android’de filtreli fotoğraf henüz paylaşılamıyor ve kaydedilemiyor.';
+  const media = bg.kind === 'collage' ? bg.cells.map(cell => cell.photo) : bg.kind === 'single' ? [bg.asset] : [];
+  if (media.some(asset => !originalFilter((asset as { filter?: FilterSettings }).filter))) return 'Android’de filtreli fotoğraf ve video henüz paylaşılamıyor ve kaydedilemiyor.';
   return '';
 }
+const moves = (layer: Layer) => layer.kind !== 'stroke' && (!!layer.animation || layer.kind === 'sticker' && layer.content.kind === 'gif');
 export function needsVideoExport(value: Composition): boolean {
-  return !!value.music || (value.background.kind === 'single' && value.background.asset.kind === 'video') ||
-    value.layers.some(layer => layer.kind !== 'stroke' && (!!layer.animation || layer.kind === 'sticker' && layer.content.kind === 'gif'));
+  return !!value.music || (value.background.kind === 'single' && value.background.asset.kind === 'video') || value.layers.some(moves);
 }

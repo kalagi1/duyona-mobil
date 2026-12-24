@@ -7,8 +7,7 @@ import { capabilities, receipt, uploadReceipt } from './protocol';
 import { parseFeed, type FeedGroup } from '../viewer/feed';
 import { publicationInteractions } from '../viewer/interactions';
 import { localExportUri, saveJob } from './storage';
-import { renderExport } from '../export/exporter';
-import { renderStill } from '../export/still';
+import { renderStory } from '../export/render';
 import type { SnapshotControl } from '../export/SnapshotRenderer';
 import type { Job, PublishIO } from './publisher';
 export type { FeedGroup } from '../viewer/feed';
@@ -67,7 +66,7 @@ export function publicationIO(renderer: React.RefObject<SnapshotControl | null>,
       const response = await apiClient.post('/stories/publish', { owner_id: job.ownerId, client_publish_id: job.id, upload_id: job.uploadId, sequence_id: job.id, sequence_index: 0, sequence_total: 1, audience: job.audience, reshare_source: job.composition.reshareSource, interactions: publicationInteractions(job.composition), captions: job.composition.captions?.cues.length ? job.composition.captions : undefined }, { signal, timeout: 45000 });
       return receipt(response.data, job.ownerId, job.id, job.audience, API_CONFIG.BASE_URL);
     },
-    render: (composition, progress) => (Platform.OS === 'android' ? renderStill : renderExport)(composition, part => {
+    render: (composition, progress) => renderStory(composition, part => {
       if (!renderer.current) throw new Error('Editör görüntüsü hazır değil.');
       return renderer.current.capture(composition, part, signal);
     }, signal, progress),

@@ -1,17 +1,15 @@
-// Android: video kodlayici olmadigi icin yalnizca duragan Story'ler (fotograf, renk,
-// yazi, sticker, cizim) tek bir JPEG sahne goruntusu olarak disa aktarilir.
+// Android: duragan Story'ler (fotograf, renk, yazi, sticker, cizim) kodlayiciya girmeden
+// tek bir JPEG sahne goruntusu olarak disa aktarilir. Engel denetimi render.ts'dedir.
 import * as FileSystem from 'expo-file-system/legacy';
 import { releaseCapture } from 'react-native-view-shot';
 import { STORY_CANVAS } from '../config';
-import { stillBlocker, type Composition } from '../core/composition';
+import type { Composition } from '../core/composition';
 import { validateExport } from './contracts';
 import type { StoryExport } from './exporter';
 import { checkAbort, exportPlan, type SnapshotPart } from './plan';
 
 export async function renderStill(composition: Composition, capture: (part: SnapshotPart) => Promise<string>, signal: AbortSignal, progress: (fraction: number) => void): Promise<StoryExport> {
   checkAbort(signal);
-  const blocker = stillBlocker(composition);
-  if (blocker) throw new Error(blocker);
   const { parts, maxBytes } = exportPlan(composition);
   if (parts.length !== 1 || parts[0].kind !== 'snapshot') throw new Error('Bu hikâye Android’de henüz paylaşılamıyor.');
   if (!FileSystem.documentDirectory) throw new Error('Cihaz depolaması kullanılamıyor.');

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Composition } from '../core/composition';
 import type { SnapshotControl } from './SnapshotRenderer';
-import { renderExport, type StoryExport } from './exporter';
+import type { StoryExport } from './exporter';
+import { renderStory } from './render';
 import { exportNative } from './native';
 export type ExportState = { phase: 'rendering' | 'saving' | 'saved' | 'error'; fraction: number; error?: string } | null;
 export function useStoryExport(renderer: React.RefObject<SnapshotControl | null>) {
@@ -21,9 +22,7 @@ export function useStoryExport(renderer: React.RefObject<SnapshotControl | null>
     try {
       let file = cached.current;
       if (!file || file.compositionId !== composition.id || file.revision !== composition.revision) {
-        // Android'de video kodlayici yok; duragan hikaye JPEG olarak hazirlanir.
-        const render: typeof renderExport = Platform?.OS === 'android' ? require('./still').renderStill : renderExport;
-        file = await render(composition, part => {
+        file = await renderStory(composition, part => {
           if (!renderer.current) throw new Error('Editör görüntüsü hazır değil.');
           return renderer.current.capture(composition, part, abort.signal);
         }, abort.signal, fraction => { if (mounted.current) setState({ phase: 'rendering', fraction }); });
@@ -33,7 +32,7 @@ export function useStoryExport(renderer: React.RefObject<SnapshotControl | null>
       saving.current = true; if (mounted.current) setState({ phase: 'saving', fraction: 1 });
       if (Platform?.OS === 'android') {
         const MediaLibrary = require('expo-media-library/legacy');
-        const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
+        const permission = await MediaLibrary.requestPermissionsAsync(true, [file.mime === 'video/mp4' ? 'video' : 'photo']);
         if (!permission.granted) throw new Error('Galeriye kaydetmek için fotoğraf izni gerekli.');
         await MediaLibrary.saveToLibraryAsync(file.uri);
       } else await exportNative().saveToLibraryAsync(file.uri);
