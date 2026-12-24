@@ -1,11 +1,24 @@
 import { codeFieldStyle } from "../../src/theme/formInput";
-import { MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import Modal from "../AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const PRIMARY = "#A34A38";
+// Klavye acikken kisa ekranlarda simge gizlenir; buton klavyenin ustunde kalir.
+const SHORT_SCREEN = 720;
+
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === "ios";
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () => setOpen(true));
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return open;
+}
 
 export default function AuthOtpModal({
   visible,
@@ -14,6 +27,7 @@ export default function AuthOtpModal({
   code,
   setCode,
   onClose,
+  onBack = onClose,
   onConfirm,
   onResend,
   loading = false,
@@ -21,6 +35,8 @@ export default function AuthOtpModal({
   error = "",
 }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const keyboardOpen = useKeyboardOpen();
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const inputs = useRef([]);
   const autofillInputRef = useRef(null);
@@ -76,39 +92,28 @@ export default function AuthOtpModal({
     }
   };
 
-  const isReady = digits.join("").length === 6;
+  const filled = digits.join("").length;
+  const isReady = filled === 6;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onBack}>
       <KeyboardAvoidingView
-        style={styles.overlay}
+        style={[styles.overlay, { paddingTop: insets.top + 12 }]}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 8 : 0}
       >
-        <View
-          style={[
-            styles.sheet,
-            {
-              maxHeight: "86%",
-              marginTop: Math.max(insets.top, 12),
-              marginBottom: Math.max(insets.bottom, 12),
-            },
-          ]}
-        >
-          <View accessible={false} style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 }} />
+        <View style={[styles.sheet, { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 12) + 8 }]}>
+          <View accessible={false} style={styles.handle} />
           <ScrollView
             bounces={false}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.sheetContent}
             keyboardShouldPersistTaps="handled"
           >
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-              <MaterialIcons name="close" size={22} color="#475569" />
-            </TouchableOpacity>
-
-            <View style={styles.iconWrap}>
-              <MaterialIcons name="sms" size={26} color="#fff" />
-            </View>
+            {keyboardOpen && height < SHORT_SCREEN ? null : (
+              <View style={styles.iconWrap}>
+                <Ionicons name="mail-outline" size={24} color="#fff" />
+              </View>
+            )}
 
             <Text style={styles.title}>{title}</Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -137,7 +142,7 @@ export default function AuthOtpModal({
                   value={digit}
                   onChangeText={(text) => handleChange(text, index)}
                   onKeyPress={(event) => handleBackspace(event, index)}
-                  style={[codeFieldStyle(styles.box), digit ? styles.boxActive : null]}
+                  style={[codeFieldStyle(styles.box), styles.boxShape, digit || (keyboardOpen && index === filled) ? styles.boxActive : null]}
                   keyboardType="number-pad"
                   maxLength={1}
                   textAlign="center"
@@ -163,6 +168,15 @@ export default function AuthOtpModal({
               </Text>
             </TouchableOpacity>
           </ScrollView>
+          <TouchableOpacity
+            style={styles.closeBtn}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Kapat"
+            hitSlop={8}
+          >
+            <Ionicons name="close" size={20} color="#475569" />
+          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -172,53 +186,63 @@ export default function AuthOtpModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.28)",
+    backgroundColor: "rgba(15,23,42,0.42)",
     justifyContent: "flex-end",
-    paddingHorizontal: 0,
-
-    padding: 0, paddingBottom: 0, alignItems: "stretch",
   },
   sheet: {
+    width: "100%",
+    maxWidth: 560,
+    flexShrink: 1,
+    alignSelf: "center",
     backgroundColor: "#fff",
-    borderRadius: 0,
-
-    width: "100%", maxWidth: 560, maxHeight: "88%", alignSelf: "center", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, marginBottom: 0, shadowOpacity: 0, elevation: 0,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 10,
+  },
+  handle: {
+    alignSelf: "center",
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#DADDE3",
   },
   sheetContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 22,
+    paddingHorizontal: 24,
+    paddingTop: 18,
+    paddingBottom: 4,
   },
   closeBtn: {
-    alignSelf: "flex-end",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    position: "absolute",
+    top: 16,
+    right: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#F8FAFC",
   },
   iconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "center",
-    marginTop: 4,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   title: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: "800",
     color: "#0F172A",
     textAlign: "center",
+    paddingHorizontal: 32,
   },
   subtitle: {
-    marginTop: 8,
+    marginTop: 6,
     fontSize: 14,
-    lineHeight: 21,
+    lineHeight: 20,
     color: "#64748B",
     textAlign: "center",
   },
@@ -228,16 +252,16 @@ const styles = StyleSheet.create({
     color: "#B42318",
     textAlign: "center",
     paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 14,
     fontSize: 13,
     fontWeight: "600",
   },
   row: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "center",
     gap: 8,
-    marginTop: 22,
-    marginBottom: 22,
+    marginVertical: 18,
   },
   hiddenAutofillInput: {
     position: "absolute",
@@ -249,21 +273,25 @@ const styles = StyleSheet.create({
   },
   box: {
     flex: 1,
-    maxWidth: 46,
-    height: 56,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    minWidth: 0,
+    maxWidth: 50,
+    height: 54,
+    padding: 0,
+    textAlign: "center",
     fontSize: 22,
-    color: "#0F172A",
-    backgroundColor: "#fff",
+    fontWeight: "700",
+  },
+  boxShape: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "#DDD0C6",
   },
   boxActive: {
     borderColor: PRIMARY,
     backgroundColor: "#FFF7F4",
   },
   primaryBtn: {
-    height: 56,
+    height: 52,
     borderRadius: 18,
     backgroundColor: PRIMARY,
     alignItems: "center",
@@ -278,10 +306,10 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   linkBtn: {
-    marginTop: 14,
+    marginTop: 4,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 28,
+    minHeight: 40,
   },
   linkText: {
     color: PRIMARY,

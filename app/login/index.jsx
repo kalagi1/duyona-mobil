@@ -22,6 +22,7 @@ import { carrySharedContent, sharedContentAfterLogin } from "../src/lib/shareLin
 import * as authService from "../src/services/authService";
 import { loginWithApple } from "../src/services/appleAuth";
 import { loginWithGoogle } from "../src/services/googleAuth";
+import { clearPendingReset, readPendingReset, savePendingReset } from "../src/services/pendingPasswordReset";
 
 const PRIMARY = "#A34A38";
 const BG = "#FAFAF9";
@@ -111,6 +112,7 @@ export default function LoginScreen() {
   const { from } = params;
   const addingAccount = params.add_account === "1";
   const loginRequest = useRef(null);
+  const forgotStarted = useRef(false);
   useEffect(() => () => loginRequest.current?.abort(), []);
   const [legalSheet, setLegalSheet] = useState(null);
   const [identifier, setIdentifier] = useState(addingAccount && typeof params.account_username === "string" ? params.account_username : "");
@@ -166,6 +168,28 @@ export default function LoginScreen() {
     };
   }, []);
 
+  const resumeForgotPassword = (pending) => {
+    setForgotIdentifier(pending.email);
+    setForgotEmailMasked(pending.emailMasked || maskEmail(pending.email));
+    setForgotCode("");
+    setForgotCodeError("");
+    setResetError("");
+    if (pending.step === "password") setResetVisible(true);
+    else setForgotCodeVisible(true);
+  };
+
+  // Koda bakmak icin e-postaya gecildiginde uygulama kapanmissa kod adimina don.
+  useEffect(() => {
+    if (addingAccount) return undefined;
+    let cancelled = false;
+    readPendingReset().then((pending) => {
+      if (pending && !cancelled && !forgotStarted.current && !loginRequest.current) resumeForgotPassword(pending);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [addingAccount]);
+
   useEffect(() => {
     if (!forgotVisible) {
       setForgotError("");
@@ -188,6 +212,7 @@ export default function LoginScreen() {
     try {
       await authService.login(identifier.trim(), password, addingAccount ? { signal: request.signal, addingAccount } : undefined);
       if (addingAccount && request.signal.aborted) return;
+      void clearPendingReset();
       if (addingAccount && router.canGoBack()) router.back();
       else router.replace(sharedContentAfterLogin(params) || "/");
     } catch (err) {
@@ -209,6 +234,7 @@ export default function LoginScreen() {
     try {
       const done = await signIn(addingAccount ? { signal: request.signal, addingAccount } : undefined);
       if (!done || request.signal.aborted) return;
+      void clearPendingReset();
       if (addingAccount && router.canGoBack()) router.back();
       else router.replace(sharedContentAfterLogin(params) || "/");
     } catch (err) {
@@ -221,7 +247,14 @@ export default function LoginScreen() {
     }
   };
 
-  const openForgotPassword = () => {
+  const openForgotPassword = async () => {
+    if (forgotStarted.current) return;
+    forgotStarted.current = true;
+    const pending = await readPendingReset();
+    if (pending) {
+      resumeForgotPassword(pending);
+      return;
+    }
     setForgotIdentifier("");
     setForgotError("");
     setForgotCode("");
@@ -232,7 +265,17 @@ export default function LoginScreen() {
     setForgotVisible(true);
   };
 
+  // Telefonun geri tusu: pencere kapanir ama gelen kod gecerli kalir;
+  // "Şifremi Unuttum" yeniden acilinca ayni adimdan devam edilir.
+  const hideForgotPasswordFlow = () => {
+    forgotStarted.current = false;
+    setForgotCodeVisible(false);
+    setResetVisible(false);
+  };
+
   const closeForgotPasswordFlow = () => {
+    forgotStarted.current = false;
+    void clearPendingReset();
     setForgotVisible(false);
     setForgotCodeVisible(false);
     setResetVisible(false);
@@ -261,8 +304,10 @@ export default function LoginScreen() {
 
     try {
       const response = await authService.requestForgotPasswordCode(email);
+      const emailMasked = response?.email_masked || maskEmail(email);
+      await savePendingReset({ email, emailMasked });
       setForgotIdentifier(email);
-      setForgotEmailMasked(response?.email_masked || maskEmail(email));
+      setForgotEmailMasked(emailMasked);
       setForgotCode("");
       setForgotVisible(false);
       setForgotCodeVisible(true);
@@ -280,7 +325,9 @@ export default function LoginScreen() {
     setForgotCodeError("");
     try {
       const response = await authService.requestForgotPasswordCode(email);
-      setForgotEmailMasked(response?.email_masked || forgotEmailMasked);
+      const emailMasked = response?.email_masked || forgotEmailMasked;
+      await savePendingReset({ email, emailMasked });
+      setForgotEmailMasked(emailMasked);
     } catch (err) {
       setForgotCodeError(
         err?.response?.data?.message || "Kod yeniden gönderilemedi.",
@@ -304,6 +351,7 @@ export default function LoginScreen() {
         forgotIdentifier.trim(),
         forgotCode,
       );
+      await savePendingReset({ email: forgotIdentifier.trim(), emailMasked: forgotEmailMasked, step: "password" });
       setForgotCodeVisible(false);
       setResetVisible(true);
     } catch (err) {
@@ -573,6 +621,7 @@ export default function LoginScreen() {
         code={forgotCode}
         setCode={setForgotCode}
         onClose={closeForgotPasswordFlow}
+        onBack={hideForgotPasswordFlow}
         onConfirm={verifyForgotCode}
         onResend={resendForgotPasswordCode}
         loading={forgotCodeLoading}
@@ -593,7 +642,7 @@ export default function LoginScreen() {
         visible={resetVisible}
         transparent
         animationType="slide"
-        onRequestClose={closeForgotPasswordFlow}
+        onRequestClose={hideForgotPasswordFlow}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <KeyboardAvoidingView
