@@ -106,6 +106,8 @@ export default function GlobalCreateButton({
           top: insets.top + 12,
           bottom: bottom + buttonSize + 12
         }]} contentContainerStyle={styles.menuList} showsVerticalScrollIndicator={false}>
+            {/* Kaydırma alanı arka planı örtüyor; kartların arası ve üstü de menüyü kapatsın. */}
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessible={false} importantForAccessibility="no" />
             {FAB_MENU_ITEMS.map(item => <TouchableOpacity key={item.route} accessibilityRole="button" accessibilityLabel={item.label} accessibilityHint={item.subtitle} activeOpacity={0.78} style={styles.menuItem} onPress={() => close(item.route)}>
                 <View style={styles.iconTile}><Ionicons name={item.icon} size={22} color={PRIMARY} /></View>
                 <View style={styles.itemCopy}>
