@@ -7,6 +7,8 @@ const CLEAR_DELAY_MS = 4000;
 let installed = false;
 let steps = [];
 let clearTimer = null;
+// Olumcul hatadan sonra kod kisa sure daha calisir; asil kaydin ustune yazilmasin.
+let fatalRecorded = false;
 
 function recordFile() {
   const { File, Paths } = require("expo-file-system");
@@ -26,6 +28,8 @@ function details() {
 }
 
 export function recordFatal(error) {
+  if (fatalRecorded) return;
+  fatalRecorded = true;
   try {
     save({
       ...details(),
@@ -41,13 +45,13 @@ export function recordFatal(error) {
 function clearSteps() {
   clearTimeout(clearTimer);
   clearTimer = null;
-  if (!steps.length) return;
+  if (!steps.length || fatalRecorded) return;
   steps = [];
   try { recordFile().delete(); } catch {}
 }
 
 export function trackStep(name) {
-  if (!supported) return;
+  if (!supported || fatalRecorded) return;
   clearTimeout(clearTimer);
   clearTimer = null;
   steps = [...steps.slice(-11), name];

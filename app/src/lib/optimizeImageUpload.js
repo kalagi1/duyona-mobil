@@ -1,5 +1,7 @@
 /* eslint-disable import/namespace */
 import * as FileSystem from "expo-file-system/legacy";
+// Statik kalmali: import("react-native") paketin tamamini yukler ve iPhone'da uygulamayi kapatir.
+import { Image } from "react-native";
 
 // Yeterince kucuk gorseller hic islenmez; buyukler en fazla iki kez sikistirilir.
 const TARGET_BYTES = 450 * 1024;
@@ -63,7 +65,6 @@ const getDimensions = async (asset, uri) => {
   const height = Number(asset?.height || 0);
   if (width > 0 && height > 0) return { width, height };
   try {
-    const { Image } = await import("react-native");
     return await new Promise((resolve) => {
       Image.getSize(
         uri,

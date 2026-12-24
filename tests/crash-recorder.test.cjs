@@ -56,3 +56,10 @@ test('Android and development builds are untouched', () => {
     assert.equal(app.manager.handleException, original); assert.equal(app.disk.file, undefined);
   }
 });
+
+test('steps or cleanup running after the fatal error cannot erase it', () => {
+  const app = load(); app.installCrashRecorder(); app.trackStep('fotograf 1 hazirlaniyor');
+  app.manager.handleException(new Error('asil hata'), true);
+  app.trackStep('yukleniyor'); app.finishSteps(); app.flush(); app.listeners[0]('background');
+  assert.match(app.formatCrash(app.takePreviousCrash()), /JavaScript[\s\S]*asil hata/);
+});
