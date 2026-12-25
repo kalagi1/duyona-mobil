@@ -550,9 +550,14 @@ export async function scheduleTaskReminderNotification({
 /**
  * Sohbet açıldığında telefonun bildirim çubuğunda kalan o sohbete ait tüm mesaj bildirimlerini kaldırır.
  * (Her mesaj ayrı bildirim olarak gelir; birine basınca diğerleri çubukta kalıyordu.)
+ *
+ * Android'de uygulama kapaliyken gelen bildirimi Firebase gosterir; sohbet numarasi bildirimde kalmaz.
+ * Onlar basliktan taninir: "<ad> sana mesaj gönderdi" ya da grup adi (sunucudaki baslikla ayni olmali).
  */
-export async function dismissConversationNotifications(conversationId) {
+export async function dismissConversationNotifications(conversationId, { name = "", isGroup = false } = {}) {
   const target = String(conversationId || "");
+  const chatName = String(name || "").trim();
+  const systemTitle = chatName && !isGroup ? `${chatName} sana mesaj gönderdi` : chatName;
   if (!target) return;
   try {
     const presented = await Notifications.getPresentedNotificationsAsync();
@@ -561,7 +566,10 @@ export async function dismissConversationNotifications(conversationId) {
       if (typeof data?.body === "string" && !data.conversation_id) {
         try { data = { ...data, ...JSON.parse(data.body) }; } catch { /* ignore */ }
       }
-      return String(data?.conversation_id || data?.thread_id || data?.chat_id || "") === target;
+      const id = String(data?.conversation_id || data?.thread_id || data?.chat_id || "");
+      if (id) return id === target;
+      const shownBySystem = String(item?.request?.identifier || "").startsWith("expo-notifications://foreign_notifications");
+      return shownBySystem && Boolean(systemTitle) && String(item?.request?.content?.title || "").trim() === systemTitle;
     });
     await Promise.all(matches.map(item => Notifications.dismissNotificationAsync(item.request.identifier).catch(() => {})));
   } catch {

@@ -138,6 +138,8 @@ export default function MessageChatScreen() {
   const targetType = inferType(targetName);
 
   const chatFocusedRef = useRef(false);
+  const chatTitleRef = useRef({ name: targetName, isGroup });
+  useEffect(() => { chatTitleRef.current = { name: targetName, isGroup }; }, [targetName, isGroup]);
   const scrollRef = useRef(null);
   // Kullanıcı sohbetin sonundaysa klavye açılınca/görünür alan küçülünce son mesajlar görünür kalsın.
   const nearBottomRef = useRef(true);
@@ -219,8 +221,10 @@ export default function MessageChatScreen() {
     };
   }, []);
 
+  const [userRetry, setUserRetry] = useState(0);
   useEffect(() => {
     let mounted = true;
+    let retryTimer = null;
 
     const ensureConversation = async () => {
       try {
@@ -263,6 +267,11 @@ export default function MessageChatScreen() {
         setConversationId(String(conversation?.id || ""));
         setConversationReady(Boolean(conversation?.id));
       } catch {
+        if (mounted && conversationId) {
+          // Sohbet belli, yalnizca kullanici bilgisi alinamadi (bildirimle soguk acilis): kapatma, yeniden dene.
+          retryTimer = setTimeout(() => setUserRetry((n) => n + 1), 2000);
+          return;
+        }
         if (mounted) {
           setIsInitialLoading(false);
           Alert.alert("Hata", "Sohbet açılamadı.");
@@ -275,8 +284,9 @@ export default function MessageChatScreen() {
 
     return () => {
       mounted = false;
+      clearTimeout(retryTimer);
     };
-  }, [conversationId, myUserId, targetAvatar, targetName, targetOnline, targetType, targetUserId]);
+  }, [conversationId, myUserId, targetAvatar, targetName, targetOnline, targetType, targetUserId, userRetry]);
 
   const loadMessages = useCallback(async () => {
     if (!conversationId) return;
@@ -332,7 +342,7 @@ export default function MessageChatScreen() {
       });
       if (chatFocusedRef.current && AppState.currentState === "active") {
         await markConversationRead(conversationId);
-        dismissConversationNotifications(conversationId);
+        dismissConversationNotifications(conversationId, chatTitleRef.current);
       }
     } catch (error) {
       if ([403, 404].includes(error?.response?.status)) {
@@ -394,7 +404,7 @@ export default function MessageChatScreen() {
   useFocusEffect(
     useCallback(() => {
       chatFocusedRef.current = true;
-      dismissConversationNotifications(conversationId);
+      dismissConversationNotifications(conversationId, chatTitleRef.current);
       let cancelled = false;
       let channel = null;
       let onRealtimeMessage = null;
@@ -487,7 +497,7 @@ export default function MessageChatScreen() {
             });
             if (chatFocusedRef.current && AppState.currentState === "active" && String(incoming.senderId) !== String(myUserId || "")) {
               markConversationRead(conversationId).catch(() => {});
-              dismissConversationNotifications(conversationId);
+              dismissConversationNotifications(conversationId, chatTitleRef.current);
             }
           };
           onTypingEvent = (msg) => {
