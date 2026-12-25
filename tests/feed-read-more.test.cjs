@@ -61,3 +61,11 @@ test('read more responds to actual overflow, expansion and reflow', () => {
   measure(view.measurement, 80);
   assert.equal(render().button, null);
 });
+
+test('trailing blank lines are not shown or measured', () => {
+  const r = createRenderer();
+  const Expandable = r.load('app/components/ExpandablePostText.jsx').default;
+  const html = renderToStaticMarkup(r.React.createElement(Expandable, { text: 'Bir\n\nIki..\n\n \n', collapsedLines: 5 }));
+  assert.match(html, /Bir\n\nIki\.\.</);
+  assert.doesNotMatch(html, /Iki\.\.\s/);
+});

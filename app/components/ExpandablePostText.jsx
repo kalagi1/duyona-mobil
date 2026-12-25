@@ -4,7 +4,7 @@ import HashtagText from "./HashtagText";
 
 export default function ExpandablePostText({
   collapsedLines,
-  text,
+  text: rawText,
   textStyle,
   hashtagStyle,
   onHashtagPress,
@@ -15,6 +15,8 @@ export default function ExpandablePostText({
   moreLabel = "Devamını gör",
   children
 }) {
+  // Sondaki bos satirlar yaziyla dugme arasinda bosluk birakir ve gereksiz "Daha az gör" cikarir.
+  const text = typeof rawText === "string" ? rawText.replace(/[\s\u200B\u2800]+$/, "") : rawText;
   const [expanded, setExpanded] = useState(false);
   const [fullHeight, setFullHeight] = useState(0);
   const [collapsedHeight, setCollapsedHeight] = useState(0);

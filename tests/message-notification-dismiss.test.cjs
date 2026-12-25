@@ -32,7 +32,7 @@ test('numarasi olan bildirimlerden yalnizca bu sohbetinkiler silinir', async () 
 });
 
 test('Android sisteminin gosterdigi mesaj bildirimleri gonderen adindan bulunur', async () => {
-  const list = [foreign(1, 'Ayşe sana mesaj gönderdi'), foreign(2, 'Ayşe sana mesaj gönderdi'), foreign(3, 'Ali sana mesaj gönderdi'), foreign(4, 'Ayşe seni takip etti')];
+  const list = [foreign(1, 'Ayşe'), foreign(2, 'Ayşe sana mesaj gönderdi'), foreign(3, 'Ali'), foreign(4, 'Ayşe seni takip etti')];
   assert.deepEqual(await dismissed(list, '7', { name: 'Ayşe' }), [list[0], list[1]].map(n => n.request.identifier));
 });
 

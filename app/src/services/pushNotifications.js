@@ -552,12 +552,13 @@ export async function scheduleTaskReminderNotification({
  * (Her mesaj ayrı bildirim olarak gelir; birine basınca diğerleri çubukta kalıyordu.)
  *
  * Android'de uygulama kapaliyken gelen bildirimi Firebase gosterir; sohbet numarasi bildirimde kalmaz.
- * Onlar basliktan taninir: "<ad> sana mesaj gönderdi" ya da grup adi (sunucudaki baslikla ayni olmali).
+ * Onlar basliktan taninir: gonderenin adi ya da grup adi (sunucu DirectMessageController'daki $title ile ayni olmali;
+ * eski sunucu surumu "<ad> sana mesaj gönderdi" yaziyordu).
  */
 export async function dismissConversationNotifications(conversationId, { name = "", isGroup = false } = {}) {
   const target = String(conversationId || "");
   const chatName = String(name || "").trim();
-  const systemTitle = chatName && !isGroup ? `${chatName} sana mesaj gönderdi` : chatName;
+  const systemTitles = !chatName ? [] : isGroup ? [chatName] : [chatName, `${chatName} sana mesaj gönderdi`];
   if (!target) return;
   try {
     const presented = await Notifications.getPresentedNotificationsAsync();
@@ -569,7 +570,7 @@ export async function dismissConversationNotifications(conversationId, { name = 
       const id = String(data?.conversation_id || data?.thread_id || data?.chat_id || "");
       if (id) return id === target;
       const shownBySystem = String(item?.request?.identifier || "").startsWith("expo-notifications://foreign_notifications");
-      return shownBySystem && Boolean(systemTitle) && String(item?.request?.content?.title || "").trim() === systemTitle;
+      return shownBySystem && systemTitles.includes(String(item?.request?.content?.title || "").trim());
     });
     await Promise.all(matches.map(item => Notifications.dismissNotificationAsync(item.request.identifier).catch(() => {})));
   } catch {
