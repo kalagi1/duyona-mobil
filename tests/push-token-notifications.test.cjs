@@ -152,6 +152,16 @@ test('tapping the group-room-started push opens its detail without auto-joining'
   });
 });
 
+test('planned, opened and starting-soon announcements open that group chat page', async () => {
+  const { service } = loadPushService(async () => {});
+  for (const type of ['room_planned', 'room_opened', 'room_starting_soon']) {
+    const data = { type, room_id: 'room-42', room_title: 'Sohbet', room_url: 'https://duyona.com/room/room-42' };
+    const response = { notification: { request: { content: { data } } } };
+    assert.equal(await service.handleNotificationResponseAction(response), false);
+    assert.deepEqual(service.getRouteFromNotification(response), { pathname: '/rooms/room-42', params: { id: 'room-42' } });
+  }
+});
+
 test('an approval push keeps the request id on the room route', () => {
   const { service } = loadPushService(async () => {});
   const response = { notification: { request: { content: { data: {
