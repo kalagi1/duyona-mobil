@@ -677,6 +677,7 @@ const OverlayUI = ({
   const [celebrationVisible, setCelebrationVisible] = useState(false);
   const [confirmCompleteVisible, setConfirmCompleteVisible] = useState(false);
   const confettiAnim = useRef(new Animated.Value(0)).current;
+  const ablyAuthorizedForRef = useRef(null);
   const ratingRedirectHandledRef = useRef(false);
   const effectiveAppointmentId = appointmentId || appointment?.id;
 
@@ -849,6 +850,7 @@ const OverlayUI = ({
     if (!effectiveAppointmentId || !user?.id) return;
     let mounted = true;
     let channel = null;
+    let subscribed = false;
 
     setChatLoading(true);
     apiClient
@@ -889,7 +891,6 @@ const OverlayUI = ({
       if (mounted) showModalAlert("Hata", "Sohbet bağlantısı kurulamadı.");
     });
     channel = client.channels.get(`appointment:${effectiveAppointmentId}`);
-    channel.attach();
     const onMessage = (msg) => {
       let payload = msg?.data;
       if (typeof payload === "string") {
@@ -933,12 +934,31 @@ const OverlayUI = ({
       );
       completeAppointmentFlow(false);
     };
-    channel.subscribe("message", onMessage);
-    channel.subscribe("complete_request", onCompleteRequest);
+    // Sunucu yalnız kullanıcının kendi seanslarına izin verir. Bağlantı bu randevudan
+    // önce kurulduysa eldeki izin onu içermez; odaya girince bir kez yenilenir.
+    const listen = async () => {
+      if (ablyAuthorizedForRef.current !== effectiveAppointmentId) {
+        try {
+          if (client.connection?.state === "connected") {
+            await client.auth?.authorize?.();
+          }
+          ablyAuthorizedForRef.current = effectiveAppointmentId;
+        } catch {
+          // Yenilenemezse eldeki izinle devam edilir.
+        }
+      }
+      if (!mounted) return;
+      subscribed = true;
+      Promise.resolve(channel.subscribe("message", onMessage)).catch(() => {});
+      Promise.resolve(
+        channel.subscribe("complete_request", onCompleteRequest),
+      ).catch(() => {});
+    };
+    listen();
 
     return () => {
       mounted = false;
-      if (channel) {
+      if (channel && subscribed) {
         channel.unsubscribe("message", onMessage);
         channel.unsubscribe("complete_request", onCompleteRequest);
         channel.detach();
