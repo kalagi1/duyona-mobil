@@ -91,6 +91,22 @@ test('full-screen media fills its page with the installed native StyleSheet API'
   }
 });
 
+test('no screen spreads the removed StyleSheet.absoluteFillObject, which silently loses its position', () => {
+  const { readdirSync, readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const files = ['app', 'modules'].flatMap(folder => readdirSync(folder, { recursive: true }).map(name => join(folder, String(name))))
+    .filter(name => /\.(jsx?|tsx?)$/.test(name) && !name.includes('node_modules'));
+  assert.ok(files.length > 100);
+  assert.deepEqual(files.filter(name => readFileSync(name, 'utf8').includes('absoluteFillObject')), []);
+});
+
+test('the media viewer leaves loading to the photo and video themselves', () => {
+  const source = require('node:fs').readFileSync('app/components/feed/PostMediaViewer.jsx', 'utf8');
+  // Ustteki ikinci isaret tam ekran siyah perdeye donerse, takilan videonun goruntusunu kapatir.
+  assert.ok(!source.includes('loadingCover'));
+  assert.ok(source.includes('Görsel yükleniyor'));
+});
+
 test('single images and galleries use half-screen width and preserve their own proportions', () => {
   for (const width of [320, 390, 600]) {
     for (const count of [1, 2, 4]) {

@@ -17,7 +17,7 @@ const personCode = compile('app/components/RoomsGuidePerson.jsx');
 const svg = (tag) => function SvgStub({ children, d }) { return React.createElement(tag, { d }, children); };
 
 // reduced: telefonda "hareketi azalt" acik. Odak etkisi elle calistirilir.
-function setup({ planned, reduced = false }) {
+function setup({ planned, reduced = false, tabOpen = true }) {
   const log = { loops: [], icons: [], ranges: [], focus: null };
   const interpolate = RN.Animated.Value.prototype.interpolate;
   const mocks = {
@@ -45,6 +45,7 @@ function setup({ planned, reduced = false }) {
       },
     },
     'expo-router': { useFocusEffect: (effect) => { log.focus = effect; } },
+    '../src/lib/safeNavigation': { useIsFocused: () => tabOpen },
     '@expo/vector-icons': { Ionicons: ({ name }) => { log.icons.push(name); return null; } },
     '../src/theme/emptyState': { EMPTY_DESCRIPTION: {} },
     '../../assets/images/notification-icon-duyona.png': { uri: '/logo.png' },
@@ -102,6 +103,13 @@ test('it runs natively only while the tab is open and starts over each time', ()
     log.focus();
     assert.equal(log.time.__getValue(), from);
   }
+});
+
+test('it stays stopped while another tab is open', () => {
+  // Sekme bilgisi expo-router'dan gelmez; oradaki odak acik kalsa da animasyon calismamali.
+  const log = setup({ planned: true, tabOpen: false });
+  assert.equal(log.focus(), undefined);
+  assert.equal(log.loops.length, 0);
 });
 
 test('every timeline is in order and planned ends exactly where it begins', () => {

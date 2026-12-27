@@ -8699,7 +8699,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   stageDecoration: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     overflow: "hidden",
   },
   stageOrbitOuter: {

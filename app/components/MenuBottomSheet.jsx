@@ -31,7 +31,7 @@ export default function MenuBottomSheet({ visible, onClose, title, children, sho
   return <Modal transparent visible={Boolean(visible)} animationType="slide" onRequestClose={onClose}>{content}</Modal>;
 }
 const styles = StyleSheet.create({
-  inlineOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, elevation: 100 },
+  inlineOverlay: { ...StyleSheet.absoluteFill, zIndex: 100, elevation: 100 },
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.28)" },
   sheet: { width: "100%", maxHeight: "85%", maxWidth: 560, alignSelf: "center", backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, overflow: "hidden" },
   handle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: "#DADDE3", marginBottom: 16 },

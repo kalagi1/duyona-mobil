@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { memo, useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useIsFocused } from "../src/lib/safeNavigation";
 import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import RoomsGuidePerson, { PERSON_WIDTH } from "./RoomsGuidePerson";
 
@@ -233,6 +234,9 @@ function RoomsEmptyGuide({ planned }) {
   const from = steps[0].from;
   const [time] = useState(() => new Animated.Value(from));
   const [still, setStill] = useState(false);
+  // Alt sekmeler ayri bir gezinme agacinda: expo-router'in useFocusEffect'i sekme degisimini gormez,
+  // yalnizca ustune baska sayfa acilinca haber verir. Ikisi birlikte dinlenir.
+  const tabOpen = useIsFocused();
 
   useEffect(() => {
     let active = true;
@@ -246,6 +250,7 @@ function RoomsEmptyGuide({ planned }) {
   }, []);
 
   useFocusEffect(useCallback(() => {
+    if (!tabOpen) return undefined;
     if (still) {
       time.setValue(14.5);
       return undefined;
@@ -259,7 +264,7 @@ function RoomsEmptyGuide({ planned }) {
     }));
     loop.start();
     return () => loop.stop();
-  }, [time, from, still]));
+  }, [time, from, still, tabOpen]));
 
   return (
     <View style={styles.guide}>

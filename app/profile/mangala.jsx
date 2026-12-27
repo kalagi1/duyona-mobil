@@ -80,5 +80,5 @@ const styles = StyleSheet.create({
   failText: { color: "#F3E6DA", fontSize: 15, marginBottom: 12 },
   retry: { minHeight: 44, paddingHorizontal: 22, borderRadius: 14, backgroundColor: PRIMARY, alignItems: "center", justifyContent: "center" },
   retryText: { color: "#FFFFFF", fontWeight: "600" },
-  loading: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", backgroundColor: "#1b110b" },
+  loading: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "#1b110b" },
 });

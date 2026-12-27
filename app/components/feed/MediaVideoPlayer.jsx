@@ -8,7 +8,7 @@ import { MediaButton } from './MediaControls';
 function setMuted(player, muted) { player.muted = muted; }
 function seek(player, seconds) { player.currentTime = Math.max(0, seconds); }
 
-function Player({ uri, muted, poster, blocked, onRetry, onDimensions, onHoldChange, onPlayerReady, onLoadingChange, controlsHidden = false, externalGestures = false }) {
+function Player({ uri, muted, poster, blocked, onRetry, onDimensions, onHoldChange, onPlayerReady, controlsHidden = false, externalGestures = false }) {
   const [paused, setPaused] = useState(false);
   const player = useVideoPlayer(uri, instance => { instance.loop = true; instance.muted = muted; instance.timeUpdateEventInterval = 0.25; });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
@@ -31,7 +31,6 @@ function Player({ uri, muted, poster, blocked, onRetry, onDimensions, onHoldChan
     else if (status === 'readyToPlay') player.play();
   }, [player, status, paused, blocked]);
   const loading = status === 'idle' || status === 'loading' || (!firstFrame && status !== 'error');
-  useEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
   return <View style={styles.fill}>
     <VideoView player={player} surfaceType="textureView" style={styles.fill} contentFit="contain" nativeControls={false} onFirstFrameRender={() => setFirstFrame(true)} />
     {!firstFrame && poster && <Image pointerEvents="none" source={{ uri: poster }} style={styles.fill} resizeMode="contain" />}

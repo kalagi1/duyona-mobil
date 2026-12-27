@@ -1569,7 +1569,7 @@ const styles = StyleSheet.create({
   roomCoverSecondaryText: { color: "#FFF3ED" },
   roomCoverTag: { backgroundColor: "rgba(24, 16, 14, 0.55)" },
   roomCoverDivider: { borderTopColor: "rgba(255, 243, 237, 0.34)" },
-  roomsEmptyState: { ...EMPTY_LAYOUT, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, gap: 14 },
+  roomsEmptyState: { ...EMPTY_LAYOUT, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 2, gap: 12 },
   roomsEmptyTitle: { ...EMPTY_TITLE },
   roomsEmptyNext: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FAF5F1" },
   roomsEmptyNextText: { flexShrink: 1, fontSize: 11, lineHeight: 17, color: "#927565" },

@@ -19,12 +19,12 @@ import { MediaButton } from './MediaControls';
 import AvatarQuickActionsModal from '../AvatarQuickActionsModal';
 import AvatarWithFallback from '../AvatarWithFallback';
 
-function MediaPhoto({ uri, onRetry, onLoadingChange }) {
+function MediaPhoto({ uri, onRetry }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   return <View style={styles.fill}>
     <Image source={{ uri }} style={styles.fill} resizeMode="contain" accessibilityLabel="Gönderi görseli"
-      onLoad={() => { setLoading(false); onLoadingChange?.(false); }} onError={() => { setLoading(false); setError(true); onLoadingChange?.(false); }} />
+      onLoad={() => setLoading(false)} onError={() => { setLoading(false); setError(true); }} />
     {loading && <View pointerEvents="none" style={styles.center}><ActivityIndicator size="large" color="#FFFFFF" accessibilityLabel="Görsel yükleniyor" /></View>}
     {error && <View style={styles.center}><Text accessibilityRole="alert" style={styles.message}>Görsel yüklenemedi.</Text><MediaButton icon="refresh" label="Görseli yeniden yükle" onPress={onRetry} /></View>}
   </View>;
@@ -108,9 +108,6 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
   const currentKey = current?.key;
   const [expandedCaptionKey, setExpandedCaptionKey] = useState(null);
   const captionExpanded = !!currentKey && expandedCaptionKey === currentKey;
-  const [mediaLoadingState, setMediaLoadingState] = useState(null);
-  const mediaLoading = !!currentKey && (mediaLoadingState?.key !== currentKey || mediaLoadingState.loading);
-  const onMediaLoadingChange = useCallback(loading => setMediaLoadingState(previous => previous?.key === currentKey && previous.loading === loading ? previous : { key: currentKey, loading }), [currentKey]);
   const onPlayerReady = useCallback(value => setPlayback(value ? { ...value, key: currentKey } : null), [currentKey]);
   const zoomed = zoomKey === currentKey && !!currentKey;
   const controlsHidden = (heldKey === currentKey || zoomed) && !!currentKey && appActive && !commentsBlocked;
@@ -211,7 +208,7 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
       }}>
         <View style={{ width: stageWidth, height: pageHeight }}>
           <FlatList ref={listRef} style={styles.screen} key={`${stageWidth}:${pageHeight}`} data={entries} keyExtractor={item => item.key}
-            extraData={`${index}:${presented}:${appActive}:${muted}:${revision}:${commentsBlocked}:${mediaHeight}:${controlsHidden}:${immersive}:${mediaLoading}`}
+            extraData={`${index}:${presented}:${appActive}:${muted}:${revision}:${commentsBlocked}:${mediaHeight}:${controlsHidden}:${immersive}`}
             horizontal={false} initialScrollIndex={entries.length ? index : undefined}
             getItemLayout={(_, i) => ({ length: pageSize, offset: pageSize * i, index: i })}
             pagingEnabled snapToInterval={pageSize} decelerationRate="fast" disableIntervalMomentum
@@ -230,12 +227,11 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
                   enabled={appActive && !commentsBlocked} onZoomChange={onZoomChange} onTap={onMediaTap}
                   onHoldChange={onHoldChange} resetToken={zoomReset} reducedMotion={reducedMotion}>
                 {item.kind === 'video' ? active && presented && appActive
-                  ? <MediaVideoPlayer externalGestures key={item.key} uri={mediaUrl(item.path)} poster={mediaUrl(item.post.video_thumbnail || item.post.thumbnail_path)} muted={muted} onPlayerReady={onPlayerReady} onLoadingChange={onMediaLoadingChange} blocked={commentsBlocked} onDimensions={onDimensions} onHoldChange={onHoldChange} controlsHidden={controlsHidden} />
+                  ? <MediaVideoPlayer externalGestures key={item.key} uri={mediaUrl(item.path)} poster={mediaUrl(item.post.video_thumbnail || item.post.thumbnail_path)} muted={muted} onPlayerReady={onPlayerReady} blocked={commentsBlocked} onDimensions={onDimensions} onHoldChange={onHoldChange} controlsHidden={controlsHidden} />
                   : active && <View style={styles.center}><ActivityIndicator color="#FFFFFF" accessibilityLabel="Video hazırlanıyor" /></View>
-                  : active && <MediaPhoto key={`${item.key}:${revision}`} uri={mediaUrl(item.path)} onLoadingChange={onMediaLoadingChange} onRetry={() => { onMediaLoadingChange(true); setRevision(value => value + 1); }} />}
+                  : active && <MediaPhoto key={`${item.key}:${revision}`} uri={mediaUrl(item.path)} onRetry={() => setRevision(value => value + 1)} />}
                 </ZoomableMedia>}
                 </View>
-                {active && mediaLoading && !controlsHidden && <View pointerEvents="none" style={styles.loadingCover}><ActivityIndicator size="large" color="#FFFFFF" accessibilityLabel="Medya yükleniyor" /></View>}
               </View>;
             }}
             ListEmptyComponent={<View style={[styles.center, { height: pageHeight }]}><Text style={[styles.message, styles.surfaceMessage]}>Gönderi silinmiş veya bu bağlamda erişilebilir medya kalmamış.</Text></View>} />
@@ -281,7 +277,6 @@ export default function PostMediaViewer({ posts, selection, onClose, onLoadMore,
 }
 const styles = StyleSheet.create({
   zoomReset: { position: "absolute", right: 16, zIndex: 20 },
-  loadingCover: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' },
   controlSlot: { height: 76 },
   paginationStatus: { position: 'absolute', right: 16, top: -24 },
   hidden: { opacity: 0 },
