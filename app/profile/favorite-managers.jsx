@@ -4,6 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import SearchInput from "../components/SearchInput";
@@ -66,9 +68,9 @@ export default function FavoriteManagersScreen() {
         </TouchableOpacity>)}
       </View>
     </View>
-    {loading ? <ActivityIndicator style={styles.loading} color={COLORS.primary} accessibilityLabel="Masa yöneticileri yükleniyor" /> : <FlatList
+    {loading ? <SnakeLoader style={styles.loading} accessibilityLabel="Masa yöneticileri yükleniyor" /> : <FlatList
       data={filtered} keyExtractor={item => String(item.id)}
-      refreshing={refreshing} onRefresh={() => load(true)}
+      refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={[SETTINGS.content, { paddingTop: 0, paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
       ListHeaderComponent={error ? <View style={styles.empty}><Text style={styles.description}>{error}</Text><TouchableOpacity onPress={() => load(true)} style={styles.retry} accessibilityRole="button"><Text style={styles.link}>Tekrar dene</Text></TouchableOpacity></View> : null}

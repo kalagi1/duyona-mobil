@@ -28,7 +28,9 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, Animated, AppState, Dimensions, Image, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, Dimensions, Image, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "./SnakeLoader";
+import SnakeRefreshControl from "./SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1216,7 +1218,7 @@ export default function PsychologistDetailScreen({
             </TouchableOpacity> : null}
         </View>
         {videoUploading ? <View style={styles.videoLoadingCard}>
-            <ActivityIndicator color={MAIN_COLOR} />
+            <SnakeLoader />
             <Text style={styles.videoLoadingText}>Video yükleniyor...</Text>
           </View> : introVideoUrl ? <View style={styles.videoShowcase}>
             <VideoPlayer videoUrl={introVideoUrl} />
@@ -1529,7 +1531,7 @@ export default function PsychologistDetailScreen({
   if (effectiveRole === "psychologist" && isOwnProfile) {
     return <SafeAreaView style={styles.screen} edges={["left", "right"]}>
         <ProfilePhotoViewer uri={previewPhotoUri} onClose={() => setPreviewPhotoUri(null)} />
-        <ScrollView style={styles.safe} contentContainerStyle={styles.scrollContent} stickyHeaderIndices={[1]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} scrollEventThrottle={16} onScroll={event => setTabsPinned(event.nativeEvent.contentOffset.y >= profileHeaderHeight - insets.top)} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => {
+        <ScrollView style={styles.safe} contentContainerStyle={styles.scrollContent} stickyHeaderIndices={[1]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} scrollEventThrottle={16} onScroll={event => setTabsPinned(event.nativeEvent.contentOffset.y >= profileHeaderHeight - insets.top)} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={async () => {
         setRefreshing(true);
         await loadProfile();
         await loadUserPosts(profile?.id || profileId || initialProfile?.id);
@@ -1781,9 +1783,9 @@ export default function PsychologistDetailScreen({
               </TouchableOpacity>)}
           </ScrollView>
           <View style={styles.reviewStack}>
-            {reviewsLoading ? <ActivityIndicator style={{
+            {reviewsLoading ? <SnakeLoader style={{
             marginTop: 12
-          }} color={MAIN_COLOR} /> : null}
+          }} /> : null}
             {!reviewsLoading && sortedReviews.length === 0 ? <Text style={styles.emptyText}>
                 {profile?.full_name || profile?.name || "Uzman"} için henüz
                 değerlendirme yok.
@@ -1853,7 +1855,7 @@ export default function PsychologistDetailScreen({
             </View>} />
       </View>
 
-      <ScrollView style={styles.safe} contentContainerStyle={styles.psychScrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => {
+      <ScrollView style={styles.safe} contentContainerStyle={styles.psychScrollContent} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={async () => {
       setRefreshing(true);
       await loadProfile();
       await loadReviews(profile?.id || profileId || initialProfile?.id);

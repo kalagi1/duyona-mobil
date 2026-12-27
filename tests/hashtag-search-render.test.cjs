@@ -32,7 +32,7 @@ function harness({ params = {}, get = async () => ({ data: { items: [] } }) } = 
   '@react-native-async-storage/async-storage': { getItem: async () => null, setItem: async () => {} },
   'expo-router': { useLocalSearchParams: () => params, router: { push: value => pushes.push(value), setParams: value => Object.assign(params, value) } },
   'react-native-safe-area-context': { SafeAreaView: RN.View },
-  '../components/AppHeader': { AppBackButton: () => null },
+  '../components/SnakeLoader': { __esModule: true, default: 'ActivityIndicator' }, '../components/AppHeader': { AppBackButton: () => null },
   '../components/FeedPostCard': { __esModule: true, default: ({ post }) => React.createElement(RN.Text, null, post.caption) },
   '../components/SearchInput': { __esModule: true, default: props => { input = props; return null; } },
   '../src/theme/emptyState': { EMPTY_TITLE: {}, EMPTY_DESCRIPTION: {} },

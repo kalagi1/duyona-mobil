@@ -4,7 +4,9 @@ import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/d
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -343,7 +345,7 @@ export default function PlannedRoomsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -367,7 +369,7 @@ export default function PlannedRoomsScreen() {
           renderItem={renderItem}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 0, paddingBottom: insets.bottom + 100 }}
           refreshControl={
-            <RefreshControl
+            <SnakeRefreshControl
               refreshing={refreshing}
               onRefresh={() => {
                 setRefreshing(true);

@@ -9,7 +9,9 @@ import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -1127,7 +1129,7 @@ export default function MoodHistoryScreen() {
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <AppHeader title="Ruh Hali" variant="standard" showBack onBackPress={() => router.back()} />
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
         </View>
       </SafeAreaView>
     );
@@ -1149,7 +1151,7 @@ export default function MoodHistoryScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadEntries(true)} tintColor={PRIMARY} />}
+        refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={() => loadEntries(true)} tintColor={PRIMARY} />}
       >
         {loadError ? (
           <View style={styles.loadBanner} accessibilityLiveRegion="polite">

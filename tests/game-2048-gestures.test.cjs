@@ -117,7 +117,7 @@ function setup({ deferAnimations = false, game } = {}) {
 }
 
 test('2048 and Snake disable edge and full-screen back gestures in both navigation layers', () => {
-  const parent = screenOptions('app/_layout.tsx', 'profile');
+  const parent = screenOptions('app/_navigation/AppRoot.tsx', 'profile');
   for (const path of ['/profile/game-2048', '/profile/snake']) {
     for (const options of [parent(path), screenOptions('app/profile/_layout.jsx', path.split('/').at(-1))(path)]) {
       assert.equal(options.gestureEnabled, false);

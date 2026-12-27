@@ -7,7 +7,8 @@ import { showProfilePhotoOptions } from "../src/lib/profilePhotoOptions";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import Modal from "../components/AppModal";
@@ -412,7 +413,7 @@ export default function EditProfileScreen() {
   if (loading) {
     return (
       <View style={styles.loaderScreen}>
-        <ActivityIndicator color={PRIMARY} size="large" />
+        <SnakeLoader size="large" />
       </View>
     );
   }

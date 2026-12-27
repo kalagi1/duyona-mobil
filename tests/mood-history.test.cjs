@@ -27,7 +27,7 @@ function setup(component = 'default', props = {}, records = [], consent = { gran
     'react-native-safe-area-context': { SafeAreaView: 'Safe', useSafeAreaInsets: () => ({ top: 44, bottom: 34 }) },
     'expo-linear-gradient': { LinearGradient: 'Gradient' },
     'react-native-svg': { __esModule: true, default: 'Svg', Circle: 'Circle', Defs: 'Defs', Ellipse: 'Ellipse', G: 'G', RadialGradient: 'RadialGradient', Stop: 'Stop' },
-    '../components/AppHeader': { __esModule: true, default: 'Header' }, '../components/HealthConsentGate': { __esModule: true, default: 'ConsentGate' }, '../components/AppModal': { __esModule: true, default: 'Modal' }, '../components/TurkishUppercaseText': { __esModule: true, default: 'Text' },
+    '../components/SnakeLoader': { __esModule: true, default: 'Spinner' }, '../components/SnakeRefreshControl': { __esModule: true, default: 'Refresh' }, '../components/AppHeader': { __esModule: true, default: 'Header' }, '../components/HealthConsentGate': { __esModule: true, default: 'ConsentGate' }, '../components/AppModal': { __esModule: true, default: 'Modal' }, '../components/TurkishUppercaseText': { __esModule: true, default: 'Text' },
     '../src/lib/apiClient': { __esModule: true, default: {
       get: async endpoint => { if (endpoint === '/health-consent') { if (!consent) throw Error('network'); return { data: consent }; } calls.push(['get', endpoint]); return { data: { items: records } }; },
       post: async (endpoint, body) => { calls.push(['post', endpoint, body]); return { data: { item: { ...raw(), ...body } } }; },

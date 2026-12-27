@@ -4,7 +4,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Keyboard,
   ScrollView,
@@ -15,6 +14,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBackButton } from "../components/AppHeader";
 import FeedPostCard from "../components/FeedPostCard";
@@ -401,7 +401,7 @@ export default function DiscoverSearchScreen() {
         {searchText.trim().length > 0 ? (
           suggestionMode ? (
             suggestionsLoading ? (
-              <View style={styles.centerState}><ActivityIndicator color={PRIMARY} /></View>
+              <View style={styles.centerState}><SnakeLoader /></View>
             ) : suggestions.status === "error" ? (
               <View style={styles.centerState}>
                 <Text style={styles.emptyTitle}>Etiketler yüklenemedi</Text>
@@ -435,7 +435,7 @@ export default function DiscoverSearchScreen() {
           ) : hashtagMode ? (
             hashtagLoading ? (
               <View style={styles.centerState}>
-                <ActivityIndicator color={PRIMARY} />
+                <SnakeLoader />
               </View>
             ) : hashtagError ? (
               <View style={styles.centerState}>
@@ -481,7 +481,7 @@ export default function DiscoverSearchScreen() {
             )
           ) : usersLoading ? (
             <View style={styles.centerState}>
-              <ActivityIndicator color={PRIMARY} />
+              <SnakeLoader />
             </View>
           ) : filteredUsers.length > 0 ? (
             <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}

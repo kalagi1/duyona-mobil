@@ -11,7 +11,9 @@ import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -99,7 +101,7 @@ export default function CloseFriendsScreen() {
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />}
+        refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />}
       >
         <View style={styles.infoCard}>
           <View style={styles.infoIcon}><Ionicons name="star-outline" size={21} color={CLOSE_FRIENDS.primary} /></View>
@@ -122,7 +124,7 @@ export default function CloseFriendsScreen() {
             <TouchableOpacity accessibilityRole="button" onPress={() => load()} style={styles.retryButton}><Text style={styles.retryText}>Yeniden dene</Text></TouchableOpacity>
           </View>
         ) : loading ? (
-          <ActivityIndicator style={styles.loader} color={PRIMARY} />
+          <SnakeLoader style={styles.loader} />
         ) : filtered.length === 0 ? (
           <View style={styles.emptyWrap}>
             <View style={styles.emptyIcon}><Ionicons name="star-outline" size={25} color={CLOSE_FRIENDS.primary} /></View>

@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Picker } from "@react-native-picker/picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Dimensions, FlatList, Linking, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Dimensions, FlatList, Linking, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import Modal from "../components/AppModal";
 import { Swipeable } from "react-native-gesture-handler";
 import EducationForm from "../components/EducationForm";
@@ -61,7 +62,7 @@ export default function EducationsScreen() {
   if (!roleChecked) {
     return (
       <View style={styles.loadingScreen}>
-        <ActivityIndicator color={PRIMARY} />
+        <SnakeLoader />
       </View>
     );
   }

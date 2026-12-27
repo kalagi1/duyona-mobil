@@ -37,7 +37,7 @@ function composer(profile = {}) {
     'expo-media-library/legacy': { getAssetInfoAsync: async () => ({}) },
     '@react-native-async-storage/async-storage': {}, '@expo/vector-icons': { Ionicons: 'Icon' },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', SafeAreaProvider: 'SafeAreaProvider' },
-    '../components/AppHeader': component(props => React.createElement('Header', null, props.rightContent)),
+    '../components/SnakeLoader': { __esModule: true, default: 'ActivityIndicator' }, '../components/AppHeader': component(props => React.createElement('Header', null, props.rightContent)),
     '../components/AppModal': component(props => props.visible ? React.createElement('Modal', props, props.children) : null),
     '../components/MenuBottomSheet': component(() => null), '../components/SearchInput': component(() => null),
     '../components/media/MediaZoomView': component(() => null),

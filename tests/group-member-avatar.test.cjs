@@ -71,7 +71,7 @@ test('new group member picker renders the photo with an initials fallback', () =
     react: { ...React, useState: value => { const slot = index++; return [slot === 2 ? [user] : slot === 4 ? false : value, () => {}]; }, useEffect() {}, useRef: value => ({ current: value }) },
     'react-native': { ActivityIndicator: 'Spinner', FlatList: 'List', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' }, StyleSheet: { create: s => s, flatten: require("react-native-web").StyleSheet.flatten }, Text: 'Text', TextInput: 'TextInput', TouchableOpacity: 'Button', View: 'View' },
     'react-native-safe-area-context': { SafeAreaView: 'Safe' }, '@expo/vector-icons': { Ionicons: 'Icon' }, 'expo-router': { router: {} },
-    '../components/AvatarWithFallback': { __esModule: true, default: 'Avatar' }, '../components/SearchInput': { __esModule: true, default: 'Search' }, '../components/AppHeader': { __esModule: true, default: 'Header' },
+    '../components/SnakeLoader': { __esModule: true, default: 'Spinner' }, '../components/AvatarWithFallback': { __esModule: true, default: 'Avatar' }, '../components/SearchInput': { __esModule: true, default: 'Search' }, '../components/AppHeader': { __esModule: true, default: 'Header' },
     '../src/theme/header': {}, '../src/lib/feedback/store': {}, '../src/lib/apiClient': {}, '../src/services/directMessages': {}, '../src/lib/messageAvatar': avatars,
   }).default;
   function find(node, type) { if (!node || typeof node !== 'object') return null; if (Array.isArray(node)) return node.map(n => find(n, type)).find(Boolean); return node.type === type ? node : find(node.props?.children, type); }

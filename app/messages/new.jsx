@@ -6,7 +6,9 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import SearchInput from "../components/SearchInput";
@@ -188,7 +190,7 @@ export default function NewMessageScreen() {
         ) : null}
 
         {loading ? (
-          <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
+          <SnakeLoader style={{ marginTop: 24 }} />
         ) : (
           <ScrollView
             style={styles.list}
@@ -196,7 +198,7 @@ export default function NewMessageScreen() {
             keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
             refreshControl={
-              <RefreshControl
+              <SnakeRefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
                 colors={[PRIMARY]}

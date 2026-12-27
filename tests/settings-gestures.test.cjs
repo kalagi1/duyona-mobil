@@ -27,7 +27,7 @@ test('settings children enable native edge back while the profile parent cannot 
   for (const name of ['account', 'edit', 'notification-settings', 'close-friends', 'saved-posts', 'archived-posts', 'favorite-managers', 'privacy', 'blocked-users', 'delete-account', 'help-center', 'terms', 'about', 'privacy-policy', 'daily-quote']) {
     const path = '/profile/' + name;
     const child = options('app/profile/_layout.jsx', name, path);
-    const parent = options('app/_layout.tsx', 'profile', path);
+    const parent = options('app/_navigation/AppRoot.tsx', 'profile', path);
     assert.equal(child.gestureEnabled, true, path);
     assert.equal(child.fullScreenGestureEnabled, false, path);
     assert.equal(parent.gestureEnabled, false, path);
@@ -36,9 +36,9 @@ test('settings children enable native edge back while the profile parent cannot 
 });
 
 test('archive and reservations allow edge exits while Story capture and editing stay protected', () => {
-  assert.equal(options('app/_layout.tsx', 'story', '/story/archive').gestureEnabled, true);
-  assert.equal(options('app/_layout.tsx', 'story', '/story/archive').fullScreenGestureEnabled, false);
-  for (const path of ['/story', '/story/editor', '/story/viewer']) assert.equal(options('app/_layout.tsx', 'story', path).gestureEnabled, false);
+  assert.equal(options('app/_navigation/AppRoot.tsx', 'story', '/story/archive').gestureEnabled, true);
+  assert.equal(options('app/_navigation/AppRoot.tsx', 'story', '/story/archive').fullScreenGestureEnabled, false);
+  for (const path of ['/story', '/story/editor', '/story/viewer']) assert.equal(options('app/_navigation/AppRoot.tsx', 'story', path).gestureEnabled, false);
   assert.equal(options('app/rooms/_layout.jsx', 'my-reservations', '/rooms/my-reservations').gestureEnabled, true);
-  assert.equal(options('app/_layout.tsx', 'rooms', '/rooms/my-reservations').fullScreenGestureEnabled, false);
+  assert.equal(options('app/_navigation/AppRoot.tsx', 'rooms', '/rooms/my-reservations').fullScreenGestureEnabled, false);
 });

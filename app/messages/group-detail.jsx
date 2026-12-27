@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -79,7 +80,7 @@ export default function GroupDetail() {
   const personAvatar = messageUserAvatar;
   return <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
     <AppHeader title="Grup bilgisi" showBack onBackPress={() => router.back()} rightContent={<>{busy && <ActivityIndicator color={PRIMARY} />}</>} />
-    {error ? <TouchableOpacity onPress={load} style={s.section}><Text>{error} Tekrar dene.</Text></TouchableOpacity> : !group ? <ActivityIndicator color={PRIMARY} /> :
+    {error ? <TouchableOpacity onPress={load} style={s.section}><Text>{error} Tekrar dene.</Text></TouchableOpacity> : !group ? <SnakeLoader /> :
       <ScrollView
         style={s.detailsScroll}
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
@@ -118,7 +119,7 @@ export default function GroupDetail() {
           <Text style={s.label}>Açıklama</Text><TextInput editable={!busy} multiline maxLength={1000} value={description} onChangeText={setDescription} style={formFieldStyle([s.input, { minHeight: 120, textAlignVertical: "top" }], true)} placeholder="Grup hakkında birkaç kelime..." />
         </View> : <>
           <SearchInput containerStyle={{ paddingHorizontal: 20 }} placeholder="Kişi ara" value={search} onChangeText={setSearch} />
-          {loadingPeople ? <ActivityIndicator color={PRIMARY} /> : peopleError ? <TouchableOpacity onPress={loadPeople} style={s.section}><Text>{peopleError}</Text></TouchableOpacity> :
+          {loadingPeople ? <SnakeLoader /> : peopleError ? <TouchableOpacity onPress={loadPeople} style={s.section}><Text>{peopleError}</Text></TouchableOpacity> :
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.section}>
               <Text style={s.muted}>{selected.length} kişi seçildi · En fazla {50 - (group?.members.length || 0)} kişi ekleyebilirsin.</Text>
               {candidates.filter(u => `${u.name} ${u.username || ""}`.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"))).map(u => {

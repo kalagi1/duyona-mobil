@@ -2,7 +2,8 @@ import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -93,7 +94,7 @@ export default function FollowRequestsScreen() {
       <AppHeader title="Takip İstekleri" showBack onBackPress={() => router.back()} backgroundColor="#F6F7F9" />
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 20 }} color={PRIMARY} />
+        <SnakeLoader style={{ marginTop: 20 }} />
       ) : (
         <FlatList
           data={items}

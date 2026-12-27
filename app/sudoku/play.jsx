@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import * as Haptics from "expo-haptics";
@@ -599,7 +600,7 @@ export default function SudokuPlayScreen() {
         <StatusBar style={statusStyle} backgroundColor={topBarBg} translucent={false} />
         <View style={styles.container}>
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color={PRIMARY} />
+            <SnakeLoader />
             <Text style={styles.loadingText}>Bulmaca hazırlanıyor...</Text>
           </View>
         </View>

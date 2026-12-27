@@ -16,7 +16,9 @@ import PremiumBadge from "./PremiumBadge";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Image, Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "./SnakeLoader";
+import SnakeRefreshControl from "./SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -577,7 +579,7 @@ export default function UserProfileScreen({
     });
   }, [coverUploadBusy, isOwnProfile, onProfilePatch]);
   return <View style={styles.ownContainer}>
-      <ScrollView style={styles.ownScroll} stickyHeaderIndices={[1]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} scrollEventThrottle={16} onScroll={event => setTabsPinned(event.nativeEvent.contentOffset.y >= profileHeaderHeight - insets.top)} contentContainerStyle={styles.ownContent} refreshControl={<RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={PRIMARY} />} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.ownScroll} stickyHeaderIndices={[1]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} scrollEventThrottle={16} onScroll={event => setTabsPinned(event.nativeEvent.contentOffset.y >= profileHeaderHeight - insets.top)} contentContainerStyle={styles.ownContent} refreshControl={<SnakeRefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={PRIMARY} />} showsVerticalScrollIndicator={false}>
         <View onLayout={event => setProfileHeaderHeight(event.nativeEvent.layout.height)}>
         {coverCropAsset && <CoverCropModal asset={coverCropAsset} aspectRatio={coverFrameWidth / coverHeight} onClose={() => setCoverCropAsset(null)} onConfirm={uploadCoverImage} />}
           <View onLayout={event => setCoverFrameWidth(event.nativeEvent.layout.width)} style={[styles.profileHeroBand, {
@@ -775,9 +777,9 @@ export default function UserProfileScreen({
           </View>
           <SearchField value={relationsQuery} onChangeText={setRelationsQuery} placeholder="İsim veya kullanıcı adı ara..." />
 
-          {relationsLoading ? <ActivityIndicator style={{
+          {relationsLoading ? <SnakeLoader style={{
             marginTop: 16
-          }} color={PRIMARY} /> : <FlatList data={filteredRelations} keyExtractor={item => String(item.id)} contentContainerStyle={{
+          }} /> : <FlatList data={filteredRelations} keyExtractor={item => String(item.id)} contentContainerStyle={{
             paddingBottom: 18
           }} ListEmptyComponent={<EmptyState icon="group" title={relationsQuery ? "Sonuç bulunamadı" : "Henüz bağlantı yok"} text={relationsQuery ? "Farklı bir isim veya kullanıcı adı deneyebilirsin." : relationsType === "followers" ? "Henüz takipçin yok." : "Henüz kimseyi takip etmiyorsun."} />} renderItem={({
             item

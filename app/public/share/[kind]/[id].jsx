@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
+import SnakeLoader from "../../../components/SnakeLoader";
 import { normalizeShareParams, shareDestination, sharedContentLoginParams } from "../../../src/lib/shareLinks";
 
 export default function SharedContentScreen() {
@@ -23,7 +24,7 @@ export default function SharedContentScreen() {
 
   return (
     <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FFFFFF" }}>
-      <ActivityIndicator color="#A34A38" accessibilityLabel="Paylaşım açılıyor" />
+      <SnakeLoader accessibilityLabel="Paylaşım açılıyor" />
     </View>
   );
 }

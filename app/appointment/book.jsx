@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -237,7 +238,7 @@ export default function AppointmentBookingScreen() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       {currentRole === null ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
         </View>
       ) : null}
 
@@ -389,7 +390,7 @@ export default function AppointmentBookingScreen() {
           <Text style={styles.sectionHeadingSmall}>Saat Seçin</Text>
           <Text style={styles.subtleText}>Müsait saatlerden birini seç.</Text>
           {loading ? (
-            <ActivityIndicator color={PRIMARY} />
+            <SnakeLoader />
           ) : !selectedDayAvailable ? (
             <Text style={styles.emptyText}>Psikolog bu gün çalışmıyor.</Text>
           ) : visibleSlots.length === 0 ? (

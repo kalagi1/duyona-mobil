@@ -2,7 +2,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
@@ -74,7 +75,7 @@ export default function DiscoverQuotesScreen() {
       />
       {loading ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
           <Text style={styles.stateCopy}>Sözler yükleniyor…</Text>
         </View>
       ) : (

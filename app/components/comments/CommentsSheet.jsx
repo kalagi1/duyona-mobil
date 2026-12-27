@@ -9,6 +9,7 @@ import { findCommentTarget } from "../../src/lib/postNotification";
 import { withReplyMention } from "../../src/lib/replyMention";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, TextInput, Platform, Pressable, PanResponder, useWindowDimensions, StyleSheet, Text, View } from "react-native";
+import SnakeLoader from "../SnakeLoader";
 import Modal from "../AppModal";
 import { router } from "expo-router";
 import apiClient from "../../src/lib/apiClient";
@@ -478,7 +479,7 @@ export default function CommentsSheet({
       </Pressable>;
     }
     if (commentsQuery.isLoading) {
-      return <ActivityIndicator color={PRIMARY} style={styles.loader} />;
+      return <SnakeLoader style={styles.loader} />;
     }
     return (
       <View style={styles.emptyWrap}>

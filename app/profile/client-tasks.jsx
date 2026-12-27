@@ -3,7 +3,6 @@ import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { useLocalSearchParams, router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AppAlert from "../components/AppAlert";
@@ -110,7 +110,7 @@ export default function ClientTasksScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 20 }} color={PRIMARY} />
+        <SnakeLoader style={{ marginTop: 20 }} />
       ) : (
         <ScrollView contentContainerStyle={styles.list}>
           {filteredTasks.length === 0 ? (

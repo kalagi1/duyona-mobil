@@ -4,7 +4,8 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { EmptyState, PRIMARY, SectionCard } from "./_settingsShared";
@@ -75,7 +76,7 @@ export default function CancellationProcessesScreen() {
   }, [loadItems]);
 
   const refreshControl = useMemo(
-    () => <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={PRIMARY} />,
+    () => <SnakeRefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={PRIMARY} />,
     [onRefresh, refreshing]
   );
 

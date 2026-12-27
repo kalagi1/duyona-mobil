@@ -8,7 +8,8 @@ import { useRoute } from "../src/lib/safeNavigation";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
@@ -815,7 +816,7 @@ export default function PsychologistScreen() {
           style={styles.page}
           contentContainerStyle={styles.pageContent}
           refreshControl={
-            <RefreshControl
+            <SnakeRefreshControl
               refreshing={refreshing}
               onRefresh={async () => {
                 setRefreshing(true);
@@ -967,7 +968,7 @@ export default function PsychologistScreen() {
           style={styles.page}
           contentContainerStyle={styles.pageContent}
           refreshControl={
-            <RefreshControl
+            <SnakeRefreshControl
               refreshing={refreshing}
               onRefresh={async () => {
                 setRefreshing(true);

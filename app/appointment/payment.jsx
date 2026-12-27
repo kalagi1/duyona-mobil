@@ -5,7 +5,6 @@ import { ErrorCode, useIAP, getActiveSubscriptions as fetchActiveStoreSubscripti
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   BackHandler,
   Image,
   Linking,
@@ -16,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -908,7 +908,7 @@ export default function AppointmentPaymentScreen() {
 
       {currentRole === null ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
         </View>
       ) : null}
 

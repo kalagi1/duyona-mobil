@@ -1,6 +1,7 @@
 import { AppHeaderIconButton } from "./AppHeader";
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -51,7 +52,7 @@ export default function AgreementModal({
             >
               {loading ? (
                 <View style={styles.loadingState}>
-                  <ActivityIndicator color={PRIMARY} />
+                  <SnakeLoader />
                   <Text style={styles.loadingText}>Sözleşme yükleniyor...</Text>
                 </View>
               ) : (

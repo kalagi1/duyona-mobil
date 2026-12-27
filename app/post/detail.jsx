@@ -10,7 +10,8 @@ import PostOwnerMenuItems from "../components/PostOwnerMenuItems";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { KeyboardAvoidingView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FeedPostCard from "../components/FeedPostCard";
@@ -188,7 +189,7 @@ export default function PostDetailScreen() {
 
       {loading || (post && String(post.id) !== postId) ? (
         <View style={styles.loadingCard}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
           <Text style={styles.loadingText}>Gönderi yükleniyor...</Text>
         </View>
       ) : !post ? (

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useReducedMotion } from "react-native-reanimated";
 
 const STILL = require("../../assets/images/duyona-splash-lockup.png");
 const MOTION = require("../../assets/images/duyona-splash-motion.webp");
@@ -14,17 +13,20 @@ const GLOW = require("../../assets/images/opening-glow.webp");
 const CLOUD = { width: 405, height: 844, overlap: 150 };
 const SKY = "#FDF6F2";
 const LAP_MS = 1550; // yilanin bir turu (duyona-splash-motion.webp)
-const CLOSE_MS = 800;
+const CLOSE_MS = 760;
 const OPEN_MS = 850;
 const GIVE_UP_MS = 2500; // resimler gelmezse uygulamayi bekletme
+const LOAD_APP_MS = 700; // resimler gecikirse uygulama yine de yuklenmeye baslasin
+const gatherEase = Easing.bezier(0.25, 0.7, 0.3, 1); // bulutlar hemen gorunsun
 const curtainEase = Easing.bezier(0.65, 0, 0.25, 1);
 
 // Telefonun sabit beyaz acilis resminin tam ustune oturur (ayni logo, 160 genislik, ortada).
 // Beyazin ustune sitedeki bulut perdesi toplanir, yilan bir tur atar, uygulama hazirsa bulutlar acilir.
-// onShown: logo cizildi, sabit acilis kapanabilir. ready: uygulama hazir.
-export default function OpeningAnimation({ ready, onShown }) {
+// onShown: logo cizildi, sabit acilis kapanabilir. onStarted: animasyon telefonda basladi, uygulama
+// yuklenebilir (hareketler JS'i beklemez). ready: uygulama hazir.
+export default function OpeningAnimation({ ready, onShown, onStarted }) {
   const { width, height } = useWindowDimensions();
-  const reducedMotion = useReducedMotion();
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [curtain] = useState(() => new Animated.Value(1)); // 1: acik, 0: kapali
   const [base] = useState(() => new Animated.Value(1)); // alttaki beyaz zemin
   const [logo] = useState(() => new Animated.Value(0));
@@ -33,7 +35,16 @@ export default function OpeningAnimation({ ready, onShown }) {
   const loaded = useRef(new Set());
   const lapTimer = useRef(null);
 
-  useEffect(() => () => clearTimeout(lapTimer.current), []);
+  useEffect(() => {
+    // Reanimated'in kancasi yerine: o paket acilisi yavaslatir.
+    AccessibilityInfo.isReduceMotionEnabled().then((on) => { if (on) setReducedMotion(true); }).catch(() => {});
+    return () => clearTimeout(lapTimer.current);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => onStarted?.(), LOAD_APP_MS);
+    return () => clearTimeout(timer);
+  }, [onStarted]);
 
   const handleLoaded = useCallback((name) => {
     if (name === "logo") onShown?.();
@@ -41,12 +52,15 @@ export default function OpeningAnimation({ ready, onShown }) {
     if (loaded.current.size < (reducedMotion ? 1 : 3) || lapTimer.current) return;
     if (reducedMotion) {
       setPlayed(true);
+      onStarted?.();
       return;
     }
-    Animated.timing(curtain, { toValue: 0, duration: CLOSE_MS, easing: curtainEase, useNativeDriver: true })
+    Animated.timing(curtain, { toValue: 0, duration: CLOSE_MS, easing: gatherEase, useNativeDriver: true })
       .start(({ finished }) => { if (finished) base.setValue(0); });
     lapTimer.current = setTimeout(() => setPlayed(true), LAP_MS);
-  }, [base, curtain, onShown, reducedMotion]);
+    // Baslatma komutu telefona ulassin, sonra agir yukleme gelsin.
+    setTimeout(() => onStarted?.(), 48);
+  }, [base, curtain, onShown, onStarted, reducedMotion]);
 
   useEffect(() => {
     if (!ready || played) return undefined;

@@ -1,7 +1,8 @@
 import AppHeader from "../components/AppHeader";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 const PRIMARY = "#A34A38";
@@ -58,7 +59,7 @@ export default function PostSelectScreen() {
       {error ? <>
         <Text accessibilityRole="alert" style={styles.message}>Galeri açılamadı.</Text>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Galeriyi tekrar aç" disabled={busy} onPress={pickPhotos} style={styles.retry}><Text style={styles.retryText}>Tekrar dene</Text></TouchableOpacity>
-      </> : <ActivityIndicator accessibilityLabel="Galeri açılıyor" color={PRIMARY} />}
+      </> : <SnakeLoader accessibilityLabel="Galeri açılıyor" />}
     </View>
   </SafeAreaView>;
 }

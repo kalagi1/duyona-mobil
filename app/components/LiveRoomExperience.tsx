@@ -39,6 +39,7 @@ import React, {
   useState,
 } from "react";
 import { AppState, ActivityIndicator, Animated, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View, type ImageSourcePropType } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal, { ModalSuspendedContext } from "./AppModal";
 import {
@@ -7333,7 +7334,7 @@ const DonationHistoryModal = ({
             )}
             {loading && donations.length === 0 ? (
               <View style={styles.donationHistoryEmptyState}>
-                <ActivityIndicator color="#A34A38" />
+                <SnakeLoader />
                 <Text style={styles.donationHistoryEmptyTitle}>
                   Bağışlar yükleniyor...
                 </Text>

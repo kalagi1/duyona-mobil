@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { useIsFocused, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import SnakeLoader from '../../../app/components/SnakeLoader';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../../app/src/lib/apiClient';
 import { publishError, storyFeedKey } from '../publish/api';
@@ -48,7 +49,7 @@ export default function ArchiveScreen() {
   const feed = useStoryFeed();
   return feed.enabled ? <Archive key={feed.ownerId} owner={feed.ownerId} /> : <SafeAreaView style={styles.root}>
     <Button label="Geri" onPress={backToSettings} />
-    <ActivityIndicator color={COLORS.primary} />
+    <SnakeLoader />
   </SafeAreaView>;
 }
 
@@ -141,7 +142,7 @@ function Archive({ owner }: { owner: number }) {
         })}
       </View>
     </>}
-    {query.isPending && <ActivityIndicator color={COLORS.primary} />}
+    {query.isPending && <SnakeLoader />}
     {query.isError && <Button label="Arşiv yüklenemedi. Tekrar dene" onPress={() => void query.refetch()} />}
     <FlatList data={items.filter(item => memories || day === null || new Date(item.created_at).getDate() === day)}
       keyExtractor={item => String(item.id)} contentContainerStyle={{ gap: 6, padding: 8 }}

@@ -1,6 +1,7 @@
 import { EMPTY_DESCRIPTION } from "../../src/theme/emptyState";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import SnakeLoader from "../SnakeLoader";
 import apiClient from "../../src/lib/apiClient";
 
 export default function EducationCard() {
@@ -38,7 +39,7 @@ export default function EducationCard() {
 
       {loading ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color="#A34A38" />
+          <SnakeLoader size="small" />
         </View>
       ) : items.length === 0 ? (
         <Text style={styles.emptyText}>Henüz eğitim bilgisi eklenmedi.</Text>

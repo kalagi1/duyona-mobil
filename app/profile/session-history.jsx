@@ -7,7 +7,9 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Image, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Animated, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import Modal from "../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
@@ -349,13 +351,13 @@ export default function SessionHistoryScreen() {
 
       {loading ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
         </View>
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData("refresh")} tintColor={PRIMARY} />}
+          refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={() => loadData("refresh")} tintColor={PRIMARY} />}
         >
           {liste.length === 0 ? (
             <View style={{ alignItems: "center", paddingTop: 80, gap: 12 }}>

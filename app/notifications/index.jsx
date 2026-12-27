@@ -14,7 +14,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useIsFocused, useNavigation } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Animated, Image, RefreshControl, Linking, SectionList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Animated, Image, Linking, SectionList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -882,7 +884,7 @@ export default function NotificationsScreen({
           <SearchInput value={searchText} onChangeText={setSearchText} placeholder="Bildirimlerde ara" autoFocus />
         </View> : null}
 
-      <SectionList ref={listRef} onViewableItemsChanged={markVisible} viewabilityConfig={NOTIFICATION_VIEWABILITY} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />} sections={sections} keyExtractor={item => item.id?.toString?.() ?? String(item.id)} renderItem={renderItem} renderSectionHeader={({
+      <SectionList ref={listRef} onViewableItemsChanged={markVisible} viewabilityConfig={NOTIFICATION_VIEWABILITY} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refreshNotifications} tintColor={PRIMARY} />} sections={sections} keyExtractor={item => item.id?.toString?.() ?? String(item.id)} renderItem={renderItem} renderSectionHeader={({
       section
     }) => <Text style={styles.sectionTitle}>{section.title}</Text>} ListHeaderComponent={loadError ? <TouchableOpacity accessibilityRole="button" onPress={refreshNotifications} style={styles.errorBanner}>
             <Ionicons name="refresh-outline" size={18} color={PRIMARY} />
@@ -890,8 +892,8 @@ export default function NotificationsScreen({
           </TouchableOpacity> : null} style={styles.list} contentContainerStyle={[styles.listContent, {
       paddingBottom: embedded ? 120 : insets.bottom + 24
     }]} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" stickySectionHeadersEnabled={false} ItemSeparatorComponent={() => <View style={styles.itemSeparator} />} onEndReached={loadMoreNotifications} onEndReachedThreshold={0.4} ListFooterComponent={loadingMore ? <View style={styles.footerLoading}>
-              <ActivityIndicator color={PRIMARY} />
-            </View> : sections.length > 0 && !hasMore ? <Text style={styles.footerEnd}>Tüm bildirimler yüklendi</Text> : null} ListEmptyComponent={initialLoading ? <View style={styles.loadingState}><ActivityIndicator color={PRIMARY} /><Text style={styles.emptySub}>Bildirimler yükleniyor…</Text></View> : loadError ? null : <View style={styles.emptyWrap}>
+              <SnakeLoader />
+            </View> : sections.length > 0 && !hasMore ? <Text style={styles.footerEnd}>Tüm bildirimler yüklendi</Text> : null} ListEmptyComponent={initialLoading ? <View style={styles.loadingState}><SnakeLoader /><Text style={styles.emptySub}>Bildirimler yükleniyor…</Text></View> : loadError ? null : <View style={styles.emptyWrap}>
             <View style={styles.emptyIconCircle}>
               <Ionicons name={searchText.trim() ? "search-outline" : activeTab === "unread" ? "checkmark-done-outline" : activeTab === "rooms" ? "mic-outline" : activeTab === "social" ? "people-outline" : "notifications-outline"} size={26} color={PRIMARY} />
             </View>

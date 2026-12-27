@@ -5,9 +5,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Animated,
-  RefreshControl,
 
   ScrollView,
   StyleSheet,
@@ -15,6 +13,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import ProfilePostTabs from "../components/ProfilePostTabs";
@@ -175,7 +175,7 @@ export default function DiscoverLikedScreen() {
 
         {loading ? (
           <View style={styles.centerState}>
-            <ActivityIndicator color={PRIMARY} />
+            <SnakeLoader />
           </View>
         ) : (
           <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false}
@@ -184,7 +184,7 @@ export default function DiscoverLikedScreen() {
             contentContainerStyle={styles.content}
             onScroll={({ nativeEvent }) => feedHeader.onScroll(nativeEvent)}
             scrollEventThrottle={16}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={PRIMARY} />}
+            refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={PRIMARY} />}
           >
             {error ? (
               <TouchableOpacity style={styles.errorState} onPress={refresh} accessibilityRole="button">

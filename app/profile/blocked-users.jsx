@@ -4,7 +4,8 @@ import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { router } from "expo-router";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppButton from "../components/AppButton";
@@ -151,7 +152,7 @@ export default function BlockedUsersScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />
+          <SnakeRefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />
         }
       >
         <SearchField value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara..." />

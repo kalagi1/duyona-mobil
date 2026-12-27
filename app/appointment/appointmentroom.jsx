@@ -15,7 +15,8 @@ import Constants from "expo-constants";
 import { router, useLocalSearchParams } from "expo-router";
 import { RoomEvent, Track } from "livekit-client";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Dimensions, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View, ScrollView, Image } from "react-native";
+import { Animated, Dimensions, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View, ScrollView, Image } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { Swipeable } from "react-native-gesture-handler";
@@ -314,7 +315,7 @@ export default function VideoCallScreen() {
   if (!permissionChecked) {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.permissionScreen}>
-        <ActivityIndicator color={PRIMARY} size="small" />
+        <SnakeLoader size="small" />
         <Text style={styles.permissionTitle}>İzin kontrol ediliyor...</Text>
       </SafeAreaView>
     );
@@ -358,7 +359,7 @@ export default function VideoCallScreen() {
   if (!token) {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.permissionScreen}>
-        <ActivityIndicator color={PRIMARY} size="small" />
+        <SnakeLoader size="small" />
         <Text style={styles.permissionTitle}>
           {tokenLoading ? "Seans hazırlanıyor..." : "Seans odası yükleniyor..."}
         </Text>

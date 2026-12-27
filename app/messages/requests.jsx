@@ -3,7 +3,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarWithFallback from "../components/AvatarWithFallback";
@@ -170,7 +172,7 @@ export default function MessageRequestsScreen() {
         />
 
         {loading ? (
-          <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
+          <SnakeLoader style={{ marginTop: 24 }} />
         ) : (
           <FlatList
             data={filteredRequests}
@@ -178,7 +180,7 @@ export default function MessageRequestsScreen() {
             renderItem={renderRequest}
             contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
             refreshControl={
-              <RefreshControl
+              <SnakeRefreshControl
                 refreshing={refreshing}
                 onRefresh={() => {
                   setRefreshing(true);

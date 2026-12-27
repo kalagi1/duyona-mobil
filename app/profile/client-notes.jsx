@@ -9,7 +9,8 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -411,7 +412,7 @@ export default function ClientNotesScreen() {
       </SafeAreaView>
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 32 }} color={PRIMARY} />
+        <SnakeLoader style={{ marginTop: 32 }} />
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}>
           <View style={{ marginTop: 8 }}>

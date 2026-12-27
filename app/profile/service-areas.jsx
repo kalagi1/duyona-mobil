@@ -2,13 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import apiClient from "../src/lib/apiClient";
@@ -70,7 +70,7 @@ export default function ServiceAreasScreen() {
         </Text>
 
         {loading ? (
-          <ActivityIndicator color={PRIMARY} style={{ marginTop: 20 }} />
+          <SnakeLoader style={{ marginTop: 20 }} />
         ) : (
           <View style={styles.list}>
             {areas.map((area) => {

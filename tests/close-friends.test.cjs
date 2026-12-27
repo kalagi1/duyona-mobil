@@ -21,7 +21,7 @@ function setup({ fail = false } = {}) {
     'expo-router': { router: { push: value => profiles.push(value), back() {} } },
     'expo-status-bar': { StatusBar: 'StatusBar' }, 'expo-linear-gradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons': { Ionicons: 'Icon' },
     'react-native-safe-area-context': { SafeAreaView: 'Safe', useSafeAreaInsets: () => ({ bottom: 34 }) },
-    '../components/AppHeader': { __esModule: true, default: 'Header' }, '../components/SearchInput': { __esModule: true, default: 'Search' }, '../components/AvatarWithFallback': { __esModule: true, default: 'Avatar' },
+    '../components/SnakeLoader': { __esModule: true, default: 'Spinner' }, '../components/SnakeRefreshControl': { __esModule: true, default: 'Refresh' }, '../components/AppHeader': { __esModule: true, default: 'Header' }, '../components/SearchInput': { __esModule: true, default: 'Search' }, '../components/AvatarWithFallback': { __esModule: true, default: 'Avatar' },
     '../src/lib/feedback/store': { Alert: { alert: (...args) => alerts.push(args) } },
     '../config/api': { API_CONFIG: { FRONT_URL: 'https://api.duyona.com/public/' } },
     '../src/hooks/useAppQueries': { useProfileQuery: () => ({ data: { id: 99 } }), useFollowingUsersQuery: () => ({ data: [ada, deniz] }) },

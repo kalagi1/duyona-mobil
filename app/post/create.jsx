@@ -19,6 +19,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, BackHandler, Dimensions, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -2052,9 +2053,9 @@ export default function PostCreateScreen() {
                         setMutualUsersVisibleCount(10);
                       }} placeholder="İsim veya kullanıcı adı ara" />
 
-                        {mutualUsersLoading ? <ActivityIndicator style={{
+                        {mutualUsersLoading ? <SnakeLoader style={{
                         marginVertical: 32
-                      }} color={PRIMARY} /> : mutualUsersFiltered.length === 0 ? <View style={styles.tagPickerEmpty}>
+                      }} /> : mutualUsersFiltered.length === 0 ? <View style={styles.tagPickerEmpty}>
                             <Ionicons name="people-outline" size={24} color={PRIMARY} />
                             <Text style={styles.tagPickerEmptyTitle}>Kişi bulunamadı</Text>
                             <Text style={styles.tagPickerEmptySub}>

@@ -3,7 +3,6 @@ import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/empty
 import { MaterialIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import AppAlert from "./AppAlert";
 import { API_CONFIG } from "../src/config/api";
 import apiClient from "../src/lib/apiClient";
@@ -139,7 +139,7 @@ export default function PsychologistHomeworkPanel() {
       </View>
 
       {clientsLoading ? (
-        <ActivityIndicator color={PRIMARY} style={styles.loader} />
+        <SnakeLoader style={styles.loader} />
       ) : clients.length === 0 ? (
         <View style={styles.emptyCard}>
           <MaterialIcons name="groups" size={24} color="#94A3B8" />
@@ -244,7 +244,7 @@ export default function PsychologistHomeworkPanel() {
           </View>
 
           {tasksLoading ? (
-            <ActivityIndicator color={PRIMARY} style={styles.loader} />
+            <SnakeLoader style={styles.loader} />
           ) : tasks.length === 0 ? (
             <View style={styles.emptyCard}>
               <MaterialIcons name="assignment-late" size={24} color="#94A3B8" />

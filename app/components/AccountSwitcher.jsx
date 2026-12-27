@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import { resolveMediaUrl } from "../src/lib/mediaUrl";
 import { listAccounts } from "../src/services/accountSessions";
 import { switchAccount } from "../src/services/authService";
@@ -61,7 +62,7 @@ export default function AccountSwitcher({ onClose, onOpenProfile }) {
 
   return (
     <MenuBottomSheet visible title="Hesap değiştir" onClose={() => { if (!switching.current) onClose(); }}>
-      {accounts === null && <ActivityIndicator color={PRIMARY} style={styles.loading} />}
+      {accounts === null && <SnakeLoader style={styles.loading} />}
       {accounts?.map(account => (
         <Pressable
           key={account.id}

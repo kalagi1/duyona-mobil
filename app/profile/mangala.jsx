@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import AppHeader from "../components/AppHeader";
@@ -64,7 +65,7 @@ export default function MangalaScreen() {
         ) : null}
         {loading ? (
           <View style={styles.loading} pointerEvents="none">
-            <ActivityIndicator size="large" color={PRIMARY} />
+            <SnakeLoader size="large" />
           </View>
         ) : null}
       </View>

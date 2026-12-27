@@ -5,7 +5,8 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import Modal from "../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
@@ -405,7 +406,7 @@ export default function PsychologistCalendarScreen() {
 
       {loading ? (
         <View style={styles.loaderWrap}>
-          <ActivityIndicator color={PRIMARY} size="large" />
+          <SnakeLoader size="large" />
         </View>
       ) : searchOpen ? (
         <ScrollView contentContainerStyle={styles.content}>

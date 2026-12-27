@@ -6,7 +6,6 @@ import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppAlert from "../components/AppAlert";
 import AppHeader from "../components/AppHeader";
@@ -190,7 +190,7 @@ export default function ClientsScreen() {
 
       {loading ? (
         <View style={styles.loaderWrap}>
-          <ActivityIndicator color={PRIMARY} size="large" />
+          <SnakeLoader size="large" />
         </View>
       ) : (
         <ScrollView

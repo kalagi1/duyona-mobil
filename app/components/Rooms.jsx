@@ -10,7 +10,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import AvatarWithFallback from "./AvatarWithFallback";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeRefreshControl from "./SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import RoomJoinModeSheet from "./RoomJoinModeSheet";
@@ -1013,7 +1014,7 @@ export default function CallRooms({ embedded = false }) {
       {searchOpen && <View style={styles.discoveryControls}><SearchInput value={roomSearch} onChangeText={value => { setRoomSearch(value); setVisibleLimit(6); }} placeholder="Oda, konu veya uzman ara" autoFocus /></View>}
 
       <ScrollView
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}

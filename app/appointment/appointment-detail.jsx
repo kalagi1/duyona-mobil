@@ -5,7 +5,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -474,7 +475,7 @@ export default function AppointmentDetailScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={PRIMARY} />
+        <SnakeLoader />
       </View>
     );
   }
@@ -723,7 +724,7 @@ export default function AppointmentDetailScreen() {
 
             <Text style={styles.slotTitle}>Uygun Saatler</Text>
             {rescheduleLoading ? (
-              <ActivityIndicator color={PRIMARY} style={{ marginTop: 16 }} />
+              <SnakeLoader style={{ marginTop: 16 }} />
             ) : rescheduleSlots.length === 0 ? (
               <Text style={styles.noSlotsText}>Bu gün için uygun saat bulunamadı.</Text>
             ) : (

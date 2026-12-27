@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { WebView } from "react-native-webview";
 
 export default function YoutubeVideo({ videoId }) {
@@ -14,7 +15,7 @@ export default function YoutubeVideo({ videoId }) {
         domStorageEnabled
         startInLoadingState
         renderLoading={() => (
-          <ActivityIndicator size="large" style={{ marginTop: 40 }} />
+          <SnakeLoader size="large" style={{ marginTop: 40 }} />
         )}
       />
     </View>

@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView } from "react-native-safe-area-context";
 import apiClient from "../src/lib/apiClient";
@@ -52,7 +53,7 @@ export default function CreateGroup() {
         <SearchInput accessibilityLabel="Kişi ara" value={search} onChangeText={setSearch} placeholder="Takip ettiklerin arasında ara" />
         <Text style={s.hint}>En az 2, en fazla 49 kişi seçebilirsin.</Text>
       </View>
-      {loading ? <ActivityIndicator color="#A34A38" /> : failed ? <TouchableOpacity onPress={load} style={s.fields}><Text>Kişiler yüklenemedi. Tekrar dene.</Text></TouchableOpacity> :
+      {loading ? <SnakeLoader /> : failed ? <TouchableOpacity onPress={load} style={s.fields}><Text>Kişiler yüklenemedi. Tekrar dene.</Text></TouchableOpacity> :
         <FlatList keyboardShouldPersistTaps="handled"
           data={users.filter(u => (u.name + " " + (u.username || "")).toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr")))}
           keyExtractor={u => String(u.id)}

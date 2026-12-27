@@ -2,7 +2,8 @@ import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import { API_CONFIG } from "../src/config/api";
@@ -100,7 +101,7 @@ export default function PsychologistReviewsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={MAIN_COLOR} />}
+        refreshControl={<SnakeRefreshControl refreshing={loading} onRefresh={load} tintColor={MAIN_COLOR} />}
       >
         <View style={styles.summaryRow}>
           <View style={styles.summaryLeft}>

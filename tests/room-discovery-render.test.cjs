@@ -57,6 +57,7 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
    LinearGradient: ({ colors, style }) => React.createElement(RN.View, { style, testID: 'room-card-cover-scrim', dataSet: { colors: colors.join('|') } }),
   },
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 24, bottom: 34 }) },
+  './SnakeRefreshControl': { __esModule: true, default: 'RefreshControl' },
   './AppHeader': Header,
   './AppModal': props => props.visible ? React.createElement(RN.View, null, props.children) : null,
   '../src/lib/feedback/store': { Alert: { alert: () => {} } },

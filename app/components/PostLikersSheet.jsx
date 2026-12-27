@@ -2,14 +2,13 @@ import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AvatarWithFallback from "./AvatarWithFallback";
 import { API_CONFIG } from "../src/config/api";
 import apiClient from "../src/lib/apiClient";
-
-const PRIMARY = "#A34A38";
 
 const mediaUrl = (raw) => {
   if (!raw) return null;
@@ -73,7 +72,7 @@ export default function PostLikersSheet({ visible, postId, onClose }) {
           <View style={styles.handle} />
           <Text style={styles.title}>Beğenenler</Text>
           {loading ? (
-            <ActivityIndicator style={{ marginTop: 16 }} color={PRIMARY} />
+            <SnakeLoader style={{ marginTop: 16 }} />
           ) : (
             <ScrollView contentContainerStyle={styles.list}>
               {likers.length === 0 ? (

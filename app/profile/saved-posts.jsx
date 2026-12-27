@@ -6,11 +6,11 @@ import { useFocusEffect } from "../src/lib/safeNavigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Animated,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import FeedPostCard from "../components/FeedPostCard";
@@ -176,7 +176,7 @@ export default function SavedPostsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />
+          <SnakeRefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={PRIMARY} />
         }
       >
         <View style={styles.searchWrap}>

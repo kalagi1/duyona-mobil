@@ -71,7 +71,7 @@ function mountPhotoGrid(result, { strict = false, canGoBack = true } = {}) {
     ...baseMocks,
     react: { ...React, useRef: current => ({ current }), useState: initial => [initial, value => states.push(value)], useCallback: fn => fn, useEffect: fn => effects.push(fn) },
     'expo-router': { useLocalSearchParams: () => ({ agenda_id: '7', agenda_title: 'Gündem' }), router: { replace: r => routes.push(r), canGoBack: () => canGoBack, back: () => back++ } },
-    '../components/AppHeader': header,
+    '../components/SnakeLoader': { __esModule: true, default: 'ActivityIndicator' }, '../components/AppHeader': header,
     'expo-image-picker': { UIImagePickerPresentationStyle: { FULL_SCREEN: 'fullScreen' }, UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' }, launchImageLibraryAsync: async opts => { selections.push(opts); return await result; } },
   }).default;
   const tree = Screen();

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { FlatList, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Modal from "./AppModal";
 import { RoomSheetBackdrop, RoomSheetHeader } from "./RoomSheetControls";
@@ -78,7 +79,7 @@ export default function ExpertReferralModal({ visible, onClose }) {
               })}
             </ScrollView>
           ) : null}
-          {loading ? <ActivityIndicator color={PRIMARY} style={styles.loading} /> : null}
+          {loading ? <SnakeLoader style={styles.loading} /> : null}
           {failed ? <Text style={styles.empty}>Uzmanlar yüklenemedi. Bağlantını kontrol edip tekrar dene.</Text> : null}
           {!loading && !failed && sorted.length === 0 ? <Text style={styles.empty}>Bu aramaya uygun uzman bulunamadı.</Text> : null}
           <FlatList

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { fetchRoomDonationHistory } from "../src/services/roomDonationHistory";
 import { EmptyState, PRIMARY, SectionCard, SettingsPage, sharedStyles } from "./_settingsShared";
 
@@ -16,7 +17,7 @@ export default function DonationHistoryScreen() {
   return (
     <SettingsPage title="Geçmiş Bağışlarım" rightIcon="refresh-outline" onRightPress={() => refetch()}>
       {isPending ? (
-        <ActivityIndicator color={PRIMARY} accessibilityLabel="Bağışlar yükleniyor" />
+        <SnakeLoader accessibilityLabel="Bağışlar yükleniyor" />
       ) : isError && donations.length === 0 ? (
         <EmptyState icon="error-outline" title="Bağışlar yüklenemedi" text="Yenile düğmesiyle tekrar deneyebilirsin." />
       ) : donations.length === 0 ? (

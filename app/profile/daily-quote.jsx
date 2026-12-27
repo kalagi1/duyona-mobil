@@ -4,7 +4,8 @@ import { formFieldStyle } from "../src/theme/formInput";
 import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
-import { Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -94,7 +95,7 @@ export default function DailyQuoteScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
           refreshControl={
-            <RefreshControl
+            <SnakeRefreshControl
               refreshing={refreshing}
               onRefresh={() => {
                 setRefreshing(true);

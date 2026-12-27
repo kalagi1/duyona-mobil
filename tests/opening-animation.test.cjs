@@ -30,13 +30,13 @@ function setup({ reduced = false } = {}) {
       useCallback: fn => fn,
       useEffect: fn => { effects.push(fn); },
     },
-    'react-native-reanimated': { useReducedMotion: () => reduced },
     'expo-image': { Image: 'Image' },
     '../../assets/images/duyona-splash-motion.webp': 'motion',
     '../../assets/images/opening-clouds-left.webp': 'left',
     '../../assets/images/opening-clouds-right.webp': 'right',
     '../../assets/images/opening-glow.webp': 'glow',
   });
+  r.RN.AccessibilityInfo = { isReduceMotionEnabled: () => ({ then(fn) { fn(reduced); return { catch() {} }; } }) };
   r.RN.Animated.Value = Value;
   r.RN.Animated.timing = (value, config) => ({ value, config, start(done) { starts.push({ value, config, done }); }, stop() {} });
   r.RN.Animated.parallel = items => ({ start(done) { starts.push({ items, done }); }, stop() {} });
@@ -73,8 +73,8 @@ function setup({ reduced = false } = {}) {
 
 test('clouds gather once every picture is in, and open only after the lap when the app is ready', () => {
   const { render, starts, timers, images, load } = setup();
-  let shown = 0;
-  const props = { ready: false, onShown: () => { shown++; } };
+  let shown = 0, started = 0;
+  const props = { ready: false, onShown: () => { shown++; }, onStarted: () => { started++; } };
   const tree = render(props);
   assert.equal(tree.props.pointerEvents, 'auto');
   const pictures = images(tree);
@@ -87,7 +87,11 @@ test('clouds gather once every picture is in, and open only after the lap when t
   assert.equal(starts[0].config.toValue, 0);
   assert.equal(shown, 1);
 
-  const lap = timers.at(-1);
+  assert.equal(started, 0);
+  timers.at(-1).fn();
+  assert.equal(started, 1);
+
+  const lap = timers.at(-2);
   lap.fn();
   assert.equal(render(props).props.pointerEvents, 'auto');
   assert.equal(starts.length, 1);
@@ -100,6 +104,11 @@ test('clouds gather once every picture is in, and open only after the lap when t
 
 test('pictures that never arrive do not keep the app closed', () => {
   const { render, starts, timers } = setup();
+  let started = 0;
+  render({ ready: false, onStarted: () => { started++; } });
+  assert.ok(timers[0].ms <= 700);
+  timers[0].fn();
+  assert.equal(started, 1);
   render({ ready: true });
   assert.equal(starts.length, 0);
   assert.ok(timers.at(-1).ms <= 2500);
@@ -110,6 +119,7 @@ test('pictures that never arrive do not keep the app closed', () => {
 
 test('reduced motion shows the still logo without clouds or waiting', () => {
   const { render, images, load, starts } = setup({ reduced: true });
+  render({ ready: true });
   const pictures = images(render({ ready: true }));
   assert.deepEqual(Object.keys(pictures).sort(), ['glow', 'still']);
   load(pictures.still, p => p.onLoad());
@@ -117,9 +127,13 @@ test('reduced motion shows the still logo without clouds or waiting', () => {
   assert.equal(starts.length, 1);
 });
 
-test('layout keeps the native splash until the logo or the app is ready', () => {
+test('the root file stays light and loads the app only after the animation has started', () => {
   const layout = fs.readFileSync(path.join(root, 'app/_layout.tsx'), 'utf8');
-  assert.match(layout, /<OpeningAnimation ready=\{ready\} onShown=\{hideNativeSplash\} \/>/);
-  assert.match(layout, /if \(!appReady\) return;\s+hideNativeSplash\(\);\s+onReady\(\);/);
-  assert.match(layout, /Boolean\(fontsLoaded \|\| fontError\) && hydrationDone/);
+  const imports = [...layout.matchAll(/^import .* from "(.+)";$/gm)].map(match => match[1]).sort();
+  assert.deepEqual(imports, ['./components/OpeningAnimation', 'expo-splash-screen', 'react']);
+  assert.match(layout, /<OpeningAnimation ready=\{ready\} onShown=\{hideNativeSplash\} onStarted=\{loadApp\} \/>/);
+  assert.match(layout, /if \(ready\) hideNativeSplash\(\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'app/components/OpeningAnimation.jsx'), 'utf8'), /from "react-native-reanimated"/);
+  const app = fs.readFileSync(path.join(root, 'app/_navigation/AppRoot.tsx'), 'utf8');
+  assert.match(app, /if \(!appReady\) return;\s+onReady\(\);/);
 });

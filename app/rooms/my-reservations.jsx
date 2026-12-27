@@ -4,7 +4,9 @@ import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
@@ -95,7 +97,7 @@ export default function MyReservationsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={PRIMARY} />
+          <SnakeLoader />
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -109,7 +111,7 @@ export default function MyReservationsScreen() {
           keyExtractor={(item) => String(item.room_id)}
           contentContainerStyle={[SETTINGS.content, { paddingBottom: insets.bottom + 24 }]}
           refreshControl={
-            <RefreshControl
+            <SnakeRefreshControl
               refreshing={refreshing}
               onRefresh={() => {
                 setRefreshing(true);

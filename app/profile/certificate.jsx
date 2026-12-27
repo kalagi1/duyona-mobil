@@ -3,7 +3,8 @@ import { EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import Modal from "../components/AppModal";
 import { Swipeable } from "react-native-gesture-handler";
 import CertificateForm from "../components/CreateCertificate";
@@ -53,7 +54,7 @@ export default function CertificatesScreen() {
   if (!roleChecked) {
     return (
       <View style={styles.loadingScreen}>
-        <ActivityIndicator color={PRIMARY} />
+        <SnakeLoader />
       </View>
     );
   }

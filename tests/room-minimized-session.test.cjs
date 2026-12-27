@@ -81,7 +81,7 @@ test('the Küçült button keeps the room mounted and the return pill available 
     AppHeader: { IconButton: 'IconButton' }, Ionicons: 'Icon',
     ROOM_COLORS: {}, styles: {},
   }, 'RoomTopBar');
-  const layer = load('app/_layout.tsx', {
+  const layer = load('app/_navigation/AppRoot.tsx', {
     useSafeAreaInsets: () => ({ top: 40, bottom: 20 }),
     useNavigationContainerRef: () => ({
       isReady: () => true,

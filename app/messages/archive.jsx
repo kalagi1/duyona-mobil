@@ -7,7 +7,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "../src/lib/safeNavigation";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -176,13 +178,13 @@ export default function ArchivedConversationsScreen() {
         <AppHeader title="Sohbet Arşivi" showBack onBackPress={() => router.dismissTo("/messages")} />
 
         {loading ? (
-          <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
+          <SnakeLoader style={{ marginTop: 24 }} />
         ) : (
           <ScrollView
             style={styles.list}
             contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
             refreshControl={
-              <RefreshControl
+              <SnakeRefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
                 colors={[PRIMARY]}

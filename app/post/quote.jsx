@@ -1,6 +1,7 @@
 import { useLocalSearchParams, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import AvatarWithFallback from "../components/AvatarWithFallback";
@@ -53,7 +54,7 @@ export default function QuotePostScreen() {
     />
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.content}>
-        {loading ? <ActivityIndicator style={styles.loader} color="#A34A38" /> : <>
+        {loading ? <SnakeLoader style={styles.loader} /> : <>
           <View style={styles.composerRow}>
             <AvatarWithFallback uri={mediaUrl(profile?.profile_image || profile?.avatar_url || profile?.profile_photo)} label={profile?.name || profile?.username || "Sen"} style={styles.avatar} />
             <View style={styles.composerBody}>

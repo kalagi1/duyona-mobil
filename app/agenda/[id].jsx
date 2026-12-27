@@ -13,7 +13,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import AgendaContent from "../components/agenda/AgendaContent";
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import FeedPostCard from "../components/FeedPostCard";
@@ -302,7 +303,7 @@ export default function AgendaDetailScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: 24 }]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => load({ silent: true })} tintColor={PRIMARY} />
+          <SnakeRefreshControl refreshing={refreshing} onRefresh={() => load({ silent: true })} tintColor={PRIMARY} />
         }
       >
         <View style={styles.intro}>

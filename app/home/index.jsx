@@ -25,7 +25,9 @@ import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { activatePostAudio, onPlaybackStatus, stopAndRemoveAudioPlayer } from "../src/lib/audioCompat";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { AccessibilityInfo, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Image as ExpoImage } from "expo-image";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
@@ -1030,7 +1032,7 @@ function HomeTasksScreenContent() {
   const renderAgendaCards = () => {
     // Yenilerken eski konular ekranda kalir; ilk acilista yalniz bos kagit gorunur.
     if (agendasLoading && !agendas.length) {
-      return <ActivityIndicator style={{ marginTop: 48 }} color={PRIMARY} />;
+      return <SnakeLoader style={{ marginTop: 48 }} />;
     }
     if (!agendas.length) {
       return <Text style={styles.emptyText}>Henüz eklenmiş gündem yok.</Text>;
@@ -1770,7 +1772,7 @@ function HomeTasksScreenContent() {
           {renderHeaderHero()}
           <View style={styles.primaryFeedTabs}>{renderFeedTabs()}</View>
         </View> : null}
-      {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={discoverScrollRef} onLayout={onFeedLayout} contentContainerStyle={[styles.discoverWrap, gazetteOpen && styles.gazetteWrap]} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+      {user?.role !== "psychologist" && homeTab === "discover" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={discoverScrollRef} onLayout={onFeedLayout} contentContainerStyle={[styles.discoverWrap, gazetteOpen && styles.gazetteWrap]} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
           {feedFilter !== "agenda" && <>
             <StoryEntryButton />
@@ -1779,9 +1781,9 @@ function HomeTasksScreenContent() {
           {renderUpcomingAppointmentCard()}
 
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
-          {postsLoadingMore ? <ActivityIndicator style={{
+          {postsLoadingMore ? <SnakeLoader style={{
         marginTop: 16
-      }} color={PRIMARY} /> : null}
+      }} /> : null}
         </ScrollView> : null}
 
       {user?.role !== "psychologist" && homeTab !== "discover" ? <View style={styles.tasksHeader}>
@@ -1850,9 +1852,9 @@ function HomeTasksScreenContent() {
           <Text style={styles.tasksTitle}>Tekliflerim</Text>
         </View> : null}
 
-      {user?.role !== "psychologist" && homeTab === "discover" ? null : loading ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+      {user?.role !== "psychologist" && homeTab === "discover" ? null : loading ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} contentContainerStyle={styles.list} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
           {homeTab === "offers" ? renderOfferSkeleton() : renderTaskSkeleton()}
-        </ScrollView> : user?.role === "psychologist" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} onLayout={onFeedLayout} ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+        </ScrollView> : user?.role === "psychologist" ? <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} onLayout={onFeedLayout} ref={psychologistDiscoverScrollRef} contentContainerStyle={styles.list} onScroll={handlePostsScroll} scrollEventThrottle={16} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
 
           {feedFilter !== "agenda" && <>
             <StoryEntryButton />
@@ -1860,10 +1862,10 @@ function HomeTasksScreenContent() {
           </>}
           {renderUpcomingAppointmentCard()}
           {feedFilter === "agenda" ? renderAgendaCards() : feedLoading ? renderFeedSkeleton() : renderFeedPosts()}
-          {postsLoadingMore ? <ActivityIndicator style={{
+          {postsLoadingMore ? <SnakeLoader style={{
         marginTop: 16
-      }} color={PRIMARY} /> : null}
-        </ScrollView> : homeTab === "offers" ? complaints.length === 0 ? <Text style={styles.emptyText}>Henüz şikayet yok.</Text> : <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={offersScrollRef} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+      }} /> : null}
+        </ScrollView> : homeTab === "offers" ? complaints.length === 0 ? <Text style={styles.emptyText}>Henüz şikayet yok.</Text> : <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={offersScrollRef} contentContainerStyle={styles.list} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
             {complaints.map(c => <TouchableOpacity key={c.id} style={styles.taskCard} onPress={() => router.push({
         pathname: "/complaints/detail",
         params: {
@@ -1879,7 +1881,7 @@ function HomeTasksScreenContent() {
                   Durum: {c.status === "accepted" ? "Kabul edildi" : "Açık"}
                 </Text>
               </TouchableOpacity>)}
-          </ScrollView> : tasks.length === 0 ? <Text style={styles.emptyText}>Bu tarihte ödev yok.</Text> : <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={tasksScrollRef} contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
+          </ScrollView> : tasks.length === 0 ? <Text style={styles.emptyText}>Bu tarihte ödev yok.</Text> : <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={false} style={styles.feedScroll} ref={tasksScrollRef} contentContainerStyle={styles.list} refreshControl={<SnakeRefreshControl refreshing={refreshing} onRefresh={refreshCurrentTab} tintColor={PRIMARY} />}>
           {tasks.map(task => <TouchableOpacity key={task.id} style={[styles.taskCard, task.completed && styles.taskDone, highlightTaskId && String(task.id) === String(highlightTaskId) && styles.taskHighlight]} onPress={() => toggleTask(task)}>
               <View style={styles.checkbox}>
                 {task.completed ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}

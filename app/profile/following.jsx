@@ -1,6 +1,8 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Image, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
+import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import apiClient from "../src/lib/apiClient";
 import { useFollowingUsersQuery, useProfileQuery } from "../src/hooks/useAppQueries";
 import { queryClient } from "../src/lib/queryClient";
@@ -75,7 +77,7 @@ export default function FollowingScreen() {
     <SettingsPage
       title="Takip Ettiklerim"
       refreshControl={
-        <RefreshControl
+        <SnakeRefreshControl
           refreshing={refreshing}
           onRefresh={async () => {
             setRefreshing(true);
@@ -89,7 +91,7 @@ export default function FollowingScreen() {
       <SearchField value={query} onChangeText={setQuery} placeholder="İsim veya kullanıcı adı ara..." />
 
       {profileLoading || followingLoading ? (
-        <ActivityIndicator style={{ marginTop: 24 }} color={PRIMARY} />
+        <SnakeLoader style={{ marginTop: 24 }} />
       ) : filtered.length === 0 ? (
         <EmptyState icon="person-search" title="Takip edilen kişi yok" text="Takip ettiğin kullanıcılar burada listelenecek." />
       ) : (
