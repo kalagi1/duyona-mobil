@@ -98,6 +98,12 @@ export default function PostHeader({
                   <TouchableOpacity accessibilityRole="link" accessibilityLabel="Gönderi detayını aç" disabled={!onOpenDetail} onPress={onOpenDetail}><Text style={styles.postTimeText}>{postRelativeTime}</Text></TouchableOpacity>
                 </>
               ) : null}
+              {post?.from_following && !post?.reposted_by ? (
+                <View style={{ flexDirection: "row", gap: 5 }}>
+                  <Text style={styles.postMetaDot}>·</Text>
+                  <Text accessibilityLabel="Bu kişiyi takip ediyorsun" style={styles.postTimeText}>Takiptesin</Text>
+                </View>
+              ) : null}
             </View>
           </View>
         </View>

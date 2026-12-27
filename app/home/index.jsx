@@ -49,6 +49,7 @@ import { useUserBlocksQuery } from "../src/hooks/useAppQueries";
 import { DEFAULT_HEART_MESSAGES } from "../src/constants/heartMessages";
 import { getAppointmentStart, isAppointmentCancelled, isAppointmentCompleted } from "../src/lib/appointmentDateTime";
 import { filterBlockedPosts } from "../src/lib/blockedUsers";
+import { blendFollowing, followingCandidates, rememberSeen } from "../src/lib/followingBlend";
 import { fetchAgendas } from "../src/services/appData";
 const PRIMARY = "#A34A38";
 const IOS_MARKETPLACE_DISABLED = Platform.OS === "ios";
@@ -57,6 +58,10 @@ const POST_IMAGE_WIDTH = SCREEN.width - 36;
 const POST_MEDIA_THUMB_WIDTH = (POST_IMAGE_WIDTH - 4) / 3;
 const COMMENT_SHEET_HEIGHT = SCREEN.height * 0.72;
 const POSTS_PAGE_SIZE = 10;
+const FOLLOWING_PAGE_SIZE = 20;
+// Takip edilenler gecikirse Kesfet en cok bu kadar bekler, sonra onlarsiz acilir.
+const FOLLOWING_WAIT_MS = 800;
+const followingSeenKey = uid => `home_following_seen_v1:${uid}`;
 const NOTIFICATIONS_UNREAD_KEY = "duyona.notifications.unread.v1";
 const AUDIO_WAVE_BARS = [10, 18, 24, 15, 32, 20, 26, 12, 30, 22, 14, 28, 17, 12, 21, 35, 18, 14, 26, 31, 19, 11, 22, 28, 17, 13, 33, 20, 12, 26, 19, 29, 17, 23, 14, 20];
 const resolveUsernameValue = entity => String(entity?.username || entity?.user_name || entity?.userName || entity?.screen_name || entity?.handle || entity?.nick_name || entity?.nickname || "").trim().replace(/^@+/, "");
@@ -275,6 +280,10 @@ function HomeTasksScreenContent() {
   const [postMenuPost, setPostMenuPost] = useState(null);
   const [postMenuBusy, setPostMenuBusy] = useState(false);
   const [feedFilter, setFeedFilter] = useState("discover");
+  const feedFilterRef = useRef("discover");
+  // Kesfet aralarina konan takip edilen gonderileri ve kullanicinin gordukleri.
+  const followingRef = useRef({ uid: 0, posts: [], seen: new Set() });
+  const feedViewportRef = useRef({ y: 0, height: 0 });
   const {
     data: blockedUsersQueryData
   } = useUserBlocksQuery();
@@ -872,6 +881,57 @@ function HomeTasksScreenContent() {
       setLoading(false);
     }
   };
+  const readViewerId = async () => {
+    if (currentUserIdRef.current) return Number(currentUserIdRef.current);
+    try {
+      const rawUser = await AsyncStorage.getItem("user");
+      return rawUser ? Number(JSON.parse(rawUser)?.id || 0) : 0;
+    } catch {
+      return 0;
+    }
+  };
+  // Hata verirse Kesfet eskisi gibi, takip edilenler olmadan acilir.
+  const loadFollowing = async () => {
+    try {
+      const uid = await readViewerId();
+      if (!uid) return;
+      if (followingRef.current.uid !== uid) followingRef.current = { uid, posts: [], seen: new Set() };
+      const [response, savedSeen] = await Promise.all([
+        apiClient.get("/posts", {
+          params: { page: 1, per_page: FOLLOWING_PAGE_SIZE, feed_scope: "for_you" }
+        }),
+        AsyncStorage.getItem(followingSeenKey(uid)).catch(() => null)
+      ]);
+      if (followingRef.current.uid !== uid) return;
+      const items = Array.isArray(response?.data?.items) ? response.data.items : [];
+      let saved = [];
+      try {
+        saved = JSON.parse(savedSeen || "[]");
+      } catch {
+        // bozuk kayit yok sayilir
+      }
+      followingRef.current.posts = items.map(normalizeFeedPost);
+      followingRef.current.seen = rememberSeen(new Set(Array.isArray(saved) ? saved : []), [...followingRef.current.seen]);
+    } catch {
+      // bir sonraki yenilemede tekrar denenir
+    }
+  };
+  const markFollowingSeen = () => {
+    const { uid, seen } = followingRef.current;
+    const { y, height } = feedViewportRef.current;
+    if (!uid || !height || feedFilter === "agenda") return;
+    const ids = posts.filter(post => {
+      if (!post.from_following && feedFilter !== "for_you") return false;
+      if (seen.has(String(post.id))) return false;
+      const layout = audioPostLayoutsRef.current[Number(post.id)];
+      if (!layout) return false;
+      const middle = layout.y + Math.min(layout.height, height) / 2;
+      return middle >= y && middle <= y + height;
+    }).map(post => String(post.id));
+    if (!ids.length) return;
+    followingRef.current.seen = rememberSeen(seen, ids);
+    AsyncStorage.setItem(followingSeenKey(uid), JSON.stringify([...followingRef.current.seen])).catch(() => {});
+  };
   const fetchPosts = async ({
     page = 1,
     append = false
@@ -882,6 +942,7 @@ function HomeTasksScreenContent() {
     let cacheKey = null;
     let servedFromCache = false;
     let networkDone = false;
+    const following = feedFilter === "discover" && !append ? loadFollowing() : null;
     if (append) {
       setPostsLoadingMore(true);
     } else {
@@ -889,16 +950,12 @@ function HomeTasksScreenContent() {
       let cachedShown = false;
       if (page === 1) {
         try {
-          let uid = currentUserIdRef.current;
-          if (!uid) {
-            const rawUser = await AsyncStorage.getItem("user");
-            uid = rawUser ? Number(JSON.parse(rawUser)?.id || 0) : 0;
-          }
+          const uid = await readViewerId();
           if (uid) {
             cacheKey = `home_feed_cache_v1:${uid}:${feedFilter}`;
             const raw = await AsyncStorage.getItem(cacheKey);
             const cached = raw ? JSON.parse(raw) : null;
-            if (!networkDone && Array.isArray(cached?.items) && cached.items.length) {
+            if (!networkDone && feedFilterRef.current === feedFilter && Array.isArray(cached?.items) && cached.items.length) {
               servedFromCache = true;
               cachedShown = true;
               setPosts(filterBlockedPosts(cached.items, blockedUsers));
@@ -932,7 +989,14 @@ function HomeTasksScreenContent() {
           at: Date.now()
         })).catch(() => {});
       }
-      setPosts(prev => {
+      if (following) await Promise.race([following, new Promise(resolve => setTimeout(resolve, FOLLOWING_WAIT_MS))]);
+      // Beklerken baska sekmeye gecildiyse bu cevap o sekmenin listesini ezmesin.
+      if (feedFilterRef.current !== feedFilter) return;
+      if (feedFilter === "discover") {
+        const { uid, posts: followed, seen } = followingRef.current;
+        const candidates = uid ? filterBlockedPosts(followingCandidates(followed, { viewerId: uid, seen }), blockedUsers) : [];
+        setPosts(prev => blendFollowing(append ? prev : [], incoming, candidates, { ended: !hasMore }));
+      } else setPosts(prev => {
         if (!append) return incoming;
         const merged = [...prev, ...incoming];
         const seen = new Set();
@@ -947,14 +1011,14 @@ function HomeTasksScreenContent() {
       setPostsHasMore(hasMore);
     } catch (error) {
       networkDone = true;
-      if (!append && !servedFromCache) {
+      if (!append && !servedFromCache && feedFilterRef.current === feedFilter) {
         setPosts([]);
         setFeedError(requestFailureMessage(error));
       }
     } finally {
       if (append) {
         setPostsLoadingMore(false);
-      } else {
+      } else if (feedFilterRef.current === feedFilter) {
         setFeedLoading(false);
       }
     }
@@ -977,6 +1041,8 @@ function HomeTasksScreenContent() {
     } = event?.nativeEvent || {};
     if (!layoutMeasurement || !contentOffset || !contentSize) return;
     maybeStopHiddenPostAudio(contentOffset.y, layoutMeasurement.height);
+    feedViewportRef.current = { y: contentOffset.y, height: layoutMeasurement.height };
+    markFollowingSeen();
     const reachedBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 320;
     if (reachedBottom) {
       loadMorePosts();
@@ -1015,6 +1081,8 @@ function HomeTasksScreenContent() {
     }
   };
   useEffect(() => {
+    feedFilterRef.current = feedFilter;
+    feedViewportRef.current.y = 0;
     if (feedFilter === "agenda") {
       loadAgendas();
       return;
@@ -1024,7 +1092,10 @@ function HomeTasksScreenContent() {
   // Gundem gazetesi acikken yuzen kalp ve + butonlari sayfayi kapatmasin.
   const gazetteOpen = feedFilter === "agenda" && (user?.role === "psychologist" || homeTab === "discover");
   const [feedViewportHeight, setFeedViewportHeight] = useState(0);
-  const onFeedLayout = event => setFeedViewportHeight(Math.round(event.nativeEvent.layout.height));
+  const onFeedLayout = event => {
+    feedViewportRef.current.height = event.nativeEvent.layout.height;
+    setFeedViewportHeight(Math.round(event.nativeEvent.layout.height));
+  };
   useEffect(() => {
     setCreateButtonHidden(gazetteOpen);
     return () => setCreateButtonHidden(false);
@@ -1532,6 +1603,7 @@ function HomeTasksScreenContent() {
       }
     }} onLayout={event => {
       audioPostLayoutsRef.current[Number(post.id)] = event.nativeEvent.layout;
+      markFollowingSeen();
     }} />;
   };
   const commentInputAvatarUrl = mediaUrl(user?.profile_image || user?.avatar_url || user?.profile_photo);

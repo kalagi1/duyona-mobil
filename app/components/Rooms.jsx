@@ -1,7 +1,7 @@
 import { fetchFavoriteManagerIds, subscribeFavoriteManagers } from "../src/services/favoriteManagers";
 import AppHeader from "./AppHeader";
 import SearchInput from "./SearchInput";
-import { classifyDiscoveryRooms, filterDiscoveryRooms, getRoomOwnerAvatar, getRoomOwnerName, pickArrayLength, pickFirstNumber, pickRoomId, sortUpcomingRooms } from "../src/lib/roomDiscovery";
+import { classifyDiscoveryRooms, filterDiscoveryRooms, getRoomOwnerAvatar, getRoomOwnerId, getRoomOwnerName, pickArrayLength, pickFirstNumber, pickRoomId, sortUpcomingRooms } from "../src/lib/roomDiscovery";
 import { EMPTY_LAYOUT, EMPTY_TITLE, EMPTY_DESCRIPTION } from "../src/theme/emptyState";
 import { HEADER_BUTTON_SHAPE } from "../src/theme/header";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -29,6 +29,7 @@ import RoomCoverArt, {
   toRoomCoverPresetValue,
 } from "../src/lib/roomCoverPresets";
 import { queryClient } from "../src/lib/queryClient";
+import { useIsFocused } from "../src/lib/safeNavigation";
 import {
   followingQueryOptions,
   profileQueryOptions,
@@ -596,15 +597,19 @@ export default function CallRooms({ embedded = false }) {
     }
   }, [hydrateRoomDetails, loadFollowingIds]);
 
+  // Alt sekmeler ayri bir gezinme agacinda: expo-router'in useFocusEffect'i sekme degisimini gormez,
+  // yalnizca ustune baska sayfa acilinca haber verir. Liste ikisi de aciksa yenilenir.
+  const tabOpen = useIsFocused();
   useFocusEffect(
     useCallback(() => {
+      if (!tabOpen) return undefined;
       loadLocalState();
       loadNotifyPrefs();
       loadRoomReminders();
       fetchRooms();
       const interval = setInterval(fetchRooms, 15000);
       return () => clearInterval(interval);
-    }, [fetchRooms, loadLocalState, loadNotifyPrefs, loadRoomReminders])
+    }, [tabOpen, fetchRooms, loadLocalState, loadNotifyPrefs, loadRoomReminders])
   );
 
   useEffect(() => {
@@ -1345,6 +1350,23 @@ export default function CallRooms({ embedded = false }) {
             setUpcomingRoom(null);
             setUpcomingDescOpen(false);
           };
+          const hostId = getRoomOwnerId(room);
+          const openHostProfile = () => {
+            closeSheet();
+            const isMe = hostId === String(currentUser?.id || "");
+            const host = room.user || room.owner;
+            // Pencere kapanirken acilan sayfa iPhone'da takilabilir; once kapanmasi beklenir.
+            setTimeout(() => router.push(isMe ? "/profile" : {
+              pathname: "/appointment/detail",
+              params: {
+                id: hostId,
+                role: String(host?.role || "user"),
+                name: String(room.creator_name || ""),
+                profile_image: String(host?.profile_image || ""),
+                avatar_url: String(room.avatarUrl || ""),
+              },
+            }), 350);
+          };
           const desc = String(room.description || "").trim();
           const longDesc = desc.length > 110;
           const percent = info.cap > 0 ? Math.min(100, Math.round((info.count / info.cap) * 100)) : 0;
@@ -1368,14 +1390,21 @@ export default function CallRooms({ embedded = false }) {
                       <Text style={styles.upSheetTitle}>{room.room_title}</Text>
                     </View>
                   </View>
-                  <View style={styles.upSheetHost}>
+                  <TouchableOpacity
+                    accessibilityRole={hostId ? "button" : undefined}
+                    accessibilityLabel={hostId ? `Sohbeti yöneten ${room.creator_name}, profilini aç` : undefined}
+                    activeOpacity={0.7}
+                    disabled={!hostId}
+                    onPress={openHostProfile}
+                    style={styles.upSheetHost}
+                  >
                     <AvatarWithFallback uri={room.avatarUrl} label={room.creator_name} style={styles.upSheetAvatar} fallbackStyle={{ backgroundColor: "#F1E4DB" }} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.upSheetHostLabel}>Sohbeti yöneten</Text>
                       <Text style={styles.upSheetHostName}>{room.creator_name}</Text>
                     </View>
-                    <Ionicons name="mic-outline" size={18} color="#A89080" />
-                  </View>
+                    <Ionicons name={hostId ? "chevron-forward" : "mic-outline"} size={18} color="#A89080" />
+                  </TouchableOpacity>
 
                   <View style={styles.upSheetChips}>
                     <View style={styles.upSheetChip}>

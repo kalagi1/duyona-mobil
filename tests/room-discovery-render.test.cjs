@@ -19,7 +19,7 @@ const code = transform('app/components/Rooms.jsx');
 const joinModeCode = transform('app/components/RoomJoinModeSheet.jsx');
 const Header = p => React.createElement(RN.View, null, React.createElement(RN.Text, null, p.title), p.rightContent);
 Header.IconButton = () => null;
-function render({ live = [], upcoming = [], details = {}, expanded = null, loading = false, error = false, search = '', sheet = null, dev = false, interaction } = {}) {
+function render({ live = [], upcoming = [], details = {}, expanded = null, loading = false, error = false, search = '', sheet = null, dev = false, interaction, focus } = {}) {
  let index = 0;
  let refIndex = 0;
  const overrides = { 24: sheet, 13: expanded, 11: interaction?.user ?? null, 10: details, 0: search, 4: loading, 5: error, 6: live, 7: upcoming, 8: Date.parse('2026-11-01T10:00:00Z') };
@@ -52,7 +52,8 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
   },
   '@expo/vector-icons': { Ionicons: () => null, MaterialIcons: () => null },
   '@react-native-async-storage/async-storage': { setItem: async () => {} },
-  'expo-router': { useRouter: () => ({}), useFocusEffect: () => {} },
+  'expo-router': { useRouter: () => interaction?.router ?? {}, useFocusEffect: effect => { if (focus) focus.effect = effect; } },
+  '../src/lib/safeNavigation': { useIsFocused: () => focus?.tabOpen ?? true },
   'expo-linear-gradient': {
    LinearGradient: ({ colors, style }) => React.createElement(RN.View, { style, testID: 'room-card-cover-scrim', dataSet: { colors: colors.join('|') } }),
   },
@@ -81,8 +82,8 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
    toRoomCoverPresetValue: value => value ? `preset:${value}` : '',
   },
   '../src/lib/roomDiscovery': discovery,
-  '../src/lib/queryClient': {},
-  '../src/services/queryOptions': {},
+  '../src/lib/queryClient': focus ? { queryClient: focus.queryClient } : {},
+  '../src/services/queryOptions': focus ? { roomsQueryOptions: () => ({}), profileQueryOptions: () => ({}) } : {},
   '../../assets/images/icon-profile.png': 0,
  };
  mocks['./RoomJoinModeSheet'] = load(joinModeCode, mocks, dev);
@@ -192,6 +193,26 @@ test('failed and loading requests are not described as no live rooms', () => {
  assert.ok(!render({ error: true }).includes('data-loader="snake"'));
  assert.ok(!render({ loading: true }).includes('Şu an canlı oda yok'));
 });
+test('the room list refreshes every 15 seconds only while its own tab is open', t => {
+ t.mock.timers.enable({ apis: ['setInterval'] });
+ let refreshes = 0;
+ const queryClient = { invalidateQueries: async () => { refreshes++; }, fetchQuery: async () => [] };
+ const closed = { tabOpen: false, queryClient };
+ render({ focus: closed });
+ assert.equal(closed.effect(), undefined);
+ t.mock.timers.tick(60000);
+ assert.equal(refreshes, 0);
+ // Sekmeye donunce beklemeden yenilenir, sonra 15 saniyede bir.
+ const open = { tabOpen: true, queryClient };
+ render({ focus: open });
+ const leave = open.effect();
+ assert.equal(refreshes, 1);
+ t.mock.timers.tick(30000);
+ assert.equal(refreshes, 3);
+ leave();
+ t.mock.timers.tick(60000);
+ assert.equal(refreshes, 3);
+});
 test('both room sections remain visible without tabs and search handles no matches', () => {
  const html = render({ live: [liveRoom], upcoming: [plannedRoom] });
  assert.ok(html.includes('Canlı kaygı sohbeti'));
@@ -219,6 +240,33 @@ test('room detail sheet retains reservation states and expandable description', 
  assert.ok(reserved.includes('Yer Ayırtmayı İptal Et'));
  const full = render({ sheet: { ...room, reserved_count: 10 } });
  assert.ok(full.includes('Kontenjan Doldu'));
+});
+
+test('tapping the host in the detail sheet closes it and opens their profile', t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] });
+ const room = { ...plannedRoom, room_id: 2, creator_name: 'Ada', user_id: 7, user: { id: 7, role: 'psychologist', profile_image: 'ada.jpg' } };
+ const open = (sheet, user) => {
+  const interaction = { user, state: new Map(), refs: new Map(), buttons: new Map(), pushed: [] };
+  interaction.router = { push: value => interaction.pushed.push(value) };
+  const html = render({ sheet, interaction });
+  const press = interaction.buttons.get('Sohbeti yöneten Ada, profilini aç')?.onPress;
+  press?.();
+  assert.equal(interaction.pushed.length, 0);
+  t.mock.timers.tick(400);
+  return { html, press, pushed: interaction.pushed, sheet: interaction.state.get(24) };
+ };
+ const other = open(room, { id: 1 });
+ assert.equal(other.sheet, null);
+ assert.equal(other.pushed.length, 1);
+ assert.equal(other.pushed[0].pathname, '/appointment/detail');
+ assert.equal(other.pushed[0].params.id, '7');
+ assert.equal(other.pushed[0].params.role, 'psychologist');
+ assert.equal(other.pushed[0].params.name, 'Ada');
+ assert.deepEqual(open(room, { id: 7 }).pushed, ['/profile']);
+ // Kimin yonettigi bilinmiyorsa satir basilabilir gorunmez.
+ const unknown = open({ ...plannedRoom, room_id: 2, creator_name: 'Ada', user_id: null, user: null }, { id: 1 });
+ assert.equal(unknown.press, undefined);
+ assert.ok(unknown.html.includes('Sohbeti yöneten'));
 });
 
 test('development mode lists real live rooms without the static preview', () => {

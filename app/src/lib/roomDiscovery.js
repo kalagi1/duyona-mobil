@@ -62,6 +62,9 @@ export const getRoomOwnerName = (room) =>
   room?.host_name ||
   "Uzman";
 
+export const getRoomOwnerId = (room) =>
+  String(room?.user_id || room?.user?.id || room?.owner_id || room?.owner?.id || room?.host_id || "");
+
 export const getRoomOwnerAvatar = (room) =>
   room?.user?.profile_image ||
   room?.user?.avatar_url ||
