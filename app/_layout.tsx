@@ -3,7 +3,7 @@ import { createDeviceNetworkMonitor } from "./src/lib/deviceNetwork";
 import { Ionicons } from "@expo/vector-icons";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { router, Stack, useNavigationContainerRef, usePathname } from "expo-router";
-import { Animated, AppState, BackHandler, NativeModules, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { Animated, AppState, BackHandler, NativeModules, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Alert } from "./src/lib/feedback/store";
 import Modal, { ModalSuspendedContext } from "./components/AppModal";
 import { useFonts } from "expo-font";
@@ -24,6 +24,7 @@ import { refreshNotifications, resolveStoryNotification } from "./src/services/n
 import StoryPublicationProvider from "../modules/stories/publish/PublicationProvider";
 import GlobalCreateButton from "./components/GlobalCreateButton";
 import FeedbackHost from "./components/FeedbackHost";
+import OpeningAnimation from "./components/OpeningAnimation";
 import LiveRoomExperience from "./components/LiveRoomExperience";
 import {
   getRouteFromNotification,
@@ -70,13 +71,19 @@ if (Platform.OS !== "web") {
 SplashScreen.setOptions({ duration: 250, fade: true });
 SplashScreen.preventAutoHideAsync();
 
+const hideNativeSplash = () => {
+  SplashScreen.hideAsync().catch(() => {});
+};
+
 export default function RootLayout() {
+  const [ready, setReady] = useState(false);
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <ShadowMatchProvider>
           <RoomSessionProvider>
-            <RootLayoutContent />
+            <RootLayoutContent onReady={() => setReady(true)} />
+            <OpeningAnimation ready={ready} onShown={hideNativeSplash} />
           </RoomSessionProvider>
         </ShadowMatchProvider>
       </SafeAreaProvider>
@@ -84,7 +91,7 @@ export default function RootLayout() {
   );
 }
 
-function RootLayoutContent() {
+function RootLayoutContent({ onReady }: { onReady: () => void }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const topBarBg = "#FFFFFF";
@@ -243,11 +250,18 @@ function RootLayoutContent() {
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync().catch(() => {});
       // Reklam olcumu: iOS'ta ATT izni istenir, sonra Meta SDK baslatilir.
       initAdTracking().catch(() => {});
     }
   }, [fontError, fontsLoaded]);
+
+  const appReady = Boolean(fontsLoaded || fontError) && hydrationDone;
+  useEffect(() => {
+    if (!appReady) return;
+    hideNativeSplash();
+    onReady();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appReady]);
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -1078,11 +1092,7 @@ function GlobalRoomSessionLayer({ hasTopBanner }: { hasTopBanner: boolean }) {
   }, [shadowMatch.startedAt, shadowMatch.status]);
 
   if (!hydrationDone) {
-    return (
-      <View style={styles.bootSplash}>
-        <ActivityIndicator size="small" color="#A34A38" />
-      </View>
-    );
+    return <View style={styles.bootSplash} />;
   }
 
   const waitMinutes = Math.floor(elapsedSeconds / 60);
