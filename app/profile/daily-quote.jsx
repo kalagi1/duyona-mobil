@@ -5,6 +5,7 @@ import { EMPTY_LAYOUT } from "../src/theme/emptyState";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import SnakeLoader from "../components/SnakeLoader";
 import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
@@ -88,6 +89,7 @@ export default function DailyQuoteScreen() {
 
       {loading ? (
         <View style={styles.centerWrap}>
+          <SnakeLoader accessibilityLabel="Günün sözleri yükleniyor" />
           <Text style={styles.loadingText}>Günün sözleri yükleniyor...</Text>
         </View>
       ) : (
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG },
   safeTop: { backgroundColor: BG },
   content: { ...SETTINGS.content, paddingBottom: 0 },
-  centerWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
+  centerWrap: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14 },
   loadingText: { color: "#797772", fontSize: 14 },
   emptyWrap: { ...EMPTY_LAYOUT, alignItems: "center", paddingHorizontal: 20, paddingTop: 64 },
   iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: "#F8F5F0", alignItems: "center", justifyContent: "center", marginBottom: 20 },

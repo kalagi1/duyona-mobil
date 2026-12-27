@@ -57,6 +57,7 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
    LinearGradient: ({ colors, style }) => React.createElement(RN.View, { style, testID: 'room-card-cover-scrim', dataSet: { colors: colors.join('|') } }),
   },
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 24, bottom: 34 }) },
+  './SnakeLoader': { __esModule: true, default: () => React.createElement('i', { 'data-loader': 'snake' }) },
   './SnakeRefreshControl': { __esModule: true, default: 'RefreshControl' },
   './AppHeader': Header,
   './AppModal': props => props.visible ? React.createElement(RN.View, null, props.children) : null,
@@ -184,7 +185,9 @@ test('without live rooms, nearest scheduled room is still directly visible', () 
 test('failed and loading requests are not described as no live rooms', () => {
  assert.ok(!render({ error: true }).includes('Şu an canlı oda yok'));
  assert.ok(render({ error: true }).includes('Yeniden dene'));
- assert.ok(render({ loading: true }).includes('Odalar hazırlanıyor'));
+ assert.ok(render({ loading: true }).includes('Sohbetlere bakıyoruz'));
+ assert.ok(render({ loading: true }).includes('data-loader="snake"'));
+ assert.ok(!render({ error: true }).includes('data-loader="snake"'));
  assert.ok(!render({ loading: true }).includes('Şu an canlı oda yok'));
 });
 test('both room sections remain visible without tabs and search handles no matches', () => {

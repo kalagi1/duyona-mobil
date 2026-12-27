@@ -11,6 +11,7 @@ import AvatarWithFallback from "./AvatarWithFallback";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import SnakeLoader from "./SnakeLoader";
 import SnakeRefreshControl from "./SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
@@ -1062,7 +1063,8 @@ export default function CallRooms({ embedded = false }) {
         <View style={styles.roomsContentInset}>
         {isLoading && !liveCards.length && !upcomingCards.length ? (
           <View style={styles.loadingWrap}>
-            <Text style={styles.loadingText}>Odalar hazırlanıyor...</Text>
+            <SnakeLoader size="large" accessibilityLabel="Sohbetler yükleniyor" />
+            <Text style={styles.loadingText}>Sohbetlere bakıyoruz...</Text>
           </View>
         ) : null}
 
@@ -1518,7 +1520,7 @@ export default function CallRooms({ embedded = false }) {
 
                 <View style={styles.notifyOptionsWrap}>
                   {notifyLoading ? (
-                    <Text style={styles.notifyEmptyText}>Alt kategoriler yükleniyor...</Text>
+                    <SnakeLoader style={{ alignSelf: "stretch", paddingVertical: 24 }} accessibilityLabel="Alt kategoriler yükleniyor" />
                   ) : selectedNotifyGroup?.items?.length ? (
                     selectedNotifyGroup.items.map((label) => {
                       const matchedTag = findBestTagMatch(currentNotifyTags, label);
@@ -1693,12 +1695,13 @@ const styles = StyleSheet.create({
   notifyIntroCard: { alignSelf: "stretch", minHeight: 54, paddingHorizontal: 20, paddingVertical: 14, backgroundColor: "#B55340", flexDirection: "row", alignItems: "center", gap: 10 },
   notifyIntroTitle: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600", color: "#FFFFFF" },
   loadingWrap: {
-    paddingVertical: 36,
+    paddingVertical: 120,
     alignItems: "center",
+    gap: 14,
   },
   loadingText: {
-    color: "#94A3B8",
-    fontWeight: "700",
+    color: "#8A7F7A",
+    fontSize: 14,
   },
   roomCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#EFE9E4", borderRadius: 14, overflow: "hidden" },
   roomHero130: { height: 112, position: "relative", justifyContent: "center", alignItems: "center" },

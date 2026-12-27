@@ -6973,6 +6973,7 @@ const InviteSearchModal = ({
           >
             {loading ? (
               <View style={styles.inviteEmptyState}>
+                <SnakeLoader accessibilityLabel="Kişiler yükleniyor" />
                 <Text style={styles.inviteEmptyTitle}>
                   Kişiler yükleniyor...
                 </Text>

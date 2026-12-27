@@ -1902,7 +1902,7 @@ const ChatModal = ({
                   keyboardShouldPersistTaps="handled"
                 >
                   {loading ? (
-                    <Text style={styles.chatLoading}>Yükleniyor...</Text>
+                    <SnakeLoader style={{ marginVertical: 16 }} accessibilityLabel="Mesajlar yükleniyor" />
                   ) : null}
                   {messages.map((m) => (
                     <View
@@ -2584,12 +2584,6 @@ const styles = StyleSheet.create({
   chatBody: {
     flex: 1,
     paddingVertical: 10,
-  },
-  chatLoading: {
-    textAlign: "center",
-    color: "#9aa0a6",
-    fontSize: 12,
-    marginBottom: 8,
   },
   chatBubble: {
     maxWidth: "80%",
