@@ -58,6 +58,7 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
   },
   'react-native-safe-area-context': { SafeAreaView: RN.View, useSafeAreaInsets: () => ({ top: 24, bottom: 34 }) },
   './SnakeLoader': { __esModule: true, default: () => React.createElement('i', { 'data-loader': 'snake' }) },
+  './RoomsEmptyGuide': { __esModule: true, default: ({ planned }) => React.createElement('i', { 'data-guide': planned ? 'planned' : 'notify' }) },
   './SnakeRefreshControl': { __esModule: true, default: 'RefreshControl' },
   './AppHeader': Header,
   './AppModal': props => props.visible ? React.createElement(RN.View, null, props.children) : null,
@@ -83,7 +84,6 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
   '../src/lib/queryClient': {},
   '../src/services/queryOptions': {},
   '../../assets/images/icon-profile.png': 0,
-  '../../assets/images/icon-grup.png': { uri: '/icon-grup.png' },
  };
  mocks['./RoomJoinModeSheet'] = load(joinModeCode, mocks, dev);
  const Screen = load(code, mocks, dev).default;
@@ -178,7 +178,9 @@ test('live and planned rooms show their selected cover as a blurred card backgro
 test('without live rooms, nearest scheduled room is still directly visible', () => {
  const html = render({ upcoming: [plannedRoom] });
  assert.ok(html.includes('Şu an canlı oda yok'));
- assert.ok(html.includes('/icon-grup.png'));
+ assert.ok(html.includes('data-guide="planned"'));
+ assert.ok(render().includes('data-guide="notify"'));
+ assert.ok(!render({ live: [liveRoom] }).includes('data-guide'));
  assert.ok(html.includes('En yakın sohbet'));
  assert.ok(html.includes('Yakın sohbet'));
 });

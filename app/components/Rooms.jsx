@@ -16,6 +16,7 @@ import SnakeRefreshControl from "./SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import RoomJoinModeSheet from "./RoomJoinModeSheet";
+import RoomsEmptyGuide from "./RoomsEmptyGuide";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_CONFIG } from "../src/config/api";
 import { useRoomSession } from "../src/context/RoomSessionContext";
@@ -1041,20 +1042,8 @@ export default function CallRooms({ embedded = false }) {
 
         {!isLoading && !roomsError && !roomSearch.trim() && liveCards.length === 0 && (
           <View style={styles.roomsEmptyState}>
-            <View style={styles.roomsEmptyArtwork} accessible={false}>
-              <View style={styles.roomsEmptyIcon}>
-                <Image
-                  source={require("../../assets/images/icon-grup.png")}
-                  style={{ width: 32, height: 32 }}
-                  tintColor={PRIMARY}
-                  resizeMode="contain"
-                  accessible={false}
-                />
-              </View>
-              <View style={styles.roomsEmptyClock}><Ionicons name="time-outline" size={14} color={PRIMARY} /></View>
-            </View>
             <Text style={styles.roomsEmptyTitle}>Şu an canlı oda yok</Text>
-            <Text style={styles.roomsEmptyDescription}>{upcomingCards.length ? "Bir sonraki sohbette buluşalım. Yaklaşan odalara göz atıp yerini ayırabilirsin." : "Sohbet başladığında burada buluşacağız. Yeni odalardan haberdar olmak için bildirimlerini açabilirsin."}</Text>
+            <RoomsEmptyGuide key={upcomingCards.length ? "planned" : "notify"} planned={upcomingCards.length > 0} />
             {nextRoom && <View style={styles.roomsEmptyNext}><Ionicons name="calendar-outline" size={14} color={PRIMARY} /><Text style={styles.roomsEmptyNextText}>En yakın sohbet · {formatDateLabel(nextRoom.scheduled_at)}</Text></View>}
             {canCreateRoom && <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/rooms/planned")} style={styles.discoveryMore}><Text style={styles.discoveryNotifyText}>Planlı odalarım</Text><Ionicons name="arrow-forward" size={15} color={PRIMARY} /></TouchableOpacity>}
           </View>
@@ -1580,12 +1569,8 @@ const styles = StyleSheet.create({
   roomCoverSecondaryText: { color: "#FFF3ED" },
   roomCoverTag: { backgroundColor: "rgba(24, 16, 14, 0.55)" },
   roomCoverDivider: { borderTopColor: "rgba(255, 243, 237, 0.34)" },
-  roomsEmptyState: { ...EMPTY_LAYOUT, paddingHorizontal: 30, paddingVertical: 28, gap: 10 },
-  roomsEmptyArtwork: { width: 76, height: 72, marginBottom: 4, alignItems: "center", justifyContent: "center" },
-  roomsEmptyIcon: { width: 64, height: 64, borderRadius: 24, backgroundColor: "#F8EEE8", alignItems: "center", justifyContent: "center" },
-  roomsEmptyClock: { position: "absolute", right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: "#F2E1D7", borderWidth: 3, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  roomsEmptyState: { ...EMPTY_LAYOUT, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, gap: 14 },
   roomsEmptyTitle: { ...EMPTY_TITLE },
-  roomsEmptyDescription: { ...EMPTY_DESCRIPTION, maxWidth: 300 },
   roomsEmptyNext: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FAF5F1" },
   roomsEmptyNextText: { flexShrink: 1, fontSize: 11, lineHeight: 17, color: "#927565" },
   discoveryControls: { paddingHorizontal: 16, paddingVertical: 12, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#EEE8E3", backgroundColor: "#FFFFFF" },
