@@ -2031,7 +2031,7 @@ function HomeTasksScreenContent() {
       <MenuBottomSheet visible={postMenuOpen} onClose={closePostMenu}>
             {postMenuPost ? <>
                 <Text style={styles.postMenuTitle}>Gönderi Seçenekleri</Text>
-                {Number(postMenuPost?.user?.id || postMenuPost?.user_id || 0) === Number(user?.id || currentUserIdRef.current || 0) ? <>
+                {Number(postMenuPost?.user?.id || postMenuPost?.user_id || -1) === Number(user?.id || currentUserIdRef.current || 0) ? <>
                     <PostOwnerMenuItems
                       post={postMenuPost}
                       ownerId={user?.id}

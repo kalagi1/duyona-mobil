@@ -65,7 +65,7 @@ const APPLE_EULA_URL =
   "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 const storeName = Platform.OS === "android" ? "Google Play" : "App Store";
 const PREMIUM_FEATURES = [
-  "Rumuz ile anonim paylaşım",
+  "Cuma günleri rumuzla anonim paylaşım",
   "Profilinde premium rozeti",
   ...(Platform.OS === "android" ? ["Grup odalarında rumuzla katılım"] : []),
 ];

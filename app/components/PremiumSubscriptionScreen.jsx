@@ -6,7 +6,7 @@ import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, Tou
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const FEATURES = [
-  { icon: "eye-off-outline", title: "Kendini özgürce ifade et", text: "Rumuzunla anonim paylaşımlar yap." },
+  { icon: "eye-off-outline", title: "Kendini özgürce ifade et", text: "Cuma günleri rumuzunla anonim paylaşımlar yap." },
   { icon: "diamond-outline", title: "Profiline özel bir dokunuş", text: "Premium rozetiyle toplulukta yerini al." },
   ...(Platform.OS === "android" ? [{ icon: "people-outline", title: "Sohbete kendi tarzınla katıl", text: "Grup odalarında rumuzunu kullan." }] : []),
 ];

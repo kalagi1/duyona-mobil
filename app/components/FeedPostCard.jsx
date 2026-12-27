@@ -328,7 +328,7 @@ function FeedPostState({
     normalizedPost?.is_anonymous === 1 ||
     normalizedPost?.is_anonymous === "1" ||
     normalizedPost?.anonymous === true;
-  const isOwnPost = Number(normalizedPost?.user?.id || normalizedPost?.user_id || 0) === Number(currentUserId || 0);
+  const isOwnPost = Number(normalizedPost?.user?.id || normalizedPost?.user_id || -1) === Number(currentUserId || 0);
   const likesHidden = !!normalizedPost?.hide_likes && !isOwnPost;
   const postUserAvatar = mediaUrl(normalizedPost?.user?.profile_image || normalizedPost?.user?.avatar_url);
   const postUsername = String(

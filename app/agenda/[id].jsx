@@ -384,7 +384,7 @@ export default function AgendaDetailScreen() {
             {postMenuPost ? (
               <>
                 <Text style={styles.postMenuTitle}>Gönderi Seçenekleri</Text>
-                {Number(postMenuPost?.user?.id || postMenuPost?.user_id || 0) === Number(currentUserId || 0) ? (
+                {Number(postMenuPost?.user?.id || postMenuPost?.user_id || -1) === Number(currentUserId || 0) ? (
                   <>
                     <TouchableOpacity style={styles.postMenuItem} disabled={postMenuBusy} onPress={() => confirmDeletePost(postMenuPost)}>
                       <Text style={[styles.postMenuItemText, styles.postMenuDangerText]}>Sil</Text>

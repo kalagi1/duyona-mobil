@@ -27,6 +27,7 @@ import { DEFAULT_TEXT_PRESET, TEXT_PRESETS } from "../src/theme/textPresets";
 import apiClient from "../src/lib/apiClient";
 import { fileToBase64DataUri, postWithMediaFallback } from "../src/lib/mediaUpload";
 import { optimizeImageForUpload } from "../src/lib/optimizeImageUpload";
+import { isAnonymousPostDay } from "../src/lib/anonymousPostDay";
 import { getAvatarInitials } from "../src/lib/avatar";
 import { buildTextPostCaption, buildTextPostLayoutAppearance, DEFAULT_TEXT_POST_LAYOUT } from "../src/lib/textPostLayout";
 const PRIMARY = "#A34A38";
@@ -310,6 +311,7 @@ export default function PostCreateScreen() {
   const [caption, setCaption] = useState("");
   const [currentUser, setCurrentUser] = useState(null);
   const [anonymousPromptVisible, setAnonymousPromptVisible] = useState(false);
+  const [anonymousPostDay, setAnonymousPostDay] = useState(false);
   const [postUserTags, setPostUserTags] = useState([]);
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const [tagEditorIndex, setTagEditorIndex] = useState(0);
@@ -1071,10 +1073,12 @@ export default function PostCreateScreen() {
     if (!canSubmit || sending) return;
     if (hasAnonymousPostAccess && anonymousOverride === null) {
       Keyboard.dismiss();
+      setAnonymousPostDay(isAnonymousPostDay());
       setAnonymousPromptVisible(true);
       return;
     }
-    const shouldShareAnonymously = hasAnonymousPostAccess && anonymousOverride === true;
+    // "Evet" denmişse gönderi asla sessizce gerçek adla gitmez; gün veya abonelik uymuyorsa sunucu reddeder.
+    const shouldShareAnonymously = anonymousOverride === true;
     setAnonymousPromptVisible(false);
     setSending(true);
     try {
@@ -1948,17 +1952,18 @@ export default function PostCreateScreen() {
                   <View style={styles.anonymousPromptIconWrap}>
                     <Image source={require("../../assets/images/icon-profile.png")} style={styles.anonymousPromptIcon} resizeMode="contain" />
                   </View>
-                  <Text style={styles.anonymousPromptTitle}>Rumuz ile paylaşmak ister misin?</Text>
+                  <Text style={styles.anonymousPromptTitle}>{anonymousPostDay ? "Rumuz ile paylaşmak ister misin?" : "Rumuz cuma günleri açık"}</Text>
                   <Text style={styles.anonymousPromptText}>
-                    Evet dersen gönderin profiline bağlanmadan paylaşılır. Kart üzerinde adın yerine
-                    Rumuz ve gölge sohbet ikonu görünür.
+                    {anonymousPostDay
+                      ? "Evet dersen gönderin profiline bağlanmadan paylaşılır. Kart üzerinde adın yerine Rumuz ve gölge sohbet ikonu görünür."
+                      : "Bugün paylaşırsan gönderin kendi adınla görünür."}
                   </Text>
                   <View style={styles.anonymousPromptActions}>
-                    <TouchableOpacity style={styles.anonymousPromptSecondaryBtn} activeOpacity={0.86} onPress={() => submitPost(false)}>
-                      <Text style={styles.anonymousPromptSecondaryText}>Hayır</Text>
+                    <TouchableOpacity style={styles.anonymousPromptSecondaryBtn} activeOpacity={0.86} onPress={() => anonymousPostDay ? submitPost(false) : setAnonymousPromptVisible(false)}>
+                      <Text style={styles.anonymousPromptSecondaryText}>{anonymousPostDay ? "Hayır" : "Vazgeç"}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.anonymousPromptPrimaryBtn} activeOpacity={0.86} onPress={() => submitPost(true)}>
-                      <Text style={styles.anonymousPromptPrimaryText}>Evet</Text>
+                    <TouchableOpacity style={styles.anonymousPromptPrimaryBtn} activeOpacity={0.86} onPress={() => submitPost(anonymousPostDay)}>
+                      <Text style={styles.anonymousPromptPrimaryText}>{anonymousPostDay ? "Evet" : "Adımla paylaş"}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

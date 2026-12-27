@@ -5,9 +5,13 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const React = require('react');
 
+const anonymousPostDay = require('../app/src/lib/anonymousPostDay.js');
+const at = (t, iso) => t.mock.method(Date, 'now', () => Date.parse(iso));
+const FRIDAY = '2027-01-01T09:00:00Z', MONDAY = '2026-12-28T09:00:00Z';
+
 // Render the real composer and exercise its controls; replace native views,
 // permissions and upload transport so the test never publishes to an account.
-function composer(profile = {}) {
+function composer(profile = {}, onAlert) {
   const slots = [], setters = [], effects = [], published = [], routes = [];
   let cursor = 0, dirty = false, tree;
   const same = (a, b) => a && b && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
@@ -47,8 +51,9 @@ function composer(profile = {}) {
     '../src/lib/audioCompat': {}, '../src/lib/avatar': { getAvatarInitials: () => 'A' },
     '../src/lib/textPostLayout': { buildTextPostLayoutAppearance: () => ({}) },
     '../src/lib/photoSelection': { resolvePhotoWithTimeout: fn => fn(), resolvePhotoSelection: async (items, resolve) => ({ selected: await Promise.all(items.map(resolve)), failedCount: 0 }) },
-    '../src/lib/feedback/store': { Alert: { alert: (...args) => { throw Error(JSON.stringify(args)); } } },
+    '../src/lib/feedback/store': { Alert: { alert: (...args) => { if (onAlert) onAlert(args); else throw Error(JSON.stringify(args)); } } },
     '../src/lib/apiClient': { __esModule: true, default: { defaults: { baseURL: 'https://example.test/api' }, get: async url => ({ data: url === '/profile' ? { id: 1, ...profile } : users }) } },
+    '../src/lib/anonymousPostDay': anonymousPostDay,
     '../src/lib/optimizeImageUpload': { optimizeImageForUpload: async file => file },
     '../src/lib/mediaUpload': {
       fileToBase64DataUri: async uri => `data:image/jpeg;base64,${uri}`,
@@ -147,7 +152,8 @@ test('removing a photo drops its tags and updates the remaining photo index befo
 });
 
 for (const [answer, value] of [['Evet', '1'], ['Hayır', '0']]) {
-  test(`premium: "${answer}" publishes once without a native modal`, async () => {
+  test(`premium on Friday: "${answer}" publishes once without a native modal`, async t => {
+    at(t, FRIDAY);
     const app = composer({ is_premium: true }); await app.settle();
     await app.press('Gönderiyi paylaş');
     assert.equal(app.published.length, 0);
@@ -160,6 +166,48 @@ for (const [answer, value] of [['Evet', '1'], ['Hayır', '0']]) {
     assert.deepEqual(app.routes, ['/']);
   });
 }
+
+test('premium on other days: nothing goes out before the person accepts sharing under their own name', async t => {
+  at(t, MONDAY);
+  const app = composer({ is_premium: true }); await app.settle();
+  await app.press('Gönderiyi paylaş');
+  assert.equal(app.published.length, 0);
+  assert.ok(app.text().includes('Rumuz cuma günleri açık'));
+  assert.ok(app.text().includes('kendi adınla görünür'));
+  assert.ok(!app.text().includes('Rumuz ile paylaşmak ister misin?'));
+  await app.press('Vazgeç');
+  assert.equal(app.published.length, 0); assert.deepEqual(app.routes, []);
+  assert.ok(!app.text().includes('Rumuz cuma günleri açık'));
+  await app.press('Gönderiyi paylaş'); await app.press('Adımla paylaş');
+  assert.equal(app.published.length, 1);
+  assert.equal(app.published[0].fields.find(([key]) => key === 'is_anonymous')[1], '0');
+  assert.equal(app.published[0].json.is_anonymous, 0);
+});
+
+test('"Evet" never turns into a post under the real name when midnight or the membership end passes meanwhile', async t => {
+  const clock = at(t, '2027-01-01T20:59:00Z');
+  const app = composer({ is_premium: true, premium_until: '2027-01-01T20:59:30Z' }); await app.settle();
+  await app.press('Gönderiyi paylaş');
+  clock.mock.mockImplementation(() => Date.parse('2027-01-01T21:00:10Z'));
+  await app.press('Evet');
+  assert.equal(app.published[0].fields.find(([key]) => key === 'is_anonymous')[1], '1');
+});
+
+test('members without premium share directly on every day', async t => {
+  for (const day of [FRIDAY, MONDAY]) {
+    const clock = at(t, day);
+    const app = composer(); await app.settle();
+    await app.press('Gönderiyi paylaş');
+    assert.equal(app.published.length, 1);
+    assert.equal(app.published[0].fields.find(([key]) => key === 'is_anonymous')[1], '0');
+    clock.mock.restore();
+  }
+});
+
+test('Friday follows Turkey time, not the phone or UTC', () => {
+  const open = iso => anonymousPostDay.isAnonymousPostDay(Date.parse(iso));
+  assert.deepEqual(['2026-12-31T20:59:59Z', '2026-12-31T21:00:00Z', '2027-01-01T20:59:59Z', '2027-01-01T21:00:00Z'].map(open), [false, true, true, false]);
+});
 
 test('tag editor supplies its own safe area inside the full-screen modal', async () => {
   const app = composer(); await app.settle();
