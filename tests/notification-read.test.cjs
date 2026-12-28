@@ -125,6 +125,7 @@ test('a room-started notification in the list opens the room detail without auto
     applyReadState() {},
     isStoryNotification: () => false,
     getRoomJoinApprovalRoute: () => null,
+    notificationWebPage: require('../app/src/lib/notificationWebPage.js').notificationWebPage,
     getPostNotificationRoute: () => null,
   });
 

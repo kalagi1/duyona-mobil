@@ -9,6 +9,7 @@ const { outputText } = ts.transpileModule(
 );
 
 function loadPushService(getExpoPushTokenAsync, register = async () => {}, platform = "ios") {
+  const opened = [];
   const storage = new Map([['push_device_id', 'test-device']]);
   const registrations = [];
   const mocks = {
@@ -16,13 +17,14 @@ function loadPushService(getExpoPushTokenAsync, register = async () => {}, platf
     '../lib/storyNotification': { isStoryNotification: () => false },
     '../lib/postNotification': require('../app/src/lib/postNotification.js'),
     '../lib/roomNotification': require('../app/src/lib/roomNotification.js'),
+    '../lib/notificationWebPage': require('../app/src/lib/notificationWebPage.js'),
     'expo-notifications': {
       AndroidImportance: { MAX: 5 },
       setNotificationHandler() {},
       getExpoPushTokenAsync
     },
     'expo-constants': { __esModule: true, default: { easConfig: { projectId: 'test-project' } } },
-    'react-native': { Platform: { OS: platform } },
+    'react-native': { Platform: { OS: platform }, Linking: { openURL: async url => { opened.push(url); } } },
     '@react-native-async-storage/async-storage': {
       __esModule: true,
       default: {
@@ -46,7 +48,7 @@ function loadPushService(getExpoPushTokenAsync, register = async () => {}, platf
   new Function('require', 'exports', 'console', outputText)(
     name => mocks[name] ?? {}, service, { log() {} }
   );
-  return { service, storage, registrations };
+  return { service, storage, registrations, opened };
 }
 
 test('the Expo transport converts the full native token during rotation', async () => {
@@ -195,6 +197,31 @@ test('follow pushes open the request list or the profile of the person involved'
     assert.equal(route(data).pathname, '/appointment/detail');
     assert.equal(route(data).params.id, '7');
   }
+});
+
+test('appointment pushes open the appointments page instead of the site home page', async () => {
+  const { service, opened } = loadPushService(async () => {});
+  const tap = data => service.handleNotificationResponseAction({ notification: { request: { content: { data } } } });
+  const page = 'https://duyona.com/?git=randevularim';
+  const types = ['appointment_created', 'appointment_cancelled', 'appointment_rescheduled', 'appointment_reminder', 'appointment_complete_request', 'appointment_complete_confirmed', 'appointment_rating_received'];
+  for (const type of types) {
+    for (const web_url of ['https://duyona.com/', 'https://www.duyona.com', undefined]) {
+      assert.equal(await tap({ type, appointment_id: 5, ...(web_url ? { web_url } : {}) }), true);
+      assert.equal(opened.at(-1), page, `${type} ${web_url}`);
+    }
+  }
+  await tap({ type: 'appointment_participant_joined', web_url: 'https://duyona.com/' });
+  assert.equal(opened.at(-1), 'https://duyona.com/?git=seans');
+  // Sunucunun verdigi ozel adresler ve randevu disi bildirimler degismez; yabanci adres acilmaz.
+  await tap({ type: 'appointment_created', web_url: 'https://duyona.com/psikologlar' });
+  assert.equal(opened.at(-1), 'https://duyona.com/psikologlar');
+  await tap({ type: 'announcement', web_url: 'https://duyona.com/' });
+  assert.equal(opened.at(-1), 'https://duyona.com/');
+  await tap({ type: 'appointment_created', web_url: 'https://duyona.com.kotu.example/' });
+  assert.equal(opened.at(-1), page);
+  const count = opened.length;
+  assert.equal(await tap({ type: 'room_started', web_url: 'https://kotu.example/' }), false);
+  assert.equal(opened.length, count);
 });
 
 test('the evening mood push opens the mood page whatever its text is', () => {

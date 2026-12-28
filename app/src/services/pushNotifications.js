@@ -2,6 +2,7 @@ import { getAccountRevision, isCurrentAccountRevision } from "./accountSessions"
 import { isStoryNotification, storyNotificationRoute } from "../lib/storyNotification";
 import { getPostNotificationRoute } from "../lib/postNotification";
 import { getRoomJoinApprovalRoute } from "../lib/roomNotification";
+import { notificationWebPage } from "../lib/notificationWebPage";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import { Linking, Platform } from "react-native";
@@ -346,7 +347,7 @@ export const getRouteFromNotification = notificationResponse => {
   }
 
   // Randevu/seans akisi web'de. Uygulama ici rota yok; telefon bildirimine
-  // dokununca handleNotificationResponseAction duyona.com'u acar.
+  // dokununca handleNotificationResponseAction duyona.com'da randevulari acar.
   if (roomType.startsWith("appointment")) {
     return null;
   }
@@ -406,18 +407,14 @@ export const getRouteFromNotification = notificationResponse => {
 };
 export async function handleNotificationResponseAction(response) {
   const responseData = response?.notification?.request?.content?.data || response?.request?.content?.data || {};
-  const webUrl = String(responseData?.web_url || "").trim();
+  const webPage = notificationWebPage(responseData);
   if (responseData?.campaign_id) {
     apiClient.post("/notifications/track-open", {
       campaign_id: responseData.campaign_id
     }).catch(() => {});
   }
-  if (webUrl && /^https:\/\/(www\.)?duyona\.com(?:\/|$)/i.test(webUrl)) {
-    await Linking.openURL(webUrl);
-    return true;
-  }
-  if (String(responseData?.type || "").startsWith("appointment")) {
-    await Linking.openURL("https://duyona.com/");
+  if (webPage) {
+    await Linking.openURL(webPage);
     return true;
   }
   const actionId = String(response?.actionIdentifier || "");

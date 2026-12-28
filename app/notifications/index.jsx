@@ -6,6 +6,7 @@ import { EMPTY_DESCRIPTION, EMPTY_LAYOUT, EMPTY_TITLE } from "../src/theme/empty
 import ProfilePostTabs from "../components/ProfilePostTabs";
 import MenuBottomSheet from "../components/MenuBottomSheet";
 import { getPostNotificationRoute } from "../src/lib/postNotification";
+import { notificationWebPage } from "../src/lib/notificationWebPage";
 import { getRoomJoinApprovalRoute, isAnonymousRoomJoinNotification } from "../src/lib/roomNotification";
 import { useRoomsQuery } from "../src/hooks/useAppQueries";
 import { isRoomEnded } from "../src/lib/roomDiscovery";
@@ -542,18 +543,13 @@ export default function NotificationsScreen({
       router.push(postRoute);
       return;
     }
-    const webUrl = String(item?.data?.web_url || "").trim();
-    if (webUrl && /^https:\/\/(www\.)?duyona\.com(?:\/|$)/i.test(webUrl)) {
-      await Linking.openURL(webUrl);
+    const webPage = notificationWebPage(item?.data);
+    if (webPage) {
+      await Linking.openURL(webPage);
       return;
     }
     if (item?.data?.type === "education_approved") {
       await openEducationModal(item?.data?.education_id);
-      return;
-    }
-    // Randevu/seans akisi web'de (duyona.com).
-    if (String(item?.data?.type || "").startsWith("appointment")) {
-      await Linking.openURL("https://duyona.com/");
       return;
     }
     if (item?.data?.type === "profile_completion_reminder") {
