@@ -311,7 +311,6 @@ export default function PostCreateScreen() {
   const [caption, setCaption] = useState("");
   const [currentUser, setCurrentUser] = useState(null);
   const [anonymousPromptVisible, setAnonymousPromptVisible] = useState(false);
-  const [anonymousPostDay, setAnonymousPostDay] = useState(false);
   const [postUserTags, setPostUserTags] = useState([]);
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const [tagEditorIndex, setTagEditorIndex] = useState(0);
@@ -1069,11 +1068,10 @@ export default function PostCreateScreen() {
     return () => subscription.remove();
   }, [anonymousPromptVisible]);
   const submitPost = async (anonymousOverride = null) => {
-    const hasAnonymousPostAccess = canPostAnonymously(currentUser);
     if (!canSubmit || sending) return;
-    if (hasAnonymousPostAccess && anonymousOverride === null) {
+    // Rumuz sorusu yalnız cuma günleri aboneye çıkar; diğer günler gönderi doğrudan kendi adıyla paylaşılır.
+    if (anonymousOverride === null && isAnonymousPostDay() && canPostAnonymously(currentUser)) {
       Keyboard.dismiss();
-      setAnonymousPostDay(isAnonymousPostDay());
       setAnonymousPromptVisible(true);
       return;
     }
@@ -1952,18 +1950,16 @@ export default function PostCreateScreen() {
                   <View style={styles.anonymousPromptIconWrap}>
                     <Image source={require("../../assets/images/icon-profile.png")} style={styles.anonymousPromptIcon} resizeMode="contain" />
                   </View>
-                  <Text style={styles.anonymousPromptTitle}>{anonymousPostDay ? "Rumuz ile paylaşmak ister misin?" : "Rumuz cuma günleri açık"}</Text>
+                  <Text style={styles.anonymousPromptTitle}>Rumuz ile paylaşmak ister misin?</Text>
                   <Text style={styles.anonymousPromptText}>
-                    {anonymousPostDay
-                      ? "Evet dersen gönderin profiline bağlanmadan paylaşılır. Kart üzerinde adın yerine Rumuz ve gölge sohbet ikonu görünür."
-                      : "Bugün paylaşırsan gönderin kendi adınla görünür."}
+                    Evet dersen gönderin profiline bağlanmadan paylaşılır. Kart üzerinde adın yerine Rumuz ve gölge sohbet ikonu görünür.
                   </Text>
                   <View style={styles.anonymousPromptActions}>
-                    <TouchableOpacity style={styles.anonymousPromptSecondaryBtn} activeOpacity={0.86} onPress={() => anonymousPostDay ? submitPost(false) : setAnonymousPromptVisible(false)}>
-                      <Text style={styles.anonymousPromptSecondaryText}>{anonymousPostDay ? "Hayır" : "Vazgeç"}</Text>
+                    <TouchableOpacity style={styles.anonymousPromptSecondaryBtn} activeOpacity={0.86} onPress={() => submitPost(false)}>
+                      <Text style={styles.anonymousPromptSecondaryText}>Hayır</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.anonymousPromptPrimaryBtn} activeOpacity={0.86} onPress={() => submitPost(anonymousPostDay)}>
-                      <Text style={styles.anonymousPromptPrimaryText}>{anonymousPostDay ? "Evet" : "Adımla paylaş"}</Text>
+                    <TouchableOpacity style={styles.anonymousPromptPrimaryBtn} activeOpacity={0.86} onPress={() => submitPost(true)}>
+                      <Text style={styles.anonymousPromptPrimaryText}>Evet</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

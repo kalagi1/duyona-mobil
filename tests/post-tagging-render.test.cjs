@@ -167,21 +167,15 @@ for (const [answer, value] of [['Evet', '1'], ['Hayır', '0']]) {
   });
 }
 
-test('premium on other days: nothing goes out before the person accepts sharing under their own name', async t => {
+test('premium on other days: shares directly under the own name without any question', async t => {
   at(t, MONDAY);
   const app = composer({ is_premium: true }); await app.settle();
   await app.press('Gönderiyi paylaş');
-  assert.equal(app.published.length, 0);
-  assert.ok(app.text().includes('Rumuz cuma günleri açık'));
-  assert.ok(app.text().includes('kendi adınla görünür'));
-  assert.ok(!app.text().includes('Rumuz ile paylaşmak ister misin?'));
-  await app.press('Vazgeç');
-  assert.equal(app.published.length, 0); assert.deepEqual(app.routes, []);
-  assert.ok(!app.text().includes('Rumuz cuma günleri açık'));
-  await app.press('Gönderiyi paylaş'); await app.press('Adımla paylaş');
+  assert.ok(!app.text().includes('Rumuz'));
   assert.equal(app.published.length, 1);
   assert.equal(app.published[0].fields.find(([key]) => key === 'is_anonymous')[1], '0');
   assert.equal(app.published[0].json.is_anonymous, 0);
+  assert.deepEqual(app.routes, ['/']);
 });
 
 test('"Evet" never turns into a post under the real name when midnight or the membership end passes meanwhile', async t => {
