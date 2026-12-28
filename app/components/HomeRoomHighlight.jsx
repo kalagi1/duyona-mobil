@@ -12,22 +12,16 @@ import {
   sortUpcomingRooms,
 } from "../src/lib/roomDiscovery";
 import { useIsFocused } from "../src/lib/safeNavigation";
-import { roomsQueryOptions } from "../src/services/queryOptions";
+import { roomListQueryOptions } from "../src/services/queryOptions";
 
 const PRIMARY = "#A34A38";
 const openRooms = () => router.push("/rooms");
 
 export default function HomeRoomHighlight() {
   const isFocused = useIsFocused();
-  const refreshOptions = { enabled: isFocused, refetchInterval: isFocused ? 30000 : false };
-  const live = useQuery(roomsQueryOptions({ status: "live", include_counts: 1 }, refreshOptions));
-  const all = useQuery(roomsQueryOptions({ include_counts: 1 }, refreshOptions));
+  const rooms = useQuery(roomListQueryOptions({ enabled: isFocused, refetchInterval: isFocused ? 30000 : false }));
   const now = Date.now();
-  const { liveRooms, scheduledRooms } = classifyDiscoveryRooms(
-    live.isError ? [] : live.data,
-    all.isError ? [] : all.data,
-    now
-  );
+  const { liveRooms, scheduledRooms } = classifyDiscoveryRooms(rooms.isError ? [] : rooms.data, now);
   const upcomingRooms = sortUpcomingRooms(scheduledRooms, now)
     .filter(room => new Date(room.scheduled_at).getTime() > now);
   const highlights = new Map();

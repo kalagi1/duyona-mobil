@@ -50,11 +50,11 @@ import {
   useShadowMatch,
 } from "../src/context/ShadowMatchContext";
 import apiClient from "../src/lib/apiClient";
-import { queryClient } from "../src/lib/queryClient";
+import { queryClient, refreshRoomLists } from "../src/lib/queryClient";
 import { initAdTracking } from "../src/lib/adTracking";
 import {
   profileQueryOptions,
-  roomsQueryOptions,
+  roomListQueryOptions,
 } from "../src/services/queryOptions";
 import { syncApplePremiumProfile } from "../src/services/applePremiumService";
 import { isRoomEnded } from "../src/lib/roomDiscovery";
@@ -205,11 +205,7 @@ function RootLayoutContent({ onReady }: { onReady: () => void }) {
         }),
       );
       if (!data || !isCurrentAccountRevision(revision)) return;
-      await queryClient
-        .invalidateQueries({
-          queryKey: roomsQueryOptions().queryKey.slice(0, 1),
-        })
-        .catch(() => {});
+      await refreshRoomLists().catch(() => {});
       if (!isCurrentAccountRevision(revision)) return;
       await syncApplePremiumProfile(data?.id ? String(data.id) : null).catch(
         () => {},
@@ -626,7 +622,7 @@ function RootLayoutContent({ onReady }: { onReady: () => void }) {
 
         const [profile, rooms] = await Promise.all([
           queryClient.fetchQuery(profileQueryOptions()),
-          queryClient.fetchQuery(roomsQueryOptions()),
+          queryClient.fetchQuery(roomListQueryOptions()),
         ]);
 
         if (!mounted) return;

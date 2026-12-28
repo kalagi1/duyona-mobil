@@ -28,12 +28,12 @@ import RoomCoverArt, {
   isRoomCoverPreset,
   toRoomCoverPresetValue,
 } from "../src/lib/roomCoverPresets";
-import { queryClient } from "../src/lib/queryClient";
+import { queryClient, ROOM_LIST_FRESH_MS } from "../src/lib/queryClient";
 import { useIsFocused } from "../src/lib/safeNavigation";
 import {
   followingQueryOptions,
   profileQueryOptions,
-  roomsQueryOptions,
+  roomListQueryOptions,
 } from "../src/services/queryOptions";
 
 function getRoomCoverValue(room) {
@@ -552,29 +552,24 @@ export default function CallRooms({ embedded = false }) {
     } catch {}
   }, []);
 
-  const fetchRooms = useCallback(async () => {
+  const fetchRooms = useCallback(async (force = false) => {
     try {
-      await queryClient.invalidateQueries({ queryKey: ["rooms"] });
-      const [liveRes, allRes, profileRes] = await Promise.allSettled([
+      const [roomsRes, profileRes] = await Promise.allSettled([
         queryClient.fetchQuery(
-          roomsQueryOptions({ status: "live", include_counts: 1 }, { staleTime: 0 })
-        ),
-        queryClient.fetchQuery(
-          roomsQueryOptions({ include_counts: 1 }, { staleTime: 0 })
+          roomListQueryOptions({ staleTime: force ? 0 : ROOM_LIST_FRESH_MS })
         ),
         queryClient.fetchQuery(profileQueryOptions()),
       ]);
 
-      // Planlı odalar yalnızca genel oda isteğinde gelir. Bu istek başarısızsa
-      // boş listeyi başarılı sonuç gibi göstermeyip kullanıcıya tekrar deneme sun.
-      if (allRes.status === "rejected") {
-        throw allRes.reason || new Error("Oda listesi yüklenemedi");
+      // İstek başarısızsa boş listeyi başarılı sonuç gibi göstermeyip
+      // kullanıcıya tekrar deneme sun.
+      if (roomsRes.status === "rejected") {
+        throw roomsRes.reason || new Error("Oda listesi yüklenemedi");
       }
 
-      const livePayload = liveRes.status === "fulfilled" ? liveRes.value : [];
       const profile = profileRes.status === "fulfilled" && profileRes.value ? profileRes.value : null;
       const now = Date.now();
-      const { liveRooms, scheduledRooms, allList } = classifyDiscoveryRooms(livePayload, allRes.value, now);
+      const { liveRooms, scheduledRooms, allList } = classifyDiscoveryRooms(roomsRes.value, now);
       setRoomsUpdatedAt(now);
       setLiveRooms(liveRooms);
       setScheduledRooms(scheduledRooms);
@@ -607,7 +602,7 @@ export default function CallRooms({ embedded = false }) {
       loadNotifyPrefs();
       loadRoomReminders();
       fetchRooms();
-      const interval = setInterval(fetchRooms, 15000);
+      const interval = setInterval(() => fetchRooms(), 15000);
       return () => clearInterval(interval);
     }, [tabOpen, fetchRooms, loadLocalState, loadNotifyPrefs, loadRoomReminders])
   );
@@ -982,7 +977,7 @@ export default function CallRooms({ embedded = false }) {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchRooms();
+    fetchRooms(true);
   }, [fetchRooms]);
 
   const displayedLiveRooms = filteredLive.slice(0, visibleLimit);

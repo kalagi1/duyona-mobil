@@ -130,6 +130,8 @@ export const roomsQueryOptions = (filters = {}, overrides = {}) => ({
   gcTime: QUERY_TTL.PROFILE,
   ...overrides
 });
+// Ana sayfa, Odalar sayfasi ve planli oda uyarisi ayni listeyi paylasir. Canli odalar da bu listede gelir.
+export const roomListQueryOptions = (overrides = {}) => roomsQueryOptions({ include_counts: 1 }, overrides);
 export const therapyCentersQueryOptions = (filters = {}, overrides = {}) => ({
   queryKey: queryKeys.therapyCenters(filters),
   queryFn: () => fetchTherapyCenters(filters),

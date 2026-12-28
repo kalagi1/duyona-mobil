@@ -27,6 +27,13 @@ export const queryClient = new QueryClient({
     }
   }
 });
+// Sunucu oda listesini kullanici basina 5 saniye sakliyor: daha yeni bir listeyi tekrar istemek ayni cevabi getirir.
+export const ROOM_LIST_FRESH_MS = 5000;
+// Acilista profil ve abonelik yenilenirken az once gelen (ya da yolda olan) oda listesi bastan istenmesin.
+export const refreshRoomLists = () => queryClient.invalidateQueries({
+  queryKey: ["rooms"],
+  predicate: ({ state }) => state.fetchStatus !== "fetching" && Date.now() - state.dataUpdatedAt >= ROOM_LIST_FRESH_MS
+});
 export const clearAppQueryCache = () => {
   queryClient.clear();
 };

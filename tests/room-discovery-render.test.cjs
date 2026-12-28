@@ -82,8 +82,8 @@ function render({ live = [], upcoming = [], details = {}, expanded = null, loadi
    toRoomCoverPresetValue: value => value ? `preset:${value}` : '',
   },
   '../src/lib/roomDiscovery': discovery,
-  '../src/lib/queryClient': focus ? { queryClient: focus.queryClient } : {},
-  '../src/services/queryOptions': focus ? { roomsQueryOptions: () => ({}), profileQueryOptions: () => ({}) } : {},
+  '../src/lib/queryClient': focus ? { queryClient: focus.queryClient, ROOM_LIST_FRESH_MS: 5000 } : {},
+  '../src/services/queryOptions': focus ? { roomListQueryOptions: options => ({ room: true, ...options }), profileQueryOptions: () => ({}) } : {},
   '../../assets/images/icon-profile.png': 0,
  };
  mocks['./RoomJoinModeSheet'] = load(joinModeCode, mocks, dev);
@@ -196,7 +196,8 @@ test('failed and loading requests are not described as no live rooms', () => {
 test('the room list refreshes every 15 seconds only while its own tab is open', t => {
  t.mock.timers.enable({ apis: ['setInterval'] });
  let refreshes = 0;
- const queryClient = { invalidateQueries: async () => { refreshes++; }, fetchQuery: async () => [] };
+ // Her yenileme oda listesini bir kez ister; canli odalar icin ikinci istek yok.
+ const queryClient = { fetchQuery: async options => { if (options.room) refreshes++; return []; } };
  const closed = { tabOpen: false, queryClient };
  render({ focus: closed });
  assert.equal(closed.effect(), undefined);
@@ -212,6 +213,23 @@ test('the room list refreshes every 15 seconds only while its own tab is open', 
  leave();
  t.mock.timers.tick(60000);
  assert.equal(refreshes, 3);
+});
+test('opening the tab reuses a list younger than 5 seconds', async () => {
+ const seen = [];
+ const focus = { tabOpen: true, queryClient: { fetchQuery: async options => { if (options.room) seen.push(options.staleTime); return []; } } };
+ render({ focus });
+ focus.effect()();
+ assert.deepEqual(seen, [5000]);
+ const { queryClient: client, refreshRoomLists } = load(transform('app/src/lib/queryClient.js'), {});
+ const key = ['rooms', { include_counts: '1' }];
+ const stale = () => client.getQueryState(key).isInvalidated;
+ client.setQueryData(key, [], { updatedAt: Date.now() - 1000 });
+ await refreshRoomLists();
+ assert.equal(stale(), false);
+ client.setQueryData(key, [], { updatedAt: Date.now() - 6000 });
+ await refreshRoomLists();
+ assert.equal(stale(), true);
+ client.clear();
 });
 test('both room sections remain visible without tabs and search handles no matches', () => {
  const html = render({ live: [liveRoom], upcoming: [plannedRoom] });
@@ -277,20 +295,20 @@ test('development mode lists real live rooms without the static preview', () => 
 });
 
 const homeHighlightCode = transform('app/components/HomeRoomHighlight.jsx');
-function renderHomeHighlights({ live = [], all = [], dev = false } = {}) {
+function renderHomeHighlights({ rooms = [], dev = false } = {}) {
  const mocks = {
   'react-native': {
    ...RN,
    ScrollView: ({ children, horizontal }) => React.createElement('div', { 'data-horizontal': horizontal }, children),
   },
   '@expo/vector-icons': { Ionicons: () => null },
-  '@tanstack/react-query': { useQuery: filters => ({ data: filters.status === 'live' ? live : all }) },
+  '@tanstack/react-query': { useQuery: () => ({ data: rooms }) },
   'expo-router': { router: {} },
   './AvatarWithFallback': ({ uri, label }) => React.createElement('img', { src: uri, alt: label }),
   '../src/lib/mediaUrl': { resolveMediaUrl: path => path && `https://example.com/${path}` },
   '../src/lib/roomDiscovery': discovery,
   '../src/lib/safeNavigation': { useIsFocused: () => true },
-  '../src/services/queryOptions': { roomsQueryOptions: filters => filters },
+  '../src/services/queryOptions': { roomListQueryOptions: options => options },
  };
  const Screen = load(homeHighlightCode, mocks, dev).default;
  return renderToStaticMarkup(React.createElement(Screen));
@@ -300,7 +318,7 @@ test('home lays out distinct live and upcoming rooms horizontally with owner ava
  const first = { ...liveRoom, user: { name: 'Ada', profile_image: 'storage/ada.jpg' } };
  const second = { ...liveRoom, id: 4, room_title: 'İkinci canlı sohbet', creator_name: 'Ece', creator_avatar_url: 'ece.jpg' };
  const upcoming = { ...plannedRoom, scheduled_at: new Date(Date.now() + 3600000).toISOString() };
- const html = renderHomeHighlights({ live: [first, second], all: [first, upcoming] });
+ const html = renderHomeHighlights({ rooms: [first, second, upcoming] });
  assert.match(html, /data-horizontal="true"/);
  assert.match(html, /Canlı kaygı sohbeti.*İkinci canlı sohbet.*Yakın sohbet/);
  assert.match(html, /src="https:\/\/example\.com\/storage\/ada\.jpg" alt="Ada"/);

@@ -118,12 +118,8 @@ const getRoomParticipantCount = (room) =>
     room?.current_participants
   ) ?? pickArrayLength(room?.participants, room?.room_users, room?.users);
 
-export function classifyDiscoveryRooms(livePayload, allPayload, now = Date.now()) {
-  const liveList = extractListPayload(livePayload).filter(
-    (room) => hasRoomOwner(room) || pickRoomId(room)
-  );
-
-  const allList = extractListPayload(allPayload).filter(
+export function classifyDiscoveryRooms(payload, now = Date.now()) {
+  const allList = extractListPayload(payload).filter(
     (room) => hasRoomOwner(room) || pickRoomId(room)
   );
   const hasParticipants = (room) => {
@@ -136,25 +132,13 @@ export function classifyDiscoveryRooms(livePayload, allPayload, now = Date.now()
     return hasParticipants(room) || isOpenDemoRoom(room, now);
   };
 
-  const duePlannedRooms = allList.filter((room) => {
-    const mode = String(room?.room_mode || room?.status || "").toLowerCase();
-    const hasSchedule = Boolean(mode === "planned" || room?.scheduled_at);
-    if (!hasSchedule || !room?.scheduled_at) return false;
-    const scheduledAt = new Date(room.scheduled_at);
-    if (Number.isNaN(scheduledAt.getTime())) return false;
-    return scheduledAt.getTime() <= now && shouldShowLiveRoom(room);
-  });
-
-  const mergedLiveMap = new Map();
-  [...liveList, ...duePlannedRooms].forEach((room) => {
+  const uniqueRooms = new Map();
+  allList.forEach((room) => {
     const roomId = String(pickRoomId(room) || "");
-    if (!roomId) return;
-    if (!mergedLiveMap.has(roomId)) {
-      mergedLiveMap.set(roomId, room);
-    }
+    if (roomId && !uniqueRooms.has(roomId)) uniqueRooms.set(roomId, room);
   });
 
-  let filteredLiveList = Array.from(mergedLiveMap.values()).filter((room) => {
+  let filteredLiveList = Array.from(uniqueRooms.values()).filter((room) => {
     if (isRoomEnded(room)) return false;
     if (!shouldShowLiveRoom(room)) return false;
     const mode = String(room?.room_mode || "").toLowerCase();

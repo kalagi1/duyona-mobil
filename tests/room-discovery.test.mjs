@@ -44,8 +44,8 @@ test('shared room feed deduplicates live rooms and keeps future rooms out of the
   const future = { id: 2, participant_count: 1, scheduled_at: '2026-11-09T13:00:00Z' };
   const ended = { id: 3, participant_count: 3, is_ended: true };
   const due = { id: 4, participant_count: 1, room_mode: 'planned', scheduled_at: '2026-11-09T10:00:00Z' };
-  const rooms = classifyDiscoveryRooms([active, due, ended], [future, due], now);
+  const rooms = classifyDiscoveryRooms([active, due, ended, future, due], now);
   assert.deepEqual(rooms.liveRooms, [active, due]);
   assert.deepEqual(rooms.scheduledRooms, [future]);
-  assert.deepEqual(classifyDiscoveryRooms([], [future], now).liveRooms, []);
+  assert.deepEqual(classifyDiscoveryRooms([future], now).liveRooms, []);
 });
