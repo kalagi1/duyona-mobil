@@ -11,7 +11,8 @@ const PRIMARY = "#A34A38";
 const MAX_AREA_CHIPS = 3;
 
 // Masa yöneticisi için: kullanıcının derdine uygun psikoloğu uzmanlık alanına göre bul ve öner.
-export default function ExpertReferralModal({ visible, onClose }) {
+// onSelect verilirse kartlara dokunulur (Ruh Hali sayfasındaki "Uzmana yaz").
+export default function ExpertReferralModal({ visible, onClose, title = "Uzman yönlendir", intro = "Kullanıcının konusuna uygun psikoloğu bul ve ona öner.", excludeId = undefined, onSelect = undefined }) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const [areas, setAreas] = useState([]);
@@ -43,15 +44,15 @@ export default function ExpertReferralModal({ visible, onClose }) {
 
   const toggleArea = (id) => setSelectedAreaIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const sorted = useMemo(() => experts, [experts]);
+  const sorted = useMemo(() => experts.filter((item) => !excludeId || String(item.id) !== String(excludeId)), [excludeId, experts]);
 
   return (
     <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
       <View style={styles.overlay}>
         <RoomSheetBackdrop onClose={onClose} />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <RoomSheetHeader title="Uzman yönlendir" onClose={onClose} />
-          <Text style={styles.intro}>Kullanıcının konusuna uygun psikoloğu bul ve ona öner.</Text>
+          <RoomSheetHeader title={title} onClose={onClose} />
+          <Text style={styles.intro}>{intro}</Text>
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -96,8 +97,10 @@ export default function ExpertReferralModal({ visible, onClose }) {
               const itemAreas = [...allAreas].sort((a, b) => rank(a) - rank(b));
               const name = String(item.name || item.username || "Uzman");
               const shown = itemAreas.slice(0, MAX_AREA_CHIPS);
+              const Card = onSelect ? TouchableOpacity : View;
+              const cardProps = onSelect ? { onPress: () => onSelect(item), activeOpacity: 0.8, accessibilityRole: "button" } : {};
               return (
-                <View style={styles.card} accessible accessibilityLabel={`${name}. ${itemAreas.map((a) => a.title).join(", ")}`}>
+                <Card {...cardProps} style={styles.card} accessible accessibilityLabel={`${name}. ${itemAreas.map((a) => a.title).join(", ")}`}>
                   <View style={styles.avatar}>
                     {photo ? <Image source={{ uri: photo }} style={styles.avatarImg} /> : <Text style={styles.avatarText}>{name.slice(0, 2).toLocaleUpperCase("tr-TR")}</Text>}
                   </View>
@@ -111,7 +114,7 @@ export default function ExpertReferralModal({ visible, onClose }) {
                       {itemAreas.length > MAX_AREA_CHIPS ? `  +${itemAreas.length - MAX_AREA_CHIPS} alan` : ""}
                     </Text>
                   </View>
-                </View>
+                </Card>
               );
             }}
           />
