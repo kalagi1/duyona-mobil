@@ -16,12 +16,13 @@ import PremiumBadge from "./PremiumBadge";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, Image, Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import SnakeLoader from "./SnakeLoader";
 import SnakeRefreshControl from "./SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { openWebPage, resolveExpertWebPage } from "../src/lib/expertWebPage";
 import { profilePostsLocked } from "../src/lib/profilePrivacy";
 import AppButton from "./AppButton";
 import FeedPostCard from "./FeedPostCard";
@@ -181,6 +182,8 @@ export default function UserProfileScreen({
   // birebir canli seanstan soz eder (App Store 3.1.3(d)); test/odev gibi dijital icerik anilmaz.
   const isViewedPsychologist = !isOwnProfile && (viewedAsPsychologist || ["psychologist", "psikolog"].includes(String(profile?.role || "").toLowerCase()) || profile?.is_psychologist === true || profile?.is_psychologist_approved === true || Boolean(profile?.psychologist_settings));
   const handleGetSession = () => {
+    // Pencere acikken adres hazirlanir, "Devam Et" beklemeden acar.
+    const page = resolveExpertWebPage(profile?.username);
     Alert.alert("Seans Al", Platform.OS === "ios"
       ? "Bu psikologla birebir online seans için www.duyona.com'da kendi bilgilerinle giriş yapabilirsin."
       : "www.duyona.com'da kendi bilgilerinle giriş yaparak bu psikologdan seans alabilirsin.\n\nAyrıca ödev takibi, testler ve kendine en uygun psikolog için teklif oluşturma da web üzerinden yürür.", [{
@@ -188,7 +191,7 @@ export default function UserProfileScreen({
       style: "cancel"
     }, {
       text: "Devam Et",
-      onPress: () => Linking.openURL("https://www.duyona.com").catch(() => {})
+      onPress: () => page.then(openWebPage)
     }], {
       icon: "logo"
     });
