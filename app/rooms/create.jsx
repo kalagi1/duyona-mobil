@@ -21,6 +21,13 @@ import RoomCoverArt, {
   ROOM_COVER_PRESETS,
   toRoomCoverPresetValue,
 } from "../src/lib/roomCoverPresets";
+import {
+  ROOM_TAG_GROUPS,
+  normalizeCategoryLikeItem,
+  resolveRoomCategoryId,
+  resolveRoomTags,
+  toggleRoomTag,
+} from "../src/lib/roomTagSelection";
 
 const PRIMARY = "#A34A38";
 const BG = "#FFFFFF";
@@ -53,23 +60,6 @@ function formatScheduleLabel(date) {
   }
 }
 const DANGER = "#EF4444";
-const ROOM_TAG_GROUPS = [
-  {
-    key: "emotion",
-    title: "Duygu Kategorileri",
-    items: ["Kaygı & Panik", "Depresyon", "Yalnızlık", "Öfke Yönetimi", "Yas & Kayıp"],
-  },
-  {
-    key: "topic",
-    title: "Konu Kategorileri",
-    items: ["İlişkiler", "Aile", "İş & Kariyer", "Özgüven", "Travma"],
-  },
-  {
-    key: "mood",
-    title: "Ruh Hali Etiketleri",
-    items: ["Dinlemek istiyorum", "Konuşmak istiyorum", "Sadece buradayım"],
-  },
-];
 
 const hasRoomCreatePermission = (user) => {
   return (
@@ -80,79 +70,11 @@ const hasRoomCreatePermission = (user) => {
   );
 };
 
-const fixTurkishEncoding = (value = "") => {
-  const text = String(value || "");
-  const replacements = {
-    "Ã§": "ç",
-    "Ã‡": "Ç",
-    "ÄŸ": "ğ",
-    "Äž": "Ğ",
-    "Ä±": "ı",
-    "Ä°": "İ",
-    "Ã¶": "ö",
-    "Ã–": "Ö",
-    "ÅŸ": "ş",
-    "Åž": "Ş",
-    "Ã¼": "ü",
-    "Ãœ": "Ü",
-  };
-
-  return Object.entries(replacements).reduce(
-    (result, [broken, correct]) => result.split(broken).join(correct),
-    text
-  );
-};
-
-const normalizeCategoryLikeItem = (item) => ({
-  ...item,
-  title: fixTurkishEncoding(item?.title || item?.name || ""),
-  name: fixTurkishEncoding(item?.name || item?.title || ""),
-});
-
-const normalizeLookupKey = (value = "") =>
-  fixTurkishEncoding(value)
-    .toLocaleLowerCase("tr-TR")
-    .replace(/&/g, " ve ")
-    .replace(/ı/g, "i")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-const findBestCategoryMatch = (list = [], group) => {
-  if (!group || !Array.isArray(list) || list.length === 0) return null;
-
-  const groupKeys = [group.title, ...group.items].map(normalizeLookupKey).filter(Boolean);
-
-  return (
-    list.find((category) => {
-      const categoryKey = normalizeLookupKey(category?.title || category?.name || "");
-      if (!categoryKey) return false;
-      return groupKeys.some(
-        (groupKey) =>
-          categoryKey === groupKey ||
-          categoryKey.includes(groupKey) ||
-          groupKey.includes(categoryKey)
-      );
-    }) || list[0] || null
-  );
-};
-
-const findBestTagMatch = (list = [], label = "") => {
-  const targetKey = normalizeLookupKey(label);
-  if (!targetKey) return null;
-
-  return (
-    list.find((tag) => {
-      const tagKey = normalizeLookupKey(tag?.title || tag?.name || "");
-      return (
-        tagKey === targetKey ||
-        tagKey.includes(targetKey) ||
-        targetKey.includes(tagKey)
-      );
-    }) || null
-  );
-};
+const fetchRoomTags = () =>
+  apiClient
+    .get("/room-tags")
+    .then((res) => (Array.isArray(res?.data) ? res.data.map(normalizeCategoryLikeItem) : []))
+    .catch(() => []);
 
 export default function CreateRoomScreen() {
   const router = useRouter();
@@ -161,9 +83,8 @@ export default function CreateRoomScreen() {
 
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [tagsByCategory, setTagsByCategory] = useState([]);
-  const [selectedTags, setSelectedTags] = useState([]);
-  const [categoryModal, setCategoryModal] = useState(false);
+  const [roomTags, setRoomTags] = useState([]);
+  const [tagSelection, setTagSelection] = useState({});
   const [currentUser, setCurrentUser] = useState(null);
   const [coverUri, setCoverUri] = useState("");
   const [coverMeta, setCoverMeta] = useState({ uri: "", name: "", type: "" });
@@ -171,8 +92,6 @@ export default function CreateRoomScreen() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [categoryId, setCategoryId] = useState(null);
-  const [selectedMainTagKey, setSelectedMainTagKey] = useState(ROOM_TAG_GROUPS[0].key);
 
   const [openMode, setOpenMode] = useState("now");
   const [scheduledAt, setScheduledAt] = useState(() => defaultScheduleDate());
@@ -243,43 +162,21 @@ export default function CreateRoomScreen() {
         )
       )
       .catch(() => setCategories([]));
+
+    fetchRoomTags().then(setRoomTags);
   }, []);
 
-  const selectedMainTagGroup = useMemo(
-    () => ROOM_TAG_GROUPS.find((group) => group.key === selectedMainTagKey) || null,
-    [selectedMainTagKey]
+  const categoryId = useMemo(
+    () => resolveRoomCategoryId(tagSelection, categories),
+    [tagSelection, categories]
   );
   const canCreateRoom = useMemo(() => hasRoomCreatePermission(currentUser), [currentUser]);
   const infoReady = Boolean(title.trim() && description.trim());
-  const categoryReady = Boolean(selectedMainTagKey && categoryId);
+  const categoryReady = Boolean(categoryId);
   const coverReady = Boolean(coverUri);
   // Kapak resmi su an opsiyonel - sunucu tarafi yukleme sorunu cozulene kadar
   // oda olusturma kapak olmadan da yapilabilsin.
   const canSubmit = infoReady && categoryReady && !loading;
-
-  useEffect(() => {
-    const nextCategory = findBestCategoryMatch(categories, selectedMainTagGroup);
-    setCategoryId(nextCategory?.id || null);
-    setSelectedTags([]);
-  }, [categories, selectedMainTagGroup]);
-
-  useEffect(() => {
-    if (!categoryId) {
-      setTagsByCategory([]);
-      setSelectedTags([]);
-      return;
-    }
-    apiClient
-      .get("/room-tags", { params: { category_id: categoryId } })
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? res.data.map(normalizeCategoryLikeItem) : [];
-        setTagsByCategory(list);
-      })
-      .catch(() => {
-        setTagsByCategory([]);
-        setSelectedTags([]);
-      });
-  }, [categoryId]);
 
   const pickCover = async () => {
     try {
@@ -386,14 +283,18 @@ export default function CreateRoomScreen() {
       // backend create akışı da aynı kontrolü yapacak
     }
 
+    // Etiket listesi ekran açılırken gelmediyse seçimler kaybolmasın diye yeniden istenir.
+    const hasTagSelection = Object.values(tagSelection).some((labels) => labels.length > 0);
+    const availableTags =
+      hasTagSelection && roomTags.length === 0 ? await fetchRoomTags() : roomTags;
+    const selectedTags = resolveRoomTags(tagSelection, categories, availableTags);
+
     const payload = {
       room_title: title.trim(),
       description: description.trim(),
       category: categoryId,
       category_id: categoryId,
-      tags: selectedTags
-        .map((tag) => tag?.backendId || tag?.id)
-        .filter((tagId) => tagId && !String(tagId).startsWith("local-")),
+      tags: selectedTags.map((tag) => tag.id).filter(Boolean),
       max_participants: personLimit === 0 ? null : personLimit,
       participant_limit: personLimit === 0 ? null : personLimit,
       capacity: personLimit === 0 ? null : personLimit,
@@ -518,7 +419,7 @@ export default function CreateRoomScreen() {
               res.data.room_cover ||
               coverUri ||
               toRoomCoverPresetValue(coverPresetKey),
-            tags: selectedTags.map((tag) => ({ id: tag?.id, title: tag?.title || "Etiket" })),
+            tags: selectedTags,
             max_participants: payload.max_participants,
             participant_limit: payload.max_participants,
             capacity: payload.max_participants,
@@ -754,84 +655,33 @@ export default function CreateRoomScreen() {
         </View>
 
         <View style={styles.sectionCard}>
-          <View style={styles.cardHeaderRow}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.cardHeaderIcon, styles.cardHeaderIconSoft]}>
-                <Ionicons name="grid-outline" size={16} color={PRIMARY} />
-              </View>
-              <Text style={styles.cardHeaderTitle}>Etiket Seç</Text>
+          <View style={styles.cardHeader}>
+            <View style={[styles.cardHeaderIcon, styles.cardHeaderIconSoft]}>
+              <Ionicons name="grid-outline" size={16} color={PRIMARY} />
             </View>
-            <TouchableOpacity onPress={() => setCategoryModal(true)} style={styles.cardActionBadge}>
-              <Text style={styles.cardActionText}>Tümünü Gör</Text>
-            </TouchableOpacity>
+            <Text style={styles.cardHeaderTitle}>Etiket Seç</Text>
           </View>
+          <Text style={styles.tagHint}>Her gruptan istediğin kadar etiket seçebilirsin.</Text>
 
-          <TurkishUppercaseText style={styles.fieldLabel}>Ana Etiketler</TurkishUppercaseText>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalScrollContent}
-            style={styles.horizontalGroup}
-          >
-            <View style={styles.chipsRow}>
-              {ROOM_TAG_GROUPS.map((group) => {
-                const active = selectedMainTagKey === group.key;
-                return (
-                  <TouchableOpacity
-                    key={group.key}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setSelectedMainTagKey(group.key)}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
-                      {group.title}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </ScrollView>
-
-          {selectedMainTagGroup ? (
-            <>
-              <TurkishUppercaseText style={[styles.fieldLabel, { marginTop: 18 }]}>{selectedMainTagGroup.title}</TurkishUppercaseText>
+          {ROOM_TAG_GROUPS.map((group) => (
+            <View key={group.key} style={styles.tagGroup}>
+              <TurkishUppercaseText style={styles.fieldLabel}>{group.title}</TurkishUppercaseText>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.horizontalScrollContent}
-                style={styles.horizontalGroup}
               >
                 <View style={styles.subTagsRow}>
-                  {selectedMainTagGroup.items.map((label) => {
-                    const active = selectedTags.some(
-                      (tag) =>
-                        normalizeLookupKey(tag?.title || tag?.name || "") === normalizeLookupKey(label)
-                    );
-                    const matchedTag = findBestTagMatch(tagsByCategory, label);
-
+                  {group.items.map((label) => {
+                    const active = (tagSelection[group.key] || []).includes(label);
                     return (
                       <TouchableOpacity
                         key={label}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: active }}
                         style={[styles.subTagChip, active && styles.subTagChipActive]}
-                        onPress={() =>
-                          setSelectedTags((prev) => {
-                            if (active) {
-                              return prev.filter(
-                                (tag) =>
-                                  normalizeLookupKey(tag?.title || tag?.name || "") !== normalizeLookupKey(label)
-                              );
-                            }
-
-                            return [
-                              ...prev,
-                              {
-                                id: matchedTag?.id || `local-${normalizeLookupKey(label)}`,
-                                backendId: matchedTag?.id || null,
-                                title: label,
-                                name: label,
-                              },
-                            ];
-                          })
-                        }
+                        onPress={() => setTagSelection((prev) => toggleRoomTag(prev, group.key, label))}
                       >
                         <Text style={[styles.subTagText, active && styles.subTagTextActive]} numberOfLines={1}>
                           {label}
@@ -841,8 +691,8 @@ export default function CreateRoomScreen() {
                   })}
                 </View>
               </ScrollView>
-            </>
-          ) : null}
+            </View>
+          ))}
         </View>
 
         <View style={styles.sectionCard}>
@@ -978,32 +828,6 @@ export default function CreateRoomScreen() {
         </Text>
       </ScrollView>
       )}
-
-      <Modal visible={categoryModal} transparent animationType="slide" onRequestClose={() => setCategoryModal(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setCategoryModal(false)}>
-          <Pressable style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]} onPress={() => {}}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Ana Etiket Seç</Text>
-            <ScrollView contentContainerStyle={styles.modalScrollContent}>
-              {ROOM_TAG_GROUPS.map((group) => {
-                const active = selectedMainTagKey === group.key;
-                return (
-                  <TouchableOpacity
-                    key={group.key}
-                    style={[styles.modalItem, active && styles.modalItemActive]}
-                    onPress={() => {
-                      setSelectedMainTagKey(group.key);
-                      setCategoryModal(false);
-                    }}
-                  >
-                    <Text style={[styles.modalItemText, active && styles.modalItemTextActive]}>{group.title}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
 
       {Platform.OS === "ios" ? (
         <Modal
@@ -1326,12 +1150,6 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 16,
   },
-  cardHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 16,
-  },
   cardHeaderIcon: {
     width: 32,
     height: 32,
@@ -1346,19 +1164,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     color: TEXT,
-  },
-  cardActionBadge: {
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
-  cardActionText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: PRIMARY,
   },
   fieldLabel: {
     fontSize: 12,
@@ -1393,39 +1198,20 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginTop: -10,
   },
-  horizontalGroup: {
-    marginTop: 0,
-  },
   horizontalScrollContent: {
     paddingRight: 8,
-  },
-  chipsRow: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
   },
   twoRowColumn: {
     gap: 8,
   },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 14,
-    backgroundColor: SURFACE_MUTED,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
-  chipActive: {
-    backgroundColor: PRIMARY,
-    borderColor: PRIMARY,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: "600",
+  tagHint: {
+    fontSize: 12,
+    lineHeight: 17,
     color: TEXT_MUTED,
+    marginLeft: 2,
   },
-  chipTextActive: {
-    color: "#fff",
+  tagGroup: {
+    marginTop: 14,
   },
   subTagsRow: {
     flexDirection: "row",
@@ -1711,31 +1497,6 @@ const styles = StyleSheet.create({
     color: "#1E293B",
     marginBottom: 16,
     textAlign: "center",
-  },
-  modalScrollContent: {
-    paddingBottom: 8,
-  },
-  modalItem: {
-    minHeight: 48,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    alignItems: "center",
-    flexDirection: "row",
-    backgroundColor: "#F8FAFC",
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
-  modalItemActive: {
-    backgroundColor: PRIMARY,
-    borderColor: PRIMARY,
-  },
-  modalItemText: {
-    color: "#1E293B",
-    fontWeight: "600",
-  },
-  modalItemTextActive: {
-    color: "#fff",
   },
   successOverlay: {
     flex: 1,
