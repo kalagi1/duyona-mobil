@@ -365,6 +365,9 @@ export const getRouteFromNotification = notificationResponse => {
       }
     };
   }
+  if (roomType === "follow_request") {
+    return { pathname: "/profile/follow-requests" };
+  }
   if (roomType === "mood_daily_reminder") {
     return {
       pathname: "/profile/mood-history"
@@ -387,7 +390,7 @@ export const getRouteFromNotification = notificationResponse => {
 
   // Eşleşen bir hedef yoksa: bildirimi tetikleyen kişinin profilini aç
   // (takip, takip kabul, bahsetme vb. — "boşa açılan" bildirim olmasın).
-  const actorId = String(data?.actor_id || data?.sender_id || data?.from_user_id || data?.follower_id || data?.user_id || "").trim();
+  const actorId = String(data?.actor_id || data?.sender_id || data?.from_user_id || data?.follower_id || data?.followed_id || data?.user_id || "").trim();
   if (actorId) {
     return {
       pathname: "/appointment/detail",

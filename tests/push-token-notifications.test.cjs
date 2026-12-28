@@ -187,6 +187,23 @@ test('an approval push keeps the request id on the room route', () => {
   });
 });
 
+test('follow pushes open the request list or the profile of the person involved', () => {
+  const { service } = loadPushService(async () => {});
+  const route = data => service.getRouteFromNotification({ notification: { request: { content: { data } } } });
+  assert.deepEqual(route({ type: 'follow_request', follower_id: 7, follow_id: 1 }), { pathname: '/profile/follow-requests' });
+  for (const data of [{ type: 'follow_accepted', follower_id: 7 }, { type: 'follow_request_accepted', followed_id: 7, follow_id: 1 }]) {
+    assert.equal(route(data).pathname, '/appointment/detail');
+    assert.equal(route(data).params.id, '7');
+  }
+});
+
+test('the evening mood push opens the mood page whatever its text is', () => {
+  const { service } = loadPushService(async () => {});
+  for (const title of ['Günün nasıl geçti?', 'Küren seni bekliyor']) {
+    assert.deepEqual(service.getRouteFromNotification({ notification: { request: { content: { title, data: { type: 'mood_daily_reminder', date: '2026-12-28' } } } } }), { pathname: '/profile/mood-history' });
+  }
+});
+
 test('a repost push follows social preferences and opens the original post', async () => {
   const { service, storage } = loadPushService(async () => {});
   const notification = { request: { content: { data: { type: 'post_repost', post_id: 42, actor_id: 7 } } } };
