@@ -843,7 +843,7 @@ export default function RegisterScreen() {
                     styles.primaryBtn,
                     (!isReady || loading) && styles.primaryBtnDisabled,
                   ]}
-                  onPress={requestRegisterCode}
+                  onPress={() => requestRegisterCode()}
                   disabled={!isReady || loading}
                 >
                   <Text style={styles.primaryBtnText}>
