@@ -124,3 +124,47 @@ export const resolveRoomTags = (selection, categories, roomTags) =>
     );
     return { id: findBestTagMatch(candidates, label)?.id || null, title: label };
   });
+
+// Sunucu odanın etiketlerini başlık olarak döndürür; düzenleme ekranındaki seçime çevrilir.
+export const selectionFromTagTitles = (titles) => {
+  const keys = new Set((titles || []).map(normalizeLookupKey));
+  return Object.fromEntries(
+    ROOM_TAG_GROUPS.map((group) => [
+      group.key,
+      group.items.filter((label) => keys.has(normalizeLookupKey(label))),
+    ])
+  );
+};
+
+export const isSameTagSelection = (first, second) =>
+  ROOM_TAG_GROUPS.every(({ key, items }) =>
+    items.every(
+      (label) => (first[key] || []).includes(label) === (second[key] || []).includes(label)
+    )
+  );
+
+// Düzenlemede gönderilecek alanlar. Seçilen bir etiketin sunucudaki karşılığı bulunamazsa null döner;
+// eksik listeyle kaydetmek o etiketi odadan silerdi.
+export const resolveEditedRoomTags = (room, selection, categories, roomTags) => {
+  const selectedIds = resolveRoomTags(selection, categories, roomTags).map((tag) => tag.id);
+  if (selectedIds.some((id) => !id)) return null;
+
+  // Ekranda seçeneği olmayan etiketler (panelden eklenenler) odada kalır.
+  const labelKeys = new Set(ROOM_TAG_GROUPS.flatMap((group) => group.items).map(normalizeLookupKey));
+  const otherTags = (room.tags || [])
+    .filter((title) => !labelKeys.has(normalizeLookupKey(title)))
+    .map((title) => {
+      const key = normalizeLookupKey(title);
+      return roomTags.find((tag) => normalizeLookupKey(tag.title) === key)?.id || title;
+    });
+  const fields = { tags: [...new Set([...selectedIds, ...otherTags])] };
+
+  // Ana kategori, kendi grubundan etiket kaldığı sürece değişmez.
+  const categoryIds = ROOM_TAG_GROUPS.filter((group) => (selection[group.key] || []).length > 0).map(
+    (group) => findBestCategoryMatch(categories, group).id
+  );
+  if (categoryIds.length > 0 && !categoryIds.some((id) => String(id) === String(room.category_id))) {
+    fields.category_id = categoryIds[0];
+  }
+  return fields;
+};

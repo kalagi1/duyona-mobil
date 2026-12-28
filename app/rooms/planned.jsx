@@ -4,15 +4,22 @@ import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/d
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import SnakeLoader from "../components/SnakeLoader";
 import SnakeRefreshControl from "../components/SnakeRefreshControl";
 import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import RoomTagPicker from "../components/RoomTagPicker";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import apiClient from "../src/lib/apiClient";
+import {
+  isSameTagSelection,
+  normalizeCategoryLikeItem,
+  resolveEditedRoomTags,
+  selectionFromTagTitles,
+} from "../src/lib/roomTagSelection";
 
 const PRIMARY = "#A34A38";
 const BORDER = "#E8E1DB";
@@ -55,6 +62,11 @@ const formatFull = (d) => {
   }
 };
 
+const fetchList = (path) =>
+  apiClient
+    .get(path)
+    .then((res) => (Array.isArray(res?.data) ? res.data.map(normalizeCategoryLikeItem) : []));
+
 export default function PlannedRoomsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -70,6 +82,7 @@ export default function PlannedRoomsScreen() {
   const [editRoom, setEditRoom] = useState(null);
   const [editDate, setEditDate] = useState(new Date());
   const [editLimit, setEditLimit] = useState(10);
+  const [editTags, setEditTags] = useState({});
   const [editSaving, setEditSaving] = useState(false);
   const [iosPickerVisible, setIosPickerVisible] = useState(false);
 
@@ -198,6 +211,7 @@ export default function PlannedRoomsScreen() {
     setEditDate(new Date(room.scheduled_at));
     const cap = Number(room.max_participants || 0);
     setEditLimit(PERSON_OPTIONS.includes(cap) ? cap : cap > 0 ? cap : 0);
+    setEditTags(selectionFromTagTitles(room.tags));
   };
 
   const pickEditDate = () => {
@@ -236,9 +250,22 @@ export default function PlannedRoomsScreen() {
     }
     setEditSaving(true);
     try {
+      let tagFields = {};
+      if (!isSameTagSelection(editTags, selectionFromTagTitles(editRoom.tags))) {
+        const [categories, roomTags] = await Promise.all([
+          fetchList("/room-categories"),
+          fetchList("/room-tags"),
+        ]);
+        tagFields = resolveEditedRoomTags(editRoom, editTags, categories, roomTags);
+        if (!tagFields) {
+          Alert.alert("Hata", "Etiketler yüklenemedi. Biraz sonra tekrar dene.");
+          return;
+        }
+      }
       await apiClient.put(`/rooms/${editRoom.room_id}`, {
         ...(timeChanged ? { scheduled_at: editDate.toISOString() } : {}),
         max_participants: editLimit === 0 ? null : editLimit,
+        ...tagFields,
       });
       setEditRoom(null);
       setLoading(true);
@@ -401,47 +428,55 @@ export default function PlannedRoomsScreen() {
         animationType="slide"
         onRequestClose={() => setEditRoom(null)}
       >
-        <Pressable style={styles.overlay} onPress={() => setEditRoom(null)}>
+        <View style={styles.overlay}>
           <Pressable
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-            onPress={() => {}}
-          >
+            accessibilityRole="button"
+            accessibilityLabel="Düzenlemeyi kapat"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setEditRoom(null)}
+          />
+          <View style={[styles.sheet, styles.editSheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
             <View style={styles.handle} />
             <Text style={styles.sheetTitle}>Planı Düzenle</Text>
             <Text style={styles.sheetSub} numberOfLines={1}>
               {editRoom?.room_title}
             </Text>
 
-            <Text style={styles.label}>Başlangıç Zamanı</Text>
-            <TouchableOpacity style={styles.dateBtn} onPress={pickEditDate}>
-              <Ionicons name="calendar" size={18} color={PRIMARY} />
-              <Text style={styles.dateBtnText}>{formatFull(editDate)}</Text>
-            </TouchableOpacity>
+            <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.label}>Başlangıç Zamanı</Text>
+              <TouchableOpacity style={styles.dateBtn} onPress={pickEditDate}>
+                <Ionicons name="calendar" size={18} color={PRIMARY} />
+                <Text style={styles.dateBtnText}>{formatFull(editDate)}</Text>
+              </TouchableOpacity>
 
-            <Text style={styles.label}>Maksimum Kişi</Text>
-            <View style={styles.personRow}>
-              {PERSON_OPTIONS.map((count) => {
-                const selected = count === editLimit;
-                return (
-                  <TouchableOpacity
-                    key={String(count)}
-                    style={[styles.personBtn, selected && styles.personBtnActive]}
-                    onPress={() => setEditLimit(count)}
-                  >
-                    {count === 0 ? (
-                      <Ionicons name="infinite-outline" size={18} color={selected ? "#fff" : "#94A3B8"} />
-                    ) : (
-                      <Text style={[styles.personText, selected && { color: "#fff" }]}>{count}</Text>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            {Number(editRoom?.reserved_count || 0) > 0 ? (
-              <Text style={styles.sheetHint}>
-                Saati değiştirirsen yer ayırtan {editRoom.reserved_count} kişiye bildirim gider.
-              </Text>
-            ) : null}
+              <Text style={styles.label}>Maksimum Kişi</Text>
+              <View style={styles.personRow}>
+                {PERSON_OPTIONS.map((count) => {
+                  const selected = count === editLimit;
+                  return (
+                    <TouchableOpacity
+                      key={String(count)}
+                      style={[styles.personBtn, selected && styles.personBtnActive]}
+                      onPress={() => setEditLimit(count)}
+                    >
+                      {count === 0 ? (
+                        <Ionicons name="infinite-outline" size={18} color={selected ? "#fff" : "#94A3B8"} />
+                      ) : (
+                        <Text style={[styles.personText, selected && { color: "#fff" }]}>{count}</Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {Number(editRoom?.reserved_count || 0) > 0 ? (
+                <Text style={styles.sheetHint}>
+                  Saati değiştirirsen yer ayırtan {editRoom.reserved_count} kişiye bildirim gider.
+                </Text>
+              ) : null}
+
+              <Text style={styles.label}>Etiketler</Text>
+              <RoomTagPicker selection={editTags} onChange={setEditTags} />
+            </ScrollView>
 
             <TouchableOpacity
               style={[styles.saveBtn, editSaving && { opacity: 0.6 }]}
@@ -454,8 +489,8 @@ export default function PlannedRoomsScreen() {
                 <Text style={styles.saveText}>Kaydet</Text>
               )}
             </TouchableOpacity>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {Platform.OS === "ios" ? (
@@ -532,6 +567,7 @@ const styles = StyleSheet.create({
   fabText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   overlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" },
   sheet: { backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
+  editSheet: { maxHeight: "88%" },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#E2E8F0", marginBottom: 14 },
   sheetTitle: { fontSize: 17, fontWeight: "800", color: TEXT },
   sheetSub: { fontSize: 13, color: TEXT_MUTED, marginTop: 2, marginBottom: 6 },

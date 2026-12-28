@@ -13,6 +13,7 @@ import { Alert } from "../src/lib/feedback/store";
 import Modal from "../components/AppModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import RoomTagPicker from "../components/RoomTagPicker";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import { API_CONFIG } from "../src/config/api";
 import apiClient from "../src/lib/apiClient";
@@ -22,11 +23,9 @@ import RoomCoverArt, {
   toRoomCoverPresetValue,
 } from "../src/lib/roomCoverPresets";
 import {
-  ROOM_TAG_GROUPS,
   normalizeCategoryLikeItem,
   resolveRoomCategoryId,
   resolveRoomTags,
-  toggleRoomTag,
 } from "../src/lib/roomTagSelection";
 
 const PRIMARY = "#A34A38";
@@ -661,38 +660,7 @@ export default function CreateRoomScreen() {
             </View>
             <Text style={styles.cardHeaderTitle}>Etiket Seç</Text>
           </View>
-          <Text style={styles.tagHint}>Her gruptan istediğin kadar etiket seçebilirsin.</Text>
-
-          {ROOM_TAG_GROUPS.map((group) => (
-            <View key={group.key} style={styles.tagGroup}>
-              <TurkishUppercaseText style={styles.fieldLabel}>{group.title}</TurkishUppercaseText>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.horizontalScrollContent}
-              >
-                <View style={styles.subTagsRow}>
-                  {group.items.map((label) => {
-                    const active = (tagSelection[group.key] || []).includes(label);
-                    return (
-                      <TouchableOpacity
-                        key={label}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: active }}
-                        style={[styles.subTagChip, active && styles.subTagChipActive]}
-                        onPress={() => setTagSelection((prev) => toggleRoomTag(prev, group.key, label))}
-                      >
-                        <Text style={[styles.subTagText, active && styles.subTagTextActive]} numberOfLines={1}>
-                          {label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </View>
-          ))}
+          <RoomTagPicker selection={tagSelection} onChange={setTagSelection} />
         </View>
 
         <View style={styles.sectionCard}>
@@ -1198,50 +1166,8 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginTop: -10,
   },
-  horizontalScrollContent: {
-    paddingRight: 8,
-  },
   twoRowColumn: {
     gap: 8,
-  },
-  tagHint: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: TEXT_MUTED,
-    marginLeft: 2,
-  },
-  tagGroup: {
-    marginTop: 14,
-  },
-  subTagsRow: {
-    flexDirection: "row",
-    paddingTop: 2,
-    paddingBottom: 4,
-    gap: 8,
-    alignItems: "center",
-  },
-  subTagChip: {
-    minWidth: 112,
-    height: 36,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: SURFACE_MUTED,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 12,
-  },
-  subTagChipActive: {
-    backgroundColor: PRIMARY,
-    borderColor: PRIMARY,
-  },
-  subTagText: {
-    color: TEXT_MUTED,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  subTagTextActive: {
-    color: "#fff",
   },
   subTagEmptyState: {
     minWidth: 240,

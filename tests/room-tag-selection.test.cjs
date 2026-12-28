@@ -12,7 +12,9 @@ const load = (file) => {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(require, module, module.exports);
   return module.exports;
 };
-const { ROOM_TAG_GROUPS, resolveRoomCategoryId, resolveRoomTags, toggleRoomTag } = load('app/src/lib/roomTagSelection.js');
+const {
+  ROOM_TAG_GROUPS, isSameTagSelection, resolveEditedRoomTags, resolveRoomCategoryId, resolveRoomTags, selectionFromTagTitles, toggleRoomTag,
+} = load('app/src/lib/roomTagSelection.js');
 
 const categories = [
   { id: 9, title: 'Konu Kategorileri' },
@@ -50,4 +52,29 @@ test('an exact tag title wins over a longer one and a missing tag has no id', ()
   const extra = [{ id: 1, title: 'Aile içi iletişim', category_id: 9 }, ...roomTags];
   assert.equal(resolveRoomTags(pick(['topic', 'Aile']), categories, extra)[0].id, 901);
   assert.deepEqual(resolveRoomTags(pick(['topic', 'Aile']), categories, []), [{ id: null, title: 'Aile' }]);
+});
+
+test('the tags of a planned room come back as the edit selection', () => {
+  const selection = selectionFromTagTitles(['Dinlemek istiyorum', 'Kaygı & Panik', 'Aile']);
+  assert.deepEqual(selection, { emotion: ['Kaygı & Panik'], topic: ['Aile'], mood: ['Dinlemek istiyorum'] });
+  assert.equal(isSameTagSelection(selection, pick(['mood', 'Dinlemek istiyorum'], ['topic', 'Aile'], ['emotion', 'Kaygı & Panik'])), true);
+  assert.equal(isSameTagSelection(selection, toggleRoomTag(selection, 'topic', 'Travma')), false);
+  assert.equal(isSameTagSelection(selectionFromTagTitles(undefined), {}), true);
+});
+
+test('editing tags keeps the room category while its own group still has a tag', () => {
+  const room = { category_id: 9, tags: ['Aile'] };
+  const both = pick(['topic', 'Aile'], ['emotion', 'Depresyon']);
+  assert.deepEqual(resolveEditedRoomTags(room, both, categories, roomTags), { tags: [401, 901] });
+  assert.deepEqual(resolveEditedRoomTags(room, toggleRoomTag(both, 'topic', 'Aile'), categories, roomTags), { tags: [401], category_id: 4 });
+  assert.deepEqual(resolveEditedRoomTags(room, {}, categories, roomTags), { tags: [] });
+});
+
+test('editing keeps tags that have no option on the screen and refuses to save an incomplete list', () => {
+  const room = { category_id: 4, tags: ['Yalnızlık', 'Sınav dönemi', 'Listede olmayan'] };
+  const selection = toggleRoomTag(selectionFromTagTitles(room.tags), 'emotion', 'Depresyon');
+  const withExtra = [...roomTags, { id: 77, title: 'Sınav dönemi', category_id: 9 }];
+  assert.deepEqual(resolveEditedRoomTags(room, selection, categories, withExtra), { tags: [401, 402, 77, 'Listede olmayan'] });
+  assert.equal(resolveEditedRoomTags(room, selection, categories, []), null);
+  assert.equal(resolveEditedRoomTags(room, selection, [], roomTags), null);
 });
