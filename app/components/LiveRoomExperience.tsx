@@ -48,7 +48,6 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import socket from "../helper/socket";
 import { useRoomSession } from "../src/context/RoomSessionContext";
 import apiClient from "../src/lib/apiClient";
 import {
@@ -2032,13 +2031,6 @@ const RoomView = ({ item, embedded = false }: any) => {
   const navigateAfterRoomExit = async () => {
     resetMicRealtimeState();
     try {
-      socket.emit("leave_room", {
-        roomId: item.roomId,
-        username: item?.username,
-      });
-    } catch {}
-
-    try {
       await room.disconnect();
     } catch {}
 
@@ -2240,30 +2232,6 @@ const RoomView = ({ item, embedded = false }: any) => {
     };
   }, [currentRoom?.room_title, isAdmin, item?.roomId]);
 
-  const getActiveParticipantKeys = useCallback((users: any[] = []) => {
-    const activeKeys = new Set<string>();
-
-    (Array.isArray(users) ? users : []).forEach((entry: any) => {
-      [
-        entry?.id,
-        entry?.user_id,
-        entry?.username,
-        entry?.name,
-        entry?.full_name,
-        entry?.user?.id,
-        entry?.user?.user_id,
-        entry?.user?.username,
-        entry?.user?.name,
-        entry?.user?.full_name,
-      ]
-        .map(normalizeParticipantKey)
-        .filter(Boolean)
-        .forEach((key) => activeKeys.add(key));
-    });
-
-    return activeKeys;
-  }, []);
-
   const getActiveTrackKeys = useCallback((trackEntries: any[] = []) => {
     const activeKeys = new Set<string>();
 
@@ -2397,13 +2365,6 @@ const RoomView = ({ item, embedded = false }: any) => {
     }
 
     try {
-      socket.emit("leave_room", {
-        roomId: item.roomId,
-        username: item?.username,
-      });
-    } catch {}
-
-    try {
       await room.disconnect();
     } catch {}
 
@@ -2483,13 +2444,6 @@ const RoomView = ({ item, embedded = false }: any) => {
 
       kickedRedirectHandledRef.current = true;
       resetMicRealtimeState();
-
-      try {
-        socket.emit("leave_room", {
-          roomId: item.roomId,
-          username: item?.username,
-        });
-      } catch {}
 
       try {
         await room.disconnect();
@@ -2913,18 +2867,6 @@ const RoomView = ({ item, embedded = false }: any) => {
   useEffect(() => {
     if (!sessionSenderName) return;
 
-    socket.emit("join_room", {
-      roomId: item.roomId,
-      ...sessionIdentityPayload,
-      isAdmin: parseInt(item.isAdmin),
-      isAnonim: isAnonymousSession ? 1 : 0,
-    });
-
-    socket.emit("register", {
-      userId: String(item?.userId || sessionSenderName),
-      username: sessionSenderName,
-    });
-
     setIsAdmin(parseInt(item.isAdmin));
     setIsAnonim(parseInt(item.isAnonim));
 
@@ -3032,70 +2974,6 @@ const RoomView = ({ item, embedded = false }: any) => {
       }
     };
 
-    const handleRoomUsers = (data: any) => {
-      const incomingUsers = Array.isArray(data) ? data : [];
-      const activeKeys = getActiveParticipantKeys(incomingUsers);
-      const nextKickedKeys = (
-        Array.isArray(kickedParticipantKeys) ? kickedParticipantKeys : []
-      ).filter((key) => key && !activeKeys.has(key));
-      if (nextKickedKeys.length !== kickedParticipantKeys.length) {
-        setKickedParticipantKeys(nextKickedKeys);
-      }
-      setRoomUsers((prev: any) =>
-        mergePresenceParticipantsIntoUsers(
-          Array.isArray(prev) ? prev : [],
-          incomingUsers.map(normalizeRoomUserEntry),
-        ),
-      );
-      setRoomUsersSynced(true);
-
-      if (
-        parseInt(item?.isAdmin || 0) === 1 ||
-        kickedRedirectHandledRef.current
-      ) {
-        return;
-      }
-
-      const currentUsername = String(item?.username || "")
-        .trim()
-        .toLowerCase();
-      const currentUserId = String(item?.userId || "")
-        .trim()
-        .toLowerCase();
-      if (!currentUsername && !currentUserId) return;
-
-      const users = Array.isArray(data) ? data : [];
-      const stillInRoom = users.some((entry: any) => {
-        const entryUsername = String(
-          entry?.username ||
-            entry?.user ||
-            entry?.name ||
-            entry?.full_name ||
-            entry?.user?.username ||
-            entry?.user?.name ||
-            "",
-        )
-          .trim()
-          .toLowerCase();
-        const entryId = String(entry?.id || entry?.user_id || "")
-          .trim()
-          .toLowerCase();
-        return (
-          entryUsername === currentUsername ||
-          entryId === currentUsername ||
-          (currentUserId && entryId === currentUserId)
-        );
-      });
-
-      if (!stillInRoom) {
-        handleUserKicked({
-          __internalHandled: true,
-          username: item?.username,
-          identity: item?.userId || item?.username,
-        });
-      }
-    };
-
     const handleRoomQuestion = (data: any) => {
       appendQuestionToFeed(data);
     };
@@ -3177,18 +3055,6 @@ const RoomView = ({ item, embedded = false }: any) => {
       if (!isAdmin) {
         showInfoBanner("Yeni anket oluşturuldu.", "", "", { hideAccent: true });
       }
-    };
-
-    const handleUserKicked = async (payload: any = {}) => {
-      await redirectKickedUserHome(payload);
-    };
-
-    const handleUserMuted = async () => {
-      try {
-        await room?.localParticipant?.setMicrophoneEnabled(false);
-      } catch {}
-      setMuted(true);
-      setAllowMic((prev) => (persistentMicAccess ? true : false));
     };
 
     const handlePollResults = (data: any) => {
@@ -3472,13 +3338,6 @@ const RoomView = ({ item, embedded = false }: any) => {
       handleRoomSurvey(message?.data || {});
     };
 
-    socket.off("room_users", handleRoomUsers);
-    socket.off("user_kicked", handleUserKicked);
-    socket.off("user_muted", handleUserMuted);
-
-    socket.on("room_users", handleRoomUsers);
-    socket.on("user_kicked", handleUserKicked);
-    socket.on("user_muted", handleUserMuted);
     safeAblySubscribe(micChannel, "mic_request.created", onMicRequestCreated);
     safeAblySubscribe(micChannel, "mic_request.approved", onMicRequestApproved);
     safeAblySubscribe(micChannel, "mic_request.rejected", onMicRequestRejected);
@@ -3515,9 +3374,6 @@ const RoomView = ({ item, embedded = false }: any) => {
 
     return () => {
       clearTimeout(syncTimer);
-      socket.off("room_users", handleRoomUsers);
-      socket.off("user_kicked", handleUserKicked);
-      socket.off("user_muted", handleUserMuted);
       micChannel.unsubscribe("mic_request.created", onMicRequestCreated);
       micChannel.unsubscribe("mic_request.approved", onMicRequestApproved);
       micChannel.unsubscribe("mic_request.rejected", onMicRequestRejected);
@@ -4428,7 +4284,6 @@ const RoomView = ({ item, embedded = false }: any) => {
           <PollModal
             votes={votes}
             totalVotesCount={totalVotesCount}
-            socket={socket}
             username={item?.username}
             voterUserId={item?.userId}
             selectedOption={selectedOption}
@@ -4456,7 +4311,6 @@ const RoomView = ({ item, embedded = false }: any) => {
               (sum, count) => sum + Number(count || 0),
               0,
             )}
-            socket={socket}
             username={item?.username}
             selectedOption={"submitted"}
             setSelectedOption={setSelectedOption}
@@ -4491,7 +4345,6 @@ const RoomView = ({ item, embedded = false }: any) => {
         onRequestClose={() => setSurvetVisible(false)}
       >
         <SurveyBuilder
-          socket={socket}
           closeModel={setSurvetVisible}
           roomId={item.roomId}
           onPublished={(message: string) => {
@@ -7568,7 +7421,6 @@ const PollModal = ({
   onClose,
   selectedOption,
   setSelectedOption,
-  socket,
   username,
   voterUserId,
   totalVotesCount,
@@ -7688,14 +7540,6 @@ const PollModal = ({
                       vote_event_id: `poll-vote-${String(voterUserId || username || "user")}-${Date.now()}`,
                     };
                     onVoteSubmit?.(votePayload);
-                    socket?.emit("poll_vote", {
-                      roomId: data.roomId, // ❗️odanın id’si
-                      username,
-                      questionId: question.id,
-                      optionIndex: selectedOption,
-                      vote_event_id: votePayload.vote_event_id,
-                      userId: voterUserId || null,
-                    });
                     try {
                       const client = getAblyClient();
                       const channel = client.channels.get(

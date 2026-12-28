@@ -10,7 +10,7 @@ import { getAblyClient } from "../src/services/ablyClient";
 
 const PRIMARY = ROOM_COLORS.accent;
 
-export default function SurveyBuilder({ closeModel, socket, roomId, onPublished }) {
+export default function SurveyBuilder({ closeModel, roomId, onPublished }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const scrollRef = useRef(null);
@@ -83,7 +83,6 @@ export default function SurveyBuilder({ closeModel, socket, roomId, onPublished 
       ],
     };
 
-    socket?.emit("room_survey", payload);
     try {
       const client = getAblyClient();
       const channel = client.channels.get(`room:live:${roomId}`);

@@ -135,6 +135,20 @@ test('Android keeps Expo delivery while the server does not support FCM', async 
   assert.equal(storage.get('expo_push_token'), 'ExpoPushToken[fallback]');
 });
 
+test('a refused Firebase token is tried once per launch, a new one is tried again', async () => {
+  const { service, registrations } = loadPushService(
+    async ({ devicePushToken }) => ({ data: `ExpoPushToken[${devicePushToken.data}]` }),
+    async body => {
+      if (body.fcm_push_token) throw { response: { status: 409 } };
+    }, 'android'
+  );
+  await service.refreshPushToken({ type: 'android', data: 'one' });
+  await service.refreshPushToken({ type: 'android', data: 'one' });
+  assert.deepEqual(registrations.map(body => body.fcm_push_token || body.expo_push_token), ['one', 'ExpoPushToken[one]']);
+  await service.refreshPushToken({ type: 'android', data: 'two' });
+  assert.deepEqual(registrations.slice(2).map(body => body.fcm_push_token || body.expo_push_token), ['two', 'ExpoPushToken[two]']);
+});
+
 test('normal notification taps reach their screen without an action error', async () => {
   const { service } = loadPushService(async () => {});
   const response = { notification: { request: { content: { data: { screen_path: '/rooms' } } } } };

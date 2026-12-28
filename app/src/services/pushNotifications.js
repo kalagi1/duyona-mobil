@@ -123,6 +123,8 @@ let lastPresenceSentAt = 0;
 let registerPushPromise = null;
 let syncPushPromise = null;
 let lastSyncedToken = null;
+// Sunucu Firebase kaydını kabul etmediğinde aynı anahtar bu açılışta yeniden denenmez.
+let refusedFirebaseToken = null;
 let lastSyncedRevision = null;
 let refreshPushPromise = Promise.resolve();
 const configureAndroidNotificationChannels = async () => {
@@ -446,7 +448,7 @@ export async function sendPushTokenToBackend(token, revision = getAccountRevisio
 
   const sync = Promise.resolve(syncPushPromise).then(async () => {
     try {
-      if (!isCurrentAccountRevision(revision) || (lastSyncedRevision === revision && lastSyncedToken === token)) return;
+      if (!isCurrentAccountRevision(revision) || (lastSyncedRevision === revision && [lastSyncedToken, refusedFirebaseToken].includes(token))) return;
 
       const deviceId = await getOrCreateDeviceId();
       if (!isCurrentAccountRevision(revision)) return;
@@ -472,6 +474,7 @@ export async function sendPushTokenToBackend(token, revision = getAccountRevisio
       if (!isCurrentAccountRevision(revision)) return;
       await AsyncStorage.setItem(PUSH_TOKEN_KEY, registeredToken);
       lastSyncedToken = registeredToken;
+      refusedFirebaseToken = registeredToken === token ? null : token;
       lastSyncedRevision = revision;
     } catch (error) {
       console.log("Push token kaydedilemedi:", error?.message);
@@ -516,6 +519,7 @@ export async function unregisterPushToken(accessToken) {
   } finally {
     await AsyncStorage.removeItem(PUSH_TOKEN_KEY);
     lastSyncedToken = null;
+    refusedFirebaseToken = null;
     lastSyncedRevision = null;
     lastPresenceState = null;
   }
