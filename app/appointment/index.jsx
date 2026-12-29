@@ -1290,7 +1290,7 @@ export default function PsychologistScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.privacyTitle}>Rumuz ile paylaş</Text>
-                        <Text style={styles.privacySub}>Adın gizli tutulur, psikologlar göremez</Text>
+                        <Text style={styles.privacySub}>Adın ve fotoğrafın, teklifi kabul edip ödemeyi tamamlayana kadar psikologlara gösterilmez</Text>
                       </View>
                       <Switch
                         value={offerAnonymous}
