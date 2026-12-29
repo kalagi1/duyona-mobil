@@ -61,41 +61,42 @@ function setup({ planned, reduced = false, tabOpen = true }) {
   log.html = renderToStaticMarkup(React.createElement(mod.exports.default, { planned }));
   return log;
 }
+const STEPS = ['Yerini ayır', 'Biz haber verelim', 'Dokun, odaya katıl', 'İstersen sadece dinle', 'İstersen sen de anlat'];
 const count = (html, text) => html.split(`>${text}<`).length - 1;
 
-test('with planned rooms it explains reserving, the reminder and joining, in that order', () => {
+test('with planned rooms it tells reserving, the notification, joining, listening and speaking in that order', () => {
   const { html } = setup({ planned: true });
-  const order = ['Yerini ayır', 'Biz haber verelim', 'İster konuş, ister dinle'].map((text) => html.indexOf(`>${text}<`));
+  const order = STEPS.map((text) => html.indexOf(`>${text}<`));
   assert.ok(order.every((index) => index > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   // Sahnedeki dugme, bildirim ve balonlar gercek ekrandaki yazilarla ayni kalmali.
-  for (const text of ['Yer Ayırt', 'Yerin Ayrıldı', 'Sohbetin 10 dakika sonra başlıyor', 'İyi ki geldim.']) assert.equal(count(html, text), 1);
+  for (const text of ['Yer Ayırt', 'Yerin Ayrıldı', 'Grup sohbeti başladı', 'Şimdi katılabilirsin.', 'Hoş geldin!', 'İyi ki geldim.']) assert.equal(count(html, text), 1);
   const rooms = fs.readFileSync('app/components/Rooms.jsx', 'utf8');
   assert.ok(rooms.includes('"Yer Ayırt"') && rooms.includes('"Yerin Ayrıldı"'));
 });
 
 test('without planned rooms it never talks about reserving a place', () => {
   const { html } = setup({ planned: false });
-  for (const text of ['Yerini ayır', 'Yer Ayırt', 'Yerin Ayrıldı', '10 dakika']) assert.ok(!html.includes(text));
+  for (const text of ['Yerini ayır', 'Yer Ayırt', 'Yerin Ayrıldı', 'yerin seni bekliyor']) assert.ok(!html.includes(text));
   assert.ok(!html.includes('aşağıdan'));
   assert.ok(html.includes('Yukarıdan bildirimi aç'));
-  assert.ok(html.includes('Yeni bir sohbet başladı'));
+  assert.ok(html.includes('Grup sohbeti başladı') && html.includes('Masada sana da yer var.'));
 });
 
 test('the words are read once as one sentence and the drawing is hidden from screen readers', () => {
   const { html } = setup({ planned: true });
-  assert.match(html, /aria-label="Yerini ayır\. [^"]*Biz haber verelim\. [^"]*İster konuş, ister dinle\. [^"]*"/);
+  assert.match(html, /aria-label="Yerini ayır\. [^"]*Biz haber verelim\. [^"]*Dokun, odaya katıl\. [^"]*İstersen sadece dinle\. [^"]*İstersen sen de anlat\. [^"]*"/);
 });
 
 test('it runs natively only while the tab is open and starts over each time', () => {
-  for (const [planned, from, duration] of [[true, 0, 16400], [false, 4.6, 11800]]) {
+  for (const [planned, from, duration] of [[true, 0, 27700], [false, 3.4, 24300]]) {
     const log = setup({ planned });
     assert.equal(log.loops.length, 0);
     const leave = log.focus();
     const [loop] = log.loops;
     assert.equal(loop.running, true);
     assert.equal(loop.config.useNativeDriver, true);
-    assert.equal(loop.config.toValue, 16.4);
+    assert.equal(loop.config.toValue, 27.7);
     assert.equal(Math.round(loop.config.duration), duration);
     leave();
     assert.equal(loop.running, false);
@@ -112,21 +113,43 @@ test('it stays stopped while another tab is open', () => {
   assert.equal(log.loops.length, 0);
 });
 
-test('every timeline is in order and planned ends exactly where it begins', () => {
-  const { ranges } = setup({ planned: true });
-  assert.ok(ranges.length > 20);
-  for (const { inputRange, outputRange } of ranges) {
-    assert.equal(inputRange.length, outputRange.length);
-    inputRange.reduce((before, now) => { assert.ok(now >= before, inputRange.join()); return now; });
+test('every timeline is in order, fits the loop and leaves the seat empty again at the end', () => {
+  for (const planned of [true, false]) {
+    const { ranges } = setup({ planned });
+    assert.ok(ranges.length > 20);
+    for (const { inputRange, outputRange } of ranges) {
+      assert.equal(inputRange.length, outputRange.length);
+      inputRange.reduce((before, now) => { assert.ok(now >= before, inputRange.join()); return now; });
+      assert.ok(inputRange.at(-1) <= 27.7, inputRange.join());
+    }
+    // Bos sandalye hem basta hem sonda gorunur, basa donus sicramaz.
+    const seat = ranges.find(({ inputRange, outputRange }) => inputRange[0] === 0 && inputRange.at(-1) === 27.7 && outputRange[0] === 1);
+    assert.equal(seat.outputRange.at(-1), 1);
   }
-  // Bos koltuk hem basta hem sonda gorunur, basa donus sicramaz.
-  const seat = ranges.find(({ inputRange, outputRange }) => inputRange[0] === 0 && inputRange.at(-1) === 16.4 && outputRange[0] === 1);
-  assert.equal(seat.outputRange.at(-1), 1);
 });
 
 test('with reduced motion nothing moves and all steps stay readable', () => {
   const log = setup({ planned: true, reduced: true });
   assert.equal(log.focus(), undefined);
   assert.equal(log.loops.length, 0);
-  for (const text of ['Yerini ayır', 'Biz haber verelim', 'İster konuş, ister dinle']) assert.equal(count(log.html, text), 1);
+  for (const text of STEPS) assert.equal(count(log.html, text), 1);
+});
+
+test('everyone sits behind the table and only the hands are on it', () => {
+  const { html } = setup({ planned: true });
+  const table = html.indexOf('data-testid="masa"');
+  const places = (d) => [...html.matchAll(new RegExp(`d="${d}`, 'g'))].map(({ index }) => index);
+  const bodies = places('M24 116C');
+  const hands = places('M9\\.5 1C');
+  assert.ok(table > 0);
+  assert.equal(bodies.length, 5);
+  assert.equal(hands.length, 5);
+  assert.ok(bodies.every((index) => index < table) && hands.every((index) => index > table));
+});
+
+test('nobody in the scene carries a beard, headscarf or glasses', () => {
+  // Sezer Hoca'nin istegi: kisiler yalnizca sac ve kiyafet rengiyle ayrilsin.
+  for (const file of ['app/components/RoomsEmptyGuide.jsx', 'app/components/RoomsGuidePerson.jsx']) {
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /beard|scarf|glasses/);
+  }
 });
