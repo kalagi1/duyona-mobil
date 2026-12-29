@@ -32,6 +32,14 @@ const BG_COLOR = "#FFFFFF";
 const TASK_REMINDER_KEY = "@duyona_task_reminders";
 const PRICE_FILTER_OPTIONS = [500, 750, 1000, 1500, 2500];
 const OFFER_MIN_DESCRIPTION_LENGTH = 150;
+// Etiket ekranda ve talep metninde, tutar talebin bütçe alanında kullanılır.
+const OFFER_BUDGETS = [
+  { label: "₺2.500'e kadar", amount: 2500 },
+  { label: "₺2.500 – ₺3.500", amount: 3500 },
+  { label: "₺3.500 – ₺4.500", amount: 4500 },
+  { label: "₺4.500+", amount: 4500 },
+  { label: "Fark etmez", amount: null },
+];
 const REMINDER_DAY_OPTIONS = [
   { key: 0, label: "Pzt", weekday: 2 },
   { key: 1, label: "Sal", weekday: 3 },
@@ -243,19 +251,12 @@ export default function PsychologistScreen() {
       return;
     }
 
-    const budgetMap = {
-      "₺500'e kadar": 500,
-      "₺500 – ₺750": 750,
-      "₺750 – ₺1000": 1000,
-      "₺1000 – ₺1500": 1500,
-      "₺1500+": 1500,
-      "Fark etmez": null,
-    };
+    const selectedBudget = OFFER_BUDGETS.find((item) => item.label === offerBudgetLabel);
     try {
       const { data } = await apiClient.post("/complaints", {
         title: normalizedTitle,
         description: normalizedDescription,
-        budget: offerBudgetLabel ? budgetMap[offerBudgetLabel] : complaintBudget ? Number(complaintBudget) : null,
+        budget: selectedBudget ? selectedBudget.amount : complaintBudget ? Number(complaintBudget) : null,
       });
       setComplaints((prev) => [data, ...prev]);
       setComplaintTitle("");
@@ -1259,9 +1260,9 @@ export default function PsychologistScreen() {
                       />
                       <Text style={styles.currency}>seans / {offerSessionType === "haftalik" ? "hafta" : "ay"}</Text>
                     </View>
-                    <Text style={styles.helperText}>Seans başına düşündüğün ücret aralığı</Text>
+                    <Text style={styles.helperText}>Seans başına düşündüğün ücret aralığı. Teklif verirken psikologlara gösterilir.</Text>
                     <View style={styles.chipWrap}>
-                      {["₺500'e kadar", "₺500 – ₺750", "₺750 – ₺1000", "₺1000 – ₺1500", "₺1500+", "Fark etmez"].map((label) => {
+                      {OFFER_BUDGETS.map(({ label }) => {
                         const active = offerBudgetLabel === label;
                         return (
                           <TouchableOpacity
