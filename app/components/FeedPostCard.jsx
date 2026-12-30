@@ -16,6 +16,7 @@ import  { RepostBanner } from "./RepostAction";
 import { createAudioPlayer } from "expo-audio";
 import { useIsFocused } from "../src/lib/safeNavigation";
 import { activatePostAudio, onPlaybackStatus, stopAndRemoveAudioPlayer } from "../src/lib/audioCompat";
+import { seekPostAudioPlayer } from "../src/lib/seekablePostAudio";
 import { router, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -195,6 +196,7 @@ function FeedPostState({
   }, []);
 
   const soundRef = useRef(null);
+  const soundUrlRef = useRef(null);
   const postViewRef = useRef(null);
   const isFocused = useIsFocused();
   const requestedAspectRef = useRef({});
@@ -421,6 +423,7 @@ function FeedPostState({
 
       const player = createAudioPlayer({ uri: musicUrl });
       soundRef.current = player;
+      soundUrlRef.current = musicUrl;
       player.loop = false;
       player.volume = 1;
       player.muted = false;
@@ -456,7 +459,7 @@ function FeedPostState({
     setSeekPreviewSec(nextElapsed);
     try {
       player.pause();
-      await player.seekTo(nextElapsed);
+      await seekPostAudioPlayer(player, soundUrlRef.current, nextElapsed, () => soundRef.current === player);
       if (soundRef.current === player && playing) player.play();
     } catch {
       // ignore seek errors

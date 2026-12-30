@@ -59,21 +59,34 @@ export function MediaVideoControls({ playback, muted, onMute, blocked }) {
   const { player, setPaused } = playback;
   const [seekWidth, setSeekWidth] = useState(1);
   const wasPlaying = useRef(false);
+  const touchStart = useRef({ x: 0, pageX: 0 });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { currentTime } = useEvent(player, 'timeUpdate', { currentTime: player.currentTime || 0 });
   const source = useEvent(player, 'sourceLoad', { duration: player.duration || 0 });
   const duration = Number(source.duration || player.duration || 0);
-  const seekTo = event => { if (duration > 0) seek(player, Math.min(1, Math.max(0, event.nativeEvent.locationX / seekWidth)) * duration); };
+  // Android'de locationX, parmağın o an üzerinde olduğu görünüme göredir; parmak çubuktan
+  // taşınca sıfıra düşer. Bu yüzden konum, ilk dokunuş + ekrandaki kayma mesafesinden hesaplanır.
+  const seekTo = event => {
+    if (!(duration > 0)) return;
+    const x = touchStart.current.x + event.nativeEvent.pageX - touchStart.current.pageX;
+    seek(player, Math.min(1, Math.max(0, x / seekWidth)) * duration);
+  };
+  const startSeek = event => {
+    touchStart.current = { x: event.nativeEvent.locationX, pageX: event.nativeEvent.pageX };
+    wasPlaying.current = isPlaying;
+    player.pause();
+    seekTo(event);
+  };
   return (    <View style={styles.controls}>
       <View accessibilityRole="adjustable" accessibilityLabel="Video ilerlemesi" accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(currentTime) }}
         accessibilityActions={[{ name: 'increment', label: '10 saniye ileri' }, { name: 'decrement', label: '10 saniye geri' }]}
         onAccessibilityAction={event => seek(player, Math.min(duration, currentTime + (event.nativeEvent.actionName === 'increment' ? 10 : -10)))}
         onLayout={event => setSeekWidth(event.nativeEvent.layout.width)} style={styles.seekTouch}
         onStartShouldSetResponder={() => duration > 0} onMoveShouldSetResponder={() => true}
-        onResponderGrant={event => { wasPlaying.current = isPlaying; player.pause(); seekTo(event); }}
+        onResponderTerminationRequest={() => false} onResponderGrant={startSeek}
         onResponderMove={seekTo} onResponderRelease={event => { seekTo(event); if (wasPlaying.current && !blocked) player.play(); }}
         onResponderTerminate={() => { if (wasPlaying.current && !blocked) player.play(); }}>
-        <View style={styles.track}><View style={[styles.progress, { width: `${duration ? Math.min(100, currentTime / duration * 100) : 0}%` }]} /></View>
+        <View pointerEvents="none" style={styles.track}><View style={[styles.progress, { width: `${duration ? Math.min(100, currentTime / duration * 100) : 0}%` }]} /></View>
       </View>
       <View style={styles.controlRow}>
         <MediaButton iconSize={18} style={styles.controlButton} icon={isPlaying ? 'pause' : 'play'} label={isPlaying ? 'Videoyu duraklat' : 'Videoyu oynat'} onPress={() => { setPaused(isPlaying); if (!isPlaying) player.play(); }} />

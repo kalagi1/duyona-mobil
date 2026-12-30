@@ -82,6 +82,7 @@ function openHome({ server, storage = {}, blocks = [] }) {
     '../src/services/ablyClient': { getAblyClient: async () => null },
     '../src/services/appData': { fetchAgendas: async () => [] },
     'expo-audio': { createAudioPlayer: () => ({}), setAudioModeAsync: async () => {} },
+    'expo-file-system': {},
     '../src/constants/heartMessages': { DEFAULT_HEART_MESSAGES: [] },
     '../src/theme/header': { HEADER_BUTTON_SHAPE: {} },
     'react-native-gesture-handler': { State: {}, PinchGestureHandler: 'Pinch' },

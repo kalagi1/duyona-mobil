@@ -28,6 +28,7 @@ function createRenderer(width = 390, mode = 'Açık', mocks = {}) {
       if (name === '@expo/vector-icons') return { Ionicons: icon, MaterialIcons: icon };
       if (name === 'expo-router') return { router: { push: value => calls.push(value) }, usePathname: () => '/home' };
       if (name === 'expo-audio') return { createAudioPlayer: () => { throw Error('Playback is not available in render tests'); } };
+      if (name === 'expo-file-system') return { Directory: class {}, File: class {}, Paths: {} };
       if (name === 'react-native-gesture-handler') return { State: {}, PinchGestureHandler: ({ children }) => children, PanGestureHandler: ({ children }) => children, GestureHandlerRootView: RN.View };
       if (name === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({top:0,bottom:0,left:0,right:0}) };
       if (name === '@react-native-async-storage/async-storage') return { getItem: async () => null, setItem: async () => {} };

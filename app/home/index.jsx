@@ -23,6 +23,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useNavigation } from "../src/lib/safeNavigation";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { activatePostAudio, onPlaybackStatus, stopAndRemoveAudioPlayer } from "../src/lib/audioCompat";
+import { seekPostAudioPlayer } from "../src/lib/seekablePostAudio";
 import { router, useLocalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, AppState, Dimensions, Image, PanResponder, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -318,6 +319,7 @@ function HomeTasksScreenContent() {
   const postLikeScaleMapRef = useRef({});
   const postLikeBurstMapRef = useRef({});
   const soundRef = useRef(null);
+  const soundUrlRef = useRef(null);
   const appStateRef = useRef(AppState.currentState);
   const [playingPostId, setPlayingPostId] = useState(null);
   const [playingPostElapsedSec, setPlayingPostElapsedSec] = useState(0);
@@ -1245,6 +1247,7 @@ function HomeTasksScreenContent() {
         uri: musicUrl
       });
       soundRef.current = player;
+      soundUrlRef.current = musicUrl;
       playingPostIdRef.current = postId;
       player.loop = false;
       player.volume = 1;
@@ -1283,7 +1286,7 @@ function HomeTasksScreenContent() {
     });
     try {
       player.pause();
-      await player.seekTo(nextElapsed);
+      await seekPostAudioPlayer(player, soundUrlRef.current, nextElapsed, () => soundRef.current === player);
       if (soundRef.current === player) player.play();
     } catch {
       // ignore seek errors

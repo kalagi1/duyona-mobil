@@ -266,7 +266,7 @@ const inferAllowedAudioExt = (nameOrUri = "") => {
   if (lower.endsWith(".aac")) return "aac";
   if (lower.endsWith(".ogg")) return "ogg";
   if (lower.endsWith(".webm")) return "webm";
-  return Platform.OS === "android" ? "aac" : "m4a";
+  return "m4a";
 };
 const buildAudioUploadFile = audio => {
   const ext = inferAllowedAudioExt(audio?.name || audio?.uri);
@@ -365,8 +365,8 @@ export default function PostCreateScreen() {
     numberOfChannels: 2,
     bitRate: 128000,
     android: {
-      extension: ".aac",
-      outputFormat: "aac_adts",
+      extension: ".m4a",
+      outputFormat: "mpeg4",
       audioEncoder: "aac",
       sampleRate: 44100,
       numberOfChannels: 1,
