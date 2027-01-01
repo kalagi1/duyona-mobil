@@ -119,24 +119,38 @@ const Brow = ({ look, d }) => (
   </Svg>
 );
 
-// Masanin ustune uzanan kollar; masadan sonra cizilir. moving: o taraftaki on kol ayrica cizilir (RoomsGuideForearm).
+// Masanin ustune uzanan kollar; masadan sonra cizilir. Ust kol govdenin kenarini izleyerek omuzdan iner,
+// yoksa masanin kenarinda kolla govde arasinda basamak gorunur. moving: o taraftaki on kol ayrica cizilir (RoomsGuideForearm).
+const ARM_RISE = 14;
 export function RoomsGuideArms({ look, moving }) {
   return (
-    <Svg width={PERSON_WIDTH} height={22} viewBox="0 0 72 22">
-      {moving === "left" ? <Path d="M9.5 1C7.5 9 9.5 16.5 15 17.4C20 17.500 21.5 10 20.5 8.8C18.8 7 18.8 4 19.2 1Z" fill={look.top} /> : (
+    <Svg width={PERSON_WIDTH} height={22 + ARM_RISE} viewBox={`0 ${-ARM_RISE} 72 ${22 + ARM_RISE}`} style={{ marginTop: -ARM_RISE }}>
+      {moving === "left" ? (
         <>
-          <Path d="M9.5 1C7.5 9 9.5 16.5 17 17.5L26.500 17C28.5 15 28.5 11 26.5 9.4L20.500 8.8C18.8 7 18.8 4 19.2 1Z" fill={look.top} />
-          <Path d="M10 9.500C10.8 14.5 13.5 17 17 17.3L24.5 17" stroke={look.shade} strokeWidth="1.5" strokeLinecap="round" fill="none" />
-          <Path d="M26 10V16.500" stroke={look.shade} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <Path d="M27.500 9.8C31 9 35 10.5 35.4 13C35.200 15.8 31 17.200 27.5 16.4Z" fill={look.skin} />
+          <Path d="M13.4 -11.6C11.2 -7 10 1 9.8 6.5C9.4 14 11.6 16.6 15.5 16.7C20 16.7 21.6 11 20.8 8.4C19.6 6 19.4 2 20 -4.1Z" fill={look.top} />
+          <Path d="M19.6 -5C19 0 19.2 4.5 20.4 7.4" stroke={look.shade} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+        </>
+      ) : (
+        <>
+          <Path d="M26.8 8.8C30.3 8 34.4 9.5 35 12C34.8 14.8 30.8 16.2 26.8 15.4Z" fill={look.skin} />
+          <Path d="M13.4 -11.6C11.2 -7 10 1 9.8 6.5C9.4 14 11.6 16.6 17.3 16.7L26.8 16.3V8.2L22.2 7.9C20.2 7 19.4 2 20 -4.1Z" fill={look.top} />
+          <Path d="M19.6 -5C19 1 19.6 6.6 22.2 7.9" stroke={look.shade} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          <Path d="M11.2 12.4C12.4 15.4 14.6 16.1 17.4 16.1L25.3 15.8" stroke={look.shade} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          <Path d="M26.2 9.2V15.5" stroke={look.shade} strokeWidth="2.4" strokeLinecap="round" fill="none" />
         </>
       )}
-      {moving === "right" ? <Path d="M62.500 1C64.5 9 62.5 16.5 57 17.400C52 17.5 50.5 10 51.5 8.8C53.2 7 53.2 4 52.8 1Z" fill={look.top} /> : (
+      {moving === "right" ? (
         <>
-          <Path d="M62.500 1C64.5 9 62.5 16.5 55 17.500L45.5 17C43.5 15 43.500 11 45.5 9.4L51.5 8.8C53.2 7 53.2 4 52.8 1Z" fill={look.top} />
-          <Path d="M62 9.500C61.2 14.500 58.5 17 55 17.3L47.5 17" stroke={look.shade} strokeWidth="1.5" strokeLinecap="round" fill="none" />
-          <Path d="M46 10V16.5" stroke={look.shade} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <Path d="M44.500 9.8C41 9 37 10.5 36.6 13C36.8 15.8 41 17.2 44.5 16.4Z" fill={look.skin} />
+          <Path d="M58.6 -11.6C60.8 -7 62 1 62.2 6.5C62.6 14 60.4 16.6 56.5 16.7C52 16.7 50.4 11 51.2 8.4C52.4 6 52.6 2 52 -4.1Z" fill={look.top} />
+          <Path d="M52.4 -5C53 0 52.8 4.5 51.6 7.4" stroke={look.shade} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+        </>
+      ) : (
+        <>
+          <Path d="M45.2 8.8C41.7 8 37.6 9.5 37 12C37.2 14.8 41.2 16.2 45.2 15.4Z" fill={look.skin} />
+          <Path d="M58.6 -11.6C60.8 -7 62 1 62.2 6.5C62.6 14 60.4 16.6 54.7 16.7L45.2 16.3V8.2L49.8 7.9C51.8 7 52.6 2 52 -4.1Z" fill={look.top} />
+          <Path d="M52.4 -5C53 1 52.4 6.6 49.8 7.9" stroke={look.shade} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          <Path d="M60.8 12.4C59.6 15.4 57.4 16.1 54.6 16.1L46.7 15.8" stroke={look.shade} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          <Path d="M45.8 9.2V15.5" stroke={look.shade} strokeWidth="2.4" strokeLinecap="round" fill="none" />
         </>
       )}
     </Svg>

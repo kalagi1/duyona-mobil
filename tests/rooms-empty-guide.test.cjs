@@ -140,7 +140,7 @@ test('everyone sits behind the table and only the hands are on it', () => {
   const table = html.indexOf('data-testid="masa"');
   const places = (d) => [...html.matchAll(new RegExp(`d="${d}`, 'g'))].map(({ index }) => index);
   const bodies = places('M24 116C');
-  const hands = places('M9\\.5 1C');
+  const hands = places('M13\\.4 -11\\.6C');
   assert.ok(table > 0);
   assert.equal(bodies.length, 5);
   assert.equal(hands.length, 5);
